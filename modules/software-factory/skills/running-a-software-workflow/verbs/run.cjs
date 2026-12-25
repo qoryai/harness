@@ -21,6 +21,10 @@
 // the folder's entry, and its limits, and the record has the name as folder. run locked takes
 // no --folder.
 //
+// With --row <n>, run targeted runs only the n-th targeted row of that table, counted from 1,
+// as with no path. On the fast track the table is that of the approved proposal, as for a path.
+// The record has n as row, and the last line names it.
+//
 // With --start, run targeted, lint, types and build run the same command in a copy of the
 // checkout at its start commit, outside the working folder, and remove the copy after
 // (startCopy). The start commit is the base of the attempt's first row in the build ledger on
@@ -104,6 +108,9 @@ function takeAgain(args) {
   const { set, rest } = takeFlag(args, '--second-run');
   return { again: set, rest };
 }
+
+// The number of a targeted row of the table, from 1.
+const ROW = /^[1-9][0-9]*$/;
 
 // The line of an --inputs without a path, or given twice.
 const INPUTS_USAGE = 'Give --inputs once, with the path of inputs.json from the prompt.';
@@ -322,11 +329,11 @@ module.exports = (lib) => {
   // command from the checkout: targeted, lint, types and build exit 3, and run locked reads
   // the step results, from the home copy only.
   function run(io, kind, paths, given, artifacts, again = false, folder = undefined,
-    atStart = false) {
-    if (!atStart) return runIn(io, kind, paths, given, artifacts, again, folder, null);
+    atStart = false, number = undefined) {
+    if (!atStart) return runIn(io, kind, paths, given, artifacts, again, folder, number, null);
     let copy = null;
     try {
-      return runIn(io, kind, paths, given, artifacts, again, folder, (here, read, name) => {
+      return runIn(io, kind, paths, given, artifacts, again, folder, number, (here, read, name) => {
         copy = startCopy(io, here.top, startOf(io, read, here, name));
         return copy;
       });
@@ -337,9 +344,10 @@ module.exports = (lib) => {
     }
   }
 
-  // runIn runs the check of run. toStart is null, or with --start a function of the checkout,
-  // the read of --inputs and the folder name that returns the copy at the start commit.
-  function runIn(io, kind, paths, given, artifacts, again, folder, toStart) {
+  // runIn runs the check of run. number is that of --row, or undefined. toStart is null, or with
+  // --start a function of the checkout, the read of --inputs and the folder name that returns
+  // the copy at the start commit.
+  function runIn(io, kind, paths, given, artifacts, again, folder, number, toStart) {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
     const fromHome = kind === 'locked' && (starts.runId(io, 'run locked') || member);
@@ -383,15 +391,30 @@ module.exports = (lib) => {
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
     // targeted takes the test command of qory.yaml, which covers each path; on the fast track
-    // the paths of the checks of its criteria run with the targeted rows of the approved
-    // proposal's ## Commands.
+    // the paths of the checks of its criteria, and --row, run with the targeted rows of the
+    // approved proposal's ## Commands.
+    const targeted = plan.commands.targeted || [];
     const full = kind === 'targeted' && plan.none &&
-      !(plan.fast && paths.length && (plan.commands.targeted || []).length);
+      !(plan.fast && (paths.length || number) && targeted.length);
     if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
         [`${section} of the approved proposal has no targeted row.`]);
     }
-    const rows = kind === 'targeted' && !full ? plan.commands.targeted || [] : null;
+    if (full && number) {
+      throw new Missing('Give run targeted no --row: with no targeted row, it runs the test ' +
+        'command of qory.yaml.', [plan.fast
+        ? `${section} of the approved proposal has no targeted row.`
+        : 'The run has no build plan.']);
+    }
+    if (number > targeted.length && targeted.length) {
+      const most = targeted.length;
+      throw new Missing(fit(`Give --row ${most === 1 ? '1' : `a number from 1 to ${most}`}: ` +
+        `${section} has ${plural(most, 'targeted row')}.`), targeted.map((one, at) =>
+        `Row ${at + 1}: ${brief(secrets.shown(one.command || 'none',
+          secrets.secretValues(io.env)), 80)}`));
+    }
+    const rows = kind !== 'targeted' || full ? null
+      : number ? [targeted[number - 1]].filter(Boolean) : targeted;
     const row = rows ? rows[0]
       : repositoryRow(io, full ? 'test' : kind, inputs, work.top, place.folder);
     if (!row) {
@@ -399,9 +422,9 @@ module.exports = (lib) => {
         `it: version ${plan.version} has none.`));
     }
     // groups has { row, values } for each targeted row that runs, in the order of the table:
-    // the rows of the paths, as rowsFor picks them, or with no path each row with a command,
-    // filled as valuesOf fills it with no path. It has no row when no targeted row has a
-    // command.
+    // the rows of the paths, as rowsFor picks them, or with no path each row with a command, or
+    // the one of --row, filled as valuesOf fills it with no path. It has no row when none of
+    // them has a command.
     const live = (rows || []).filter((one) => one.command);
     const groups = (!live.length ? [] : paths.length
       ? lib.rowsFor(plan, paths.map((one) => ({ path: one })))
@@ -431,7 +454,8 @@ module.exports = (lib) => {
         : rowOf(groups[0] || { row, command: row.command })),
       run_id: (starts.homeQory(io, `run ${kind}`) || {}).run_id || null,
       session: rewrites.numberOf(io.env),
-      top: shown(fs.realpathSync(work.top)), paths: paths.map(shown), commit: work.commit,
+      top: shown(fs.realpathSync(work.top)), paths: paths.map(shown),
+      ...(number ? { row: number } : {}), commit: work.commit,
       clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
       at: new Date().toISOString(),
     };
@@ -579,10 +603,11 @@ module.exports = (lib) => {
       : `these ${oldUnit}s`} in your report: ${plural(old.length, 'test')} ` +
       `${old.length === 1 ? 'is' : 'are'} skipped, as on the start commit.\n` +
       oldNames.map((one) => quote(one)).join('\n')] : [];
+    const what = number ? `${kind} row ${number}` : kind;
     return done(result.state, designed ? [] : [...result.findings, ...flaky, ...oldLine],
-      result.state === 'none' ? `Ran ${kind} ${where}: not run, ` +
+      result.state === 'none' ? `Ran ${what} ${where}: not run, ` +
         `${plural(old.length, 'test')} skipped on the start commit too.`
-        : `Ran ${kind} ${where}: ${result.state}${told}.${as}`, {
+        : `Ran ${what} ${where}: ${result.state}${told}.${as}`, {
       ...extra,
       ...(old.length ? { skipped_at_start: { tests: old.length, names: oldNames } }
         : {}),
@@ -1536,13 +1561,18 @@ module.exports = (lib) => {
 
   return {
     run: {
-      usage: ['run targeted [<path>...] [--inputs <path> [--folder <name>]] ' +
+      usage: ['run targeted [<path>... | --row <n>] [--inputs <path> [--folder <name>]] ' +
         '[--artifacts <folder>] [--start]',
         'run lint | run types | run build [--inputs <path> [--folder <name>]] ' +
         '[--artifacts <folder>] [--start]',
         'run locked [<criterion>...] [--second-run] [--inputs <path>] [--artifacts <folder>]'],
       args: (io, kind, all) => {
-        const { value: folder, rest } = takeValue(all, '--folder');
+        const { value: number, rest: others } = takeValue(all, '--row');
+        if (number !== undefined && kind !== 'targeted') return 'Give --row only to run targeted.';
+        if (number === null || (number !== undefined && !ROW.test(number))) {
+          return 'Give --row once, with the number of a targeted row, from 1.';
+        }
+        const { value: folder, rest } = takeValue(others, '--folder');
         if (folder === null || (folder !== undefined && !FOLDER_NAME.test(folder))) {
           return 'Give --folder once, with the name of a folder of the run.';
         }
@@ -1560,15 +1590,20 @@ module.exports = (lib) => {
         if (again && paths.length) {
           return 'Give run locked --second-run no criterion: it runs every locked check again.';
         }
+        if (number !== undefined && paths.length) {
+          return 'Give run targeted paths or --row <n>, not both.';
+        }
         return args(io, kind, paths);
       },
       run: (io, kind, all) => {
-        const { value: folder, rest } = takeValue(all, '--folder');
+        const { value: number, rest: others } = takeValue(all, '--row');
+        const { value: folder, rest } = takeValue(others, '--folder');
         const { inputs, rest: other } = takeInputs(rest);
         const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
         const { set: atStart, rest: left } = takeFlag(more, '--start');
         const { again, rest: paths } = takeAgain(left);
-        return run(io, kind, paths, inputs, artifacts, again, folder, atStart);
+        return run(io, kind, paths, inputs, artifacts, again, folder, atStart,
+          number && Number(number));
       },
     },
   };

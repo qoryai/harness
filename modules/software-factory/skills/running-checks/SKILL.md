@@ -12,8 +12,8 @@ last name of the folder that your runtime states for this skill. Run the script 
 section "Checks" of `running-a-workflow` describes, with these forms:
 
 ```
-<skill folder>/checks.cjs run targeted ['<path>'...] [--inputs <path> [--folder <name>]]
-    [--artifacts <folder>] [--start]
+<skill folder>/checks.cjs run targeted ['<path>'... | --row <n>]
+    [--inputs <path> [--folder <name>]] [--artifacts <folder>] [--start]
 <skill folder>/checks.cjs run lint [--inputs <path> [--folder <name>]]
     [--artifacts <folder>] [--start]
 <skill folder>/checks.cjs run types [--inputs <path> [--folder <name>]]
@@ -96,7 +96,8 @@ the repository's `qory.yaml` sets for the kind, which qory passes in `inputs.jso
 `.qory/change-requests/<name>`, with the rows of `## Commands in <name>`, the commands of that
 folder and the Files that start with `<name>: `. Run them from the working folder. On the
 fast track and with no build plan, `run targeted` with no path runs the `test` command once,
-with no rerun: its exit status is the result.
+with no rerun: its exit status is the result. On the fast track, `--row <n>` counts the
+`targeted` rows of the approved proposal.
 
 In a session with a Docker daemon (Implement plan), with a `serve` row and an App address in
 the build plan, `run targeted` starts the app in the top folder of the checkout before the
@@ -257,13 +258,15 @@ instead, and keeps no changed content.
 
 ### The paths of a run
 
-`run targeted` runs each path with the `targeted` row of the plan whose Test files match
-it. With no path, each `targeted` row runs once with no path. A path that no row matches, or
-that two rows match, exits 3. Give the paths of test files, not folders. The script puts the
-paths in place of `{path}`, their folders in place of `{folder}`, or else at the end of the
-command, in quotes when a path has a character such as `[`, `(`, a space or `'`. Each row
-has the whole limit of the targeted checks. Put `{path}` and `{folder}` in the command
-itself, never inside `sh -c "…"`, `$( )` or backticks: a second shell gets the path unquoted.
+`run targeted` runs each path with the `targeted` row of the plan whose Test files match it.
+With no path, each `targeted` row runs once with no path, and with `--row <n>` only the
+`<n>`-th `targeted` row, counted from 1. A number that the table lacks exits 3. A path that
+no row matches, or that two rows match, exits 3. Give the paths of test files, not folders.
+The script puts the paths in place of `{path}`, their folders in place of `{folder}`, or
+else at the end of the command, in quotes when a path has a character such as `[`, `(`, a
+space or `'`. Each row has the whole limit of the targeted checks. Put `{path}` and
+`{folder}` in the command itself, never inside `sh -c "…"`, `$( )` or backticks: a second
+shell gets the path unquoted.
 
 Run one `run targeted` at a time in a checkout. Each run writes its record and the output of
 its command to `.reports/runs/` of the artifact folder. Read the output there when a check

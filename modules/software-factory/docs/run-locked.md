@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:1347`, `:1366-1369`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:1372`, `:1391-1394`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -137,7 +137,7 @@ another folder of the run is the head of that folder when the checks were locked
   started, a check that exits with a status other than 0 runs once more in the same pass, and
   that result counts (`qory docs/run.md`, "A second run of a locked check", at `e9f6c5a9`).
   A check whose state differs between `run locked` and `run locked --second-run` is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:1476-1487`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:1501-1512`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file

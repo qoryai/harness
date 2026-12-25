@@ -65,7 +65,8 @@ module.exports = (lib) => {
         if (has.length < asked.length) continue;
         const all = base.criteria && !base.criteria.length;
         const what = all ? 'the locked checks'
-          : cut([base.kind, ...(base.criteria || [])].join(' '), 60);
+          : cut([base.kind, ...(base.row ? ['row', base.row] : []), ...(base.criteria || [])]
+            .join(' '), 60);
         return [lineOf(path.basename(name, '.json')), `Did not run ${what} again on ` +
           `${one.commit.slice(0, 12)}: ${all ? 'they were' : 'it was'} green at ` +
           `${one.at.slice(11, 16)}, and no file changed since.`];
