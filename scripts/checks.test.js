@@ -28,12 +28,12 @@ const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflo
 // The denies of reports-guard.cjs for a shell command that writes into .reports/ and for one
 // whose writes the guard cannot read, as patterns of the whole line with any program, so that
 // a test reads the text that the guard has.
-const { shellWriteReason, shellOpaqueReason, checksReason } =
+const { shellWriteReason, shellOpaqueReason, CHECKS_REASON } =
   require(path.join(MODULES, 'core/hooks/reports-guard.cjs'));
 const lineOf = (reason) => new RegExp(`^${reason('\0').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   .replace('\0', '.+')}$`);
 const SHELL_WRITE = lineOf(shellWriteReason);
-const SHELL_OPAQUE = new RegExp(`${lineOf(shellOpaqueReason).source}|${lineOf(checksReason).source}`);
+const SHELL_OPAQUE = new RegExp(`${lineOf(shellOpaqueReason).source}|^${CHECKS_REASON}$`);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checks-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -14674,7 +14674,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     assert.match(denied('shell', { command }), SHELL_WRITE, command);
   }
   assert.equal(denied('shell', { command: `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md` }),
-    checksReason(checks));
+    CHECKS_REASON);
   for (const command of [`${checks} report spec-reviewer /tmp/qory-artifacts/.reports/spec-reviewer-1.md`,
     `node "$QORY_HARNESS_HOME/modules/core/skills/running-a-workflow/checks.cjs" report a .reports/a-1.md 2>&1`,
     `$\{QORY_HARNESS_HOME}/modules/core/skills/running-a-workflow/checks.cjs end /w/.reports`,
@@ -14799,57 +14799,80 @@ test('reports-guard finds checks.cjs by a variable that the call sets', () => {
   const { decide } = require(path.join(MODULES, 'core', 'hooks', 'reports-guard.cjs'));
   const home = harnessHome();
   const script = path.join(home, 'hooks', 'reports-guard-gemini.cjs');
-  const env = { QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, HOME: home, USED: '/x' };
-  const dir = `${home}/modules/core/skills/running-a-workflow`;
-  const checks = `${dir}/checks.cjs`;
-  const own = checksReason(checks);
-  assert.equal(own, `Call checks.cjs alone, by its full path:\n${checks}`);
+  const env = { QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, HOME: home, U: '/x' };
+  const rest = 'modules/core/skills/running-a-workflow/checks.cjs';
+  const checks = path.join(home, rest);
+  const dir = path.dirname(checks);
+  const other = path.join(tmp, `other-${++folders}`);
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, 'checks.cjs'), 'console.log("another script");\n');
+  // A folder with the name of the variable in its path, as in C=/x/C/checks.cjs.
+  fs.mkdirSync(path.join(other, 'C'));
+  fs.copyFileSync(checks, path.join(other, 'C', 'checks.cjs'));
+  assert.equal(CHECKS_REASON, 'Call checks.cjs alone, by the full path of your ' +
+    'running-a-workflow skill folder.');
+  assert.ok(CHECKS_REASON.length <= 100);
   const denied = (command) => decide({ kind: 'shell', args: { command }, env, script });
   const report = 'report a .reports/a-1.md';
-  for (const command of [`S=${dir}; $S/checks.cjs ${report}; echo "exit=$?"`,
-    `S=${checks}; $S ${report}; echo "exit $?"`, `S=${dir}; $S/checks.cjs ${report}`,
-    `S=${dir} && \${S}/checks.cjs ${report} 2>&1`, `S=${dir}\n"$S/checks.cjs" ${report}\nls .reports`,
-    `A=/x; S=${checks}; node "$S" ${report}; $S notes a; cat .reports/a-1.md`]) {
+  const call = `$S/checks.cjs ${report}`;
+  for (const command of [`S=${dir}; ${call}; echo "exit=$?"`, `S=${checks}; $S ${report}; echo "exit $?"`,
+    `S=${dir}; ${call}`, `S=${dir} && \${S}/checks.cjs ${report} 2>&1`,
+    `S=${dir}\n"$S/checks.cjs" ${report}\nls .reports`,
+    `A=/x; S=${checks}; node "$S" ${report}; $S notes a; cat .reports/a-1.md`,
+    // Of two settings the last one counts.
+    `S=${other}; S=${dir}; ${call}`, `C=${other}/C/checks.cjs; $C ${report}`,
+    `${checks} ${report}; echo "$PATH \${HOME}"`]) {
     assert.equal(denied(command), null, command);
   }
   // Another file, a setting that does not reach the command, and a name that stands in the
   // call in another way, as the commands that set it again have it.
-  const other = path.join(tmp, `other-${++folders}`);
-  fs.mkdirSync(other);
-  fs.writeFileSync(path.join(other, 'checks.cjs'), 'console.log("another script");\n');
-  const call = `$S/checks.cjs ${report}`;
   for (const command of [`S=${other}; ${call}`, `S=${dir}; S=${other}; ${call}`,
-    `S=${other}; S=${dir}; ${call}`, `S=${dir} ${call}`, `S=${dir} & ${call}`, `S=${dir} | ${call}`,
-    `(S=${dir}); ${call}`, `ls; S=${dir}; ${call}`,
-    `S=${dir}; echo \${S:=x}; ${call}`, `S=${dir}; for S in ${other}; do ${call}; done`,
-    `S=${dir}; unset S; ${call}`, `S=${dir}; '$S'/checks.cjs ${report}`,
+    `S=${dir} ${call}`, `S=${dir} & ${call}`, `S=${dir} | ${call}`, `(S=${dir}); ${call}`,
+    `ls; S=${dir}; ${call}`, `S=${dir}; echo \${S:=x}; ${call}`,
+    `S=${dir}; for S in ${other}; do ${call}; done`, `S=${dir}; '$S'/checks.cjs ${report}`,
     `S=${dir}; '$S/checks.cjs' ${report}`, `S=${dir}; \\$S/checks.cjs ${report}`,
-    `S=$(echo ${dir}); ${call}`, `S=modules; ${call}`, `S=${dir}*; ${call}`,
-    `S=${dir}; sh -c '${call}'`, `USED=${dir}; $USED/checks.cjs ${report}`, call,
+    `S="${dir}"; ${call}`, `S=$(echo ${dir}); ${call}`, `S=modules; ${call}`, `S=${dir}*; ${call}`,
+    `U=${dir}; $U/checks.cjs ${report}`, call,
+    // Only a blank, a tab or a line break stands before a setting, and a shell sets a longer
+    // name such as OLDPWD itself.
+    ...['\r', '\v', '\u00a0', '\ufeff'].map((space) => `${space}S=${dir}; ${call}`),
+    ...['OLDPWD', 'RANDOM', 'MATCH', '_', 'dir'].map((name) =>
+      `${name}=${dir}; $${name}/checks.cjs ${report}`),
+    // The commands that can change a variable by a name that the text hides.
+    ...['unset ?', 'un\\set ?', 'command unset ?', "export $'\\x53'=/x", `ex""port $'\\x53=/x'`,
+      `command export $'\\x53=/x'`, "N=$'\\x53'; export $N=/x", 'IFS=X', 'export IFS=X'].map((set) => `S=${dir}; ${set}; ${call}`),
     // No run called checks.cjs in these ways.
-    `export S=${dir}; ${call}`, `A=${home}; S=$A/modules/core/skills/running-a-workflow; ${call}`,
+    `export S=${dir}; ${call}`, `A=${home}; S=$A/${path.dirname(rest)}; ${call}`,
     `cd ${dir} && ./checks.cjs ${report}`]) {
-    assert.equal(denied(command), own, command);
+    assert.equal(denied(command), CHECKS_REASON, command);
   }
-  assert.equal(denied(`S=${dir}; S+=/x; ${call}`), shellOpaqueReason('x'));
-  assert.equal(denied(`S=${dir}; read S; ${call}`), shellOpaqueReason('read'));
-  // sh does not have S, so it runs python3 here.
-  assert.equal(denied(`S=${checks}; sh -c '$S python3 w.py .reports'`), shellOpaqueReason('$S'));
-  // A call that sets a variable by which the guard or the shell finds the file.
-  const rest = 'modules/core/skills/running-a-workflow/checks.cjs';
-  for (const name of ['QORY_HARNESS_HOME', 'HOME', 'PATH']) {
-    for (const set of [`${name}=${other};`, `export ${name}=${other} &&`, `A=1 ${name}=${other}\n`]) {
-      for (const run of [`$QORY_HARNESS_HOME/${rest}`, `~/${rest}`, checks, 'node $S/checks.cjs']) {
-        assert.equal(denied(`S=${dir}; ${set} ${run} ${report}`), own, `${set} ${run}`);
-      }
+  // Commands that the guard cannot read, which can set the variable.
+  for (const set of ['S+=/x', 'S\\\n=/x', 'read S', 'builtin unset ?', 'I\\\nFS=X', "read $'\\x53' < f", "declare $'\\x53=/x'",
+    "typeset $'\\x53=/x'", "printf -v $'\\x53' /x", 'U=unset; $U ?', '. ./f']) {
+    assert.notEqual(denied(`S=${dir}; ${set}; ${call}`), null, set);
+  }
+  // A shell does not have S, so it runs python3 here.
+  for (const shell of ['sh -c', 'sh +e -c', 's""h -c', 'zsh "-c"', '/bin/bash -c']) {
+    assert.equal(denied(`S=${checks}; ${shell} '$S python3 w.py .reports'`) === null,
+      denied(`${shell} 'python3 w.py .reports'`) === null, shell);
+  }
+  // A name by which the guard finds the file or the shell finds node, also in a whole call.
+  for (const set of ['PATH=/x;', 'path=/x;', 'path+=/x;', 'path=(/x);', 'HOME=/x;',
+    'QORY_HARNESS_HOME=/x;', 'export NODE_OPTIONS=--x;', 'NODE_OPTIONS=--x', 'export A PATH=/x &&',
+    'export "PATH=/x";', 'export P""ATH=/x;', 'PATH\\\n=/x;', 'if true; then PATH=/x; fi;',
+    '! PATH=/x;', 'unset PATH;', 'for PATH in /x; do ls; done;']) {
+    for (const run of [`$QORY_HARNESS_HOME/${rest}`, `~/${rest}`, checks, `node ${checks}`]) {
+      assert.notEqual(denied(`${set} ${run} ${report}`), null, `${set} ${run}`);
     }
-    assert.equal(denied(`${name}=${dir}; $${name}/checks.cjs ${report}`), own, name);
-    assert.equal(denied(`echo "${name}=$${name}"; ${checks} ${report}`), null, name);
+    assert.notEqual(denied(`S=${dir}; ${set} ${call}`), null, set);
   }
-  // Any other command with such a variable is denied as before.
+  assert.equal(denied(`HOME=/x; ~/${rest} ${report}`), CHECKS_REASON);
+  assert.equal(denied(`${checks} ${report} PATH`), CHECKS_REASON);
+  // A variable that is the whole word gets this text only for a path to checks.cjs.
+  assert.equal(denied(`checks=${checks}; node $checks ${report}`), CHECKS_REASON);
+  assert.equal(denied(`$S ${report}`), shellOpaqueReason('$S'));
   assert.equal(denied(`S=${other}; $S/w.js .reports/a.json`), shellOpaqueReason('w.js'));
-  assert.equal(denied(`S=${dir}; $S/checks.cjs ${report} > .reports/a.json`),
-    shellWriteReason('a redirect'));
+  assert.equal(denied(`S=${dir}; ${call} > .reports/a.json`), shellWriteReason('a redirect'));
 });
 
 test('reports-guard strips a trailing 2>&1 as the expression that it replaced did', () => {

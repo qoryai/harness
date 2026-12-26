@@ -43,14 +43,19 @@ with `./` is relative to the current folder
 - An agent put the folder of `checks.cjs` in a variable, as in `S=<folder>; $S/checks.cjs
   report ...; echo "exit=$?"`, and the guard denied its report as the call of another script.
   So the guard reads the variables that a call sets at its start, each only
-  `NAME=<absolute path>` before a `;`, a `&&` or a line break (`callStart`). A name that the
-  environment of the hook has, or that stands in the call in another way than `$NAME` or
-  `${NAME}`, does not count. A relative path, `export NAME=...` and a value with another
-  variable in it do not count either, as no run called `checks.cjs` so.
-- When a call that names `.reports` sets `QORY_HARNESS_HOME`, `HOME` or `PATH`, no command of
-  it counts as `checks.cjs`: the guard would find the file by the value before the call.
-- The deny of a `checks.cjs` that the guard does not know has the full path of the harness's
-  script. A read with `cat` or `jq` cannot do what `checks.cjs report` does.
+  `N=<absolute path>`, with a name of one letter, before a `;`, a `&&` or a line break
+  (`callStart`). A shell sets longer names itself, such as `OLDPWD`. These do not count: a
+  setting after another command, a name that the environment of the hook has, a name that
+  stands after the settings in another way than `$N` or `${N}`, and any name in a call that
+  has `export`, `unset`, `IFS` or a shell after the settings. A quoted value, a relative path
+  and a value with another variable in it do not count either, as no run called `checks.cjs`
+  so.
+- In a call that has `PATH`, `HOME`, `QORY_HARNESS_HOME` or `NODE_OPTIONS` in another way than
+  `$PATH` or `${PATH}`, or that sets `path`, no command counts as `checks.cjs`, also by its
+  full path: these names decide which file and which `node` run.
+- The deny of such a `checks.cjs` says how to call it. A read with `cat` or `jq` cannot do what
+  `checks.cjs report` does. It has no path, as a session can have a permission rule for the
+  path in its skill folder only.
 - Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
   `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains
   `.reports`. All five runtimes read a command with one parser.
@@ -66,7 +71,7 @@ with `./` is relative to the current folder
 - A call of 80 MB on Cursor, and a field of 40 MB before a `.reports` write on Copilot CLI,
   ran past the 10 s of the hook, although the guard read the 8 s clock before the call. So
   the guard adds up the length of the text before it reads any text, and denies a call past
-  8 MiB (`hooks/reports-guard.cjs:506-509`).
+  8 MiB (`hooks/reports-guard.cjs:502-505`).
 - `/dev/zero` as the first word of a command made the hook grow to 44.8 GB, and a FIFO would
   block it. So the guard reads that word as a file only when it is a regular file of the
   size of `checks.cjs` (`hooks/reports-guard.cjs:269-274`).
@@ -83,7 +88,7 @@ The documentation of each runtime says this about a hook that fails:
   preToolUse hook (hook errored)".
 
 So each entry file of Gemini CLI, Cursor and Copilot CLI calls `safeDecide`
-(`hooks/reports-guard.cjs:499-501`). When `decide` throws, the entry file prints the deny
+(`hooks/reports-guard.cjs:495-497`). When `decide` throws, the entry file prints the deny
 of its runtime and exits with the code that blocks there: 2 on Cursor. The entry file cannot
 catch a crash outside `decide`, such as running out of memory or an error before
 `safeDecide`.

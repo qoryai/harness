@@ -957,10 +957,10 @@ function lockTypeOf(args) {
 // pushing reports whether command, a shell command, may push an artifact or set the verdict,
 // and so change the lock that counts or the work item, in a way that sets no cache of them: a
 // checks.cjs call alone with the verb lock, which pushes the lock, and any other command with
-// a simple command that runs `qory artifact push` or `qory run verdict`, or that hidden finds. A
-// versions.cjs call alone pushes nothing. A
-// program that the guard can name runs its own code, and a verb of checks.cjs that it starts
-// and that pushes or verifies the lock sets the cache itself, as lock.cjs does.
+// a simple command that runs `qory artifact push` or `qory run verdict`, or that hidden finds,
+// other than one of checks.cjs or versions.cjs. A program that the guard can name runs its own
+// code, and a verb of checks.cjs that it starts and that pushes or verifies the lock sets the
+// cache itself, as lock.cjs does.
 // shortcut: a `qory artifact push` of the lock inside a program that the guard can name, not
 // through checks.cjs lock, holds nothing, and the guard reads the new lock within CACHE_MS of
 // lib/lock-cache.cjs; replace it when qory tells the cache of each push.
@@ -968,12 +968,14 @@ function pushing(command, env, script, cwd) {
   if (reportsGuard.runsChecks(command, env, script)) {
     return (checksVerb(command, env, script) || [])[0] === 'lock';
   }
-  if (reportsGuard.runsChecks(command, env, script, 'versions.cjs')) return false;
+  const { vars } = reportsGuard.callStart(command, env);
   return segments(command, cwd).some((one) => {
     const words = plainWords(one.words);
     return (path.basename(words[0] || '') === 'qory' &&
       ((words[1] === 'artifact' && words[2] === 'push') ||
-        (words[1] === 'run' && words[2] === 'verdict'))) || hidden(one);
+        (words[1] === 'run' && words[2] === 'verdict'))) || (hidden(one) &&
+      !['checks.cjs', 'versions.cjs'].some((name) =>
+        reportsGuard.runsChecks(one.text, env, script, name, vars)));
   });
 }
 

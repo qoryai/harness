@@ -5010,11 +5010,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- An agent can call `checks.cjs` by a variable that the same command sets, as in
+- An agent can call `checks.cjs` by a variable of one letter that the same command sets, as in
   `S=<folder>; $S/checks.cjs report ...; echo "exit=$?"`. Before, the guard denied the call when
   it named `.reports/`, and told the agent to use `cat` or `jq`. The deny of a `checks.cjs`
-  that the guard does not know now has the full path to call. A command that sets
-  `QORY_HARNESS_HOME`, `HOME` or `PATH`, calls `checks.cjs` and names `.reports/` is denied.
+  that the guard does not know now says how to call it. A command that names `.reports/`, calls
+  `checks.cjs` and can set `PATH`, `HOME`, `QORY_HARNESS_HOME` or `NODE_OPTIONS` is denied, as
+  these decide which file and which `node` run.
 - `record-demos` counts the starts of `demo-reviewer` per scenario, as
   `record-demos-<id>-demo-reviewer`, such as `record-demos-scenario-2-demo-reviewer`. Before,
   the name was `record-demos-<N>-demo-reviewer`, with `<N>` as the scenario's number. The
