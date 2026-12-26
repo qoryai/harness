@@ -2630,9 +2630,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and `extensions.schema.json` lists every key there. In a run, `run`, `probe`, `scope` and
   `freeze` read the limits from the run's `inputs.json`, whose path they take as `--inputs
   <path>`, and exit 3 for a file with no `qory` or `qory.harness_extensions` member; without
-  it, from `.qory/harness-report.json`. qory sets Claude Code's `BASH_MAX_TIMEOUT_MS` to 60
-  minutes, and every command of a call stops 60 seconds before that cap, so the call still
-  writes its record and its red line. This needs a qory that sets `BASH_MAX_TIMEOUT_MS`.
+  it, from `.qory/harness-report.json`. Every command of a call stops 60 seconds before
+  `qory.runtime_limits.shell_call_max_ms`, so the call still writes its record and its red
+  line. Without that member, a command stops only at its limit in `command_limits_minutes`.
 - The check runners read the start of the run from `inputs.json`: `scope` and `freeze`
   take the base from `qory.start_commits`, and `run`, `probe`, `scope` and `freeze` read
   the build plan from `qory.start_artifacts`, or from the folder of the new option
@@ -3029,6 +3029,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The description of the stage Verify says "Agents change no code in this stage." Before, it
   said that the stage changes no code, and qory now merges the base into the branch before
   Verify's first session.
+- The model of an agent in the build ledger and `matrix` comes from qory. Before, the harness
+  looked for it in the files of two runtimes, and any other runtime got `unknown`. This needs a
+  qory from `68006929`; an older one gives `unknown`.
+- The cap of a shell call in `run`, `probe` and `command` comes from qory. Before, it was 60
+  minutes on every runtime. With a cap under 600 s, `preflight`, `demo run` and `film pages`
+  stop before it too. This needs a qory from `a0c4022d`; with an older one, a call that reaches
+  the cap of the runtime writes no record.
+- The skills give each Bash call of `run`, `probe` and `command` the longest timeout that the
+  tool takes, in place of 3600000 ms.
+- The finding on a limit over 60 in `command_limits_minutes` no longer says that a Bash call
+  stops after 60 minutes, and a check that stops at the cap no longer names 60 minutes.
 - The sentence for a failed demo is for the member who reads it: "The demo "Read the new
   hours" failed in step 2: The page shows no hours, and the step expects 8:00 to 20:00." After
   a run that failed with no review, it ends at the step. Before, it named the scenario by its
@@ -4104,15 +4115,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   key of Build, which was never built, is gone from the docs; the group role `reviewers`
   stays, for `checks.cjs panel`.
 - `checks.cjs step end` takes `--attempt <agent>,<role>,<tier>` and adds the model of each
-  agent start to the build ledger: the `model:` of the agent file in the plugin folder, else
-  the `model` of the `settings.json` in the plugin folder or beside it, else `unknown`, when
-  the agent runs on the runtime's default. In a Codex session, the model is the `model` of
-  the agent's `agents/<agent>.toml` in the Codex home, else the `model` of its
-  `config.toml`, else `unknown`; a session from the checkout's `.agents` reads the Codex
-  home of `CODEX_HOME`, and gets `unknown` with no `CODEX_HOME`. For a value with a fourth
-  part, the model of the earlier form, `step end` exits 2. `matrix` reads the models of
-  Verify's agents by the same code. `## Steps` of `build-report.md` has the columns Role,
-  Tier and Model, with one value per agent start of the row, or `none`.
+  agent start to the build ledger: `qory.agent_models` of `inputs.json`, else `qory.model`,
+  else `unknown`. For a value with a fourth part, the model of the earlier form, `step end`
+  exits 2. `matrix` reads the models of Verify's agents by the same code. `## Steps` of
+  `build-report.md` has the columns Role, Tier and Model, with one value per agent start of
+  the row, or `none`.
 - Explore copies only the destinations that the ticket concerns. qory no longer fetches the
   destinations at the start of an Explore run. The first start of `code-explorer` reads only
   the input file and lists the ids under "Destinations:". The session checks them with

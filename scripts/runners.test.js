@@ -256,16 +256,22 @@ const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
 // call runs the checks script in dir. A QORY_HARNESS_HOME of env names the home of the session,
 // as qory sets it, so the script starts from <home>/modules/core of that home, composed, and
 // else from OUTSIDE, whose home has no inputs.json; plugin gives
-// another plugin folder. The call itself gets DECOY as QORY_HARNESS_HOME.
-function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/artifacts'], capMs,
-  proc, plugin, everySkip } = {}) {
+// another plugin folder. capMs makes it a call in a run (verifyRun) with that cap of a shell
+// call, or with null no cap. The call itself gets DECOY as QORY_HARNESS_HOME.
+function call(dir, argv, { env: more = {}, minuteMs, cwd = dir, artifacts = ['.qory/artifacts'], capMs,
+  callStart = Date.now(), proc, plugin, everySkip } = {}) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(argv, {
+  const env = capMs === undefined ? more
+    : { ...verifyRun(dir, { steps: false, source: null, capMs }).env, ...more };
+  const from = plugin || composed.pluginOf(env, OUTSIDE);
+  // In a run, a verb that reads the build plan needs --inputs.
+  const given = capMs === undefined || argv.includes('--inputs') ? [] : inputsOf(from);
+  const status = main([...argv, ...given], {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: plugin || composed.pluginOf(env, OUTSIDE),
+    plugin: from,
     artifacts,
     cwd,
     env: { ...ENV, ...env, QORY_HARNESS_HOME: DECOY },
@@ -275,9 +281,8 @@ function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/ar
     proc,
     // The mark of a call from lock.
     everySkip,
-    // A short cap of the Bash call, counted from now, in place of 60 minutes from the start
-    // of the process.
-    ...(capMs === undefined ? {} : { capMs, callStart: Date.now() }),
+    // The time from which the cap counts, in place of the start of the process.
+    callStart,
     firstLine: first.firstLine,
   });
   first.check(status, err);
@@ -2023,11 +2028,12 @@ test('limits: a bad file of --inputs or a bad value in it exits 3 with the reaso
     'Write command_limits_minutes.fast_checks in qory.yaml as a whole number.\nIt is text.');
   assert.equal(problem(inputsFile(ofInputs({ fast_checks: 2.5 }))),
     'Round command_limits_minutes.fast_checks in qory.yaml to a whole number.\nIt is 2.5.');
-  assert.equal(problem(inputsFile(ofInputs({ targeted_checks: 90 }))),
-    'Set command_limits_minutes.targeted_checks in qory.yaml to at most 60.\nIt is 90.');
-  assert.deepEqual(limits({ inputs: inputsFile(ofInputs({ targeted_checks: 90 })), top: dir,
-    env: bound({}) }).more,
-    ['A Bash call of the agent stops after 60 minutes.']);
+  for (const key of ['full_suite', 'fast_checks', 'targeted_checks']) {
+    const over = limits({ inputs: inputsFile(ofInputs({ [key]: 90 })), top: dir, env: bound({}) });
+    assert.equal(over.problem,
+      `Set command_limits_minutes.${key} in qory.yaml to at most 60.\nIt is 90.`);
+    assert.deepEqual(over.more, []);
+  }
   assert.match(problem(inputsFile(ofInputs({ suite: 5 }))), /^Remove the member "suite" from command_limits_minutes/);
   assert.match(problem(inputsFile(ofInputs(null))), /as an object\.\nIt is null\./);
   // Only command_limits_minutes sets the limits: another key, even an unknown one, changes none.
@@ -4567,7 +4573,7 @@ test('cap: a command that would run past the cap of the Bash call stops 60 secon
   assert.ok(Date.now() - started < 20000, 'the command ran to its limit');
   assert.equal(got.status, 1, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted fewer files, or make the targeted command faster.',
-    '  The script stopped it 60 seconds before the cap of the Bash call, 60 minutes.']);
+    '  The script stopped it 60 seconds before the cap of the Bash call.']);
   assert.match(got.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: red\.$/);
   assert.deepEqual([lastRecord(dir).state, lastRecord(dir).timed_out, lastRecord(dir).limit_minutes], ['red', true, 5]);
   write(dir, 'tool/lint.js', 'setInterval(() => {}, 1000);\n');
@@ -4579,7 +4585,7 @@ test('cap: a command that would run past the cap of the Bash call stops 60 secon
   const locked = call(dir, ['run', 'locked'], { env: { FAKE_MODE: 'sleep' }, capMs });
   assert.equal(locked.status, 1, locked.out);
   assert.deepEqual(locked.lines.slice(0, 4), ['Give run locked fewer criteria, then run the others in another call.',
-    '  The script stopped it 60 seconds before the cap of the Bash call, 60 minutes.',
+    '  The script stopped it 60 seconds before the cap of the Bash call.',
     'Run locked again for ac-2, in fewer checks per call.',
     '  1 check did not run: the call ran out of time, 60 seconds before the cap of the Bash call.']);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.state, one.reasons[0]]), [
@@ -4591,6 +4597,36 @@ test('cap: a command that would run past the cap of the Bash call stops 60 secon
   assert.equal(probe.status, 4, probe.out);
   assert.deepEqual(probe.lines.slice(0, 2), ['Probe a faster test file.',
     '  With the patch, the check ran until 60 seconds before the cap of the Bash call, so the probe proves nothing.']);
+});
+
+test('cap: with no cap of a shell call, or a high one, a call stops only at the limit of its command', () => {
+  // The call started 2 hours ago. The highest cap is past the most time of a timer of Node.
+  const callStart = Date.now() - 2 * 60 * 60 * 1000;
+  const dir = lockedCheckout();
+  const long = 2 ** 40;
+  for (const capMs of [undefined, null, long]) {
+    const got = call(dir, ['run', 'locked'], { capMs, callStart });
+    assert.equal(got.status, 0, got.out);
+    const slow = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'sleep' }, minuteMs: 100, capMs, callStart });
+    assert.equal(slow.lines[1], '  It ran past its limit of 5 minutes and was stopped.', slow.out);
+  }
+  // With the cap of an hour, no check of that call has time left.
+  const over = call(dir, ['run', 'locked'], { capMs: 3600000, callStart });
+  assert.equal(over.status, 1, over.out);
+  assert.match(over.out, /did not run: the call ran out of time, 60 seconds before the cap of the Bash call\./);
+});
+
+test('cap: each skill gives the calls the longest timeout of the tool, and no skill or agent a number for it', () => {
+  const texts = Object.fromEntries(fs.readdirSync(MODULES, { recursive: true })
+    .filter((file) => file.endsWith('.md'))
+    .map((file) => [file, fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ')]));
+  for (const skill of ['running-checks', 'workflow-fix-failed-checks', 'workflow-implement-fast-track',
+    'workflow-implement-plan', 'workflow-resolve-conflicts', 'workflow-write-acceptance-checks',
+    'writing-acceptance-checks']) {
+    assert.match(texts[`software-factory/skills/${skill}/SKILL.md`],
+      /Bash call.{0,50} the longest timeout that the tool takes/, skill);
+  }
+  for (const [file, text] of Object.entries(texts)) assert.doesNotMatch(text, /3600000|3600 s\b/, file);
 });
 
 // ---- probe -------------------------------------------------------------------------------
@@ -8515,7 +8551,7 @@ test('cap: a types or build command stops 60 seconds before the cap of the Bash 
     assert.ok(Date.now() - started < 20000, `${kind} ran to its limit`);
     assert.equal(got.status, 1, got.out);
     assert.deepEqual(got.lines.slice(0, 2), [`Split the ${kind} command into faster commands.`,
-      '  The script stopped it 60 seconds before the cap of the Bash call, 60 minutes.']);
+      '  The script stopped it 60 seconds before the cap of the Bash call.']);
     assert.deepEqual([lastRecord(dir).kind, lastRecord(dir).timed_out], [kind, true]);
   }
 });
@@ -8539,14 +8575,15 @@ const junitOf = (tests = 1, failed = 0, skipped = 0) => '<testsuites><testsuite 
 // of the step results describes the newest lock version of dir, with the members of source
 // changed, or has the text of source when it is a string, or is missing when source is null.
 // start is qory.start_artifacts, "" by default. runId is qory.run_id, 'run_1' by default, and
-// null leaves it out, as in a session outside a run.
+// null leaves it out, as in a session outside a run. capMs is the cap of a shell call in
+// qory.runtime_limits, null for none.
 // The options of verifyRun for a review session, with step results and without, and the
 // member that marks it.
 const REVIEWS = [[{ review: true }, 'review_session'],
   [{ steps: false, review: true }, 'review_session']];
 
 function verifyRun(dir, { steps = true, review = false, source = {}, start = '',
-  runId = 'run_1' } = {}) {
+  runId = 'run_1', capMs = null } = {}) {
   files += 1;
   const home = path.join(tmp, `verify-${files}`);
   const bin = path.join(home, 'bin');
@@ -8586,6 +8623,7 @@ function verifyRun(dir, { steps = true, review = false, source = {}, start = '',
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
     ...(runId === null ? {} : { run_id: runId }), harness_extensions: {},
     start_commits: [{ path: dir, commit: sh(dir, 'rev-parse', 'HEAD') }], start_artifacts: start,
+    ...(capMs === null ? {} : { runtime_limits: { shell_call_max_ms: capMs } }),
     ...(review ? { review_session: { reports: path.join(home, 'r') } } : {}),
     ...(steps ? { step_results: steps === true ? folder : steps } : {}) } }));
   return { home, folder, env: { QORY_RUN_ID: 'run_1', QORY_HARNESS_HOME: home,

@@ -77,7 +77,7 @@ module.exports = (lib) => {
   }
 
   // folders returns the plugin folder, and when it is a module of home, <home>/modules/<module>,
-  // each module beside it, as lib/models.cjs reads them.
+  // each module beside it.
   const folders = (plugin, home) => (home && path.dirname(plugin) === path.join(home, 'modules')
     ? lib.pluginFolders(plugin) : [plugin]);
 

@@ -269,6 +269,18 @@ function run({ dir, root }, parts, { env = {}, plugin = OUTSIDE, ...options } = 
   return done;
 }
 
+// cappedPlugin returns the plugin folder of a home whose inputs.json has the cap ms of a shell
+// call, as qory writes it, or no cap without ms, and cappedEnv an env object bound to that home.
+function cappedPlugin(ms) {
+  const home = path.join(tmp, `capped-${++folders}`);
+  return composed.runHome(home, { runtime_limits: { shell_call_max_ms: ms } });
+}
+function cappedEnv(ms) {
+  const env = {};
+  runLists.bindHome(env, path.join(cappedPlugin(ms), '..', '..'));
+  return env;
+}
+
 // call runs the checks script with argv, and returns { status, out, err }. A QORY_HARNESS_HOME
 // of deps.env names the home of the session, as qory sets it, so the script starts from
 // <home>/modules/core of that home, composed; deps.plugin gives another plugin folder. The call
@@ -571,11 +583,17 @@ test('preflight: a serve command or a variable name that breaks the text of a po
 });
 
 test('preflight: the preflight stops its runner within the call limit of 585 s', () => {
-  // The runner stops its sign-ins at MAX_MS, and the preflight stops the runner STOP_MS later.
+  // The runner stops its sign-ins at maxMs, and the preflight stops the runner STOP_MS later.
   const { CALL_MS } = require(path.join(SKILL, 'lib/budget.cjs'));
-  assert.equal(preflight.MAX_MS, 570000);
-  assert.equal(preflight.MAX_MS + preflight.STOP_MS, CALL_MS);
+  const most = preflight.maxMs(cappedEnv());
+  assert.equal(most, 570000);
+  assert.equal(most + preflight.STOP_MS, CALL_MS);
   assert.equal(CALL_MS, 585000);
+  // A longer cap of a shell call changes nothing, and a shorter one takes the place of 600 s. A
+  // cap below the reserve leaves the least time, since 0 would be no limit for the runner.
+  for (const [cap, left] of [[3600000, 570000], [600000, 570000], [120000, 90000], [20000, 1]]) {
+    assert.equal(preflight.maxMs(cappedEnv(cap)), left, String(cap));
+  }
 });
 
 test('preflight: the setups that type a variable count once, with their scenarios', () => {
@@ -1474,11 +1492,12 @@ test('preflight: sign-ins past the limit of the runner stop, with the app', { sk
   assert.equal(ran.status, 0);
   assert.equal(JSON.parse(ran.out).unfinished, 'the sign-ins ran past the limit of 4 s');
   assert.equal(await isFree(port), true);
-  // The preflight exits 3 with the cause, and the session ends the run.
+  // The preflight exits 3 with the cause, and the session ends the run. The cap of a shell call
+  // is 38 s here, so 8 s are left for the runner.
   assert.throws(() => run(here, { serve: { command: 'node app/server.cjs',
     url: `http://127.0.0.1:${port}/`, cwd: here.dir }, scripts: [script('scenario-1',
     [...SIGN_IN, { do: 'wait', text: 'Never shown', timeout_ms: 30000 }])] },
-  { browsers: [BROWSER], maxMs: 8000, browserMs: BROWSER_MS,
+  { browsers: [BROWSER], plugin: cappedPlugin(38000), browserMs: BROWSER_MS,
     env: { APP_PORT: String(port), DEMO_PASSWORD: 'x' } }),
   (error) => {
     assert.equal(error.message, 'End the run: the check of the app and the sign-in did not ' +
@@ -3363,9 +3382,10 @@ test('film pages: three pages that open as late as a page may still fit in a too
   // The start and three opens take 480 s, the images of the 9 pictures 54 s and up to 2 s more
   // for each picture, and 18 s are left to take the pictures.
   assert.equal(OPEN_MS, 120000);
-  assert.equal(preflight.MAX_MS - budget.START_MS - 3 * OPEN_MS - budget.IMAGES_MS - 9 * 2000,
+  const most = preflight.maxMs(cappedEnv());
+  assert.equal(most - budget.START_MS - 3 * OPEN_MS - budget.IMAGES_MS - 9 * 2000,
     18000);
-  assert.ok(preflight.MAX_MS + budget.STOP_MS <= budget.CALL_MS && budget.CALL_MS < 600000);
+  assert.ok(most + budget.STOP_MS <= budget.CALL_MS && budget.CALL_MS < 600000);
 });
 
 test('film: the encode takes the arguments of ffmpeg that make 25 frames a second', () => {
