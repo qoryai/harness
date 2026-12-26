@@ -54,6 +54,11 @@
         "setup"
       ]
     },
+    "cause": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
     "script": {
       "$ref": "#/$defs/version"
     },

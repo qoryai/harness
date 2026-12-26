@@ -58,18 +58,27 @@ module.exports = (lib) => {
     });
   }
 
-  // failedText returns the sentence for a demo that failed, such as "The demo of scenario-1
-  // failed in step 2 (setup): The app did not start." Build reads it in the row of the matrix.
-  // It has the scenario, the step, the class and the finding of that step, as one plain line,
-  // cut after a word only at the bound of the schema. Each path in the finding is without the
-  // folder of the machine, which check verification refuses.
-  function failedText(context, { scenario, data }) {
-    const step = (Array.isArray(data.steps) ? data.steps : [])
-      .find((one) => isObject(one) && one.verdict === 'failed');
+  // failedStep returns the first failed step of data, a demo evidence, or undefined.
+  const failedStep = (data) => (Array.isArray(data.steps) ? data.steps : [])
+    .find((one) => isObject(one) && one.verdict === 'failed');
+
+  // failedStart returns the start of the sentence for the failed demo of data, up to its step.
+  function failedStart(data) {
+    const step = failedStep(data);
+    return `The demo "${cleanLine(data.title)}" failed${step ? ` in step ${step.step}` : ''}`;
+  }
+
+  // failedText returns the sentence for a demo that failed, such as "The demo "Read the new
+  // hours" failed in step 2: The page shows no hours, and the step expects 8:00 to 20:00." The
+  // member reads it in the row of the matrix. It has the title, the step and the finding of that
+  // step, as one plain line, cut after a word only at the bound of the schema. The cause of the
+  // evidence is for Build, so the sentence leaves it out (verbs/demo.cjs prints it). Each path
+  // in the finding is without the folder of the machine, which check verification refuses.
+  function failedText(context, { data }) {
+    const step = failedStep(data);
     const finding = step && typeof step.finding === 'string'
       ? withoutMachine(context.machine, cleanLine(step.finding)).replace(/[\s.]+$/, '') : '';
-    const text = `The demo of ${scenario} failed${step ? ` in step ${step.step}` : ''}` +
-      `${data.class ? ` (${data.class})` : ''}${finding ? `: ${finding}` : ''}.`;
+    const text = `${failedStart(data)}${finding ? `: ${finding}` : ''}.`;
     const bounded = cut(text, 2000);
     return bounded === text ? text : bounded.replace(/\s+\S*\.\.\.$/, '...');
   }
@@ -284,6 +293,6 @@ module.exports = (lib) => {
       paths: [...paths].filter(inside).slice(0, MOST_PAGES) };
   }
 
-  return { MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles, failedScenarios, forPerson,
-    pagesDue, personPages, stepsOf };
+  return { MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles, failedScenarios, failedStart,
+    failedStep, forPerson, pagesDue, personPages, stepsOf };
 };

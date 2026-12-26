@@ -1005,7 +1005,7 @@ test('matrix: a stored lock that the schema of its type refuses counts as no loc
 
 test('matrix: a row has the whole finding of a failed demo, cut after a word only at the schema\'s bound', () => {
   // Catches: a finding cut at 200 characters, so a member reads half a sentence.
-  const START = 'The demo of scenario-2 failed in step 1 (product): ';
+  const START = 'The demo "Read the closed day" failed in step 1: ';
   const text = (finding) => {
     const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: { ...DEMO_1,
       'scenario-2': { title: 'Read the closed day', verdict: 'failed', class: 'product',
@@ -1033,14 +1033,16 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   const reached = (step) => [{ at: 'reached', file: `scenario-2-step-${step}.png` }];
   const wk = work({ records: [{ state: 'red', checks: [check('ac-4', 'red')] }],
     evidence: { ...DEMO_1, 'scenario-2': { title: 'Read the closed day', verdict: 'failed',
-      evidence: 'pictures', class: 'setup', steps: [
+      evidence: 'pictures', class: 'script', cause: 'The click opens another reply.', steps: [
         { step: 1, verdict: 'passed', frames: reached(1) },
-        { step: 2, verdict: 'failed', finding: 'The app did not start.\u200b ',
+        { step: 2, verdict: 'failed', finding: 'The page shows no closed day.\u200b ',
           frames: reached(2) },
         { step: 3, verdict: 'not-reached', frames: reached(3) }] },
-    // No criterion rests on scenario-9: its failure is in failed_scenarios all the same.
-    'scenario-9': { title: 'Print the reply', verdict: 'failed', class: 'product',
-      steps: [{ step: 1, verdict: 'failed', finding: 'The page is empty.' }] },
+    // No criterion rests on scenario-9: its failure is in failed_scenarios all the same. Its run
+    // failed with no review, so the step has no finding.
+    'scenario-9': { title: 'Print the reply', verdict: 'failed', class: 'script',
+      cause: 'Action 1 (click text=Print) matches no element.',
+      steps: [{ step: 1, verdict: 'failed' }] },
     // Failed evidence of another commit shows nothing of the verified commit: it is left out.
     // Catches: failed_scenarios with the failures of every commit.
     'scenario-8': { title: 'Save the reply', verdict: 'failed', class: 'product',
@@ -1051,18 +1053,18 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   assert.deepEqual(got.lines.slice(0, 2), ['Fix ac-4 in Build: Its tests failed.',
     '  Locked check `tests/ac-4.test.js`.']);
   const doc = verification(wk);
-  // Each scenario whose newest evidence on the commit did not pass, with the cause of its row.
+  // Each scenario whose newest evidence on the commit did not pass, with the sentence of its
+  // row. Catches: a scenario id, a class or the cause for Build in the text for the member.
   assert.deepEqual(doc.failed_scenarios, [
     { scenario: 'scenario-2',
-      cause: 'The demo of scenario-2 failed in step 2 (setup): The app did not start.' },
-    { scenario: 'scenario-9',
-      cause: 'The demo of scenario-9 failed in step 1 (product): The page is empty.' }]);
+      cause: 'The demo "Read the closed day" failed in step 2: The page shows no closed day.' },
+    { scenario: 'scenario-9', cause: 'The demo "Print the reply" failed in step 1.' }]);
   assert.deepEqual(recordOf(wk).failed_scenarios, ['scenario-2', 'scenario-9']);
   assert.deepEqual(rows(doc).map(([id, state]) => [id, state]),
     [['ac-1', 'met'], ['ac-2', 'met'], ['ac-3', 'not_met'], ['ac-4', 'not_met']]);
-  // The row has the step, the class and the finding that Build reads, with no hidden character.
+  // The row has the title, the step and the finding for the member, with no hidden character.
   assert.equal(doc.matrix[2].evidence,
-    'The demo of scenario-2 failed in step 2 (setup): The app did not start.');
+    'The demo "Read the closed day" failed in step 2: The page shows no closed day.');
   // The failed scenario's media shows: its proof is the picture of the step that failed.
   assert.deepEqual(doc.matrix[2].proof, PICTURE_2);
   // The evidence of a failed check names no check, path, exit code or count.

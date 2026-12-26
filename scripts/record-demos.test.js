@@ -849,7 +849,7 @@ test('film todo and film record: a failed setup records each scenario of To film
     const file = path.join(here.root, `${id}.json`);
     assert.equal(call(['check', 'demo-evidence', file], here.deps).status, 0);
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.deepEqual([data.commit, data.verdict, data.class, data.steps[0].finding],
+    assert.deepEqual([data.commit, data.verdict, data.class, data.cause],
       [head, 'failed', 'setup', 'The app did not start.']);
     // The push puts it in the store as a new version of the evidence.
     entries.push(stored(here.root, 'demo-evidence', id, { [`${id}.json`]: JSON.stringify(data) }));
@@ -1339,7 +1339,7 @@ test('film record: a failed step needs its finding and a class, and the evidence
   assert.match(short.out, /The script has 2 steps, and the report has 1 such line\./);
 });
 
-test('film record: a scenario with no film is a failed evidence of class script, with the cause in the last step', () => {
+test('film record: a scenario with no film is a failed evidence of class script, with its output as the cause', () => {
   const here = filmed();
   const cause = 'The film of scenario-1 is 31.0 MiB encoded after pass 2.';
   const done = call(['film', 'record', 'scenario-1', '--class', 'script', '--cause', cause],
@@ -1349,7 +1349,9 @@ test('film record: a scenario with no film is a failed evidence of class script,
   assert.deepEqual([data.evidence, data.verdict, data.class, data.media],
     ['none', 'failed', 'script', undefined]);
   assert.deepEqual(data.steps.map((step) => step.verdict), ['passed', 'failed']);
-  assert.equal(data.steps[1].finding, cause);
+  // Catches: the output of the run as the finding, which a member reads.
+  assert.equal(data.cause, cause);
+  assert.equal('finding' in data.steps[1], false);
   assert.deepEqual(data.steps.map((step) => step.frames), [[], []]);
   assert.equal(here.pushed().status, 0, here.pushed().out);
   const first = call(['film', 'record', 'scenario-1', '--class', 'setup', '--cause', 'No page.',
@@ -1676,6 +1678,27 @@ test('film record reads the lines that demo-reviewer writes', () => {
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual([here.written().class, here.written().steps[1].finding],
     ['script', 'The page shows no date.']);
+  // A report with no line "Cause:" is a whole report, and its evidence has no cause.
+  assert.equal('cause' in here.written(), false);
+  const cause = (...lines) => {
+    fs.writeFileSync(file, text.replace('Class: script', ['Class: script', ...lines].join('\n')));
+    const got = call(['film', 'record', 'scenario-1', '--review', file, '--media', '1'],
+      here.deps);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.equal(here.pushed().status, 0, here.pushed().out);
+    return here.written().cause;
+  };
+  assert.equal(cause('Cause: The click opens another order.'),
+    'The click opens another order.');
+  assert.equal(cause('**Cause:** One.', 'Cause: Two.'), 'One.');
+  // Catches: a report refused for the length or the form of its cause.
+  assert.equal(cause(`Cause: ${'x'.repeat(3000)}`), `${'x'.repeat(1997)}...`);
+  assert.equal(cause('Cause:'), undefined);
+  // A passed evidence has no cause.
+  fs.writeFileSync(file, 'Step 1: passed\nStep 2: passed\nCause: none\ndone\n');
+  assert.equal(call(['film', 'record', 'scenario-1', '--review', file, '--media', '1'],
+    here.deps).status, 0);
+  assert.equal('cause' in here.written(), false);
 });
 
 // ---- the build plan of a session with no plan --------------------------------------------------
@@ -1852,6 +1875,14 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   // has a class, and film record takes it.
   assert.ok(checking.includes('The step is `not-reached` only when the run stopped in an ' +
     'earlier step. A step whose frames show another screen than the one it needs is `failed`.'));
+  // The member reads the finding, and the one who repairs the step reads the cause. Catches: an
+  // action of the script in the text for the member.
+  assert.ok(checking.includes('what the frame shows, in its words, and what the step expects, ' +
+    'and nothing of the script or its actions.'));
+  assert.ok(checking.includes('Write the cause of the first `failed` step for the one who ' +
+    'repairs it: what in the script, the app or its state makes the step fail.'));
+  assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/agents/demo-reviewer.md'),
+    'utf8'), /\nClass: <[^\n]+>\nCause: <why the step failed, for the one who repairs it>\n/);
   // The page at the start can still show the state of the step before.
   assert.ok(checking.includes('`start` counts only for what the result says shows before the ' +
     'first action.'));
