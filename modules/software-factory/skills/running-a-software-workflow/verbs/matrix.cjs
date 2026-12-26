@@ -42,10 +42,8 @@
 // matrix, so that no failed scenario is left out; a ledger that cannot be pulled gives the family
 // unknown. The records of `run
 // locked` are read from the artifact folder, where the guard denies an agent's write. The
-// model families are those of the models in Build's ledger, and of the Verify reviewers: the
-// model: line of their agent files, else the model of the settings.json in the plugin folder
-// or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
-// config.toml; as lib/models.cjs reads them. Both files have sensitive_areas, each sensitive
+// model families are those of the models in Build's ledger, and of the Verify reviewers, as
+// agentModel of lib/run-lists.cjs reads them. Both files have sensitive_areas, each sensitive
 // area that the change of each folder of the run touches, from its base in inputs.json of the
 // harness home, with its files, and no such member when it touches none
 // (lib/sensitive-areas.cjs). With no base, or a checkout that lacks it,
@@ -68,6 +66,7 @@
 const path = require('node:path');
 
 const git = require('../lib/git.cjs');
+const { agentModel } = require('../lib/run-lists.cjs');
 const { appStart } = require('../lib/runner.cjs');
 
 // The agents of Verify that matrix reads the model of, and the files that it writes.
@@ -92,22 +91,22 @@ function familyOf(id) {
 
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
-  const { Context, MATRIX_RECORD, Missing, TRACK_LISTS, agentModel, approvedNumber,
-    artifactFolder, byDemo, byPages, cut, criteriaVersion, failedScenarios, forPerson, isObject,
+  const { Context, MATRIX_RECORD, Missing, TRACK_LISTS, approvedNumber, artifactFolder, byDemo,
+    byPages, cut, criteriaVersion, failedScenarios, forPerson, isObject,
     launchCriteria, liveIn, liveLocks, lockDoc, parseJson, personPages, writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
   // context, because the ledger could not be pulled, the family of its models is unknown. env
   // is the environment of the session.
-  function families(context, plugin, env) {
+  function families(context, env) {
     const ledger = context ? context.newest('build-ledger', 'build-ledger.json') : null;
     const data = ledger ? parseJson(ledger.text, `build-ledger version ${ledger.number}`) : null;
     const steps = data && Array.isArray(data.steps) ? data.steps.filter(isObject) : [];
     const models = steps.flatMap((step) => (Array.isArray(step.attempts) ? step.attempts : []))
       .filter(isObject).map((attempt) => attempt.model);
     if (!context) models.push('unknown');
-    models.push(...REVIEWERS.map((agent) => agentModel(plugin, agent, env)));
+    models.push(...REVIEWERS.map((agent) => agentModel(env, agent)));
     return [...new Set(models.map(familyOf))];
   }
 
@@ -282,7 +281,7 @@ module.exports = (lib) => {
     writeJson(path.join(root, FILE), { target_version: commit,
       ...(number === undefined ? {} : { criteria_version: number }),
       matrix, failed_scenarios: failed,
-      model_families: families(ledger, io.plugin, io.env), ...areas });
+      model_families: families(ledger, io.env), ...areas });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
       matrix: matrix.map(({ criterion, state, evidence, proof }) => ({ criterion, state,
         ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),

@@ -646,7 +646,7 @@ function endOptions(ledger, rest) {
       }
       options.inputs = value;
     } else if (flag === '--attempt') {
-      // A value has no model: step end reads the model from the files of the harness.
+      // A value has no model: step end adds it, from model of the ledger.
       // shortcut: the session types the tier, and no check compares it with the tier of the
       // agent file; check it once the run has a record of the tier of each agent.
       const parts = value.split(',');

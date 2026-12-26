@@ -27,6 +27,7 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { agentModel } = require('./run-lists.cjs');
 const { FOLDER_NAME } = require('./start.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
@@ -912,8 +913,8 @@ module.exports = (lib) => {
     built,
     // The skill and the agent files of a step, as lib/step-files.cjs finds them.
     files: stepFiles,
-    // The model of an agent start, as lib/models.cjs reads it from the plugin folder.
-    model: (io, agent) => lib.agentModel(io.plugin, agent, io.env),
+    // The model of an agent start, as agentModel of lib/run-lists.cjs reads it.
+    model: (io, agent) => agentModel(io.env, agent),
     finish,
     // The review of a file of a step, which lock of types/acceptance-lock.cjs reads too.
     unpassed,
