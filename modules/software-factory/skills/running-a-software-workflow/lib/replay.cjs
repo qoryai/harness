@@ -120,7 +120,7 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
       } else if (action.do === 'reopen') {
         await page.reopen(limit(actionMs));
       } else if (action.do === 'scroll') {
-        await page.locate(action.target, limit(actionMs));
+        await page.locate(action.target, limit(actionMs), false, false, true);
       } else {
         return fail('the action is none of open, click, type, press, wait, resize, reopen and ' +
           'scroll');

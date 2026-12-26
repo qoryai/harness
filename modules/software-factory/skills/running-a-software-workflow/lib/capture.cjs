@@ -1,6 +1,7 @@
 // What the runner of lib/preflight-run.cjs stores while it replays the steps of a demo script
 // in a Page of lib/browser.cjs, as the verb film (verbs/film.cjs) asks. The window starts at
-// 1280 x FILM_HEIGHT px, and every file goes to the folder dir, which the verb made new.
+// 1280 x HEIGHT px of lib/browser.cjs, and every file goes to the folder dir, which the verb
+// made new.
 // - film: frames of the page as JPEG files f<N>.jpg, from the start of step 1. The sign-in
 //   runs before, so no frame has it. finish returns { kind, frames, starts, end }: the
 //   time of each frame, the start of each step and the end of the film, in ms from the start
@@ -25,7 +26,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const FILM_HEIGHT = 720;
 const WIDTH = 1280;
 // The widths in px of the pictures of pages, narrowest first: a phone, a tablet and the window.
 const PAGE_WIDTHS = [360, 768, WIDTH];
@@ -162,6 +162,6 @@ function diskFault(error) {
 }
 
 module.exports = {
-  FILM_HEIGHT, HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_FILES, capture,
+  HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_FILES, capture,
   diskFault,
 };

@@ -282,10 +282,19 @@ test('checking-tampering sorts it.only as blocking, and judging-criteria reads d
   assert.match(flat('skills', 'checking-tampering', 'SKILL.md'),
     /`it\.only` is no skip mark, but it skips every other test of its file, so it is blocking/);
   const skill = flat('skills', 'judging-criteria', 'SKILL.md');
-  assert.match(skill, /the newest `demo-evidence` of the scenario of its file/);
-  assert.match(skill, /or the `demo-evidence` of a scenario that a row names cannot be read/);
+  assert.ok(skill.includes('- For each row with `proof`, the `demo-evidence` of the scenario of ' +
+    'its file, such as `scenario-2` for `scenario-2.mp4` or `scenario-2-step-3.png`, at the ' +
+    'path of that scenario under the line "Evidence of this commit:" in the prompt.'));
+  // Catches: a reviewer that looks for the evidence in the snapshot of the launch, which has
+  // only approved versions, and evidence is approved at the gate of Verify itself.
+  assert.doesNotMatch(skill, /<start>\/demo-evidence/);
+  const stop = 'the `demo-evidence` of a scenario that a row names cannot be read, or that ' +
+    'scenario has no path ';
+  assert.ok(skill.includes(`${stop}in the prompt, stop and write no file.`));
+  assert.ok(flat('agents', 'verification-reviewer.md')
+    .includes(`${stop}under "Evidence of this commit:"`));
   assert.match(flat('agents', 'verification-reviewer.md'),
-    /the `demo-evidence` of a scenario that a row names cannot be read/);
+    /and the lines "Evidence of this commit:"\./);
 });
 
 test('judging-criteria lowers a state, never raises one, and states the quote form', () => {
@@ -822,6 +831,32 @@ test('matrix: a stored lock that the schema of its type refuses counts as no loc
   assert.deepEqual(result.lines.slice(0, 2), ['Write the acceptance-lock again: the stored ' +
     'acceptance-lock version 1 counts as no lock.', '  The stored acceptance-lock version 1 ' +
     'does not pass the schema of its type.']);
+});
+
+test('matrix: a row has the whole finding of a failed demo, cut after a word only at the schema\'s bound', () => {
+  // Catches: a finding cut at 200 characters, so a member reads half a sentence.
+  const START = 'The demo of scenario-2 failed in step 1 (product): ';
+  const text = (finding) => {
+    const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: { ...DEMO_1,
+      'scenario-2': { title: 'Read the closed day', verdict: 'failed', class: 'product',
+        steps: [{ step: 1, verdict: 'failed', finding }] } } });
+    const got = matrix(wk);
+    assert.equal(got.status, 0, got.out + got.err);
+    const doc = verification(wk);
+    assert.equal(doc.failed_scenarios[0].cause, doc.matrix[2].evidence);
+    const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+    assert.match(checked.err, /Checked verification .*; 0 findings\./, checked.out);
+    return doc.matrix[2].evidence;
+  };
+  const whole = `${'The page shows no hours. '.repeat(20)}The last words are here.`;
+  assert.equal(text(whole), START + whole);
+  const long = text('hours '.repeat(333).trim());
+  assert.ok(long.length <= 2000 && long.length > 1990, String(long.length));
+  assert.match(long, / hours\.\.\.$/);
+  // Catches: a path of the machine that the cut at 200 characters left out, which check
+  // verification refuses, so Verify ends with no verification.
+  assert.equal(text(`${whole} See /workspace/app/src/a.ts, (/tmp/qory-artifacts/a.png) and ` +
+    '/workspace/.qory/b.log.'), `${START}${whole} See app/src/a.ts, (a.png) and b.log.`);
 });
 
 test('matrix: a failed locked check or a failed demo is not met, and the draft passes check', () => {
@@ -2331,7 +2366,7 @@ test('the reviewers of a verification go on with no lock only with the line of t
     'criteria.'));
   // A step of another scenario counts for the words of a criterion on the same commit.
   assert.ok(judging.includes('Words that a passed step of another scenario shows count too, ' +
-    'when the newest `demo-evidence` of that scenario has the same `commit`.'));
+    'when that scenario has a path in the prompt.'));
   // The pictures of Build are in the snapshot of the launch, as the matrix names them.
   assert.ok(judging.includes('open it at `<start>/screenshot/pages/v<N>/<file>`'));
 });
@@ -2676,6 +2711,98 @@ test('the skill asks no question: a criterion that is not met is a finding of qo
     'verification and records no verdict.'));
 });
 
+// ---- The verb evidence --------------------------------------------------------------------------
+
+// reviewing returns work() with the evidence of DEMO_1 in a review session of its commit, whose
+// launch snapshot has no evidence, as qory makes it: no gate approved one yet. forge changes the
+// pulled store and its index.json first.
+function reviewing({ evidence = DEMO_1, forge = () => {}, review = true } = {}) {
+  let index;
+  const wk = work({ evidence, launch: (launched) => fs.rmSync(path.join(launched,
+    'demo-evidence'), { recursive: true, force: true }), forge: (store, commit) => {
+    const file = path.join(store, 'index.json');
+    index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    forge(store, index.artifacts, commit);
+    write(file, index);
+  } });
+  const file = path.join(wk.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (review) inputs.qory.review_session = { commit: wk.commit, reports: next('reports') };
+  write(file, inputs);
+  return wk;
+}
+// approve gives the store the approved demo scenarios of the testdata, which has two.
+function approve(store, artifacts) {
+  write(path.join(store, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'),
+    fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8'));
+  const entry = artifacts.find((one) => one.type === 'demo-scenarios');
+  entry.approved_version = entry.versions[0].id;
+  entry.versions[0].files = [{ filename: 'demo-scenarios.md', sha256: 'a'.repeat(64) }];
+}
+const evidenceEntry = (artifacts, name) => artifacts.find((one) => one.type === 'demo-evidence' &&
+  one.name === name);
+const evidenceFile = (wk, name, number) =>
+  path.join(wk.store, 'demo-evidence', name, `v${number}`, `${name}.json`);
+const HEAD = 'Evidence of this commit:';
+const NO_EVIDENCE = 'no demo evidence of this commit';
+
+test('evidence: the path of each scenario in the pulled folder, and it changes nothing', () => {
+  const wk = reviewing();
+  const files = () => fs.readdirSync(wk.store, { recursive: true }).sort();
+  const before = files();
+  const got = call(wk, ['evidence']);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.lines, [HEAD, `- scenario-1: ${evidenceFile(wk, 'scenario-1', 1)}`,
+    `- scenario-2: ${evidenceFile(wk, 'scenario-2', 1)}`]);
+  for (const line of got.lines.slice(1)) {
+    assert.equal(JSON.parse(fs.readFileSync(line.split(': ')[1], 'utf8')).commit, wk.commit);
+  }
+  // The end check of the session finds no new file.
+  assert.deepEqual(files(), before);
+  assert.equal(call(wk, ['evidence', 'x']).status, 2);
+});
+
+test('evidence: the newest version that counts, of Record demos and of the commit', () => {
+  // again gives scenario-1 a version 2 with fields in index.json and doc in its file.
+  const again = (fields, doc = {}) => (store, artifacts, commit) => {
+    approve(store, artifacts);
+    const entry = evidenceEntry(artifacts, 'scenario-1');
+    entry.versions.unshift(stored('av_de_again', 2, fields));
+    entry.newest_version = fields.cancelled ? 1 : 2;
+    write(path.join(store, 'demo-evidence', 'scenario-1', 'v2', 'scenario-1.json'),
+      { scenario: 'scenario-1', commit, verdict: 'passed', steps: [], ...doc });
+  };
+  for (const [what, forge, number] of [
+    ['a newer version', again({}), 2],
+    ['a newer version of a cancelled run', again({ cancelled: true }), 1],
+    ['a withdrawal', again({ withdrawn: true }), null],
+    ['another workflow', again({ writer: { ...RECORDED, workflow: 'implement-plan' } }), null],
+    ['another commit', again({}, { commit: 'b'.repeat(40) }), null]]) {
+    const wk = reviewing({ forge });
+    const got = call(wk, ['evidence']);
+    assert.equal(got.status, 0, what + got.out + got.err);
+    assert.deepEqual(got.lines, [HEAD, `- scenario-1: ${number === null ? NO_EVIDENCE
+      : evidenceFile(wk, 'scenario-1', number)}`,
+    `- scenario-2: ${evidenceFile(wk, 'scenario-2', 1)}`], what);
+  }
+});
+
+test('evidence: a scenario with none has a line, and a work item with no scenario one line', () => {
+  const none = call(reviewing({ evidence: {}, forge: approve }), ['evidence']);
+  assert.equal(none.status, 0, none.out + none.err);
+  assert.deepEqual(none.lines, [HEAD, `- scenario-1: ${NO_EVIDENCE}`,
+    `- scenario-2: ${NO_EVIDENCE}`]);
+  const without = call(reviewing({ evidence: {} }), ['evidence']);
+  assert.equal(without.status, 0, without.out + without.err);
+  assert.deepEqual(without.lines, ['Evidence of this commit: none.']);
+});
+
+test('evidence: with no commit of a review session it exits 3', () => {
+  const got = call(reviewing({ review: false }), ['evidence']);
+  assert.equal(got.status, 3, got.out);
+  assert.match(got.out + got.err, /Run evidence in a review session of qory\./);
+});
+
 // ---- The skill workflow-review-verification -----------------------------------------------------
 
 const REVIEW = read('skills', 'workflow-review-verification', 'SKILL.md');
@@ -2740,6 +2867,9 @@ test('review-verification: the two reviewers in turn, then one findings round', 
   assert.ok(reviewers.includes('with `review-verification-1-<agent>` as `<name>`'));
   assert.ok(reviewers.includes('Pass each reviewer `<inputs>` and `<lines>`, and nothing ' +
     'else.'));
+  assert.ok(reviewers.includes('Run `<skill folder>/checks.cjs evidence` once too, and give it ' +
+    'each line that this prints, unchanged; with exit 2 or 3, end as "Failures" lists for the ' +
+    'checks script.'));
   assert.ok(reviewers.includes('Read no report, start no reviewer again, and fix no report.'));
   const round = oneLine(section(REVIEW, 'The round'));
   assert.ok(round.includes('`<skill folder>/checks.cjs findings round <reports> --reviewers ' +

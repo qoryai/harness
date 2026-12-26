@@ -232,8 +232,10 @@ not push its demo scenarios."
 When the check at the end of the session prints "Write scenario-N again from its criteria,
 and push the demo scenarios.", do steps 2 to 4 for that scenario, also after "No criterion
 changed": the JSON line has one point for each criterion of version `<T>` whose `check` is
-`Demo: ` and the title of the scenario, with `null` as `before` and its row as `after`. Then
-end again.
+`Demo: ` and the title of the scenario, with `null` as `before` and its row as `after`. In
+step 3, count the start with `plan-implementation-<id>-scenario-reviewer` as `<name>`, with
+the scenario's id, such as `plan-implementation-scenario-2-scenario-reviewer`. Then end
+again.
 
 ## After a go-back
 

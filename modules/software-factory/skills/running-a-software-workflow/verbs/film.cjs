@@ -57,7 +57,8 @@
 //                         pushed; a run that failed in a step (exit 5 of film) takes no --media,
 //                         and the report fails that step and does not reach the later ones.
 //                         The evidence is that of the script; --film records the film of a
-//                         script with the evidence pictures. The second form records a
+//                         script with the evidence pictures, and a report with steps under
+//                         "Needs film:" needs it there. The second form records a
 //                         scenario with no film: the steps before step N passed, step N, the
 //                         last by default, failed with the cause as its finding, and the later
 //                         steps were not reached.
@@ -145,10 +146,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { findBrowser, highlightOf } = require('../lib/browser.cjs');
+const { HEIGHT, findBrowser, highlightOf } = require('../lib/browser.cjs');
 const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
-const { FILM_HEIGHT, PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
+const { PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const { variablesOf } = require('../lib/replay.cjs');
 const runLists = require('../lib/run-lists.cjs');
@@ -231,10 +232,10 @@ function rateCap(seconds) {
 }
 
 // passesOf returns the settings of the two passes for a film of seconds: pass 1 at 1280 x
-// FILM_HEIGHT px with the CRF 28 and the cap, pass 2 at 960 x 540 px with the CRF 32 and half
+// HEIGHT px with the CRF 28 and the cap, pass 2 at 960 x 540 px with the CRF 32 and half
 // the cap.
 const passesOf = (seconds) => [
-  { crf: 28, kbit: rateCap(seconds), scale: `1280:${FILM_HEIGHT}` },
+  { crf: 28, kbit: rateCap(seconds), scale: `1280:${HEIGHT}` },
   { crf: 32, kbit: Math.max(Math.floor(rateCap(seconds) / 2), 1), scale: '960:540' }];
 
 // ffmpegArguments returns the arguments of ffmpeg that make <id>.mp4.tmp from frames.txt, the
@@ -244,9 +245,9 @@ const passesOf = (seconds) => [
 // ffmpeg keeps one filter graph when the size of the frames changes: a new graph starts fps and
 // tpad again, which moves the times.
 const ffmpegArguments = (id, hold,
-  { crf, kbit, scale } = { crf: 28, kbit: MOST_KBIT, scale: `1280:${FILM_HEIGHT}` }) => [
+  { crf, kbit, scale } = { crf: 28, kbit: MOST_KBIT, scale: `1280:${HEIGHT}` }) => [
   '-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-reinit_filter', '0',
-  '-i', 'frames.txt', '-vf', `pad=1280:${FILM_HEIGHT}:(ow-iw)/2:eval=frame,` +
+  '-i', 'frames.txt', '-vf', `pad=1280:${HEIGHT}:(ow-iw)/2:eval=frame,` +
   `fps=${FRAMES_PER_SECOND},tpad=stop_mode=clone:stop_duration=${hold},scale=${scale},` +
   'format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-maxrate',
   `${kbit}k`, '-bufsize', `${2 * kbit}k`, '-movflags', '+faststart', '-an', '-f', 'mp4',
@@ -999,9 +1000,10 @@ module.exports = (lib) => {
   }
 
   // reviewOf returns the verdict of each step and the class from the report of demo-reviewer in
-  // file, as { steps: [{ verdict, finding }], klass }, or { problem } with the fix first. With
-  // stopped, the step that the run failed in, the report fails that step and does not reach the
-  // later ones.
+  // file, as { steps: [{ verdict, finding }], klass, needsFilm }, or { problem } with the fix
+  // first. needsFilm is true when the report lists a step under "Needs film:". With stopped,
+  // the step that the run failed in, the report fails that step and does not reach the later
+  // ones.
   function reviewOf(file, count, stopped) {
     const read = boundedText(file);
     if (read.why) {
@@ -1035,7 +1037,8 @@ module.exports = (lib) => {
       return { problem: `Report step ${stopped} as failed and each later step as not-reached.\n` +
         `The run failed in step ${stopped}.` };
     }
-    return { steps, klass };
+    return { steps, klass,
+      needsFilm: /^Needs film:[\s-]*(?:steps? )?[1-9]/im.test(read.text) };
   }
 
   // recordOf writes the demo evidence of scenario id, from the arguments that recordOptions
@@ -1079,6 +1082,13 @@ module.exports = (lib) => {
       }
       ({ steps, klass } = reviewed);
       verdict = steps.every((one) => one.verdict === 'passed') ? 'passed' : 'failed';
+      // The pictures do not show a step under "Needs film:" whole, so the evidence is the film.
+      if (!stopped && !given.film && script.evidence === 'pictures' && reviewed.needsFilm) {
+        io.print([`Push the film of ${id} as demo-video, then add --film and give --media its ` +
+          'version.\nThe report lists steps under "Needs film:", which the pictures do not ' +
+          'show whole.'], 'Wrote no demo evidence.');
+        return 1;
+      }
       // The film or the pictures of a run that failed in a step are for the review only: the
       // session pushes none, and the evidence has none.
       if (stopped ? given.media !== undefined : given.media === undefined) {

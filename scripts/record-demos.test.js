@@ -1263,9 +1263,18 @@ test('film result and film record read the film of the step film in qory.step_re
     here.review('Step 1: passed', 'Step 2: passed'), '--media', '1'], deps);
   assert.equal(done.status, 0, done.out + done.err);
   assert.equal(here.written().evidence, 'pictures');
-  // After "Needs film:", the session pushes the film of the step and records it with --film.
+  // With "Needs film:", the session pushes the film and records it from the same report with
+  // --film. A part that no frame shows still fails.
+  const seen = here.review('Step 1: passed', 'Step 2: failed: The total is missing.',
+    'Class: product', 'Needs film: 2');
+  const defect = call(['film', 'record', 'scenario-1', '--review', seen, '--media', '2',
+    '--film'], deps);
+  assert.equal(defect.status, 0, defect.out + defect.err);
+  assert.deepEqual([here.written().evidence, here.written().verdict, here.written().class],
+    ['film', 'failed', 'product']);
   const filmedToo = call(['film', 'record', 'scenario-1', '--review',
-    here.review('Step 1: passed', 'Step 2: passed'), '--media', '2', '--film'], deps);
+    here.review('Step 1: passed', 'Step 2: passed', 'Needs film: 2'), '--media', '2', '--film'],
+  deps);
   assert.equal(filmedToo.status, 0, filmedToo.out + filmedToo.err);
   const data = here.written();
   assert.deepEqual([data.planned, data.evidence], ['pictures', 'film']);
@@ -1273,6 +1282,19 @@ test('film result and film record read the film of the step film in qory.step_re
   assert.deepEqual(data.steps[1].frames, [{ at: 'start', time_ms: 2000 },
     { at: 'reached', time_ms: 3960 }]);
   assert.equal(here.pushed().status, 0, here.pushed().out);
+  // Without --film the pictures would stand for steps that they do not show whole.
+  for (const needs of ['Needs film: 2', 'Needs film: steps 1 and 2', 'Needs film:\n- 2']) {
+    const refused = call(['film', 'record', 'scenario-1', '--review',
+      here.review('Step 1: passed', 'Step 2: passed', needs), '--media', '2'], deps);
+    assert.equal(refused.status, 1, needs);
+    assert.equal(refused.out.split('\n')[0], 'Push the film of scenario-1 as ' +
+      'demo-video, then add --film and give --media its version.');
+  }
+  for (const needs of ['Needs film:', 'Needs film: none']) {
+    assert.equal(call(['film', 'record', 'scenario-1', '--review',
+      here.review('Step 1: passed', 'Step 2: passed', needs), '--media', '2'], deps).status, 0,
+    needs);
+  }
   // An app that did not start is a setup fault, with qory's line first.
   fs.writeFileSync(path.join(steps, 'first', 'start.json'), JSON.stringify({ pass: 'first',
     result: 'failed', cause: 'Fix the start command: it exited with 1.' }));
@@ -1792,19 +1814,44 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   // work item. Only a setup fault, which a change to the repository repairs, records it, and
   // with the points that Build reads.
   const POINTS = '--points <folder>/points.json';
+  assert.ok(section('The order of the run').includes('When a call of the checks script exits ' +
+    'with 2, or with 3 and no other rule here, stop the run as step 3 of "The review" lists, ' +
+    'with the line of "Failures" for it.'));
+  // The report has the lines that film record reads, and the rule of not-reached is below them.
+  const reviewer = fs.readFileSync(path.join(MODULES,
+    'software-factory/agents/demo-reviewer.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(reviewer.includes('Step <N>: <passed, failed: the finding, or not-reached>'));
+  assert.ok(reviewer.includes('Only a step after the one that stopped the run is ' +
+    '`not-reached`.'));
   const setup = section('A setup fault');
   assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
   assert.ok(setup.includes('after `check points`'));
   assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
-  // A step that a picture cannot show takes the film of the step film: no return, no re-film.
-  const review = section('The review').replace(/\s+/g, ' ');
-  assert.ok(review.includes('When the report has "Needs film:" and the evidence is `pictures`, ' +
-    'take the evidence `film`'));
-  assert.ok(review.includes('add `--film` to `film record`'));
+  // The reviewer gets the frames and the pictures at its first start, and a step that its picture
+  // does not show whole is recorded from that report on the film: no return, no second start.
+  const one = section('One scenario');
+  assert.ok(one.includes('2. The frames are `<film>/frames/step-<N>-start.png`'));
+  assert.ok(one.includes('With the evidence `pictures`, each picture `<film>/<id>-step-<N>.png` ' +
+    'that exists is a frame too.'));
+  assert.ok(one.includes('With `pictures` and no "Needs film:" in the report, run `<qory> ' +
+    'artifact push screenshot --name <id> <film>/<id>-step-*.png`. With `film`, or with ' +
+    '`pictures` and "Needs film:" in the report, run `<qory> artifact push demo-video ' +
+    '--name <id> <film>/<id>.mp4 <film>/<id>.vtt`.'));
+  assert.ok(one.includes('with `--film` when step 4 pushed a film for `pictures`'));
+  assert.ok(section('The review').includes('When the report has "Needs film:" and the evidence ' +
+    'is `pictures`, start no reviewer again: steps 4 and 5 of "One scenario" push the film and ' +
+    'record it from this report.'));
   const checking = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/checking-demos/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(checking.includes('list in "Needs film:" the number of each step whose `expected` ' +
-    'result is a change over time or has a part that its picture does not show'));
+  assert.ok(checking.includes('list in "Needs film:" the number of each step where another ' +
+    'frame shows a part of the `expected` result that the picture does not, and of each step ' +
+    'whose result is a change over time. Judge these steps as any other: a part that no frame ' +
+    'shows makes the step `failed`.'));
+  assert.doesNotMatch(checking, /in this report only/);
+  // A completed run has no step that it did not reach: another screen is a failed step, which
+  // has a class, and film record takes it.
+  assert.ok(checking.includes('The step is `not-reached` only when the run stopped in an ' +
+    'earlier step. A step whose frames show another screen than the one it needs is `failed`.'));
   // The page at the start can still show the state of the step before.
   assert.ok(checking.includes('`start` counts only for what the result says shows before the ' +
     'first action.'));
@@ -1924,16 +1971,50 @@ test('the skill: the points of a setup fault of film and of a review pass the ch
   }
 });
 
-test('the skill: the point of a review that did not finish passes the check of points', () => {
-  const BLOCKED = 'The review of the demo of "<title>" did not finish: <the cause>.';
-  assert.ok(section('The review').includes(`"${BLOCKED}"`));
-  const one = script('scenario-1');
-  const check = pointCheck(one);
-  const fill = (title) => BLOCKED.replace('<title>', title)
-    .replace('<the cause>', 'the recording has no frames');
-  const fix = 'Check the frames of the demo.';
-  const checked = check(fill(one.title), fix);
-  assert.equal(checked.status, 0, checked.out + checked.err);
+test('the skill: a review that did not finish stops the run with its line and no verdict', () => {
+  // Catches: a session that goes to "Points", whose changes-requested returns the work item.
+  const LINE = 'The review of the demo of "<title>" did not finish: <the cause>.';
+  const review = section('The review');
+  assert.ok(review.includes('When `starts` exits with 1, start no reviewer, and stop the run as ' +
+    'step 3 lists, with "it was tried twice" as the cause.'));
+  assert.ok(review.includes(`When its report ends \`blocked\`, stop the run with "${LINE}": write ` +
+    'it as the `reason` in `<folder>/fault.json`, and run `end`, as "To stop the run with a ' +
+    'line" of `running-a-workflow` lists. Write no `points.json`, and run no verdict command.'));
+  // Every other stop of the workflow ends the same way, and none reaches "The end".
+  const stop = 'stop the run as step 3 of "The review" lists, with';
+  const order = section('The order of the run');
+  assert.ok(order.includes(`${stop} "No demo was filmed, because the run has no id."`));
+  assert.ok(order.includes(`${stop} "The run could not withdraw the evidence of a removed demo ` +
+    'scenario."'));
+  assert.ok(order.includes('until an end of "A setup fault" or "An outside cause", or a stop ' +
+    'of "One scenario" or "The review". 6. Do "The end", unless one of these ended the run.'));
+  assert.ok(section('One scenario').includes(`When it still exits with 1, ${stop} "The run ` +
+    'could not record the demo of "<title>"."'));
+  assert.doesNotMatch(WORKFLOW, /end\s+as\s+"Failures"/);
+  // The session as the skill states it: the demo reviewer started and wrote no report.
+  const here = checkout([script('scenario-1')]);
+  const home = next('home');
+  const outbox = path.join(home, 'outbox');
+  composed.runHome(home, { run_id: 'run-1', outbox });
+  const ran = [];
+  const deps = { ...here.deps, plugin: composed.pluginAt(home, composed.linkPlugin(next('plugin'))),
+    spawn: (command, args, options) => {
+      ran.push(args.join(' '));
+      return pullsOf(here.root, viaSh)(command, args, options);
+    } };
+  assert.equal(call(['starts', 'run-1', countedName('scenario-1'), '2'], deps).status, 0);
+  const reason = LINE.replace('<title>', script('scenario-1').title)
+    .replace('<the cause>', 'it was tried twice');
+  fs.writeFileSync(path.join(here.root, 'fault.json'),
+    JSON.stringify({ reason, module: 'software-factory' }));
+  for (let at = 0; at < 2; at += 1) {
+    const ended = call(['end', `${here.root}/`, '--inputs', path.join(home, 'inputs.json')], deps);
+    assert.equal(ended.status, 0, ended.out + ended.err);
+  }
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason, module: 'software-factory' });
+  assert.equal(fs.existsSync(path.join(here.root, 'points.json')), false);
+  assert.ok(!ran.some((line) => line.startsWith('run verdict')), ran.join('\n'));
 });
 
 test('the skill: the point of an outside cause for film passes the check of points', () => {

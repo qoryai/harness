@@ -4285,7 +4285,8 @@ test('the checks script runs each verb of a review session there', () => {
   const folder = review.runFolder;
   const verbs = ['resume', 'matrix --version 1',
     `check verification ${folder}/verification.json`, `check questions ${folder}/questions.json`,
-    'files', `check walkthrough ${folder}/walkthrough.md`, 'look-at', 'notes walkthrough-writer',
+    'files', `check walkthrough ${folder}/walkthrough.md`, 'look-at', 'evidence',
+    'notes walkthrough-writer',
     'starts run-1 verify-implementation-1-walkthrough-reviewer 3',
     `findings round ${review.reports} --reviewers tamper-reviewer,verification-reviewer`,
     'notes tamper-reviewer', 'starts run-1 verify-implementation-1-tamper-reviewer 3',
@@ -4320,6 +4321,10 @@ test('the checks script runs each verb of a review session there', () => {
     assert.ok(review.call(writeAs(folders, type)), String(type));
     assert.ok(review.call(bashAs(`echo '{}' > ${folders}`, type)), String(type));
   }
+  // verification-reviewer reads the demo evidence in the pulled artifact folder.
+  assert.equal(review.call(claude('Read', { file_path:
+    `${folder}/demo-evidence/scenario-1/v1/scenario-1.json` }, 'harness:verification-reviewer')),
+  null);
   // It reads the changed files of a further repository in its checkout.
   const further = path.join(WORK, '.qory', 'repositories', 'example-org', 'lib-b',
     'runner-settings');

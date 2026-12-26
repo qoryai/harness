@@ -55,8 +55,9 @@ the foreground. Before each start, run `<skill folder>/checks.cjs notes <agent>`
 `starts` exits with 1, start no reviewer for that name. Pass each reviewer `<inputs>` and
 `<lines>`, and nothing else. For the verification reviewer, run `<skill folder>/checks.cjs
 demo surface` once, and also give it the line "What a demo can show:" and the lines under
-it, unchanged; with exit 1, give none. Read no report, start no reviewer again, and fix no
-report.
+it, unchanged; with exit 1, give none. Run `<skill folder>/checks.cjs evidence` once too,
+and give it each line that this prints, unchanged; with exit 2 or 3, end as "Failures" lists
+for the checks script. Read no report, start no reviewer again, and fix no report.
 
 ## The round
 
