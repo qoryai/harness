@@ -484,8 +484,9 @@ function shellArgs(segment) {
 // finds to write a name of it, with tool the name of the program or 'a redirect'. how is
 // 'opaque' for a call whose dark command, as darkOf finds it, comes with named in the text of
 // a command that darkOf reads, with tool the name of that program, or null for a first word
-// that is empty; a call of read-only commands, as readsOnlyCall reads it, has none. A command
-// for which skip returns true is never dark, as checks.cjs, which writes into the folder.
+// that is empty, and file the name of the file that it runs, after node; a call of read-only
+// commands, as readsOnlyCall reads it, has none. A command for which skip returns true is
+// never dark, as checks.cjs, which writes into the folder.
 // For the dark command, the text of each command of the call counts, also a read that
 // readShell leaves out. segments also cuts a command at a ; | ( or ) in quotes, so a
 // redirect is also read as if its command had no quotes, as looseTargets reads it: a target
@@ -517,7 +518,8 @@ function writesInto(command, named, { skip = () => false, now = Date.now,
     if (!dark || ![...all, ...readOf()].some((one) => named.test(one.text))) return null;
     const fed = FED.exec(fedText(dark.text));
     const name = path.basename(dark.words[0] || '');
-    return { how: 'opaque', tool: name ? `${fed ? `${fed[2]} ` : ''}${name}` : null };
+    const file = path.basename(unquote(dark.words[name === 'node' ? 1 : 0] || ''));
+    return { how: 'opaque', tool: name ? `${fed ? `${fed[2]} ` : ''}${name}` : null, file };
   };
   return meter ? read() : metered(budget(until, WAIT_LIMIT, now), read);
 }
@@ -955,10 +957,10 @@ function lockTypeOf(args) {
 // pushing reports whether command, a shell command, may push an artifact or set the verdict,
 // and so change the lock that counts or the work item, in a way that sets no cache of them: a
 // checks.cjs call alone with the verb lock, which pushes the lock, and any other command with
-// a simple command that runs `qory artifact push` or `qory run verdict`, or that hidden finds. A
-// versions.cjs call alone pushes nothing. A
-// program that the guard can name runs its own code, and a verb of checks.cjs that it starts
-// and that pushes or verifies the lock sets the cache itself, as lock.cjs does.
+// a simple command that runs `qory artifact push` or `qory run verdict`, or that hidden finds,
+// other than one of checks.cjs or versions.cjs. A program that the guard can name runs its own
+// code, and a verb of checks.cjs that it starts and that pushes or verifies the lock sets the
+// cache itself, as lock.cjs does.
 // shortcut: a `qory artifact push` of the lock inside a program that the guard can name, not
 // through checks.cjs lock, holds nothing, and the guard reads the new lock within CACHE_MS of
 // lib/lock-cache.cjs; replace it when qory tells the cache of each push.
@@ -966,12 +968,14 @@ function pushing(command, env, script, cwd) {
   if (reportsGuard.runsChecks(command, env, script)) {
     return (checksVerb(command, env, script) || [])[0] === 'lock';
   }
-  if (reportsGuard.runsChecks(command, env, script, 'versions.cjs')) return false;
+  const { vars } = reportsGuard.callStart(command, env);
   return segments(command, cwd).some((one) => {
     const words = plainWords(one.words);
     return (path.basename(words[0] || '') === 'qory' &&
       ((words[1] === 'artifact' && words[2] === 'push') ||
-        (words[1] === 'run' && words[2] === 'verdict'))) || hidden(one);
+        (words[1] === 'run' && words[2] === 'verdict'))) || (hidden(one) &&
+      !['checks.cjs', 'versions.cjs'].some((name) =>
+        reportsGuard.runsChecks(one.text, env, script, name, vars)));
   });
 }
 
@@ -3695,11 +3699,11 @@ function reportName(agentType, adapter, home) {
 }
 
 // checksVerb returns the words after the file of the checks script in command, or null when
-// command runs more than the checks script.
+// command runs more than the checks script, as runsChecks finds it.
 function checksVerb(command, env, script) {
   const text = String(command);
   if (!reportsGuard.runsChecks(text, env, script)) return null;
-  const words = reportsGuard.withoutRedirect(text).split(/\s+/);
+  const words = reportsGuard.withoutRedirect(reportsGuard.callStart(text, env).rest).split(/\s+/);
   return words.slice(words[0] === 'node' ? 2 : 1);
 }
 

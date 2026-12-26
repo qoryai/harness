@@ -2812,7 +2812,8 @@ test('a read that spans a push or a hold writes no cache', () => {
 });
 
 test('a call that may push holds the cache of the lock, on Codex too', () => {
-  const { hook, pulls, write, cache } = cacheRun();
+  const { home, hook, pulls, write, cache } = cacheRun();
+  const folder = `F=${home}/modules/core/skills/running-a-workflow`;
   const who = codexAgent('implementer');
   const shell = (command) => ({ tool_name: 'Bash', tool_input: { command } });
   assert.equal(codexStep(hook, who, [write]), null);
@@ -2821,7 +2822,9 @@ test('a call that may push holds the cache of the lock, on Codex too', () => {
   // nothing that sets no cache: a verb of checks.cjs that such a program runs sets the cache
   // itself.
   for (const command of ['ls', "grep -rn 'x' src", 'node scripts/release.js', 'npm test',
-    'npx vitest run', 'bash scripts/build.sh', 'python3 tools/report.py']) {
+    'npx vitest run', 'bash scripts/build.sh', 'python3 tools/report.py',
+    `${folder}; $F/checks.cjs notes a`, `${folder}; $F/versions.cjs`,
+    `${folder}; $F/checks.cjs notes a; echo "exit=$?"`]) {
     hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
       ...shell(command) });
     assert.equal(holdsOf(cache).length, 0, command);
@@ -2830,7 +2833,8 @@ test('a call that may push holds the cache of the lock, on Codex too', () => {
   for (const command of ["Q=/qory/qory; $Q artifact pu''sh x y",
     '/qory/qory artifact push spec /tmp/qory-artifacts/spec.md', 'eval "$PUSH"',
     'bash -c "$PUSH"', 'qory artifact $WHAT spec spec.md',
-    '$(command -v qory) artifact push x y', 'qory run verdict passed']) {
+    '$(command -v qory) artifact push x y', 'qory run verdict passed',
+    `${folder}; $F/checks.cjs lock`, `${folder}; $F/other.cjs; echo "exit=$?"`]) {
     hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
       ...shell(command) });
     assert.equal(holdsOf(cache).length, 1, command);
@@ -4656,7 +4660,8 @@ test('run targeted takes the path of a locked file, and no other verb or call do
   const type = 'harness:software-developer';
   const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((one) => `'src/${one}.test.ts'`).join(' ');
   for (const command of [`${checks} run targeted '${CHECK_PATH}' --inputs ${inputs}`,
-    `${checks} run targeted ${eight} '${CHECK_PATH}' --inputs ${inputs} 2>&1`]) {
+    `${checks} run targeted ${eight} '${CHECK_PATH}' --inputs ${inputs} 2>&1`,
+    `S=${path.dirname(SESSION_CHECKS)}; $S/checks.cjs run targeted '${CHECK_PATH}'`]) {
     assert.equal(call(bashAs(command, type)), null, command);
     assert.equal(call(bashAs(command)), null, command);
   }
@@ -4688,6 +4693,7 @@ test('run targeted takes the path of a locked file, and no other verb or call do
   for (const command of [
     // Other verbs and kinds, and another script.
     `${checks} run lint '${CHECK_PATH}'`, `${checks} run '${CHECK_PATH}' targeted`,
+    `S=/x; $S/checks.cjs run targeted '${CHECK_PATH}'`,
     `${checks} probe p.patch targeted '${CHECK_PATH}'`, `${checks} freeze 3 '${CHECK_PATH}'`,
     `node x/checks.cjs run targeted '${CHECK_PATH}'`,
     // Another option, a folder, a wildcard and a brace list.

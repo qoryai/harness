@@ -18,9 +18,10 @@
 //   writesInto of tool-guard.cjs reads a write of a locked file, on every runtime. Plain reads
 //   such as cat, jq and ls pass, and so does checks.cjs of the harness with other commands before
 //   or after it: the first word, after node, is a path to checks.cjs, or to a copy with the
-//   same bytes. A redirect from checks.cjs into .reports is a write. decide reads that file
-//   only if it has the size of checks.cjs, and denies a first word that is a device, a pipe or
-//   a socket.
+//   same bytes, also with a variable at its start that the call sets, as callStart reads it. A
+//   call with a name of MOVES has no such word. A redirect from checks.cjs into .reports is a
+//   write. decide reads that file only if it has the size of checks.cjs, and denies a first
+//   word that is a device, a pipe or a socket.
 // decide reads the text of a call and runs no shell, so a name that a glob, braces, a ~, a
 // variable or a script builds passes. A hook has 10 s: from 8 s after the start of the hook
 // process, safeDecide denies each call without reading it, and a hook process denies the call
@@ -149,6 +150,9 @@ const shellWriteReason = (tool) => `This command writes into .reports/ with ${to
 // With no tool, the opaque line names no program.
 const shellOpaqueReason = (tool) => `${tool || 'This command'} can write files the guard ` +
   'cannot read; read .reports/ with cat or jq.';
+// The deny of a checks.cjs when the guard cannot tell that it is the file of the harness.
+const CHECKS_REASON = 'Call checks.cjs alone, by the full path of your running-a-workflow ' +
+  'skill folder.';
 
 // strings returns each [key, text] of value: each string in it, with the key it is under. It
 // walks a list, not a recursion: a call nested 3,000 levels deep overflowed the call stack.
@@ -208,18 +212,58 @@ function unquoted(command, double) {
     (all, inner) => (all[0] === '"' && !double ? inner : ''));
 }
 
+// A command at the start of a call that only sets a NAME of one letter to a plain absolute path.
+// A shell sets no such name itself, as it does OLDPWD.
+const SETTING = /[ \t\n]*([A-Za-z])=(\/[\w./+-]*)[ \t]*(?:;|&&|\n)/gy;
+// The names that decide which file or which node runs, in a text of bareText.
+const MOVES = /\b(?:PATH|HOME|QORY_HARNESS_HOME|NODE_OPTIONS)\b|\bpath\+?=/;
+// IFS, which splits a value, and a shell, which does not have the variables of the call.
+const LOSES = /\bIFS\b|(?<![\w.-])(?:ba|da|z)?sh(?![\w.-])/;
+// A character by which a word can become a name that the text does not show, as in $'\x53',
+// {R..T} and the wildcards, of which ^, # and ( are those of zsh.
+const HIDES = /[$`\\*?[{^#(]/;
+// bareText returns text without quotes, backslashes and each $NAME and ${NAME}, so that a name
+// in it stands there in a way that can set it.
+const bareText = (text) => text.replace(/\\\n|\$\{\w+\}|\$\w+|['"\\]/g, '');
+
+// callStart returns { vars, rest } for command, the text of a whole call: rest is command after
+// the commands of SETTING at its start, up to a NAME that env has, and vars the path of each
+// NAME that they set and that bareText of rest does not have. vars is empty with a word of LOSES
+// there, or a character of HIDES outside $? and the $NAME and ${NAME} of vars. vars is null with
+// a name of MOVES: the guard cannot tell which file or node runs.
+function callStart(command, env) {
+  const vars = new Map();
+  let at = 0;
+  for (const [text, name, value] of command.matchAll(SETTING)) {
+    if (Object.hasOwn(env, name)) break;
+    vars.set(name, value);
+    at += text.length;
+  }
+  const rest = command.slice(at);
+  const bare = bareText(rest);
+  if (MOVES.test(bare)) return { vars: null, rest };
+  const left = rest.replace(/\$(?:\?|(\w+)|\{(\w+)\})/g, (all, name, braced) =>
+    (all === '$?' || vars.has(name || braced) ? '' : all));
+  if (HIDES.test(left) || LOSES.test(bare)) vars.clear();
+  for (const [name] of bare.matchAll(/\w+/g)) vars.delete(name);
+  return { vars, rest };
+}
+
 // checksWord returns the first word of command, after node, as an absolute path with a leading
-// quote, $QORY_HARNESS_HOME or ~ resolved, when the command has no ; & | < > ` $( or line break
-// other than a 2>&1 at its end, its first word has no other character of EXPANDS, and its other
-// words have no expansion of SETS and no parenthesis of GROUPS, as unquoted reads them; else
-// null.
-function checksWord(command, env) {
+// quote, $QORY_HARNESS_HOME, ~ or $NAME of vars, as callStart returns them, resolved, when the
+// command has no ; & | < > ` $( or line break other than a 2>&1 at its end, its first word has
+// no other character of EXPANDS, and its other words have no expansion of SETS and no
+// parenthesis of GROUPS, as unquoted reads them; else null.
+function checksWord(command, env, vars = new Map()) {
   const rest = withoutRedirect(command);
   if (CONTROL.test(rest) || SETS.test(unquoted(rest, false)) ||
     GROUPS.test(unquoted(rest, true))) return null;
   const words = rest.split(/\s+/);
   if (words[0] === 'node') words.shift();
-  const bare = (words[0] || '').replace(/^(['"])(.*)\1$/, '$2');
+  const bare = (words[0] || '')
+    .replace(/^("?)\$(?:(\w+)|\{(\w+)\})(?=\/|"?$)/, (all, quote, name, braced) =>
+      (vars.has(name || braced) ? quote + vars.get(name || braced) : all))
+    .replace(/^(['"])(.*)\1$/, '$2');
   const start = /^(?:\$(?:QORY_HARNESS_HOME|\{QORY_HARNESS_HOME\})|~)(?=\/)/;
   if (EXPANDS.test(bare.replace(start, ''))) return null;
   const first = bare
@@ -249,10 +293,13 @@ function sameFile(real, checks) {
   }
 }
 
-// runsChecks reports whether command runs the checks.cjs next to script and nothing else; with
-// name, the file of that name in the same folder, such as versions.cjs.
-function runsChecks(command, env, script, name = 'checks.cjs') {
-  const first = checksWord(command, env);
+// runsChecks reports whether command, a whole call, runs the checks.cjs next to script and,
+// before it, only the commands of callStart; with name, the file of that name in the same
+// folder, such as versions.cjs. With vars, as callStart returns them for the call, command is
+// one command of the call and runs that file alone.
+function runsChecks(command, env, script, name = 'checks.cjs', vars = undefined) {
+  const call = vars === undefined ? callStart(command, env) : { vars, rest: command };
+  const first = call.vars && checksWord(call.rest, env, call.vars);
   if (first === null) return false;
   const checks = path.join(path.resolve(path.dirname(script), '..'), 'modules',
     'core', 'skills', 'running-a-workflow', name);
@@ -436,10 +483,16 @@ function reportsShell(command, env = process.env, script = process.argv[1], chec
   // ends by HOOK_MS of the hook process. No entry file calls decide later, as safeDecide
   // denies first; another caller gets HOOK_MS from the call.
   const until = clock() < HOOK_MS ? HOOK_MS : clock() + HOOK_MS;
+  const { vars } = callStart(command, env);
   const found = require('./tool-guard.cjs').writesInto(command, REPORTS, {
-    skip: (text) => runsChecks(text, env, script), now: clock, until });
+    skip: (text) => runsChecks(text, env, script, 'checks.cjs', vars), now: clock, until });
   if (!found) return null;
-  return found.how === 'opaque' ? shellOpaqueReason(found.tool) : shellWriteReason(found.tool);
+  if (found.how !== 'opaque') return shellWriteReason(found.tool);
+  // The file, or the value that the call gives a variable that is the whole word.
+  const [, name] = /^\$\{?(\w+)\}?$/.exec(found.file) || [];
+  return found.file === 'checks.cjs' ||
+    (name && new RegExp(`\\b${name}=[^\\s;=]*/checks\\.cjs\\b`).test(command))
+    ? CHECKS_REASON : shellOpaqueReason(found.tool);
 }
 
 // The deny of a call that made decide throw. The second line has the error.
@@ -584,7 +637,7 @@ function safeDecide(call) {
 }
 
 module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, runsChecks,
-  withoutRedirect, reportsJson, foldCase,
+  callStart, withoutRedirect, reportsJson, foldCase,
   REPORTS, WRITE_REASON, ENV_REASON, ENV_SHELL_REASON, shellWriteReason, shellOpaqueReason,
-  reportsShell,
+  CHECKS_REASON, reportsShell,
   FAILED_REASON, SPECIAL_REASON };
