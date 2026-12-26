@@ -15,7 +15,7 @@ const path = require('node:path');
 const { MOST_PAGES } = require('./capture.cjs');
 
 module.exports = (lib) => {
-  const { Missing, cut, isObject, parseJson, plainLine } = lib;
+  const { Missing, cleanLine, cut, isObject, parseJson } = lib;
 
   // The workflow whose sessions push the demo evidence that counts.
   const RECORD_DEMOS = 'record-demos';
@@ -61,14 +61,16 @@ module.exports = (lib) => {
   // failedText returns the sentence for a demo that failed, such as "The demo of scenario-1
   // failed in step 2 (setup): The app did not start." Build reads it in the row of the matrix.
   // It has the scenario, the step, the class and the finding of that step, as one plain line,
-  // so that the text keeps the bound of the schema.
+  // cut after a word only at the bound of the schema.
   function failedText({ scenario, data }) {
     const step = (Array.isArray(data.steps) ? data.steps : [])
       .find((one) => isObject(one) && one.verdict === 'failed');
     const finding = step && typeof step.finding === 'string'
-      ? plainLine(step.finding).replace(/[\s.]+$/, '') : '';
-    return cut(`The demo of ${scenario} failed${step ? ` in step ${step.step}` : ''}` +
-      `${data.class ? ` (${data.class})` : ''}${finding ? `: ${finding}` : ''}.`, 2000);
+      ? cleanLine(step.finding).replace(/[\s.]+$/, '') : '';
+    const text = `The demo of ${scenario} failed${step ? ` in step ${step.step}` : ''}` +
+      `${data.class ? ` (${data.class})` : ''}${finding ? `: ${finding}` : ''}.`;
+    const bounded = cut(text, 2000);
+    return bounded === text ? text : bounded.replace(/\s+\S*\.\.\.$/, '...');
   }
 
   // failedScenarios returns failed_scenarios of the verification: { scenario, cause } of each

@@ -58,7 +58,7 @@ const http = require('node:http');
 const https = require('node:https');
 
 const { BROWSER_START_MS, Browser, findBrowser } = require('./browser.cjs');
-const { FILM_HEIGHT, capture, diskFault } = require('./capture.cjs');
+const { capture, diskFault } = require('./capture.cjs');
 const { replay, signIn } = require('./replay.cjs');
 const { runKey } = require('./secrets.cjs');
 const { commandEnv, marker } = require('./supervise.cjs');
@@ -297,7 +297,7 @@ async function inBrowser(spec, items, act) {
       const env = Object.fromEntries(item.names
         .filter((name) => process.env[name] !== undefined)
         .map((name) => [name, process.env[name]]));
-      const page = await browser.page({ origin, height: item.capture ? FILM_HEIGHT : undefined });
+      const page = await browser.page({ origin });
       page.values = (spec.typed || []).map((name) => process.env[name]).filter(Boolean);
       running.pages.push(page);
       try {

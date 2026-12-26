@@ -19,15 +19,17 @@ const path = require('node:path');
 const BROWSERS = ['/usr/bin/chromium', 'chromium', 'chromium-browser', 'google-chrome',
   'google-chrome-stable'];
 
+// The size in px of the window of each page, the same in a demo run as in the film.
+const WIDTH = 1280;
+const HEIGHT = 720;
+
 // --no-sandbox, because the browser of the run's image does not start without it, as
 // render-mockups.cjs states. --use-mock-keychain and --password-store=basic, because Chrome
 // on macOS otherwise opens the keychain and can show a dialog to the person at the screen.
 const FLAGS = ['--headless=new', '--no-sandbox', '--remote-debugging-pipe', '--no-first-run',
   '--no-default-browser-check', '--use-mock-keychain', '--password-store=basic',
-  '--window-size=1280,800'];
+  `--window-size=${WIDTH},${HEIGHT}`];
 
-const WIDTH = 1280;
-const HEIGHT = 800;
 const STOP_MS = 2000;
 // The time that halt waits for the browser to exit, and the wait before the second removal
 // of its folder.
@@ -311,10 +313,10 @@ class Browser {
   }
 
   // page returns a new Page in a new browser context, which shares no cookie or storage with
-  // another page, whose window is 1280 px wide and height px high. With origin, the page
+  // another page, whose window is WIDTH x HEIGHT px. With origin, the page
   // loads no document of another origin in any of its frames, as Page states. An origin other
   // than that of the Browser throws.
-  async page({ origin, height = HEIGHT } = {}) {
+  async page({ origin } = {}) {
     if (origin && this.origin !== origin) {
       throw new Error(`the browser blocks no request outside ${origin}: start it with ` +
         'new Browser(bin, { origin })');
@@ -323,7 +325,7 @@ class Browser {
     const { targetId } = await this.send('Target.createTarget',
       { url: 'about:blank', browserContextId });
     const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true });
-    const page = new Page(this, { browserContextId, targetId, sessionId, height });
+    const page = new Page(this, { browserContextId, targetId, sessionId });
     this.pages.set(browserContextId, page);
     if (origin) await page.guard(origin);
     await page.send('Page.enable');
@@ -628,9 +630,8 @@ const MARKS = `(x, y, colour, fallback, ring, shown) => {
 // outside is then the origin of that request, or NEW_WINDOW for one to origin or for none
 // within POPUP_MS. Only a Page of a Browser with an origin gets its new windows.
 class Page {
-  constructor(browser, { browserContextId, targetId, sessionId, height }) {
+  constructor(browser, { browserContextId, targetId, sessionId }) {
     this.browser = browser;
-    this.height = height;
     this.browserContextId = browserContextId;
     this.targetId = targetId;
     this.sessionId = sessionId;
@@ -1025,10 +1026,10 @@ class Page {
     }
   }
 
-  // resize sets the width of the window of the page, in px, with the height of the page.
+  // resize sets the width of the window of the page, in px, and keeps its height.
   resize(width) {
     return this.send('Emulation.setDeviceMetricsOverride',
-      { width, height: this.height, deviceScaleFactor: 1, mobile: false });
+      { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
   }
 
   // reopen leaves the page as a browser that a person closed and opened again: an empty page, with
@@ -1163,7 +1164,7 @@ class Page {
     };
     this.browser.handlers.add(handler);
     await this.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: WIDTH,
-      maxHeight: this.height, everyNthFrame: 1 });
+      maxHeight: HEIGHT, everyNthFrame: 1 });
     return async () => {
       this.browser.handlers.delete(handler);
       await this.send('Page.stopScreencast').catch(() => {});
@@ -1178,5 +1179,5 @@ class Page {
   }
 }
 
-module.exports = { BROWSERS, BROWSER_START_MS: START_MS, Browser, FLAGS, HIGHLIGHT, LOAD_MS,
-  NEW_WINDOW, OPEN_MS, Page, findBrowser, highlightOf, keyOf, limited, originOf };
+module.exports = { BROWSERS, BROWSER_START_MS: START_MS, Browser, FLAGS, HEIGHT, HIGHLIGHT,
+  LOAD_MS, NEW_WINDOW, OPEN_MS, Page, findBrowser, highlightOf, keyOf, limited, originOf };

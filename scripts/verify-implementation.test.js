@@ -824,6 +824,28 @@ test('matrix: a stored lock that the schema of its type refuses counts as no loc
     'does not pass the schema of its type.']);
 });
 
+test('matrix: a row has the whole finding of a failed demo, cut after a word only at the schema\'s bound', () => {
+  // Catches: a finding cut at 200 characters, so a member reads half a sentence.
+  const START = 'The demo of scenario-2 failed in step 1 (product): ';
+  const text = (finding) => {
+    const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: { ...DEMO_1,
+      'scenario-2': { title: 'Read the closed day', verdict: 'failed', class: 'product',
+        steps: [{ step: 1, verdict: 'failed', finding }] } } });
+    const got = matrix(wk);
+    assert.equal(got.status, 0, got.out + got.err);
+    const doc = verification(wk);
+    assert.equal(doc.failed_scenarios[0].cause, doc.matrix[2].evidence);
+    const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+    assert.match(checked.err, /Checked verification .*; 0 findings\./, checked.out);
+    return doc.matrix[2].evidence;
+  };
+  const whole = `${'The page shows no hours. '.repeat(20)}The last words are here.`;
+  assert.equal(text(whole), START + whole);
+  const long = text('hours '.repeat(333).trim());
+  assert.ok(long.length <= 2000 && long.length > 1990, String(long.length));
+  assert.match(long, / hours\.\.\.$/);
+});
+
 test('matrix: a failed locked check or a failed demo is not met, and the draft passes check', () => {
   const reached = (step) => [{ at: 'reached', file: `scenario-2-step-${step}.png` }];
   const wk = work({ records: [{ state: 'red', checks: [check('ac-4', 'red')] }],

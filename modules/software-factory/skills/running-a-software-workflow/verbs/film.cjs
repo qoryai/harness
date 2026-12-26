@@ -146,10 +146,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { findBrowser, highlightOf } = require('../lib/browser.cjs');
+const { HEIGHT, findBrowser, highlightOf } = require('../lib/browser.cjs');
 const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
-const { FILM_HEIGHT, PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
+const { PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const { variablesOf } = require('../lib/replay.cjs');
 const runLists = require('../lib/run-lists.cjs');
@@ -232,10 +232,10 @@ function rateCap(seconds) {
 }
 
 // passesOf returns the settings of the two passes for a film of seconds: pass 1 at 1280 x
-// FILM_HEIGHT px with the CRF 28 and the cap, pass 2 at 960 x 540 px with the CRF 32 and half
+// HEIGHT px with the CRF 28 and the cap, pass 2 at 960 x 540 px with the CRF 32 and half
 // the cap.
 const passesOf = (seconds) => [
-  { crf: 28, kbit: rateCap(seconds), scale: `1280:${FILM_HEIGHT}` },
+  { crf: 28, kbit: rateCap(seconds), scale: `1280:${HEIGHT}` },
   { crf: 32, kbit: Math.max(Math.floor(rateCap(seconds) / 2), 1), scale: '960:540' }];
 
 // ffmpegArguments returns the arguments of ffmpeg that make <id>.mp4.tmp from frames.txt, the
@@ -245,9 +245,9 @@ const passesOf = (seconds) => [
 // ffmpeg keeps one filter graph when the size of the frames changes: a new graph starts fps and
 // tpad again, which moves the times.
 const ffmpegArguments = (id, hold,
-  { crf, kbit, scale } = { crf: 28, kbit: MOST_KBIT, scale: `1280:${FILM_HEIGHT}` }) => [
+  { crf, kbit, scale } = { crf: 28, kbit: MOST_KBIT, scale: `1280:${HEIGHT}` }) => [
   '-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-reinit_filter', '0',
-  '-i', 'frames.txt', '-vf', `pad=1280:${FILM_HEIGHT}:(ow-iw)/2:eval=frame,` +
+  '-i', 'frames.txt', '-vf', `pad=1280:${HEIGHT}:(ow-iw)/2:eval=frame,` +
   `fps=${FRAMES_PER_SECOND},tpad=stop_mode=clone:stop_duration=${hold},scale=${scale},` +
   'format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-maxrate',
   `${kbit}k`, '-bufsize', `${2 * kbit}k`, '-movflags', '+faststart', '-an', '-f', 'mp4',

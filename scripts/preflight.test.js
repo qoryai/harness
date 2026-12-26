@@ -2228,6 +2228,20 @@ test('replay: a scroll brings a target into the window, in the page and in a dia
   }
 });
 
+test('a demo run has the window of the film: 1280 x 720 px, and a resize keeps the height', { skip: NO_BROWSER }, async () => {
+  // Catches: a demo run in a higher window, which passes a text that the film cuts off.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<!doctype html><body>one</body>');
+  }, async (page, origin) => {
+    await page.goto(`${origin}/`);
+    const size = () => page.evaluate('[innerWidth, innerHeight]');
+    assert.deepEqual(await size(), [1280, 720]);
+    await page.resize(390);
+    assert.deepEqual(await size(), [390, 720]);
+  });
+});
+
 test('replay: a scroll that the page undoes is done again, and fails when the page undoes it each time', { skip: NO_BROWSER }, async () => {
   // Catches: a scroll that passes while the app holds the page at its top after a change of the
   // route, so the text stays cut at the lower edge.

@@ -390,7 +390,7 @@ they have the real values, so only the wall keeps a credential from the app.
 A dev server may build a page on its first request. Each `open` of a demo script or a
 sign-in has 240 s, and the clock of each other action, and of the sign-in, stands while the
 page waits for the app, up to 240 s for one action
-(`skills/running-a-software-workflow/lib/browser.cjs:40-48`). A document, a script and a
+(`skills/running-a-software-workflow/lib/browser.cjs:42-50`). A document, a script and a
 stylesheet count until the page has all of them. A fetch counts until its first answer, so a
 stream that stays open stops no clock, and neither does a fetch that the document repeats,
 such as a poll. After 240 s, a request with no answer stops no clock again, and the line of
@@ -450,7 +450,7 @@ output of each scenario to `.qory/film-steps.json`, the step's result file
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:544-619`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:546-621`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
@@ -720,7 +720,7 @@ cause to its record (`skills/running-a-software-workflow/verbs/matrix.cjs:113-18
 `{"type": "demo-video", "file": "scenario-<N>.mp4"}`, or for pictures the last reached
 picture: that of the first step that did not pass, else of the last step, by the name that
 `film` gives it in the media version, `scenario-<N>-step-<M>.png`
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:96-142`). `matrix` writes `proof`
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:98-144`). `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`.
 A criterion with the check `Person` has the state `person`: a member judges it at the gate,
 so it blocks nothing and sends nothing back to Build. Its `proof` is the film, else each
@@ -730,7 +730,7 @@ commit, passed or not. With no such file, its `evidence` is "No picture or film 
 Only demo scenarios that a member approved count: `matrix` pulls their approved version
 from the run for such a criterion. Its last line counts these rows, as "<m> met, <n> not
 met, <p> for a person to judge at <commit>.", with no person part when there are none
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:144-172`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:146-174`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:339-354`, `:390-394`, `:419-423`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
@@ -745,7 +745,7 @@ scenario with that title. It counts only when a Record demos session pushed it, 
 `writer.workflow` of `index.json` records it, and `matrix` never reads an older version. A
 film or pictures count only when the evidence's `media` version is in `index.json`, neither
 withdrawn nor cancelled, and a Record demos session pushed it too
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:25-59`, `:83-142`). The push
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:25-59`, `:85-144`). The push
 check of `verification` reads `demo-evidence` and judges each met row of such a criterion
 again, with its proof, so that a met row that the evidence does not show is refused outside
 the session. It refuses `proof` on a row whose criterion has neither a demo check nor the
@@ -792,9 +792,9 @@ below the window, with the images that a page loads only near the window: before
 picture, `film pages` scrolls to the end of the page and back, and waits for the images that
 still load. The scroll goes on as images make the page longer, to at most 4 times its first
 height. The pictures of a call share 54 s for that, and an image with no answer by then
-stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1069-1124`,
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1070-1125`,
 `skills/running-a-software-workflow/lib/budget.cjs:37-41`). A page has 120 s to answer and
-load (`skills/running-a-software-workflow/lib/browser.cjs:37-39`). Three such pages and the
+load (`skills/running-a-software-workflow/lib/browser.cjs:39-41`). Three such pages and the
 start of the app fit in one call. A page that answers with a status
 of 400 or more gets no picture, and `film pages` names it and its status. The pictures count
 only as the newest version of `pages`, pushed by the run of the newest done
@@ -806,7 +806,7 @@ picture or film shows it." The push check judges a row whose proof is such a pic
 same way, and refuses a `Person` row without the pictures that Build took. It takes such a
 picture as proof only for a work item with a build ledger by `implement-fast-track`, as
 matrix takes it only on the fast track; it reads the build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:187-264`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:189-266`,
 `skills/running-a-software-workflow/verbs/film.cjs:1280-1359`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:385-395`,

@@ -4995,6 +4995,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   time, the action fails with "the page kept moving the element of the target for 5 s".
   Before, an app that holds the page at its top for a moment after a change of the route undid
   the scroll, the action passed, and the text stayed cut off.
+- `demo run` and `preflight` use the window of the film, 1280 x 720 px. Before, theirs was 80 px
+  higher, so Build passed a demo whose text the film cut off.
+- `matrix` gives the whole finding of a failed demo, up to 2,000 characters. Before, it cut the
+  finding at 200 characters, in the middle of a sentence.
 - `scripting-demos` counts the later reviews of a demo script per scenario, as
   `implement-plan-<id>-check-reviewer`, and `plan-implementation` counts the review of a
   scenario that the end check asks to write again as
