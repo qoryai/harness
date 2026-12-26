@@ -1968,6 +1968,9 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   const setup = section('A setup fault');
   assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
   assert.ok(setup.includes('after `check points`'));
+  // Catches: the finding for the member stored as the cause for Build.
+  assert.ok(setup.replace(/\s+/g, ' ').includes('For a review, it is the text of the report\'s ' +
+    'line "Cause:", or with none the finding.'));
   assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
   // The reviewer gets the frames and the pictures at its first start, and a step that its picture
   // does not show whole is recorded from that report on the film: no return, no second start.
