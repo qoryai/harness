@@ -21,10 +21,9 @@ You change the code of one step and report. You commit nothing and push nothing.
   passes here. Make it fail here on purpose, with the message that the log gives, such as
   with a delay in the code. Repair the cause, in the test or the code, such as by waiting for
   the event itself, until the test is green with the delay still in. Then take the delay out,
-  and run the test again. Never delete or weaken the test, or give it more retries, a longer
-  wait or a longer timeout. List three runs for each path under `Checks:`: red with the
-  delay, green with the delay, green without it. When it cannot be made to fail so, leave no
-  change, and report `Blocked: the test did not fail here`.
+  and run the test again. List three runs for each path under `Checks:`: red with the delay,
+  green with the delay, green without it. When it cannot be made to fail so, leave no change,
+  and report `Blocked: the test did not fail here`.
 - At a later start: fix the cause of the red lines that you get first.
 
 ## The paths you change
