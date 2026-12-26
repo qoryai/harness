@@ -1698,7 +1698,7 @@ const FAILED = { scenario: 'scenario-2', title: 'Read the closed day', verdict: 
   steps: [{ step: 1, verdict: 'failed', finding: 'The page shows no closed day.' }] };
 const START_NONE = /^Start no developer for/;
 
-test('demo check: a script that this run corrected answers the findings of its failed demo', () => {
+test('demo check: a script that is newer than its failed demo answers the findings of that demo', () => {
   const versions = ['text=Delayed order', 'text=Delayed order reply']
     .map((target) => JSON.stringify(scriptTwo(target)));
   const by = (id, text, run) => ({ ...done(id, text), run });
@@ -1721,8 +1721,13 @@ test('demo check: a script that this run corrected answers the findings of its f
     verified('f3', 'reviewer', 'code-reviewer', MEMBER_LINE),
     verified('f4', 'criterion', 'ac-2', 'The demo "Read the closed day" failed in step 12: x.'),
   ] }), []);
-  // Not corrected in this run: the correction of an earlier run, or no correction.
-  assert.deepEqual(told({ rows: [rows[0], { ...rows[1], run: 'run-0' }] }), []);
+  // Catches: a developer after a Build that corrected the script, ended early and started again,
+  // or after a script that a member uploaded, which has no step.
+  for (const other of [[rows[0], { ...rows[1], run: 'run-0' }], null]) {
+    assert.deepEqual(told({ rows: other }),
+      ['Start no developer for f7, f8: the script of scenario-2 was corrected.']);
+  }
+  // The script of the failed demo is still the newest one.
   assert.deepEqual(told({ versions: versions.slice(0, 1), rows: rows.slice(0, 1) }), []);
   // The corrected script failed again, and a third correction is refused: all goes as before.
   const third = [...rows, by('script:scenario-2#3', versions[1], 'run-1')];

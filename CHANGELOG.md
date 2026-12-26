@@ -3022,10 +3022,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   hours" failed in step 2: The page shows no hours, and the step expects 8:00 to 20:00." After
   a run that failed with no review, it ends at the step. Before, it named the scenario by its
   id, the class of the fault, and the actions of the script or the output of the run.
-- Build starts no developer for a finding that only a fault of the demo script caused, when it
-  corrected the script in the same run. Before, a developer got a finding that no change of the
-  code could close. When nothing else was built, the run ends with "The change is ready for
-  review: the script of 1 demo was corrected."
+- Build starts no developer for a finding that only a fault of the demo script caused, when the
+  script is newer than the one of the failed demo and `demo check` finds no fault in it.
+  Before, a developer got a finding that no change of the code could close. When nothing else
+  was built, the run ends with "The change is ready for review: the script of 1 demo was
+  corrected."
 - A change request that is only behind its base starts no run any more.
 - The demo author gets five more starts for a script whose `demo run` fails, beside the two
   for the findings of the checks and the review. A failed run names only its first failed

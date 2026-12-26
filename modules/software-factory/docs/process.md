@@ -531,9 +531,9 @@ the class `script`, the demo author gets the finding, the cause and the path of 
 and corrects the script. The findings that only this demo caused then get no developer, no
 step and no reply: the next verification closes them. These are the finding of the scenario,
 and that of a criterion whose problem is the sentence of this demo. A finding with another
-cause gets a developer. So do the findings of a script that this run did not correct. With
-the class `product`, the developer gets the finding, with the cause and the path of the
-evidence.
+cause gets a developer. So do the findings of a script that is no newer than the one of the
+failed demo, or that still has a fault. With the class `product`, the developer gets the
+finding, with the cause and the path of the evidence.
 
 `verify-implementation` stores the verification, then makes the walkthrough. When the
 walkthrough fails, the stage goes on, and the last message of the run adds "The walkthrough
@@ -640,7 +640,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:32-43`, `:146`).
+  (`skills/workflow-record-demos/SKILL.md:32-43`, `:147`).
 
 ## Folders of a run
 

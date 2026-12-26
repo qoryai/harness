@@ -20,11 +20,11 @@
 //                         and the path of that evidence. A pushed script that
 //                         differs from that script and has no draft is a fault. With no
 //                         scenario, it also reads the open-findings.json beside --inputs, for
-//                         the findings that only the failed demo of a scenario caused. For a
-//                         script that was corrected in this run, it prints "Start no developer
-//                         for <ids>: the script of <scenario> was corrected.", and for the
-//                         class product "Give the developer of <ids> the cause of the failed
-//                         demo of <scenario>.", with that cause and the path. Its last line
+//                         the findings that only the failed demo of a scenario caused. For the
+//                         class script and a newer script with no fault, it prints "Start no
+//                         developer for <ids>: the script of <scenario> was corrected.", and
+//                         for the class product "Give the developer of <ids> the cause of the
+//                         failed demo of <scenario>.", with that cause and the path. Its last line
 //                         lists the scenarios that have no demo script yet, else counts the
 //                         faults. With a scenario, it checks that scenario's script alone.
 //   demo write <scenario> builds <folder>/.demo/<scenario>.json from the approved scenario and
@@ -264,24 +264,20 @@ module.exports = (lib) => {
   }
 
   // answers returns the lines of demo check on the open findings beside --inputs that a failed
-  // demo of live alone caused: that no developer starts, for a script that a step of this run
-  // corrected since that demo and that has no fault, an id of faulty; and the cause, for a
-  // fault of the product. Any other finding gets no line, and a developer.
-  function answers(io, given, { root, live, ledger, faulty }) {
+  // demo of live alone caused: that no developer starts, for a script that is newer than the one
+  // of that demo and that has no fault, an id of faulty; and the cause, for a fault of the
+  // product. Any other finding gets no line, and a developer.
+  function answers(io, given, { root, live, faulty }) {
     const round = given.inputs === undefined ? null
       : lib.readRound(path.resolve(io.cwd, given.inputs), io.registry().finding_kinds);
     if (!round || !round.findings.length) return [];
-    const run = lib.runId(io, 'demo check');
-    const corrected = (id) => Boolean(run) && doneRows(ledger, id)
-      .some((row) => row.id !== `script:${id}` && row.run === run);
     return live.flatMap(({ id }) => {
       const failed = failedDemo(root, io, id);
       const ids = failed ? round.findings.filter((one) => causedBy(one, id, failed.data))
         .map((one) => one.id).join(', ') : '';
       if (!ids) return [];
       const { data, version, lines } = failed;
-      if (data.class === 'script' && !faulty.has(id) && version > data.script.version &&
-        corrected(id)) {
+      if (data.class === 'script' && !faulty.has(id) && version > data.script.version) {
         return [`Start no developer for ${ids}: the script of ${id} was corrected.`];
       }
       return data.class === 'product' && data.cause
@@ -368,7 +364,7 @@ module.exports = (lib) => {
           'check-reviewer.' : 'No demo script to write: each scenario has one.';
     // The demo author loads the skill only when there is a script to write, fix or review.
     const work = todo.length || findings.length || reviews.length;
-    const told = only ? [] : answers(io, given, { root, live, ledger, faulty });
+    const told = only ? [] : answers(io, given, { root, live, faulty });
     io.print([...findings, ...notes, ...told, ...(work ? [loadLine(surface)] : [])], last);
     return 0;
   }
