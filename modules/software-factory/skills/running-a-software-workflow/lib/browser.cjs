@@ -490,7 +490,6 @@ const LOCATE = `async (target, only, click, stay) => {
     }
   }
   const shown = ({ x, y }) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
-  if (!shown(at)) return { why: 'did not come into the window' };
   if (stay) {
     const { width, height } = el.getBoundingClientRect();
     const whole = ({ x, y }) => x >= width / 2 && y >= height / 2 &&
@@ -498,6 +497,7 @@ const LOCATE = `async (target, only, click, stay) => {
     if (Math.abs(at.x - put.x) > innerWidth / 4 || Math.abs(at.y - put.y) > innerHeight / 4 ||
       (whole(put) && !whole(at))) return { moved: true };
   }
+  if (!shown(at)) return { why: 'did not come into the window' };
   if (!click) return at;
   const control = 'a[href], button, input, select, textarea, summary, [role=button], ' +
     '[role=link], [onclick], [tabindex]:not([tabindex^="-"])';

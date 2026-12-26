@@ -2249,26 +2249,30 @@ test('replay: a scroll that the page undoes is done again, and fails when the pa
     res.setHeader('Content-Type', 'text/html');
     res.end(`<!doctype html><body style="margin:0"><a href="#" id="go">Terms</a><div id="app">
       </div><script>go.onclick = (event) => { event.preventDefault();
-        app.innerHTML = '<div style="height:650px"></div><p id="note" style="height:112px">' +
-          'The note</p><div style="height:3000px"></div>';
-        const end = performance.now() + Number(new URLSearchParams(location.search).get('hold'));
+        const query = new URLSearchParams(location.search);
+        app.innerHTML = '<div style="height:' + query.get('gap') + 'px"></div><p id="note" ' +
+          'style="height:112px">The note</p><div style="height:3000px"></div>';
+        const end = performance.now() + Number(query.get('hold'));
         const hold = () => { if (performance.now() < end) { scrollTo(0, 0);
           requestAnimationFrame(hold); } };
         requestAnimationFrame(hold); };</script></body>`);
   }, async (page, origin) => {
-    const act = (hold, target, actionMs) => replay.replay(page, [
-      { do: 'open', url: `/?hold=${hold}` }, { do: 'click', target: '#go' },
-      { do: 'wait', text: 'The note' }, { do: 'scroll', target }],
+    const act = (hold, gap, actionMs) => replay.replay(page, [
+      { do: 'open', url: `/?hold=${hold}&gap=${gap}` }, { do: 'click', target: '#go' },
+      { do: 'wait', text: 'The note' }, { do: 'scroll', target: 'text=The note' }],
     { base: origin, origin, actionMs });
-    assert.equal((await act(1000, 'text=The note', 5000)).failure, null);
+    assert.equal((await act(1000, 600, 5000)).failure, null);
     const { top, bottom, height } = await page.evaluate(`(() => { const box =
       note.getBoundingClientRect(); return { top: box.top, bottom: box.bottom,
         height: innerHeight }; })()`);
     assert.ok(top > 0 && bottom < height, `${top} to ${bottom} of ${height}`);
     assert.ok(Math.abs((top + bottom) / 2 - height / 2) < 2, `${top} to ${bottom}`);
-    // The page never lets go: the scroll fails with its cause, and a click passes as before.
-    assert.equal((await act(60000, 'text=The note', 800)).failure.words, 'action 4 (scroll to ' +
-      'text=The note) failed: the page kept moving the element of the target for 0.8 s');
+    // The page never lets go: the scroll fails with its cause, also when the element goes out of
+    // the window. A click passes as before on an element whose middle still shows.
+    for (const gap of [900, 600]) {
+      assert.equal((await act(60000, gap, 800)).failure.words, 'action 4 (scroll to ' +
+        'text=The note) failed: the page kept moving the element of the target for 0.8 s');
+    }
     await page.click('#note', 800);
   });
 });
@@ -3900,7 +3904,8 @@ test('capture: a film keeps the frame of each change from the start of step 1, a
 test('replay: a film gets each click, scroll and open after the first action of a step before it acts, once its target shows', async () => {
   const calls = [];
   const page = { before: async (action) => { calls.push(`before ${action}`); },
-    locate: async (target, ms, still) => { calls.push(`locate ${target} ${still}`); },
+    locate: async (target, ms, still, click, stay) => {
+      calls.push(`locate ${target} ${still}${stay ? ' stay' : ''}`); },
     quiet: async () => { calls.push('quiet'); },
     click: async (target) => { calls.push(`click ${target}`); },
     goto: async (url) => { calls.push(`goto ${url}`); },
@@ -3911,7 +3916,7 @@ test('replay: a film gets each click, scroll and open after the first action of 
   assert.equal(done.failure, null);
   assert.deepEqual(calls, ['goto http://127.0.0.1:1/', 'locate #a true', 'quiet', 'before 2',
     'click #a', 'wait', 'before 4', 'goto http://127.0.0.1:1/two', 'locate #b true', 'before 5',
-    'locate #b undefined']);
+    'locate #b false stay']);
 });
 
 test('capture: a step of a film or of pictures ends 1 s after its last action, and a page at once', async () => {
