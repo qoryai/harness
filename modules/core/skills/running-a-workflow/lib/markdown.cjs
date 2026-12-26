@@ -826,14 +826,14 @@ function routeShown(text, span, found, shown) {
   return ROUTE.test(inner) || shown.has(found.replace(/[.,;:]+$/, '').replace(/\/+$/, ''));
 }
 
-// machinePaths checks text, at the member at of a file, for a path of the machine the run is
-// on, as machinePattern lists them, and finds the first. A path in a code span that is also a
+// machinePath returns { start, end, found } of the first path in text of the machine the run is
+// on, as machines, the pattern of machinePattern, lists them, or null: found is the path, and
+// start to end its part of the machine, such as /workspace/. A path in a code span that is also a
 // URL route of the text is no such path, and neither is a path for which skip returns true.
-function machinePaths(run, at, text, skip = () => false) {
+function machinePath(machines, text, skip = () => false) {
   let spans = null;
   let shown = null;
   let place = 0;
-  const machines = run.context.machine;
   machines.lastIndex = 0;
   for (let machine = machines.exec(text); machine; machine = machines.exec(text)) {
     const start = machine.index + (machine[1] === undefined ? machine[3] : machine[1]).length;
@@ -848,10 +848,29 @@ function machinePaths(run, at, text, skip = () => false) {
     while (place < spans.length && spans[place].end <= start) place += 1;
     const span = spans[place];
     if (span && span.start < start && routeShown(text, span, found, shown)) continue;
-    run.find(`Remove the path of the machine the run is on from ${short(at)}.\nThe path is ` +
-      `${quote(found)} in ${at}.`);
-    return;
+    return { start, end: machine.index + machine[0].length, found };
   }
+  return null;
+}
+
+// machinePaths checks text, at the member at of a file, for a path of the machine the run is
+// on, as machinePath reads it with skip, and finds the first.
+function machinePaths(run, at, text, skip) {
+  const first = machinePath(run.context.machine, text, skip);
+  if (first) {
+    run.find(`Remove the path of the machine the run is on from ${short(at)}.\nThe path is ` +
+      `${quote(first.found)} in ${at}.`);
+  }
+}
+
+// withoutMachine returns text with each path that machinePath finds without its part of the
+// machine, such as src/a.ts for /workspace/src/a.ts.
+function withoutMachine(machines, text) {
+  let out = text;
+  for (let one = machinePath(machines, out); one; one = machinePath(machines, out)) {
+    out = out.slice(0, one.start) + out.slice(one.end).replace(/^\/+/, '');
+  }
+  return out;
 }
 
 // topSections returns the ## sections, and finds text before the first one.
@@ -867,5 +886,5 @@ module.exports = {
   lineList, headingLevel, fence, lines, sections, blank, isRow, isPoint, cells, table, delimiter,
   firstFilled, same, headings, INLINE, plain, codeSpans, withoutCode, words, ABBREVIATIONS,
   sentences, sentenceParts, counted, MARKDOWN, characters, address, links,
-  machinePattern, machinePaths, topSections, bareId, shownAsText,
+  machinePattern, machinePaths, withoutMachine, topSections, bareId, shownAsText,
 };

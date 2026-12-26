@@ -28,9 +28,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   its first action, so the demo reviewer sees a result that the next action hides. The film
   shows the page there 0.16 s longer. A part of the expected result counts when any picture of
   the step shows it, in the order of the result. The picture at the start counts only for what
-  shows before the first action. A step with the evidence pictures whose result has a part that
-  its picture does not show is reviewed on its film. Before, the reviewer saw only the start
-  and the end of a step, and a step with two results failed.
+  shows before the first action. Before, the reviewer saw only the start and the end of a
+  step, and a step with two results failed.
 - `checks.cjs run targeted --row <n>` runs only the n-th `targeted` row of `## Commands`, with
   no path, and prints the row's command. On the fast track it counts the rows of the approved
   proposal. The tool guard takes it as any `run targeted`. `fix-failed-checks` uses it to run
@@ -1617,9 +1616,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of a demo script compares `--script-sha256` with the reviewed file. `check-reviewer`
   starts once for the first review of the first script of each demo scenario; each later
   review of that script, as after a finding or after a lost session, and each correction
-  share 2 starts in each follow of `implement-plan`, for all scenarios together, and a start
-  that writes only the report of an unchanged file counts toward no limit. The reviewed
-  content changed when the path in
+  share 2 starts per scenario, and a start that writes only the report of an unchanged file
+  counts toward no limit. The reviewed content changed when the path in
   the line "The report of this file is <path>." differs from the path that the call before
   the start printed. For `checks`, the reviewed content also includes the files that the
   lock lists. After the last of the 2 starts, which only the `starts` of those 2 shows, a
@@ -4982,8 +4980,44 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session could read it as the run's number: then all scenarios shared 2 starts, and the run
   stopped before it reviewed each one. Three other names now have an example with their
   number: the plan reviewer in `implement-plan`, the check reviewer in
-  `write-acceptance-checks`, and a reviewer in a second follow of a workflow. In
-  `scripting-demos`, the name of the check reviewer has the number 1 in place of `<n>`.
+  `write-acceptance-checks`, and a reviewer in a second follow of a workflow.
+- `record-demos` stops the run when a review of a demo ends `blocked` or no start of
+  `demo-reviewer` is left, with the line "The review of the demo of "<title>" did not finish:
+  <the cause>." in `fault.json`, and records no verdict. It stops the same way when the run
+  has no id, or when it cannot withdraw, read or record evidence. Evidence that it pushed
+  stays, and the next run reviews only the other scenarios. Before, the run could end with
+  `changes-requested`, which returned the work item to Build with nothing to repair there.
+- `demo-reviewer` gets the frames of the film also for a scenario with the evidence
+  `pictures`, and judges each step from both. When a frame shows a part of a result that the
+  picture does not, or the result is a change over time, `record-demos` pushes the film in
+  place of the pictures and records it from the same report. `film record` refuses such a
+  report without `--film`. Before, the reviewer gave such a step `not-reached`, and started a
+  second time on the film.
+- `demo-reviewer` gives a step whose frames show another screen than the one it needs
+  `failed`, and `not-reached` only after the step that stopped the run. Before, such a step of
+  a completed run was `not-reached`, and `film record` refused the report each time.
+- The action `scroll` of a demo script passes only when the page leaves the element where the
+  scroll put it: a move of more than a quarter of the window, or out of a window that had the
+  element whole, makes it scroll again within its time. When the page moves the element each
+  time, the action fails with "the page kept moving the element of the target for 5 s".
+  Before, an app that holds the page at its top for a moment after a change of the route undid
+  the scroll, the action passed, and the text stayed cut off.
+- `demo run` and `preflight` use the window of the film, 1280 x 720 px. Before, theirs was 80 px
+  higher, so Build passed a demo whose text the film cut off.
+- `matrix` gives the whole finding of a failed demo, up to 2,000 characters, and a path in it
+  without the folder of the machine, such as `/workspace/`. Before, it cut the finding at 200
+  characters, in the middle of a sentence.
+- The reviewer of a verification finds the demo evidence. `checks.cjs evidence` prints, for each
+  demo scenario, the path in the pulled artifact folder of its newest evidence that counts, by
+  Record demos and of the commit of the review, or that there is none. `review-verification`
+  gives these lines to `verification-reviewer`. Before, it looked in `qory.start_artifacts`,
+  which never has the evidence of the running Verify, so it stopped with no report and the work
+  item went back to Build.
+- `scripting-demos` counts the later reviews of a demo script per scenario, as
+  `implement-plan-<id>-check-reviewer`, and `plan-implementation` counts the review of a
+  scenario that the end check asks to write again as
+  `plan-implementation-<id>-scenario-reviewer`. Before, all scenarios shared 2 starts, so the
+  third such review ended the step as failed.
 - `fix-failed-checks` no longer ends with "<Check> fails, but the run could not run it." when
   every command of the failed job passed: the point is then "<Check> fails, but passed when
   the run ran it." A job with a command that the run has no call for, such as a deploy, keeps

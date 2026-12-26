@@ -103,11 +103,15 @@ function short(text, size = SHORT) {
   return `${chars.slice(0, head).join('')}...${chars.slice(head - size + 3).join('')}`;
 }
 
-// plainLine removes control, refused and hidden characters, and cuts the line to LINE
-// characters.
+// cleanLine returns text as one line with no control, refused and hidden characters.
+function cleanLine(text) {
+  return String(text).replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '').replace(HIDDEN, '')
+    .trimEnd();
+}
+
+// plainLine returns cleanLine of text, cut to LINE characters.
 function plainLine(text) {
-  return cut(String(text).replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '')
-    .replace(HIDDEN, '').trimEnd(), LINE);
+  return cut(cleanLine(text), LINE);
 }
 
 // findingLines returns the lines of a finding, each made plain by plainLine. A finding has
@@ -506,8 +510,8 @@ function artifactFolder(deps) {
 module.exports = {
   ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, LOCAL, PLACES,
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
-  CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
-  lexists,
+  CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, cleanLine, plainLine,
+  findingLines, quote, quoteBoth, fullQuote, plural, inside, lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
   characterCount, sized, Run, walled, qoryPath, QORY_READ_MS, QORY_PUSH_MS, QORY_TITLE, qoryOutput,
   workItemShow, folderOf, artifactFolder, withLock,

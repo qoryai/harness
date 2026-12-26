@@ -15,7 +15,7 @@ const path = require('node:path');
 const { MOST_PAGES } = require('./capture.cjs');
 
 module.exports = (lib) => {
-  const { Missing, cut, isObject, parseJson, plainLine } = lib;
+  const { Missing, cleanLine, cut, isObject, parseJson, withoutMachine } = lib;
 
   // The workflow whose sessions push the demo evidence that counts.
   const RECORD_DEMOS = 'record-demos';
@@ -61,14 +61,17 @@ module.exports = (lib) => {
   // failedText returns the sentence for a demo that failed, such as "The demo of scenario-1
   // failed in step 2 (setup): The app did not start." Build reads it in the row of the matrix.
   // It has the scenario, the step, the class and the finding of that step, as one plain line,
-  // so that the text keeps the bound of the schema.
-  function failedText({ scenario, data }) {
+  // cut after a word only at the bound of the schema. Each path in the finding is without the
+  // folder of the machine, which check verification refuses.
+  function failedText(context, { scenario, data }) {
     const step = (Array.isArray(data.steps) ? data.steps : [])
       .find((one) => isObject(one) && one.verdict === 'failed');
     const finding = step && typeof step.finding === 'string'
-      ? plainLine(step.finding).replace(/[\s.]+$/, '') : '';
-    return cut(`The demo of ${scenario} failed${step ? ` in step ${step.step}` : ''}` +
-      `${data.class ? ` (${data.class})` : ''}${finding ? `: ${finding}` : ''}.`, 2000);
+      ? withoutMachine(context.machine, cleanLine(step.finding)).replace(/[\s.]+$/, '') : '';
+    const text = `The demo of ${scenario} failed${step ? ` in step ${step.step}` : ''}` +
+      `${data.class ? ` (${data.class})` : ''}${finding ? `: ${finding}` : ''}.`;
+    const bounded = cut(text, 2000);
+    return bounded === text ? text : bounded.replace(/\s+\S*\.\.\.$/, '...');
   }
 
   // failedScenarios returns failed_scenarios of the verification: { scenario, cause } of each
@@ -78,7 +81,25 @@ module.exports = (lib) => {
   const failedScenarios = (context, commit) => demosOf(context)
     .filter((one) => recorded(one.version) && one.data.commit === commit &&
       one.data.verdict !== 'passed')
-    .map((one) => ({ scenario: one.scenario, cause: failedText(one) }));
+    .map((one) => ({ scenario: one.scenario, cause: failedText(context, one) }));
+
+  // evidenceFiles returns { name, file } of each scenario, by its number: of each live one of the
+  // approved demo scenarios and each with demo evidence. file is the absolute path of its
+  // newest demo-evidence when a Record demos session pushed it and it is of commit, else null.
+  function evidenceFiles(context, commit) {
+    const version = lib.approved(context, 'demo-scenarios', 'demo-scenarios.md',
+      { accepted: true });
+    const files = new Map((version ? lib.scenarios(version.text) : [])
+      .filter((one) => one.id && !one.removed).map((one) => [one.id, null]));
+    for (const one of demosOf(context)) {
+      files.set(one.scenario, recorded(one.version) && one.data.commit === commit
+        ? path.resolve(context.store, 'demo-evidence', one.scenario, `v${one.version.number}`,
+          `${one.scenario}.json`) : null);
+    }
+    const number = (name) => Number(name.split('-')[1]);
+    return [...files].map(([name, file]) => ({ name, file }))
+      .sort((a, b) => number(a.name) - number(b.name));
+  }
 
   // shows reports whether the media of one, an entry of demosOf, is a version of the type that
   // its evidence names, of its scenario, that counts in index.json and that a Record demos
@@ -126,7 +147,7 @@ module.exports = (lib) => {
     const failed = found.find((one) => one.data.verdict !== 'passed');
     if (failed) {
       const proof = MEDIA[failed.data.evidence] && shows(context, failed) ? proofOf(failed) : [];
-      return { state: 'not_met', text: failedText(failed), proof };
+      return { state: 'not_met', text: failedText(context, failed), proof };
     }
     const shown = found.find((one) => MEDIA[one.data.evidence]);
     if (!shown) {
@@ -263,6 +284,6 @@ module.exports = (lib) => {
       paths: [...paths].filter(inside).slice(0, MOST_PAGES) };
   }
 
-  return { MEDIA, RECORD_DEMOS, byDemo, byPages, failedScenarios, forPerson, pagesDue,
-    personPages, stepsOf };
+  return { MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles, failedScenarios, forPerson,
+    pagesDue, personPages, stepsOf };
 };

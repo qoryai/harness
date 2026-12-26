@@ -121,7 +121,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:213-216`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:214-217`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -190,11 +190,14 @@ The sequence (`process.yaml:103-130`):
 3. A loop of at most 2 rounds of `implement-plan` and `review-implementation`.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
-nothing, so the loop's next round builds the step again. Two workflows still escalate when
-the starts of an agent run out. `implement-fast-track` makes one attempt, and in its loop a
-`changes-requested` would run `review-fast-track` next, not the change again.
-`record-demos` escalates when no start of its reviewer is left, because its
-`changes-requested` would return the work item to Build.
+nothing, so the loop's next round builds the step again. `implement-fast-track` still
+escalates when the starts of an agent run out: it makes one attempt, and in its loop a
+`changes-requested` would run `review-fast-track` next, not the change again. `record-demos`
+stops the run through `fault.json`, with no verdict, when no start of its reviewer is left,
+a review ends `blocked`, or it cannot withdraw, record or push evidence. Its
+`changes-requested` would return the work item to Build, which has nothing to repair.
+Evidence that the run pushed stays, and the next run on the same commit reviews only the
+other scenarios.
 
 ### A work item with no acceptance criteria
 
@@ -522,7 +525,7 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:181`, `:185`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:110`). Qory Apiary counts the returns of each
+(`skills/workflow-record-demos/SKILL.md:117`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -540,6 +543,13 @@ verification a second time, also when the walkthrough was not stored. With no se
 finished review, the first version stands. When the list still breaks a rule, the check of the
 verification fails or the second push is refused, it stands too, and the last message of the
 run adds "What to look at was not stored: <reason>."
+
+`review-verification` gives `verification-reviewer` the lines of `checks.cjs evidence`: for
+each scenario the path of its newest demo evidence that counts, by Record demos and of the
+commit of the review (`skills/running-a-software-workflow/verbs/evidence.cjs`). The path is
+in the pulled artifact folder, because `qory.start_artifacts` has only versions that a gate
+approved, and demo evidence is approved at Verify's own gate. A row whose scenario has no
+path stops the review.
 
 ### Request changes at Verify's gate
 
@@ -564,7 +574,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1351-1396`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1361-1406`).
 
 ## The fast track
 
@@ -621,7 +631,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:31-42`, `:139`).
+  (`skills/workflow-record-demos/SKILL.md:32-43`, `:146`).
 
 ## Folders of a run
 

@@ -2228,6 +2228,90 @@ test('replay: a scroll brings a target into the window, in the page and in a dia
   }
 });
 
+test('a demo run has the window of the film: 1280 x 720 px, and a resize keeps the height', { skip: NO_BROWSER }, async () => {
+  // Catches: a demo run in a higher window, which passes a text that the film cuts off.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<!doctype html><body>one</body>');
+  }, async (page, origin) => {
+    await page.goto(`${origin}/`);
+    const size = () => page.evaluate('[innerWidth, innerHeight]');
+    assert.deepEqual(await size(), [1280, 720]);
+    await page.resize(390);
+    assert.deepEqual(await size(), [390, 720]);
+  });
+});
+
+test('replay: a scroll that the page undoes is done again, and fails when the page undoes it each time', { skip: NO_BROWSER }, async () => {
+  // Catches: a scroll that passes while the app holds the page at its top after a change of the
+  // route, so the text stays cut at the lower edge.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><body style="margin:0"><a href="#" id="go">Terms</a><div id="app">
+      </div><script>go.onclick = (event) => { event.preventDefault();
+        const query = new URLSearchParams(location.search);
+        app.innerHTML = '<div style="height:' + query.get('gap') + 'px"></div><p id="note" ' +
+          'style="height:112px">The note</p><div style="height:3000px"></div>';
+        const end = performance.now() + Number(query.get('hold'));
+        const hold = () => { if (performance.now() < end) { scrollTo(0, 0);
+          requestAnimationFrame(hold); } };
+        requestAnimationFrame(hold); };</script></body>`);
+  }, async (page, origin) => {
+    const act = (hold, gap, actionMs) => replay.replay(page, [
+      { do: 'open', url: `/?hold=${hold}&gap=${gap}` }, { do: 'click', target: '#go' },
+      { do: 'wait', text: 'The note' }, { do: 'scroll', target: 'text=The note' }],
+    { base: origin, origin, actionMs });
+    assert.equal((await act(1000, 600, 5000)).failure, null);
+    const { top, bottom, height } = await page.evaluate(`(() => { const box =
+      note.getBoundingClientRect(); return { top: box.top, bottom: box.bottom,
+        height: innerHeight }; })()`);
+    assert.ok(top > 0 && bottom < height, `${top} to ${bottom} of ${height}`);
+    assert.ok(Math.abs((top + bottom) / 2 - height / 2) < 2, `${top} to ${bottom}`);
+    // The page never lets go: the scroll fails with its cause, also when the element goes out of
+    // the window. A click passes as before on an element whose middle still shows.
+    for (const gap of [900, 600]) {
+      assert.equal((await act(60000, gap, 800)).failure.words, 'action 4 (scroll to ' +
+        'text=The note) failed: the page kept moving the element of the target for 0.8 s');
+    }
+    await page.click('#note', 800);
+  });
+});
+
+test('replay: a scroll passes for a target that cannot stand in the middle or that the page keeps moving a little', { skip: NO_BROWSER }, async () => {
+  // Catches: a scroll that asks for the exact middle, or for a page with no movement.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><style>body { margin: 0; overflow-anchor: none }
+      @keyframes shake { to { transform: translate(12px, 12px) } }
+      @keyframes along { from { transform: translateX(1200px) } to { transform: translateX(0) } }
+      </style><p id="top">top</p><div id="feed"></div><div style="height:1500px"></div>
+      <div id="shaken" style="animation:shake .1s infinite alternate">shaken</div>
+      <div id="ticker" style="width:300px;animation:along 4s linear infinite">ticker</div>
+      <div style="height:1500px"></div>
+      <div style="height:300px;overflow:auto"><div style="height:900px"></div><p id="inner">inner
+        </p><div style="height:20px"></div></div>
+      <div style="height:2000px"><div id="sticky" style="position:sticky;top:0">sticky</div></div>
+      <div id="tall" style="height:3000px">tall</div>
+      <div style="width:400px;overflow:hidden"><div id="slides" style="width:1200px"><div
+        id="slide" style="width:400px">slide</div></div></div>
+      <p id="fed">fed</p><div style="height:1500px"></div><p id="end">end</p>
+      <script>let at = 0;
+        setInterval(() => { at = (at + 1) % 2; slides.style.marginLeft = -40 * at + 'px'; }, 300);
+        if (location.search) setInterval(() => { const one = document.createElement('div');
+          one.style.height = '300px'; feed.append(one); }, 150);</script>`);
+  }, async (page, origin) => {
+    for (const url of ['/', '/?feed']) {
+      await page.goto(`${origin}${url}`);
+      for (const id of ['top', 'end', 'inner', 'sticky', 'tall', 'shaken', 'ticker', 'slide',
+        'fed']) {
+        const done = await replay.replay(page, [{ do: 'scroll', target: `#${id}` }],
+          { base: origin, origin, actionMs: 3000 });
+        assert.equal(done.failure && done.failure.words, null, `${url} ${id}`);
+      }
+    }
+  });
+});
+
 test('browser: a click waits until its target stands still in the window, and clicks one that an endless animation moves', { skip: NO_BROWSER }, async () => {
   // Catches: a click that takes the place of a target which still moves, and so misses it.
   const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
@@ -3820,7 +3904,8 @@ test('capture: a film keeps the frame of each change from the start of step 1, a
 test('replay: a film gets each click, scroll and open after the first action of a step before it acts, once its target shows', async () => {
   const calls = [];
   const page = { before: async (action) => { calls.push(`before ${action}`); },
-    locate: async (target, ms, still) => { calls.push(`locate ${target} ${still}`); },
+    locate: async (target, ms, still, click, stay) => {
+      calls.push(`locate ${target} ${still}${stay ? ' stay' : ''}`); },
     quiet: async () => { calls.push('quiet'); },
     click: async (target) => { calls.push(`click ${target}`); },
     goto: async (url) => { calls.push(`goto ${url}`); },
@@ -3831,7 +3916,7 @@ test('replay: a film gets each click, scroll and open after the first action of 
   assert.equal(done.failure, null);
   assert.deepEqual(calls, ['goto http://127.0.0.1:1/', 'locate #a true', 'quiet', 'before 2',
     'click #a', 'wait', 'before 4', 'goto http://127.0.0.1:1/two', 'locate #b true', 'before 5',
-    'locate #b undefined']);
+    'locate #b false stay']);
 });
 
 test('capture: a step of a film or of pictures ends 1 s after its last action, and a page at once', async () => {
