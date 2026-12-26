@@ -95,8 +95,8 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    track the proposal and the two lines of `## Track`, the run's number, the notes file, the
    line "Further repositories", the check's name as the finding to fix, its calls, and
    quoted, each line that its red calls printed and each fact of the explorer's report on a
-   failed test of its log. With a log call, add "Repair the cause: never delete or weaken a
-   test, or give it more retries, a longer wait or a longer timeout.", and with a green one
+   failed test of its log. With a log, add "Repair the cause: never delete or weaken a test,
+   or give it more retries, a longer wait or a longer timeout.", and with a green log call
    the line "Failed elsewhere:" with its paths. In `.` on a change request, "The files of a
    change request" adds its files.
 4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A
@@ -105,8 +105,8 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    and of each that a commit of this session fixed, each once. Before them, run the log
    call of the check ten times, up to the first that is not green.
 6. With a log call, run the `git add` of "The end", then read `git diff HEAD`. With a delay
-   made for the proof, or a longer wait or timeout in place of a repair, do "A check that
-   stays failing".
+   made for the proof, or anything that the line "Repair the cause:" forbids, do "A check
+   that stays failing".
 7. When each is green, commit with the two commands of "The end", then run `checks.cjs scope
    --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. For a fix
    in a named change request's folder, add `--folder <name>` to `scope`: it allows that

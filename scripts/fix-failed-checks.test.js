@@ -282,13 +282,13 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
     'or no such file: the check has no log call.');
   inOrder(section('A check'), 'but with a green log call only when that commit fixed a check ' +
     'whose log call has the same files.', 'quoted, each line that its red calls printed and each fact of the explorer\'s ' +
-    'report on a failed test of its log', 'With a log call, add "Repair the cause: never ' +
+    'report on a failed test of its log', 'With a log, add "Repair the cause: never ' +
     'delete or weaken a test, or give it more retries, a longer wait or a longer timeout.", ' +
-    'and with a green one the line "Failed elsewhere:" with its paths.',
+    'and with a green log call the line "Failed elsewhere:" with its paths.',
   'Before them, run the log call of the check ten times, up to ' +
     'the first that is not green.', 'With a log call, run the `git add` of "The end", then ' +
     'read `git diff HEAD`. With a delay ' +
-    'made for the proof, or a longer wait or timeout in place of a repair, do "A check that ' +
+    'made for the proof, or anything that the line "Repair the cause:" forbids, do "A check that ' +
     'stays failing".', 'When each is green, commit');
   // The words that run prints for a file that passes only alone.
   assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
