@@ -132,5 +132,5 @@ step 4. For one script before its first push, or for one correction, start it at
 - five times more for a failed `demo run`. When it still fails after that, do the same, with
   the cause "its demo still fails after five fixes".
 
-When every scenario has its script, go back to "The order of the run" of
+When every scenario has its script, go back to step 3 of "Demo scripts" of
 `workflow-implement-plan`.

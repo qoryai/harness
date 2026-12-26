@@ -343,6 +343,9 @@ test('the session starts no developer for a finding that a corrected demo script
   contains(read(MODULES, 'browser-screens/skills/scripting-demos/SKILL.md'), 'starts with none ' +
     'of "Start check-reviewer", "Start no developer", "Give the developer" and "Load the ' +
     'skill".');
+  // Catches: a way back that passes over the second demo check, so a developer starts as before.
+  contains(read(MODULES, 'browser-screens/skills/scripting-demos/SKILL.md'), 'When every ' +
+    'scenario has its script, go back to step 3 of "Demo scripts" of `workflow-implement-plan`.');
   contains(section(WORKFLOW, 'The order of the run'), 'but no finding that step 4 of "Demo ' +
     'scripts" leaves out');
   contains(section(WORKFLOW, 'The end'), 'With no step of these kinds, and a line "Start no ' +
