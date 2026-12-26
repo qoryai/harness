@@ -128,7 +128,7 @@ test('a call that timed out starts no developer, and a wrong number gets one mor
   const runner = fs.readFileSync(path.join(MODULES, 'software-factory/skills',
     'running-a-software-workflow/lib/runner.cjs'), 'utf8');
   assert.match(runner, /`It ran past its limit of \$\{minutes\} minutes/);
-  assert.match(runner, /`The script stopped it \$\{[^}]+\} seconds before the cap of the ` \+\n\s*`Bash call/);
+  assert.match(runner, /`The script stopped it \$\{[^}]+\} seconds before the cap of the ` \+\n\s*'Bash call\.'/);
 });
 
 test('the rules name no forge, vendor, language or tool that runs checks', () => {

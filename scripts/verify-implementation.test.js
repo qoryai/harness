@@ -502,41 +502,15 @@ const COMMIT = (cwd) => childProcess.execFileSync('git', ['-C', cwd, 'rev-parse'
   { encoding: 'utf8' }).trim();
 const OTHER = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 
-// layout returns the modules folder of a plugin: core and software-factory as links, so that
-// the registry loads the real checks, and the folder agents of a third module, which sets the
-// model of each Verify reviewer, and the settings.json beside the plugin folder, with
-// settings, when given. models is { <agent>: <model line> }.
-function layout({ models = {}, settings = null } = {}) {
+// layout returns the plugin folder of a new home, whose modules core and software-factory are
+// links, so that the registry loads the real checks.
+function layout() {
   const modules = path.join(next('home'), 'modules');
   fs.mkdirSync(modules, { recursive: true });
   for (const name of ['core', 'software-factory']) {
     fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
   }
-  for (const [agent, model] of Object.entries(models)) {
-    write(path.join(modules, 'zz-models', 'agents', `${agent}.md`),
-      `---\nname: ${agent}\nmodel: ${model}\n---\nBody.\n`);
-  }
-  if (settings) write(path.join(modules, 'settings.json'), settings);
   return path.join(modules, 'core');
-}
-
-// codexLayout returns the codex/ folder of a harness home composed for Codex alone: config.toml
-// with the model of the session, an agents/<agent>.toml with its model for each of models, and
-// codex/skills, which links the skills of this repository. The .agents of a checkout beside
-// it links the skills too.
-function codexLayout({ models = {}, session }) {
-  const home = next('home');
-  composed.compose(home);
-  write(path.join(home, 'codex', 'config.toml'), `model = "${session}"\n\n[features]\n`);
-  for (const [agent, model] of Object.entries(models)) {
-    write(path.join(home, 'codex', 'agents', `${agent}.toml`), `model = "${model}"\n`);
-  }
-  for (const folder of [path.join(home, 'codex'), path.join(home, '.agents')]) {
-    fs.mkdirSync(path.join(folder, 'skills'), { recursive: true });
-    fs.symlinkSync(path.join(MODULES, 'software-factory', 'skills', 'running-a-software-workflow'),
-      path.join(folder, 'skills', 'running-a-software-workflow'));
-  }
-  return path.join(home, 'codex');
 }
 
 // check returns one entry of checks of a record of run locked, with the fields that
@@ -1672,26 +1646,13 @@ test('matrix: two families, and unknown for no model', () => {
       model: 'claude-sonnet-5' }, { agent: 'a', role: 'r', tier: 'thinking',
       model: 'anthropic/claude-opus-5' }] },
     { id: 'fix:f1', attempts: [] }] };
-  // Build ran on claude, and the reviewers of Verify on deepseek, by the model: line of their
-  // file and, for the other, by the settings.json beside the plugin folder.
+  // Build ran on claude, and the reviewers of Verify on qwen, by qory.agent_models, and on
+  // deepseek, by qory.model.
   const two = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1, ledger,
-    plugin: layout({ models: { 'tamper-reviewer': 'openrouter/deepseek-v4-pro' },
-      settings: { model: 'deepseek-v4-pro' } }) });
+    start: { model: 'openrouter/deepseek-v4-pro',
+      agent_models: { 'tamper-reviewer': 'qwen-3-coder' } } });
   assert.equal(matrix(two).status, 0);
-  assert.deepEqual(verification(two).model_families, ['claude', 'deepseek']);
-  // On Codex, the model of agents/<agent>.toml, else the model of config.toml.
-  const codex = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
-    plugin: codexLayout({ models: { 'tamper-reviewer': 'qwen-3-coder' },
-      session: 'deepseek-v4-pro' }) });
-  assert.equal(matrix(codex).status, 0);
-  assert.deepEqual(verification(codex).model_families, ['qwen', 'deepseek']);
-  // From .agents, only with CODEX_HOME, which qory sets only for a Codex launch.
-  const agents = { ...codex, plugin: path.join(path.dirname(codex.plugin), '.agents') };
-  assert.equal(matrix(agents, { QORY_RUN_ID: 'run_1', CODEX_HOME: codex.plugin }).status, 0);
-  assert.deepEqual(verification(agents).model_families, ['qwen', 'deepseek']);
-  assert.equal(matrix(agents).status, 0);
-  assert.deepEqual(verification(agents).model_families, ['unknown']);
-  // An unresolved tier name in an agent file is no model id, and the real agent files have it.
+  assert.deepEqual(verification(two).model_families, ['claude', 'qwen', 'deepseek']);
   const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   assert.equal(matrix(none).status, 0);
   assert.deepEqual(verification(none).model_families, ['unknown']);
@@ -1714,15 +1675,14 @@ test('matrix: the families of a build that stopped at its round limit, and of no
     { id: 'deliverable:d-2', pass: 1, state: 'failed', attempts: [attempt('deepseek-v4-pro'),
       attempt('openrouter/deepseek-v4-pro'), attempt('qwen-3-coder')] },
     { id: 'fix:f1', pass: 2, state: 'failed', attempts: [attempt('unknown')] }] };
-  const plugin = () => layout({ models: { 'tamper-reviewer': 'claude-opus-5',
-    'verification-reviewer': 'claude-opus-5' } });
+  const start = { model: 'claude-opus-5', agent_models: {} };
   const limit = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
-    ledger: stopped, plugin: plugin() });
+    ledger: stopped, start });
   assert.equal(matrix(limit).status, 0);
   assert.deepEqual(verification(limit).model_families, ['claude', 'deepseek', 'qwen', 'unknown']);
   // With no version of the ledger, only the reviewers of Verify give a family.
   const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
-    plugin: plugin() });
+    start });
   assert.equal(matrix(none).status, 0);
   assert.deepEqual(verification(none).model_families, ['claude']);
 });

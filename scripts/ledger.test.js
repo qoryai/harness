@@ -83,7 +83,6 @@ function work() {
     GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL: 'sam@example.com',
     GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
   };
-  delete w.env.CODEX_HOME;
   w.args = path.join(w.bin, 'args');
   fs.writeFileSync(path.join(w.bin, 'index.js'),
     `${listVersion}\nlistVersion(...process.argv.slice(2));\n`);
@@ -360,82 +359,17 @@ test('ledger: a session that stops after two of three deliverables resumes at th
     JSON.stringify(ledger));
 });
 
-// pluginWith returns a plugin folder in a new harness home, as qory composes one: the modules
-// core and software-factory, an agent file with its model: line for each of models, an agent
-// file with the text of each of files, and the settings.json beside the plugin folder when
-// settings is given.
-function pluginWith({ models = {}, files = {}, settings } = {}) {
-  const modules = path.join(fresh('home'), 'modules');
-  fs.mkdirSync(path.join(modules, 'zz-models', 'agents'), { recursive: true });
-  for (const name of ['core', 'software-factory']) {
-    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
-  }
-  for (const [agent, model] of Object.entries(models)) {
-    fs.writeFileSync(path.join(modules, 'zz-models', 'agents', `${agent}.md`),
-      `---\nname: ${agent}\nmodel: ${model}\n---\nBody.\n`);
-  }
-  for (const [agent, text] of Object.entries(files)) {
-    fs.writeFileSync(path.join(modules, 'zz-models', 'agents', `${agent}.md`), text);
-  }
-  if (settings !== undefined) {
-    fs.writeFileSync(path.join(modules, 'settings.json'), JSON.stringify(settings));
-  }
-  return path.join(modules, 'core');
-}
-
-// twoRuntimes returns the folders of a home that qory 688b3fdd composes for claude and
-// codex with --model main-model-x --tier thinking=think-model-y. qory gives the developer
-// and the debugger the model of the thinking tier; the debugger here has an unmapped tier
-// on purpose, so that it takes the model of settings.json.
-// checkout has the .agents, .codex and .claude of a checkout.
-function twoRuntimes() {
-  const home = fresh('harness');
-  const put = (file, text) => {
-    fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
-    fs.writeFileSync(path.join(home, file), text);
-  };
-  const agent = (name, model) =>
-    `---\nname: ${name}\n${model ? `model: ${model}\n` : ''}---\nBody.\n`;
-  const skill = (folder) => {
-    fs.mkdirSync(path.join(home, folder), { recursive: true });
-    fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
-      path.join(home, folder, 'running-a-software-workflow'));
-  };
-  for (const name of ['core', 'software-factory']) {
-    fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
-    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
-  }
-  put('claude/settings.json', JSON.stringify({ model: 'main-model-x' }));
-  for (const folder of ['claude', 'claude/plugin', 'checkout/.claude']) {
-    put(`${folder}/agents/software-developer.md`, agent('software-developer', 'think-model-y'));
-    put(`${folder}/agents/software-debugger.md`, agent('software-debugger', null));
-    skill(`${folder}/skills`);
-  }
-  put('checkout/.claude/settings.json', JSON.stringify({ model: 'main-model-x' }));
-  for (const folder of ['codex', 'checkout/.codex']) {
-    put(`${folder}/config.toml`, 'model = "main-model-x"\n\n[features]\n');
-    put(`${folder}/agents/software-developer.toml`, 'name = "software-developer"\n');
-  }
-  skill('codex/skills');
-  skill('checkout/.agents/skills');
-  return {
-    plugin: path.join(home, 'claude/plugin'), claude: path.join(home, 'claude'),
-    dotClaude: path.join(home, 'checkout/.claude'), codex: path.join(home, 'codex'),
-    agents: path.join(home, 'checkout/.agents'),
-  };
-}
-
-test('ledger: step end adds the model of each start: agent file, settings.json, or unknown', () => {
-  // models ends a step with a start of the developer and of the debugger, with the variables
-  // of env, and returns the model of each attempt of the stored row.
-  const models = (plugin, env = {}) => {
+test('ledger: step end adds the model of each start, from agent_models, model, or unknown', () => {
+  // models ends a step with a start of the developer, with the name that a runtime gives it,
+  // and of the debugger, in a run whose inputs.json has the members qory, and returns the
+  // model of each attempt of the stored row.
+  const models = (qory) => {
     const w = work();
-    Object.assign(w.env, env);
-    const call = resumed(w, { plugin });
+    const call = resumed(w, { qory });
     assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
     commit(w, 'd.txt', 'The change.\n');
     const ended = call('step', 'end', 'deliverable:d-1', 'done',
-      '--attempt', 'software-developer,developer,thinking',
+      '--attempt', 'harness:software-developer,developer,thinking',
       '--attempt', 'software-debugger,debugger,balanced');
     assert.equal(ended.status, 0, ended.out);
     const { attempts } = stored(w).ledger.steps[0];
@@ -444,36 +378,20 @@ test('ledger: step end adds the model of each start: agent file, settings.json, 
       ['software-debugger', 'debugger', 'balanced']]);
     return attempts.map((one) => one.model);
   };
-  // The model: of the agent file comes before settings.json, and an agent file with no model,
-  // or with the tier name that qory did not resolve, takes the model of settings.json.
-  assert.deepEqual(models(pluginWith({ models: { 'software-developer': 'model-a' },
-    settings: { model: 'model-b' } })), ['model-a', 'model-b']);
-  assert.deepEqual(models(pluginWith({ settings: { model: 'model-b' } })), ['model-b', 'model-b']);
-  // With neither, the agent runs on the runtime's default.
-  assert.deepEqual(models(pluginWith()), ['unknown', 'unknown']);
-  assert.deepEqual(models(pluginWith({ settings: { model: 7 } })), ['unknown', 'unknown']);
-  // A value that the ledger cannot take, as the agent file or settings.json has it, is unknown.
-  assert.deepEqual(models(pluginWith({ models: { 'software-developer': 'm'.repeat(101) },
-    settings: { model: 'mödel' } })), ['unknown', 'unknown']);
-  // A quoted model, and an agent file with CRLF line ends.
-  assert.deepEqual(models(pluginWith({ models: { 'software-developer': '"model-q"' },
-    files: { 'software-debugger': '---\r\nname: software-debugger\r\nmodel: model-c\r\n---\r\n' },
-  })), ['model-q', 'model-c']);
-  // The layouts of a home for two runtimes. Claude Code in a run loads claude/plugin, and a
-  // session that reads the checkout loads claude/ through .claude; both read
-  // claude/settings.json. Codex reads codex/ as CODEX_HOME, or .agents of the checkout. Its
-  // agents have no model there, so each runs on the model of config.toml, and the model:
-  // lines of claude/ beside it do not apply.
-  const home = twoRuntimes();
-  for (const plugin of [home.plugin, home.claude, home.dotClaude]) {
-    assert.deepEqual(models(plugin), ['think-model-y', 'main-model-x'], plugin);
-  }
-  assert.deepEqual(models(home.codex), ['main-model-x', 'main-model-x']);
-  assert.deepEqual(models(home.agents, { CODEX_HOME: home.codex }),
+  // qory lists an agent by its bare name; one that it does not list has the session's model.
+  assert.deepEqual(models({ model: 'main-model-x',
+    agent_models: { 'software-developer': 'think-model-y' } }), ['think-model-y', 'main-model-x']);
+  assert.deepEqual(models({ model: 'main-model-x', agent_models: {} }),
     ['main-model-x', 'main-model-x']);
-  // With no CODEX_HOME, a session from .agents is of another runtime, and .codex beside it
-  // does not count.
-  assert.deepEqual(models(home.agents), ['unknown', 'unknown']);
+  assert.deepEqual(models({ model: 'main-model-x' }), ['main-model-x', 'main-model-x']);
+  // With no model of the session, an agent that qory does not list is unknown.
+  assert.deepEqual(models({ agent_models: { 'software-developer': 'think-model-y' } }),
+    ['think-model-y', 'unknown']);
+  assert.deepEqual(models({}), ['unknown', 'unknown']);
+  // A value that the ledger cannot take is unknown.
+  assert.deepEqual(models({ model: 'mödel',
+    agent_models: { 'software-developer': 'm'.repeat(101) } }), ['unknown', 'unknown']);
+  assert.deepEqual(models({ model: 7, agent_models: [] }), ['unknown', 'unknown']);
 });
 
 test('ledger: --attempt takes an agent with the prefix of the runtime, and keeps the bare name', () => {
@@ -501,122 +419,6 @@ test('ledger: --attempt takes an agent with the prefix of the runtime, and keeps
       'utf8').replace(/\s+/g, ' ');
     assert.match(text, /--attempt[^.]*without the prefix of the runtime/, skill);
   }
-});
-
-// codexOnly returns the codex/ folder of a harness home composed for Codex and opencode, with
-// config.toml of the text config, an agents/<name>.toml of the text of each of agents, and
-// codex/skills, which links the skill of this repository. Its .agents is the .agents of a
-// checkout, with the .codex and opencode.json beside it, as qory writes them, and a
-// settings.json of the target repository.
-function codexOnly({ config, agents = {} }) {
-  const home = fresh('harness');
-  const put = (file, text) => {
-    fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
-    fs.writeFileSync(path.join(home, file), text);
-  };
-  put('codex/config.toml', config);
-  for (const [name, text] of Object.entries(agents)) put(`codex/agents/${name}.toml`, text);
-  for (const folder of ['codex/skills', 'checkout/.agents/skills']) {
-    fs.mkdirSync(path.join(home, folder), { recursive: true });
-    fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
-      path.join(home, folder, 'running-a-software-workflow'));
-  }
-  fs.mkdirSync(path.join(home, 'checkout/.codex'));
-  for (const name of ['config.toml', 'agents']) {
-    fs.symlinkSync(path.join(home, 'codex', name), path.join(home, 'checkout/.codex', name));
-  }
-  put('checkout/opencode.json', '{}\n');
-  composed.compose(home);
-  put('checkout/settings.json', '{"model": "a-file-of-the-target"}\n');
-  return { codex: path.join(home, 'codex'), agents: path.join(home, 'checkout/.agents') };
-}
-
-test('ledger: on Codex, step end adds the model of agents/<agent>.toml, else config.toml', () => {
-  // models ends a step with a start of the developer and of the debugger in a home of
-  // codexOnly, from its codex/ or, with the variables of env, from its .agents.
-  const models = (home, env = null) => {
-    const w = work();
-    Object.assign(w.env, env || {});
-    const call = resumed(w, { plugin: env ? home.agents : home.codex });
-    assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
-    commit(w, 'd.txt', 'The change.\n');
-    const ended = call('step', 'end', 'deliverable:d-1', 'done',
-      '--attempt', 'software-developer,developer,thinking',
-      '--attempt', 'software-debugger,debugger,thinking');
-    assert.equal(ended.status, 0, ended.out);
-    return stored(w).ledger.steps[0].attempts.map((one) => one.model);
-  };
-  const main = 'model = "main-model-x"\n\n[features]\nunified_exec_tty = false\n';
-  const developer = 'description = "d"\nmodel = "think-model-y"\nname = "x"\n';
-  // The model of the agent file comes first; the debugger has no file and takes config.toml.
-  const both = codexOnly({ config: main, agents: { 'software-developer': developer } });
-  assert.deepEqual(models(both), ['think-model-y', 'main-model-x']);
-  assert.deepEqual(models(codexOnly({ config: main })), ['main-model-x', 'main-model-x']);
-  // From .agents, the models of the Codex home of CODEX_HOME. With no CODEX_HOME, the session
-  // is of another runtime, such as opencode, and .codex beside .agents does not count. A
-  // CODEX_HOME with no config.toml is no Codex home.
-  assert.deepEqual(models(both, { CODEX_HOME: both.codex }), ['think-model-y', 'main-model-x']);
-  assert.deepEqual(models(both, {}), ['unknown', 'unknown']);
-  const noConfig = fresh('no-config');
-  fs.mkdirSync(path.join(noConfig, 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(noConfig, 'agents/software-developer.toml'), 'model = "m"\n');
-  assert.deepEqual(models(both, { CODEX_HOME: noConfig }), ['unknown', 'unknown']);
-  // With neither, the agent runs on the runtime's default.
-  assert.deepEqual(models(codexOnly({ config: '[features]\nmodel = "in-a-table"\n' })),
-    ['unknown', 'unknown']);
-  // Single quotes, a comment and CRLF line ends; a model in a multi-line string or after the
-  // first table is no top-level model; an id that the ledger cannot take is unknown.
-  assert.deepEqual(models(codexOnly({
-    config: 'notes = """\nmodel = "in-a-string"\n"""\nmodel = "main-model-x"\n',
-    agents: { 'software-developer': "name = 'x'\r\nmodel = 'model-s' # thinking\r\n",
-      'software-debugger': 'name = "y"\n[features]\nmodel = "in-a-table"\n' } })),
-  ['model-s', 'main-model-x']);
-  assert.deepEqual(models(codexOnly({ config: 'model = "a b"\n' })), ['unknown', 'unknown']);
-  // A delimiter of a multi-line string inside a string of one line opens no multi-line string,
-  // and a multi-line string that ends on its first line ends there.
-  assert.deepEqual(models(codexOnly({
-    config: 'notes = """one line"""\nmodel = "main-model-x"\n',
-    agents: { 'software-developer': 'body = "Write \'\'\' here"\nmodel = "model-s"\n' } })),
-  ['model-s', 'main-model-x']);
-  // A top-level model in another form is unknown, not the model of config.toml.
-  for (const line of ['"model" = "x"', 'model = "a\\"b"', 'model = 5', "model = '''x'''"]) {
-    assert.deepEqual(models(codexOnly({ config: main,
-      agents: { 'software-developer': `name = "x"\n${line}\n` } })),
-    ['unknown', 'main-model-x'], line);
-  }
-});
-
-test('ledger: on Codex, a model file that is no regular file of at most 64 KiB is unknown', () => {
-  const models = (plugin) => {
-    const w = work();
-    const call = resumed(w, { plugin });
-    assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
-    commit(w, 'd.txt', 'The change.\n');
-    const ended = call('step', 'end', 'deliverable:d-1', 'done',
-      '--attempt', 'software-developer,developer,thinking',
-      '--attempt', 'software-debugger,debugger,thinking');
-    assert.equal(ended.status, 0, ended.out);
-    return stored(w).ledger.steps[0].attempts.map((one) => one.model);
-  };
-  const main = 'model = "main-model-x"\n';
-  // A FIFO and a folder in place of an agent file.
-  const odd = codexOnly({ config: main });
-  fs.mkdirSync(path.join(odd.codex, 'agents'));
-  childProcess.execFileSync('mkfifo', [path.join(odd.codex, 'agents/software-developer.toml')]);
-  fs.mkdirSync(path.join(odd.codex, 'agents/software-debugger.toml'));
-  assert.deepEqual(models(odd.codex), ['unknown', 'unknown']);
-  // A link to a device that reads as empty.
-  const device = codexOnly({ config: main });
-  fs.mkdirSync(path.join(device.codex, 'agents'));
-  fs.symlinkSync('/dev/null', path.join(device.codex, 'agents/software-developer.toml'));
-  assert.deepEqual(models(device.codex), ['unknown', 'main-model-x']);
-  // A file of 64 KiB is read, and a file of one byte more is not.
-  const pad = (text, size) => text + '#'.repeat(size - text.length);
-  const limit = codexOnly({ config: pad(main, 64 * 1024),
-    agents: { 'software-developer': pad('model = "model-s"\n', 64 * 1024 + 1) } });
-  assert.deepEqual(models(limit.codex), ['unknown', 'main-model-x']);
-  assert.deepEqual(models(codexOnly({ config: pad(main, 64 * 1024 + 1) }).codex),
-    ['unknown', 'unknown']);
 });
 
 test('ledger: an edit outside a step fails step begin or step end', () => {
