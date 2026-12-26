@@ -343,8 +343,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `qory.yaml`, and `run targeted` its `test` command, as on the fast track. So
   `fix-failed-checks` and `resolve-conflicts` work on a work item with no build plan.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
-  their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks
-  and Update from base. Each has one stage with one workflow, no loop, the gate `none` and
+  their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback and Fix failed
+  checks. Each has one stage with one workflow, no loop, the gate `none` and
   `shared_run: true`, and starts at most 2 times before a member is asked. Resolve conflicts
   starts on the event `change.conflicted` and Fix failed checks on `change.checks_failed`,
   each also from the menu. Neither has a `then`: they move no stage of Deliver. The stack
@@ -3013,6 +3013,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A change request that is only behind its base starts no run any more.
 - The demo author gets five more starts for a script whose `demo run` fails, beside the two
   for the findings of the checks and the review. A failed run names only its first failed
   action, so a long script often needed more than two.
@@ -3176,10 +3177,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   that starts at take in may have `start_stage`, and the file may have `chain_limit`. A
   `qory.process/v1` file still reads as one process that starts at take in. It needs a qory
   and a Qory Apiary that read v2.
-  - `process.yaml` has five processes: Deliver, with today's five stages; Resolve
-    conflicts; Analyze feedback, whose `changes-requested` moves Deliver back to Build; Fix
-    failed checks; and Update from base, a stage with no workflow on the event
-    `change.out_of_date`. Each process but Deliver has `round_limit: 2`, so it starts at
+  - `process.yaml` has four processes: Deliver, with today's five stages; Resolve
+    conflicts; Analyze feedback, whose `changes-requested` moves Deliver back to Build; and
+    Fix failed checks. Each process but Deliver has `round_limit: 2`, so it starts at
     most twice before a member is asked (1242 (a)).
   - The copy of qory's `process.schema.json` gives `round_limit` the default 2, as qory's
     does from `dc7435a0` (1242 (a)).
