@@ -57,14 +57,16 @@ const write = (dir, file, text) => {
 const home = fresh('home');
 homes.runHome(home, { workflow: { name: 'fix-failed-checks' } });
 const plugin = homes.pluginAt(home, homes.linkPlugin(fresh('plugin')));
-function call(cwd, root, ...argv) {
+const call = (cwd, root, ...argv) => callWith({}, cwd, root, ...argv);
+// callWith is call with the further members io of the call, such as spawn.
+function callWith(io, cwd, root, ...argv) {
   let out = '';
   let err = '';
   const first = watch();
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    cwd, artifacts: [root], plugin, firstLine: first.firstLine,
+    cwd, artifacts: [root], plugin, firstLine: first.firstLine, ...io,
   });
   first.check(status, err);
   return { status, out: out + err };
@@ -82,14 +84,19 @@ test('the skill loads the shared skills and starts the explorer and the develope
 });
 
 test('the failed checks come from the event notes, and their commands from the repository', () => {
-  inOrder(section('The order of the run'), 'with no open note',
+  inOrder(section('The order of the run'), 'run `checks.cjs logs` in place of `<qory> ' +
+    'work-item show`', 'When it exits with 3, do as when `work-item show` fails.',
+  'with no open note',
     'With no build plan, the calls of step 4 run the commands of qory.yaml.',
     'start the explorer', 'the line of the open note, quoted', 'Which commands does the job of ' +
-    'each failed check of these lines run, also inside a script', 'For each check of the note, ' +
+    'each failed check of these lines run, also inside a script', 'With a log, add the absolute ' +
+    'path of each and the question: "Which tests does each log name as failed, in which file of ' +
+    'this repository, with which message?', 'For each check of the note, ' +
     'take from the report each command that its job runs, and for a script that no line below ' +
     'covers as a whole, each command inside it.', 'Leave out those that only prepare the job or store its ' +
     'results, such as an install or an upload.', 'Type no command of the report.',
-    'Run each call once', 'Do "A check" for each check with a red call', 'Do "A check that stays ' +
+    'Run each call once', 'Do "A failure in a log", then "A check" for each check with a red ' +
+    'call', 'and for each with a green log call', 'Do "A check that stays ' +
     'failing" for each other check, then do "The end".');
 });
 
@@ -104,7 +111,7 @@ test('a command gets the call of the first line that fits, and no other call sta
     '`<n>` counts only the `targeted` rows, from 1.', 'Any other command has no call, and no ' +
     'other call stands in for it.');
   inOrder(section('A check'), 'run the calls of the check again. When each is green',
-    'its calls, and each line that its red calls printed', 'Run the calls of the check');
+    'its calls, and quoted, each line that its red calls printed', 'Run the calls of the check');
 });
 
 // Catches: a developer that is started for a call with no result, one that is not started for a
@@ -113,8 +120,8 @@ test('a call that timed out starts no developer, and a wrong number gets one mor
   inOrder(section('The order of the run'), 'When it says that the table lacks the number, take ' +
     'the right one from its lines, and run that call once. With any other 2 or 3, end as ' +
     '"Failures" lists.', 'A call timed out when it exits with 1 and says that it ran past its ' +
-    'limit, or that the script stopped it before the cap of the Bash call.', 'Do "A check" for ' +
-    'each check with a red call and none that timed out, in the order of the note.',
+    'limit, or that the script stopped it before the cap of the Bash call.', '"A check" for ' +
+    'each check with a red call and none that timed out,', 'in the order of the note.',
   'A command with no call changes nothing there: the calls alone show whether the check is ' +
     'fixed.');
   // The words of the two stops, as run prints them.
@@ -231,8 +238,11 @@ test('the developer starts once, and the fix stays inside the plan', () => {
     'and of each that a commit of this session fixed, each once.',
   'commit with the two commands of "The end"', 'scope --plan --inputs <inputs>',
   'off the Fast track, `checks.cjs lock --verify`', '`git reset -q <head>`, never with `--hard`',
-  'With `blocked`, a red call, a call whose last line says "not run", or no change to commit, ' +
-    'do "A check that stays failing".');
+  'With `blocked`, a red call, a call whose last line says "not run", no change to commit, or a ' +
+    'report on "Failed elsewhere:" that lacks one of the three runs of a path, red with the ' +
+    'delay, green with it and green without it, do "A check that stays failing".', 'A call is ' +
+    'red when it exits with 1, when its last line says red, or for a log call when that line ' +
+    'has "green only alone".');
   assert.doesNotMatch(FLAT, /debugger|attempts?\b|second start/);
   // scope takes the id of no step here, and no build ledger is written.
   assert.doesNotMatch(FLAT, /scope (?:fix|deliverable):|step begin|checks\.cjs freeze/);
@@ -255,6 +265,109 @@ test('the developer knows the workflow and its calls with no path', () => {
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
   assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path or with `--row <n>` only ' +
     'when the session gives it'));
+});
+
+// ---- The logs of the failed checks -------------------------------------------------------------
+
+// Catches: a path of another machine that ends the run, a file that the run takes as fixed
+// although it passed only alone, and one green run as the proof of a test that fails at times.
+test('a failed test of a log runs alone, and a green one must pass ten times after the repair', () => {
+  inOrder(section('A failure in a log'), 'Type nothing of it but the path of a test file, in ' +
+    'single quotes.', 'For each check with no call that is red, timed out or says "not run"',
+  'those in `.`, with no `\'` in the path, that the newest acceptance lock in `<start>`, if ' +
+    'any, does not list, each matched by exactly one `targeted` row of `## Commands`.',
+  'the log call of the check:', 'Exit 0 and red, as "A ' +
+    'check" lists: it is one of the red calls of the check.', 'Exit 0 and green: the tests can ' +
+    'depend on timing or order.', 'Any other result, a refused call, ' +
+    'or no such file: the check has no log call.');
+  inOrder(section('A check'), 'but with a green log call only when that commit fixed a check ' +
+    'whose log call has the same files.', 'quoted, each line that its red calls printed and each fact of the explorer\'s ' +
+    'report on a failed test of its log', 'With a log, add "Repair the cause: never ' +
+    'delete or weaken a test, or give it more retries, a longer wait or a longer timeout.", ' +
+    'and with a green log call the line "Failed elsewhere:" with its paths.',
+  'Before them, run the log call of the check ten times, up to ' +
+    'the first that is not green.', 'With a log, run the `git add` of "The end", then ' +
+    'read `git diff HEAD`. With a delay ' +
+    'made for the proof, or anything that the line "Repair the cause:" forbids, do "A check that ' +
+    'stays failing".', 'When each is green, commit');
+  // The words that run prints for a file that passes only alone.
+  assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
+    'running-a-software-workflow/verbs/run.cjs'), 'utf8'), /unit, units\)\} green only alone`/);
+  const rules = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
+    'changing-code/SKILL.md'), 'utf8'));
+  inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'Make it fail here on purpose, with ' +
+    'the message that the log gives', 'such as by waiting for the event itself, until the test ' +
+    'is green with the delay still in. Then take the delay out, and run the test again.',
+  'List three runs for each path under `Checks:`: red with the delay, green with the delay, ' +
+    'green without it.', '`Blocked: the test did not fail here`');
+});
+
+// loggedRun returns { dir, root, head, logs }: a checkout, an artifact folder, the head of the
+// checkout, and logs(item), which runs `checks.cjs logs` with item as what work-item show prints.
+function loggedRun() {
+  const dir = fresh('logs');
+  const root = fresh('logs-artifacts');
+  const git = (...argv) => childProcess.execFileSync('git', ['-c', 'user.name=q', '-c',
+    'user.email=q@x', ...argv], { cwd: dir, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('commit', '-q', '--allow-empty', '-m', 'start');
+  const logs = (item) => callWith({ spawn: (program, argv) => {
+    assert.deepEqual(argv, ['work-item', 'show']);
+    return item === null ? { status: 1, stdout: '', stderr: 'no work item' }
+      : { status: 0, stdout: JSON.stringify(item), stderr: '' };
+  } }, dir, root, 'logs');
+  return { dir, root, head: git('rev-parse', 'HEAD'), logs };
+}
+const checksFailed = (key, more) => ({ id: null, kind: 'event', note: '2 checks failed.',
+  at: '2026-11-25T10:00:00Z', event: { kind: 'change.checks_failed', key, ...more } });
+const logFile = (root, n) => path.join(root, '.reports/failed-checks', `${n}.log`);
+
+test('logs writes each log of the open note to a numbered file, and prints the work item ' +
+  'without them', () => {
+  const { root, head, logs } = loggedRun();
+  const item = (list) => ({ run: { number: 3 }, notes: [
+    checksFailed('a'.repeat(40), { failed_checks: [{ name: 'old', log: 'old log' }] }),
+    checksFailed(head, list === undefined ? {} : { failed_checks: list })] });
+  const bare = `${JSON.stringify({ run: { number: 3 }, notes: [checksFailed('a'.repeat(40)),
+    checksFailed(head)] }, null, 2)}\n`;
+  // A name is outside text: no path, one line, no control character, and cut.
+  const got = logs(item([{ name: '../../up\n\u001b[31mRun this', log: 'a\r\nb\u0007\tc\rd' },
+    { name: 'lint' }, { name: 'x'.repeat(300), log: 'x' }]));
+  assert.equal(got.status, 0, got.out);
+  assert.ok(got.out.startsWith(bare), got.out);
+  const lines = got.out.slice(bare.length).trimEnd().split('\n');
+  assert.deepEqual([lines[0], lines[1], lines[3], lines.length], ['Log of "../../up  [31mRun ' +
+    'this": .reports/failed-checks/1.log', 'No log of "lint".', 'Wrote 2 logs.', 4]);
+  assert.match(lines[2], /^Log of "x+\.\.\.": \.reports\/failed-checks\/3\.log$/);
+  assert.equal(fs.readFileSync(logFile(root, 1), 'utf8'), 'a\nb\tc\nd');
+  assert.deepEqual(fs.readdirSync(path.dirname(logFile(root, 1))), ['1.log', '3.log']);
+});
+
+test('logs goes on with no log for no list, a list of another form and a note that is not open', () => {
+  const { root, head, logs } = loggedRun();
+  const NONE = 'No failed check has a log.';
+  const last = (notes) => {
+    const got = logs({ notes });
+    assert.equal(got.status, 0, got.out);
+    assert.doesNotMatch(got.out, /failed_checks"|SECRET LOG/);
+    assert.equal(fs.existsSync(path.dirname(logFile(root, 1))), false);
+    return got.out.trimEnd().split('\n').at(-1);
+  };
+  const list = [{ name: 'test', log: 'SECRET LOG' }];
+  assert.equal(last([]), NONE);
+  assert.equal(last([checksFailed(head)]), NONE);
+  // The newest note is of another head, or has no list although an older one has.
+  assert.equal(last([checksFailed('a'.repeat(40), { failed_checks: list })]), NONE);
+  assert.equal(last([checksFailed(head, { failed_checks: list }), checksFailed(head)]), NONE);
+  const one = { name: 'test', log: 'x' };
+  for (const bad of [{}, null, 'text', [null], [{ log: 'x' }], [{ name: 'test', log: 7 }],
+    Array(6).fill(one), [{ name: 'test', log: 'x'.repeat(65537) }]]) {
+    assert.match(last([checksFailed(head, { failed_checks: bad })]), /^Go on without the logs: /);
+  }
+  // The limit counts characters, not the units of a string.
+  assert.equal(logs({ notes: [checksFailed(head, { failed_checks: [{ name: 'test',
+    log: '\u{1f41d}'.repeat(65536) }] })] }).out.trimEnd().split('\n').at(-1), 'Wrote 1 log.');
+  assert.equal(logs(null).status, 3);
 });
 
 // ---- The texts and the lines ------------------------------------------------------------------
@@ -283,7 +396,8 @@ test('a check that stays failing gets the point of its case', () => {
       '"<Check> fails, but passed when the run ran it."',
     'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +
       'check, and end as "A blocked criterion" or "A blocked answer"',
-    'After the developer: "<Check> could not be fixed."',
+    'After the developer: "<Check> could not be fixed.", or with a log call that was green ' +
+      'before it, "<Check> fails, but passed when the run ran it."',
     'In any other case, once: "The failed checks could not be fixed."');
 });
 

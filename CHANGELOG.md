@@ -49,6 +49,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   proposal. The tool guard takes it as any `run targeted`. `fix-failed-checks` uses it to run
   only the commands of the failed job, also those inside a script. Before, it ran every test
   command of the build plan, and a slow suite that the job does not run used up the time.
+- A run that repairs failed checks uses the end of the failed job's log, when the note of the
+  failed checks has `failed_checks`. `checks.cjs logs` prints the work item without the logs
+  and writes each log to `.reports/failed-checks/<n>.log`. The run then runs the test files
+  that a log names. A test that failed there and passes here can depend on timing or order: the
+  developer makes it fail on purpose before the repair. After a repair, these files must pass
+  ten times. Before, such a test had
+  no name in the run, and the check stayed red. Without `failed_checks`, nothing changes.
 - One list says what a demo can do and show: the descriptions in the action schema of the demo
   surface. `checks.cjs demo surface` prints them under "What a demo can show:", and the run
   gives these lines to the scenario writer and reviewer, the demo author and the verification
