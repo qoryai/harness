@@ -28,12 +28,12 @@ const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflo
 // The denies of reports-guard.cjs for a shell command that writes into .reports/ and for one
 // whose writes the guard cannot read, as patterns of the whole line with any program, so that
 // a test reads the text that the guard has.
-const { shellWriteReason, shellOpaqueReason } =
+const { shellWriteReason, shellOpaqueReason, checksReason } =
   require(path.join(MODULES, 'core/hooks/reports-guard.cjs'));
 const lineOf = (reason) => new RegExp(`^${reason('\0').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   .replace('\0', '.+')}$`);
 const SHELL_WRITE = lineOf(shellWriteReason);
-const SHELL_OPAQUE = lineOf(shellOpaqueReason);
+const SHELL_OPAQUE = new RegExp(`${lineOf(shellOpaqueReason).source}|${lineOf(checksReason).source}`);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checks-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -14673,8 +14673,8 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     `${checks} report a $(rm .reports/end.json)`, 'mkdir .reports\\']) {
     assert.match(denied('shell', { command }), SHELL_WRITE, command);
   }
-  assert.match(denied('shell', { command: `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md` }),
-    /^node can write files the guard cannot read/);
+  assert.equal(denied('shell', { command: `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md` }),
+    checksReason(checks));
   for (const command of [`${checks} report spec-reviewer /tmp/qory-artifacts/.reports/spec-reviewer-1.md`,
     `node "$QORY_HARNESS_HOME/modules/core/skills/running-a-workflow/checks.cjs" report a .reports/a-1.md 2>&1`,
     `$\{QORY_HARNESS_HOME}/modules/core/skills/running-a-workflow/checks.cjs end /w/.reports`,
@@ -14795,6 +14795,63 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   assert.equal(denied(undefined, { file_path: '.reports/end.json' }), null);
 });
 
+test('reports-guard finds checks.cjs by a variable that the call sets', () => {
+  const { decide } = require(path.join(MODULES, 'core', 'hooks', 'reports-guard.cjs'));
+  const home = harnessHome();
+  const script = path.join(home, 'hooks', 'reports-guard-gemini.cjs');
+  const env = { QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, HOME: home, USED: '/x' };
+  const dir = `${home}/modules/core/skills/running-a-workflow`;
+  const checks = `${dir}/checks.cjs`;
+  const own = checksReason(checks);
+  assert.equal(own, `Call checks.cjs alone, by its full path:\n${checks}`);
+  const denied = (command) => decide({ kind: 'shell', args: { command }, env, script });
+  const report = 'report a .reports/a-1.md';
+  for (const command of [`S=${dir}; $S/checks.cjs ${report}; echo "exit=$?"`,
+    `S=${checks}; $S ${report}; echo "exit $?"`, `S=${dir}; $S/checks.cjs ${report}`,
+    `S=${dir} && \${S}/checks.cjs ${report} 2>&1`, `S=${dir}\n"$S/checks.cjs" ${report}\nls .reports`,
+    `A=/x; S=${checks}; node "$S" ${report}; $S notes a; cat .reports/a-1.md`]) {
+    assert.equal(denied(command), null, command);
+  }
+  // Another file, a setting that does not reach the command, and a name that stands in the
+  // call in another way, as the commands that set it again have it.
+  const other = path.join(tmp, `other-${++folders}`);
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, 'checks.cjs'), 'console.log("another script");\n');
+  const call = `$S/checks.cjs ${report}`;
+  for (const command of [`S=${other}; ${call}`, `S=${dir}; S=${other}; ${call}`,
+    `S=${other}; S=${dir}; ${call}`, `S=${dir} ${call}`, `S=${dir} & ${call}`, `S=${dir} | ${call}`,
+    `(S=${dir}); ${call}`, `ls; S=${dir}; ${call}`,
+    `S=${dir}; echo \${S:=x}; ${call}`, `S=${dir}; for S in ${other}; do ${call}; done`,
+    `S=${dir}; unset S; ${call}`, `S=${dir}; '$S'/checks.cjs ${report}`,
+    `S=${dir}; '$S/checks.cjs' ${report}`, `S=${dir}; \\$S/checks.cjs ${report}`,
+    `S=$(echo ${dir}); ${call}`, `S=modules; ${call}`, `S=${dir}*; ${call}`,
+    `S=${dir}; sh -c '${call}'`, `USED=${dir}; $USED/checks.cjs ${report}`, call,
+    // No run called checks.cjs in these ways.
+    `export S=${dir}; ${call}`, `A=${home}; S=$A/modules/core/skills/running-a-workflow; ${call}`,
+    `cd ${dir} && ./checks.cjs ${report}`]) {
+    assert.equal(denied(command), own, command);
+  }
+  assert.equal(denied(`S=${dir}; S+=/x; ${call}`), shellOpaqueReason('x'));
+  assert.equal(denied(`S=${dir}; read S; ${call}`), shellOpaqueReason('read'));
+  // sh does not have S, so it runs python3 here.
+  assert.equal(denied(`S=${checks}; sh -c '$S python3 w.py .reports'`), shellOpaqueReason('$S'));
+  // A call that sets a variable by which the guard or the shell finds the file.
+  const rest = 'modules/core/skills/running-a-workflow/checks.cjs';
+  for (const name of ['QORY_HARNESS_HOME', 'HOME', 'PATH']) {
+    for (const set of [`${name}=${other};`, `export ${name}=${other} &&`, `A=1 ${name}=${other}\n`]) {
+      for (const run of [`$QORY_HARNESS_HOME/${rest}`, `~/${rest}`, checks, 'node $S/checks.cjs']) {
+        assert.equal(denied(`S=${dir}; ${set} ${run} ${report}`), own, `${set} ${run}`);
+      }
+    }
+    assert.equal(denied(`${name}=${dir}; $${name}/checks.cjs ${report}`), own, name);
+    assert.equal(denied(`echo "${name}=$${name}"; ${checks} ${report}`), null, name);
+  }
+  // Any other command with such a variable is denied as before.
+  assert.equal(denied(`S=${other}; $S/w.js .reports/a.json`), shellOpaqueReason('w.js'));
+  assert.equal(denied(`S=${dir}; $S/checks.cjs ${report} > .reports/a.json`),
+    shellWriteReason('a redirect'));
+});
+
 test('reports-guard strips a trailing 2>&1 as the expression that it replaced did', () => {
   const { withoutRedirect } = require(path.join(MODULES, 'core', 'hooks', 'reports-guard.cjs'));
   // The expression that runsChecks used before, which takes time in the square of a run of
@@ -14837,6 +14894,8 @@ test('reports-guard returns in under 1 second on a command with 250,000 spaces',
   for (const [command, reason] of [[`ls${spaces}x`, null], [`ls${spaces}2>&1x`, null],
     [`ls${spaces} 2>&1`, null], [`ls${spaces}`, null], [`${spaces}ls${spaces}x${spaces}`, null],
     [`${checks} report a${spaces}.reports/a-1.md 2>&1`, null],
+    [`S=${checks};${spaces}$S report a .reports/a-1.md`, null],
+    [`${'A=/x;'.repeat(50000)}cat .reports/a-1.md`, null],
     [`rm${spaces}.reports/end.json`, 'shell']]) {
     const start = process.hrtime.bigint();
     const denied = decide({ kind: 'shell', args: { command }, env, script });

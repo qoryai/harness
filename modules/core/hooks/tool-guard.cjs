@@ -484,8 +484,9 @@ function shellArgs(segment) {
 // finds to write a name of it, with tool the name of the program or 'a redirect'. how is
 // 'opaque' for a call whose dark command, as darkOf finds it, comes with named in the text of
 // a command that darkOf reads, with tool the name of that program, or null for a first word
-// that is empty; a call of read-only commands, as readsOnlyCall reads it, has none. A command
-// for which skip returns true is never dark, as checks.cjs, which writes into the folder.
+// that is empty, and file the name of the file that it runs, after node; a call of read-only
+// commands, as readsOnlyCall reads it, has none. A command for which skip returns true is
+// never dark, as checks.cjs, which writes into the folder.
 // For the dark command, the text of each command of the call counts, also a read that
 // readShell leaves out. segments also cuts a command at a ; | ( or ) in quotes, so a
 // redirect is also read as if its command had no quotes, as looseTargets reads it: a target
@@ -517,7 +518,8 @@ function writesInto(command, named, { skip = () => false, now = Date.now,
     if (!dark || ![...all, ...readOf()].some((one) => named.test(one.text))) return null;
     const fed = FED.exec(fedText(dark.text));
     const name = path.basename(dark.words[0] || '');
-    return { how: 'opaque', tool: name ? `${fed ? `${fed[2]} ` : ''}${name}` : null };
+    const file = path.basename(unquote(dark.words[name === 'node' ? 1 : 0] || ''));
+    return { how: 'opaque', tool: name ? `${fed ? `${fed[2]} ` : ''}${name}` : null, file };
   };
   return meter ? read() : metered(budget(until, WAIT_LIMIT, now), read);
 }
@@ -3695,11 +3697,11 @@ function reportName(agentType, adapter, home) {
 }
 
 // checksVerb returns the words after the file of the checks script in command, or null when
-// command runs more than the checks script.
+// command runs more than the checks script, as runsChecks finds it.
 function checksVerb(command, env, script) {
   const text = String(command);
   if (!reportsGuard.runsChecks(text, env, script)) return null;
-  const words = reportsGuard.withoutRedirect(text).split(/\s+/);
+  const words = reportsGuard.withoutRedirect(reportsGuard.callStart(text, env).rest).split(/\s+/);
   return words.slice(words[0] === 'node' ? 2 : 1);
 }
 
