@@ -2983,10 +2983,9 @@ function probe(file) {
 // filesOf returns the files in dir, sorted, without the frames that film keeps for film frames.
 const filesOf = (dir) => fs.readdirSync(dir).filter((one) => !/^f\d{6}\.jpg$/.test(one)).sort();
 
-test('film: two film scenarios make two films, and a pictures scenario one picture per step', { skip: NO_FILM }, async () => {
+test('film: two scenarios make two films', { skip: NO_FILM }, async () => {
   const here = await filming([scenario('scenario-1', 'film', ...CLOCK),
-    scenario('scenario-2', 'film', ...ORDERS),
-    scenario('scenario-3', 'pictures', ...ORDERS, [{ do: 'wait', text: 'Order 1042' }])]);
+    scenario('scenario-2', 'film', ...ORDERS)]);
   const film = path.join(here.root, '.film');
   const one = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
   assert.equal(one.status, 0, one.out + one.err);
@@ -2994,18 +2993,12 @@ test('film: two film scenarios make two films, and a pictures scenario one pictu
     'with the captions scenario-1.vtt.');
   const two = call(['film', 'scenario-2', '--artifacts', here.plan], here.deps);
   assert.equal(two.status, 0, two.out + two.err);
-  const pictures = call(['film', 'scenario-3', '--artifacts', here.plan], here.deps);
-  assert.equal(pictures.status, 0, pictures.out + pictures.err);
-  assert.equal(pictures.out.trim(), 'Took 2 pictures of scenario-3 in .film/scenario-3/, one ' +
-    'for each step.');
   // Each folder has only its files: no list of frames stays, and at most two frames a step.
   assert.deepEqual(filesOf(path.join(film, 'scenario-1')),
     ['scenario-1.mp4', 'scenario-1.vtt', 'shots.json']);
   assert.ok(fs.readdirSync(path.join(film, 'scenario-1')).length <= 3 + 4);
   assert.deepEqual(filesOf(path.join(film, 'scenario-2')),
     ['scenario-2.mp4', 'scenario-2.vtt', 'shots.json']);
-  assert.deepEqual(fs.readdirSync(path.join(film, 'scenario-3')).sort(),
-    ['scenario-3-step-1.png', 'scenario-3-step-2.png']);
   // A film has the frame of 1280 x 720, and runs from step 1 to the end at real speed: the
   // page changes 1.5 s after its load, then the film holds the last frame for 3 s.
   const clock = probe(path.join(film, 'scenario-1', 'scenario-1.mp4'));
@@ -3024,14 +3017,6 @@ test('film: two film scenarios make two films, and a pictures scenario one pictu
     path.join(film, 'scenario-1', 'scenario-1.mp4'), '-frames:v', '1', '-f', 'image2pipe',
     '-vcodec', 'png', '-'], { maxBuffer: 10 * 1024 * 1024 }).stdout;
   assert.notDeepEqual(frame('-ss', '0.1'), frame('-sseof', '-0.3'));
-  // The checks of demo-video and screenshot pass on the files.
-  const check = (type, ...files) => call(['check', type, ...files], { ...here.deps, cwd: tmp });
-  const base = (id) => path.join(film, id, id);
-  const video = check('demo-video', `${base('scenario-1')}.mp4`, `${base('scenario-1')}.vtt`);
-  assert.equal(video.status, 0, video.out + video.err);
-  const shots = check('screenshot', `${base('scenario-3')}-step-1.png`,
-    `${base('scenario-3')}-step-2.png`);
-  assert.equal(shots.status, 0, shots.out + shots.err);
   // A film opens on step 1: the sign-in is no part of it, and neither is a password.
   assert.ok(!vtt.includes('Sign in'), vtt);
 });
@@ -3819,15 +3804,10 @@ async function stopText(kind, fake = 'late', count = 2) {
 test('film: a run that the limit stops prints the film text, not the text of preflight', async () => {
   assert.deepEqual(await stopText('film'), ['Shorten the waits or the steps of ' +
     'scenario-1.json, then film it again.', '  The film ran past its limit of 535 s.']);
-  assert.deepEqual(await stopText('pictures'), ['Shorten the waits or the steps of ' +
-    'scenario-1.json, then run it again.', '  The run ran past its limit of 535 s.']);
   // The app was loading for most of the time, so the script is not at fault.
   assert.deepEqual(await stopText('film', 'loading', 3), ['Make the app load faster.',
     '  The film ran past its limit of 535 s, and the app was loading for 400 s of it.',
     '  Kind: setup']);
-  assert.deepEqual(await stopText('pictures', 'loading', 3), ['Make the app load faster, then ' +
-    'run it again.', '  The run ran past its limit of 535 s, and the app was loading for 400 s ' +
-    'of it.', 'Checked nothing: the film could not read its input.']);
 });
 
 test('film: a start deadline that ran out before the browser started prints the fix first', async () => {
@@ -3835,29 +3815,16 @@ test('film: a start deadline that ran out before the browser started prints the 
   assert.deepEqual(film, ['Shorten the sign-in steps of scenario-1.json, or make the app ' +
     'start faster, then film it again.', '  The 120 s for the app start, the sign-in and the ' +
     'browser ran out before the browser started.']);
-  const pictures = await stopText('pictures', 'start');
-  assert.equal(pictures[0], 'Shorten the sign-in steps of scenario-1.json, or make the ' +
-    'app start faster, then run it again.');
   // A sign-in that fails after the deadline prints the same lines, not "Check the sign-in".
   const signin = await stopText('film', 'signin');
   assert.deepEqual(signin, film);
 });
 
-test('film: the pictures have the names that screenshot reads, and running-checks lists the two pushes', async () => {
-  const again = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
-  const deps = { ...again.deps, env: { ...again.deps.env, FILM_FAKE: 'pictures' },
-    preflight: { ...again.deps.preflight, browsers: [process.execPath], runner: FAKE_RUNNER } };
-  const done = call(['film', 'scenario-1', '--artifacts', again.plan], deps);
-  assert.equal(done.status, 0, done.out + done.err);
-  const file = path.join(again.root, '.film', 'scenario-1', 'scenario-1-step-1.png');
-  const check = call(['check', 'screenshot', file], { ...again.deps, cwd: tmp });
-  assert.equal(check.status, 0, check.out + check.err);
+test('running-checks lists the push of the one film', () => {
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/running-checks/SKILL.md'), 'utf8');
-  assert.ok(skill.includes('<qory> artifact push screenshot --name <id> ' +
-    '<film>/<id>-step-*.png'), 'the push of the pictures');
-  assert.ok(skill.includes('<qory> artifact push demo-video --name <id> ' +
-    '<film>/<id>.mp4 <film>/<id>.vtt'), 'the push of the film');
+  assert.ok(skill.includes('<qory> artifact push demo-video --name demo <films>/demo.mp4 ' +
+    '<films>/demo.vtt'));
 });
 
 test('replay: an open of a step outside the App address fails, and an open under it passes', async () => {

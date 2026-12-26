@@ -3026,6 +3026,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A work item has one demo film. Record demos pushes it once, as the version `demo` of
+  `demo-video` with `demo.mp4` and `demo.vtt`, and records each scenario against it. When one
+  scenario needs a new film, all are filmed again. The proof of a Demo or Person criterion has
+  `at`, the second in the film at which the step that shows it starts. Before, each scenario
+  had its own film or pictures, with the lines `Evidence:` and "Needs film:" to choose, and
+  `film --film`. These are gone. Evidence, scripts and scenarios of the old form stay valid.
+- A demo scenario has the line `Intro:`, one or two sentences on what the viewer sees next,
+  which the film shows before it. The check of the demo scenarios asks for it in each scenario
+  that is new or changed.
+- The evidence of a criterion with the check `Tests` is one sentence of how it was checked and
+  what came out, such as "Sent the form twice; one order was stored." Before, it was two
+  lines, the result and the `observed` line of the lock.
 - A film no longer shows the time in which the player only waited for the app. An empty page goes
   whole, and any other loading state keeps its first second. A step that failed stays whole, and
   so does the time after the app answered. The result of each step stays 3 seconds, up from 1.

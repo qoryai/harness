@@ -22,6 +22,8 @@ One scenario shows the **delivery date** of a split order.
 
 ### scenario-1: Two parcels, one date
 
+Intro: An order arrives in two parcels on different days. The order page shows one delivery date for both.
+
 Starting state: `ana@example.com` is signed in, with one order of two parcels, due on 3 and 5 June. The order list is open.
 
 | Step | Action | What the viewer sees | Screen |
@@ -29,19 +31,18 @@ Starting state: `ana@example.com` is signed in, with one order of two parcels, d
 | 1 | Open the order from the order list. | The order shows the delivery date 5 June. | `order-page` |
 
 Shows: ac-1
-
-Evidence: pictures
 ```
 
 - `## Summary` has one to three sentences. The file has no Background, and no other `##`
   section.
 - **Heading:** `### scenario-<N>: <title>`, with the title of the criteria's check
   `Demo: <title>`, word for word.
+- **Intro:** one or two sentences, at most 25 words, on what the viewer sees next. The film
+  shows them on a screen for 4 to 8 seconds before the scenario. Write plain words for a
+  person who has not read the spec, as in the example.
 - **Starting state:** the account, its role and sign-in, the data and the open screen.
 - **Steps:** at most 8. "Screen" is the mockup's screen id, or the screen's name.
 - **Shows:** each `ac-N` that a step shows, also one planned as `Person`.
-- **Evidence:** the last line, after a blank line: `Evidence: pictures` when each step
-  shows a state that stays on the screen, or `Evidence: film` for a change over time.
 
 ## What a demo can show
 

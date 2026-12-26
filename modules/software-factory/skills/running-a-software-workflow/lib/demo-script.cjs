@@ -1,6 +1,6 @@
-// What the push check of demo-script and the verbs demo and preflight share: the Evidence line
-// of a scenario, the comparison of a script with its scenario, the schema of a script on the
-// demo surface of the stack, and the read of a draft script.
+// What the push check of demo-script and the verbs demo and preflight share: the comparison of
+// a script with its scenario, the schema of a script on the demo surface of the stack, and the
+// read of a draft script.
 'use strict';
 
 const fs = require('node:fs');
@@ -15,7 +15,6 @@ const { SCHEMAS } = require('./template.cjs');
 // that demo write builds. It is no artifact: nothing in it is pushed unless the session pushes
 // the script.
 const FOLDER = '.demo';
-const EVIDENCE = /^Evidence: (film|pictures)$/;
 // The most done script steps of a scenario in the build ledger: the first pass and 2 corrections.
 const MOST_ROWS = 3;
 // The fix and the cause of a stack with no demo surface.
@@ -56,17 +55,8 @@ module.exports = (lib) => {
   const scriptErrors = (plugin, data, name, verb) =>
     schema.errors(scriptSchema(plugin, verb), data, name);
 
-  // evidenceOf returns film or pictures from the Evidence line of scenario, or null.
-  function evidenceOf(scenario) {
-    for (const line of scenario.lines) {
-      const found = EVIDENCE.exec(line.text.trim());
-      if (found) return found[1];
-    }
-    return null;
-  }
-
   // scriptFindings returns the findings of data, the demo script called name, against scenario,
-  // the approved scenario of data.scenario: a title, an evidence, a step count, a step number,
+  // the approved scenario of data.scenario: a title, an intro, a step count, a step number,
   // a step title or an expected result that differs from the scenario, compared by exact
   // string, and a list of variables that differs from runVariables, in any order. The push
   // check of demo-script and demo check print them.
@@ -76,10 +66,11 @@ module.exports = (lib) => {
       found.push(`Set /title of ${name} to the title of ${data.scenario}.\nThat title is ` +
         `${short(scenario.title, 80)}. /title is ${short(data.title, 80)}.`);
     }
-    const evidence = evidenceOf(scenario);
-    if (evidence && data.evidence !== evidence) {
-      found.push(`Set /evidence of ${name} to the Evidence line of ${data.scenario}.\nThat ` +
-        `line is "Evidence: ${evidence}". /evidence is ${short(String(data.evidence), 80)}.`);
+    if ((data.intro || '') !== scenario.intro) {
+      found.push(scenario.intro
+        ? `Set /intro of ${name} to the Intro of ${data.scenario}.\nThat Intro is ` +
+          `${short(scenario.intro, 80)}.`
+        : `Remove /intro from ${name}.\n${data.scenario} has no Intro.`);
     }
     const rows = stepRows(scenario) || [];
     if (data.steps.length !== rows.length) {
@@ -271,6 +262,6 @@ module.exports = (lib) => {
   }
 
   return { DEMO_FOLDER: FOLDER, MOST_ROWS, NO_SURFACE, acceptedScenarios, boundedText, doneRows,
-    draftScript, draftScripts, evidenceOf, ledgerOf, runVariables, scriptErrors, scriptFindings,
+    draftScript, draftScripts, ledgerOf, runVariables, scriptErrors, scriptFindings,
     scriptSchema, surfaceOf, within };
 };

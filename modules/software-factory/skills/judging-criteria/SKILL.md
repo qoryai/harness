@@ -21,12 +21,11 @@ Load `reviewing-changes` first and `judging-findings` next.
   criteria and `newest_version` of the entry for the lock; `<name>` is the entry's `name`,
   or `main`. Read `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is
   `acceptance-criteria.json` or `acceptance-lock.json`.
-- For each row with `proof`, the `demo-evidence` of the scenario of its file, such as
-  `scenario-2` for `scenario-2.mp4` or `scenario-2-step-3.png`, at the path of that scenario
-  under the line "Evidence of this commit:" in the prompt. A file `pages-<n>-<width>.png` is
-  a picture of a page instead, which Build took: open it at
-  `<start>/screenshot/pages/v<N>/<file>`, where `<N>` is the `newest_version` of the entry
-  of `screenshot` with the `name` `pages`. A file `ac-<N>-<n>.png` is a picture that a
+- For each row whose `proof` is the film `demo.mp4`, each `demo-evidence` whose `shows`
+  lists its criterion, at the paths under the line "Evidence of this commit:" in the prompt.
+  A file `pages-<n>-<width>.png` is a picture of a page instead, which Build took: open it
+  at `<start>/screenshot/pages/v<N>/<file>`, where `<N>` is the `newest_version` of the
+  entry of `screenshot` with the `name` `pages`. A file `ac-<N>-<n>.png` is a picture that a
   check of the criterion took: open it at its path under that line in the prompt.
 - The file at `qory.review_session.diff`, and the read-only folder at
   `qory.review_session.commit_folder`, as the working folder is empty. When
@@ -46,8 +45,8 @@ lock, and write an empty `findings` list. The verification cannot be read when i
 does not exist, is a link, or is no JSON. A file of `<start>` cannot be read also when
 `<name>` is `.`, `..` or has more than letters, digits, `.`, `_` and `-`. When the
 verification, `qory.start_artifacts`, one of the two files of `<start>`, a picture of a page
-or of a check, or the `demo-evidence` of a scenario that a row names cannot be read, or that
-scenario has no path in the prompt, stop and write no file.
+or of a check, or a `demo-evidence` of the prompt cannot be read, or none lists the
+criterion of a row whose `proof` is the film, stop and write no file.
 
 ## Lowering a state
 
@@ -70,7 +69,7 @@ Quote a criterion as its id in capitals and its first sentence:
    more than the check shows. When the row has `proof`, open each picture: the pictures and
    the result in `evidence` show the criterion's words. Words that neither can show are met
    when the check asserts them.
-3. When the row of a criterion with another `check` has `proof`, its scenario's
+3. When the row of a criterion with another `check` has `proof`, its
    `demo-evidence` has the `verdict` `passed` and each step passed, and its steps show the
    criterion's words. Words that a passed step of another scenario shows count too, when
    that scenario has a path in the prompt. When it is pictures of pages, one picture shows

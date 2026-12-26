@@ -151,7 +151,7 @@ process:
         - id: st_m1mqbeywdg
           name: Verify
           description: >-
-            Agents record each demo scenario as a demo video or pictures, run the acceptance
+            Agents film the demo scenarios in one demo video, run the acceptance
             checks from Build, and mark each acceptance criterion Met, Not met, or yours to
             judge. When Verify finds a failure, the work item returns to Build, at most 2
             times for the same failure. Agents change no code in this stage. It ends with the
@@ -1321,7 +1321,6 @@ artifact_types:
         "required": [
           "scenario",
           "title",
-          "evidence",
           "source",
           "setup",
           "steps"
@@ -1338,7 +1337,15 @@ artifact_types:
             "minLength": 1,
             "maxLength": 500
           },
+          "intro": {
+            "description": "What the viewer sees next, shown on the screen before the scenario in the film.",
+            "type": "string",
+            "$ref": "#/$defs/line",
+            "minLength": 1,
+            "maxLength": 500
+          },
           "evidence": {
+            "description": "Not read: a script from before the one film of all scenarios has it.",
             "enum": [
               "film",
               "pictures"
@@ -1457,7 +1464,6 @@ artifact_types:
           "scenario",
           "title",
           "commit",
-          "planned",
           "evidence",
           "verdict",
           "script",
@@ -1479,6 +1485,7 @@ artifact_types:
             "$ref": "#/$defs/commit"
           },
           "planned": {
+            "description": "Not read: evidence from before the one film of all scenarios has it.",
             "enum": [
               "film",
               "pictures"
@@ -1514,6 +1521,18 @@ artifact_types:
           },
           "media": {
             "$ref": "#/$defs/version"
+          },
+          "start_ms": {
+            "description": "The start of the scenario's screen in the film of all scenarios. The times of the frames are in that film too.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "shows": {
+            "description": "Each criterion that the scenario shows, with the step that shows it, or with none when the review named none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/shown"
+            }
           },
           "steps": {
             "type": "array",
@@ -1603,6 +1622,24 @@ artifact_types:
               "finding": {
                 "type": "string",
                 "maxLength": 2000
+              }
+            }
+          },
+          "shown": {
+            "type": "object",
+            "required": [
+              "criterion"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "criterion": {
+                "type": "string",
+                "pattern": "^ac-[1-9][0-9]{0,3}$"
+              },
+              "step": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
               }
             }
           },

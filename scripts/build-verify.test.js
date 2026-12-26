@@ -1,7 +1,7 @@
 // Tests of the checks of the types of Build and Verify, which workflow-checks.cjs of
 // running-a-software-workflow adds to the checks script. scripts/check.sh runs them. Each type
 // has a version that passes, and each rule a test that breaks it and watches the check fail.
-// scripts/testdata/build-verify-samples.json has 57 documents of five JSON types, and
+// scripts/testdata/build-verify-samples.json has 60 documents of five JSON types, and
 // MORE_SAMPLES has documents of acceptance-criteria, verification and feedback, each valid or
 // invalid against the type's JSON Schema. A push runs on a store with the files that qory
 // mounts for a push check: index.json and the newest version of the type and of each type that
@@ -111,7 +111,7 @@ const STEPS = [
 const SCRIPT_DOC = {
   scenario: 'scenario-1',
   title: 'Read the new hours',
-  evidence: 'film',
+  intro: 'Support is now open longer. The saved reply for delayed orders shows the new hours.',
   source: { version: 1 },
   setup: [
     { do: 'open', url: '/sign-in' },
@@ -130,14 +130,16 @@ const EVIDENCE_DOC = {
   scenario: 'scenario-1',
   title: 'Read the new hours',
   commit: C2,
-  planned: 'film',
   evidence: 'film',
   verdict: 'passed',
   script: { type: 'demo-script', name: 'scenario-1', version: 1 },
-  media: { type: 'demo-video', name: 'scenario-1', version: 1 },
+  media: { type: 'demo-video', name: 'demo', version: 1 },
+  start_ms: 480,
+  shows: [{ criterion: 'ac-1', step: 1 }, { criterion: 'ac-2', step: 1 }],
   steps: STEPS.map(([title, expected], place) => ({
     step: place + 1, title, expected, verdict: 'passed',
-    frames: [{ at: 'start', time_ms: place * 4000 }, { at: 'reached', time_ms: place * 4000 + 2000 }],
+    frames: [{ at: 'start', time_ms: place * 4000 + 5480 },
+      { at: 'reached', time_ms: place * 4000 + 7480 }],
   })),
 };
 
@@ -221,8 +223,10 @@ const OPENING = '# Build report: Fast track\n\nThe change is a document, made on
 const CHECKS = 'Checks that the change is a document';
 const REPORT_SHORT = [OPENING, ...[CHECKS, 'Not run', 'Left out'].map(section)].join('\n');
 
-// FILM_1 is the proof of a criterion that the film of scenario-1 shows.
-const FILM_1 = [{ type: 'demo-video', file: 'scenario-1.mp4' }];
+// filmAt returns the proof at the time at of the one film, and FILM_1 is that of a criterion
+// that step 1 of scenario-1 shows.
+const filmAt = (at) => [{ type: 'demo-video', file: 'demo.mp4', at }];
+const FILM_1 = filmAt(5.4);
 
 // VERIFICATION is a verification of C2: ac-3 is not met, each other criterion is met.
 const VERIFICATION = {
@@ -435,10 +439,6 @@ function recriteria(root, number, change) {
   fs.writeFileSync(file, JSON.stringify(doc));
 }
 
-// filmed returns the text of the demo scenarios with the Evidence line of scenario-1 set to
-// film, as the script of the fixtures has it: the push check refuses another evidence.
-const filmed = (text) => text.replace('Evidence: pictures', 'Evidence: film');
-
 // fixture copies the testdata to a new artifact folder, with version 1 of the acceptance
 // criteria and the demo scenarios, and an index.json in which a person approved criteria
 // version 1.
@@ -447,7 +447,7 @@ function fixture() {
   fs.cpSync(TESTDATA, root, { recursive: true });
   for (const [type, file] of [['acceptance-criteria', 'acceptance-criteria.json'],
     ['demo-scenarios', 'demo-scenarios.md']]) {
-    version(root, type, 'main', 1, file, filmed(fs.readFileSync(path.join(root, file), 'utf8')));
+    version(root, type, 'main', 1, file, fs.readFileSync(path.join(root, file), 'utf8'));
   }
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
   index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac1';
@@ -465,7 +465,7 @@ function demoed(root) {
   version(root, 'demo-evidence', 'scenario-1', 1, 'scenario-1.json', EVIDENCE_DOC);
   indexed(root, (index) => {
     for (const [type, id] of [['demo-evidence', 'av_de1'], ['demo-video', 'av_dv1']]) {
-      index.artifacts.push({ type, name: 'scenario-1', stage_id: 'st_6ns22c4pav',
+      index.artifacts.push({ type, name: type === 'demo-video' ? 'demo' : 'scenario-1', stage_id: 'st_6ns22c4pav',
         approved_version: null, newest_version: 1, changed_after_approval: false,
         versions: [{ id, number: 1, writer: RECORDED, cancelled: false, stage_id: 'st_6ns22c4pav',
           note: null, at: T, files: [], approvals: [] }] });
@@ -1031,7 +1031,7 @@ const deeper = (text) => text.replace(/^(?=.)/gm, '    ');
 test('Verify runs its three workflows in one run, on outputs of the stages before it', () => {
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
-    'Agents record each demo scenario as a demo video or pictures, run the acceptance',
+    'Agents film the demo scenarios in one demo video, run the acceptance',
     'checks from Build, and mark each acceptance criterion Met, Not met, or yours to',
     'judge. When Verify finds a failure, the work item returns to Build, at most 2',
     'times for the same failure. Agents change no code in this stage. It ends with the',
@@ -1082,7 +1082,7 @@ test('qory-module.yaml has a push check per type, with the types that each check
     // The lock of the fast track follows the approved proposal (1333).
     'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, proposal, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
-    'demo-video': 'demo-script', screenshot: 'demo-script',
+    'demo-video': null, screenshot: null,
     verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, ' +
       'demo-scenarios,\n      build-ledger, screenshot',
     walkthrough: null,
@@ -1138,7 +1138,7 @@ test('the schema check throws for a form of a keyword that it does not check', (
     a: { enum: ['x', 1, true, null] }, b: { const: null } } }, 'x.json');
 });
 
-test('the 57 samples: each valid one passes its schema, each invalid one fails it', () => {
+test('the 60 samples: each valid one passes its schema, each invalid one fails it', () => {
   let count = 0;
   for (const [type, kinds] of Object.entries(SAMPLES)) {
     const loaded = schema.load(type);
@@ -1152,7 +1152,7 @@ test('the 57 samples: each valid one passes its schema, each invalid one fails i
       count += 1;
     }
   }
-  assert.equal(count, 57);
+  assert.equal(count, 60);
 });
 
 test('the samples of acceptance-criteria, verification and feedback pass or fail their schema', () => {
@@ -3637,8 +3637,7 @@ test('the push check of demo-script reads the approved scenarios beside a newer 
   // Version 2 of the demo scenarios is approved. Version 3 is linked to a note about a scenario
   // alone, with no criteria version. The session writes each script from version 2, and the
   // push store has versions 2 and 3.
-  const scenarios = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
-    .replaceAll('Evidence: pictures', 'Evidence: film');
+  const scenarios = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8');
   const root = (third) => {
     const folder = fixture();
     listed(folder, 'demo-scenarios', 2, 'av_demo2');
@@ -3651,6 +3650,7 @@ test('the push check of demo-script reads the approved scenarios beside a newer 
     return folder;
   };
   const second = { ...SCRIPT_DOC, scenario: 'scenario-2', title: 'Read the closed day',
+    intro: 'Support is closed on one day in December. The saved reply names that day.',
     steps: [{ step: 1, title: 'Open the saved reply for delayed orders.',
       expected: 'The reply states that support is closed on 25 December.',
       actions: [{ do: 'click', target: 'text=Delayed order' }] }] };
@@ -3683,8 +3683,7 @@ const THIRD = { ...SCRIPT_DOC, scenario: 'scenario-3', title: 'Read the closed d
 // addedScenario adds version 2 of the demo scenarios to root, which adds scenario-3 to the
 // approved version 1, listed in index.json with fields.
 function addedScenario(root, fields = {}) {
-  const first = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
-    .replaceAll('Evidence: pictures', 'Evidence: film');
+  const first = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8');
   listed(root, 'demo-scenarios', 2, 'av_demo2', { at: LATEST, ...fields });
   version(root, 'demo-scenarios', 'main', 2, 'demo-scenarios.md',
     `${first}\n${first.slice(first.indexOf('### scenario-2:'))
@@ -5077,15 +5076,11 @@ test('demo-evidence: one step per step of the script', () => {
   passes(push(withScript(), 'demo-evidence', ['scenario-1.json', unreached]), 'demo-evidence');
 });
 
-test('demo-evidence: media and script of the same name, media of the stored evidence', () => {
+test('demo-evidence: media of the one film, and the script and the file of the scenario', () => {
   const doc = clone(EVIDENCE_DOC);
-  doc.media.name = 'scenario-2';
+  doc.media.name = 'scenario-1';
   fails(push(withScript(), 'demo-evidence', ['scenario-1.json', doc]),
-    /^Set \/media of scenario-1.json to a demo-video version named scenario-1\. It is demo-video scenario-2\.$/);
-  const pictures = clone(EVIDENCE_DOC);
-  pictures.evidence = 'pictures';
-  fails(push(withScript(), 'demo-evidence', ['scenario-1.json', pictures]),
-    /^Set \/media of scenario-1.json to a screenshot version named scenario-1/);
+    /^Set \/media of scenario-1.json to a demo-video version named demo\. It is demo-video scenario-1\.$/);
   const script = clone(EVIDENCE_DOC);
   script.script.name = 'scenario-3';
   fails(push(withScript(), 'demo-evidence', ['scenario-1.json', script]),
@@ -5100,67 +5095,32 @@ test('demo-evidence: media and script of the same name, media of the stored evid
 // A film larger than a draft's 256 KB: the check reads no byte of it.
 const FILM = Buffer.alloc(300 * 1024, 1);
 
-test('demo-video: the film and its WebVTT file pass check and push', () => {
-  passes(push(withScript(), 'demo-video', ['scenario-1.mp4', FILM], ['scenario-1.vtt', VTT]),
-    'demo-video');
-  passes(check(withScript(), 'demo-video', ['scenario-1.mp4', FILM], ['scenario-1.vtt', VTT]),
-    'demo-video');
+test('demo-video: the film of all scenarios and its WebVTT file pass check and push', () => {
+  for (const mode of [push, check]) {
+    passes(mode(fixture(), 'demo-video', ['demo.mp4', FILM], ['demo.vtt', VTT]), 'demo-video');
+  }
+  fails(push(fixture(), 'demo-video', ['demo.vtt', VTT]), /^Add demo.mp4 to the files/);
+  fails(push(fixture(), 'demo-video', ['demo.mp4', FILM]), /^Add demo.vtt to the files/);
+  fails(push(fixture(), 'demo-video', ['demo.mp4', FILM], ['demo.vtt', VTT],
+    ['scenario-1.mp4', FILM]), /^Remove scenario-1.mp4 from the files/);
 });
 
-test('demo-video: the two files of one scenario', () => {
-  fails(push(withScript(), 'demo-video', ['scenario-1.mp4', FILM]),
-    /^Add scenario-1.vtt to the files: a demo-video version has the film and its WebVTT file\.$/);
-  fails(push(withScript(), 'demo-video', ['scenario-1.vtt', VTT]), /^Add scenario-1.mp4 to the files/);
-  fails(push(withScript(), 'demo-video', ['scenario-1.mp4', FILM], ['scenario-1.vtt', VTT],
-    ['scenario-1.webm', FILM]), /^Remove scenario-1.webm from the files/);
-  fails(push(withScript(), 'demo-video', ['scenario-1.mp4', FILM], ['scenario-2.vtt', VTT]),
-    /^Give the demo-video version the files of one scenario\. It has those of scenario-1, scenario-2\.$/);
-});
-
-test('demo-video: one cue per step, with its title, from 00:00:00.000', () => {
-  const film = (vtt) => push(withScript(), 'demo-video', ['scenario-1.mp4', FILM],
-    ['scenario-1.vtt', vtt]);
-  fails(film(VTT.replace(/\n2\n[^]*$/, '\n')),
-    /^Give scenario-1.vtt one cue per step of the demo script, 2 cues: it has 1\.$/);
-  fails(film(VTT.replace('Read the sentence after the hours.', 'Read on.')),
-    /^Set the text of cue 2 of scenario-1.vtt to the title of step 2 of the demo script\. That title is "/);
+test('demo-video: the captions start with WEBVTT and a cue at 00:00:00.000', () => {
+  const film = (vtt) => push(fixture(), 'demo-video', ['demo.mp4', FILM], ['demo.vtt', vtt]);
   fails(film(VTT.replace('00:00:00.000 -->', '00:00:01.000 -->')),
-    /^Start the first cue of scenario-1.vtt at 00:00:00.000, the start of step 1\. It starts at "00:00:01.000"\.$/);
-  fails(film(VTT.replace('WEBVTT', 'VTT')), /^Start scenario-1.vtt with the line WEBVTT\.$/);
+    /^Start the first cue of demo.vtt at 00:00:00.000, the start of the film\. It starts at "00:00:01.000"\.$/);
+  fails(film('WEBVTT\n'), /^Start the first cue of demo.vtt at .*\. It has no cue\.$/);
+  fails(film(VTT.replace('WEBVTT', 'VTT')), /^Start demo.vtt with the line WEBVTT\.$/);
   passes(film(VTT.replace('WEBVTT', 'WEBVTT\n\nNOTE Two steps.')), 'demo-video');
-  fails(push(fixture(), 'demo-video', ['scenario-1.mp4', FILM], ['scenario-1.vtt', VTT]),
-    /^Push the demo script of scenario-1 before its film/);
 });
 
 // ---- screenshot ---------------------------------------------------------------------------
 
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
-const PICTURES_SCRIPT = { ...SCRIPT_DOC, evidence: 'pictures' };
 
-test('screenshot: one picture per step of a pictures scenario passes check and push', () => {
-  const files = [['scenario-1-step-1.png', PNG], ['scenario-1-step-2.png', PNG]];
-  passes(push(withScript(PICTURES_SCRIPT), 'screenshot', ...files), 'screenshot');
-  passes(check(withScript(PICTURES_SCRIPT), 'screenshot', ...files), 'screenshot');
-});
-
-test('screenshot: the picture count of the script\'s steps', () => {
-  fails(push(withScript(PICTURES_SCRIPT), 'screenshot', ['scenario-1-step-1.png', PNG]),
-    /^Give the screenshot version of scenario-1 one picture per step of its demo script\. That is 2 pictures\. The version has 1\.$/);
-  const result = push(withScript(PICTURES_SCRIPT), 'screenshot', ['scenario-1-step-1.png', PNG],
-    ['scenario-1-step-3.png', PNG]);
-  fails(result, /^Add scenario-1-step-2.png, the picture of step 2\.$/);
-  fails(push(withScript(PICTURES_SCRIPT), 'screenshot', ['scenario-1-step-1.png', PNG],
-    ['scenario-2-step-2.png', PNG]), /^Give the screenshot version the pictures of one scenario/);
-  fails(push(withScript(PICTURES_SCRIPT), 'screenshot', ['scenario-1-step-1.jpg', PNG]),
-    /^Remove scenario-1-step-1.jpg from the files/);
-});
-
-test('screenshot: no pictures of a scenario whose script has the evidence film', () => {
-  fails(push(withScript(), 'screenshot', ['scenario-1-step-1.png', PNG],
-    ['scenario-1-step-2.png', PNG]),
-  /^Remove the pictures of scenario-1\. Its demo script has the evidence film, which never becomes pictures\.$/);
-  fails(push(fixture(), 'screenshot', ['scenario-1-step-1.png', PNG]),
-    /^Push the demo script of scenario-1 before its pictures/);
+test('screenshot: the pictures of a scenario have no version, as the one film shows it', () => {
+  fails(push(withScript(), 'screenshot', ['scenario-1-step-1.png', PNG]),
+    /^Remove scenario-1-step-1.png from the files/);
 });
 
 // ---- verification -------------------------------------------------------------------------
@@ -5472,7 +5432,8 @@ test('verification: a criterion with the check Person has the state person, with
   const person = (row) => verificationFile(verified((doc) => {
     doc.matrix[2] = { criterion: 'ac-3', state: 'person', ...row };
   }));
-  const filmed = person({ proof: FILM_1 });
+  // The evidence names no step for ac-3, so its proof is the scenario's screen.
+  const filmed = person({ proof: filmAt(0.4) });
   const unshown = person({ evidence: 'No picture or film shows it.' });
   const wrong = 'Run matrix again.\nThe proof of ac-3 in verification.json is not the film or ' +
     'pictures of the scenarios that show it.';
@@ -5516,10 +5477,10 @@ test('verification: a criterion with the check Person has the state person, with
   })), /^Set the state of ac-4 in verification\.json to met or not_met, or run matrix again\.$/);
   // In a check, the record of matrix has the criterion as person, and the file must too.
   const recordedPerson = (record) => { record.matrix[2] = { criterion: 'ac-3', state: 'person',
-    proof: FILM_1 }; };
+    proof: filmAt(0.4) }; };
   passes(check(recorded(withPerson(), recordedPerson), 'verification', filmed), 'verification');
   const lowered = check(recorded(withPerson(), recordedPerson), 'verification',
-    person({ state: 'not_met', proof: FILM_1 }));
+    person({ state: 'not_met', proof: filmAt(0.4) }));
   assert.ok(lowered.out.includes('Set the state of ac-3 in verification.json to person, or ' +
     'run matrix again.'), lowered.out);
   assert.match(lowered.lines.at(-1), /; 2 findings\.$/);
@@ -5578,9 +5539,9 @@ test('verification: a push judges each met demo row again from the demo evidence
     doc.criteria_version = 2;
   })))), refused('The run has no demo evidence of its scenario.'));
   // A met row needs the proof of its demo.
-  // Catches: a film of another scenario put in by hand.
+  // Catches: another moment of the film put in by hand.
   exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {
-    doc.matrix[0].proof = [{ type: 'demo-video', file: 'scenario-2.mp4' }];
+    doc.matrix[0].proof = filmAt(9.4);
   }))), refused('The proof of ac-1 in verification.json is not the film or picture of its ' +
     'demo.'));
   // Proof on a row of a criterion with no demo check is refused.
@@ -5591,13 +5552,13 @@ test('verification: a push judges each met demo row again from the demo evidence
     'criterion has no demo check, and the proof is no picture of its checks in the newest ' +
     'screenshot checks of this run.');
   // A demo row that is not met keeps only the proof of its failed demo.
-  // Catches: a film of another scenario put on a row that is not met.
+  // Catches: another moment of the film put on a row that is not met.
   const notMet = (proof) => verificationFile(oneDemo((doc) => {
     doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The demo "Read the new ' +
       'hours" failed in step 2: The hours are missing.', proof };
   }));
-  passes(push(failed, 'verification', notMet(FILM_1)), 'verification');
-  exactly(push(failed, 'verification', notMet([{ type: 'demo-video', file: 'scenario-2.mp4' }])),
+  passes(push(failed, 'verification', notMet(filmAt(9.4))), 'verification');
+  exactly(push(failed, 'verification', notMet(FILM_1)),
     refused('The proof of ac-1 in verification.json is not the film or picture of its demo.'));
   // A demo row that is not met needs no evidence of the push store.
   passes(push(bare(), 'verification', verificationFile(oneDemo((doc) => {
@@ -6177,7 +6138,7 @@ test('every finding line of the types of Build and Verify but a quote has at mos
   }
   // The same, one value of a valid version each.
   const evidenceList = clone(EVIDENCE_DOC);
-  evidenceList.planned = LIST;
+  evidenceList.shows = LIST;
   run(withScript, 'demo-evidence', ['scenario-1.json', evidenceList]);
   const lockControl = clone(LOCK_DOC);
   lockControl.checks[0].criterion = CONTROL;
@@ -6194,13 +6155,10 @@ test('every finding line of the types of Build and Verify but a quote has at mos
   evidence.steps.forEach((step) => Object.assign(step, { title: LONG }));
   run(() => withScript(titled), 'demo-evidence', ['scenario-1.json', evidence]);
   run(withScript, 'demo-evidence', ['scenario-1.json', evidence]);
-  run(() => withScript(titled), 'demo-video', ['scenario-1.mp4', FILM],
-    ['scenario-1.vtt', VTT.replace(STEPS[0][0], LONG).replace('00:00:00.000 -->', `${LONG} -->`)]);
-  run(() => withScript(titled), 'demo-video', ['scenario-1.mp4', FILM],
-    ['scenario-1.vtt', VTT.replace('00:00:00.000 -->', '00:00:00.000000000000000000000001 -->')]);
+  run(fixture, 'demo-video', ['demo.mp4', FILM],
+    ['demo.vtt', VTT.replace('00:00:00.000 -->', `${LONG} -->`)]);
   run(withScript, 'demo-video', [`${'x'.repeat(200)}.vtt`, VTT]);
   run(withScript, 'screenshot', [`${'x'.repeat(200)}.png`, PNG]);
-  run(withScript, 'screenshot', ['scenario-1-step-1.png', PNG], [`scenario-1-step-${'9'.repeat(200)}.png`, PNG]);
   // The Markdown types, with a long heading, cell, claim and paragraph.
   const heading = (md, title) => md.replace(`## ${title}`, `## ${LONG}`);
   for (const md of [heading(PLAN, 'Commands'), heading(PLAN, 'Summary'),
