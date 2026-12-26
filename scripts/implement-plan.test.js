@@ -283,8 +283,9 @@ test('the session writes the text of the change after the last step, and not on 
     'When `<f>` is 1 or more, add "<f> non-blocking findings stay open, because their fix ' +
       'needs a change to the build plan." at the end of that line, or "1 non-blocking finding ' +
       'stays open, because its fix needs a change to the build plan." for one.',
-    'With no step of the other kinds, that sentence follows "The change is ready for review: ' +
-      'each planned change was built before this run."');
+    'With no step of the other kinds, that sentence follows the line of the corrected scripts, ' +
+      'or with none "The change is ready for review: each planned change was built before this ' +
+      'run."');
   inOrder(section(WORKFLOW, 'A step that fails'), 'Run `step end <id> failed',
     'commit it with the two commands of "The end"', 'Then do "The submission"',
     'End with "The run stopped, because');
@@ -311,8 +312,8 @@ test('the session scripts the demos after the last deliverable and before the fi
       'as the step `fix:<id>`, such as `fix:p2` or `fix:f3`');
     const demos = section(WORKFLOW, 'Demo scripts');
     contains(demos, 'Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.');
-    contains(demos, 'With 0 and a last line that starts with "No demo script to write", skip ' +
-      'the rest of this section.');
+    contains(demos, 'With 0 and a last line that starts with "No demo script to write", go on ' +
+      'with step 4.');
     contains(demos, 'With 1 and the first line "Add a module that films demos, such as ' +
       'browser-screens, to the harness.", start no agent, and end as "Points" of ' +
       '`running-a-workflow` lists, with one `run_again` point. Its text is "The demo ' +
@@ -326,8 +327,29 @@ test('the session scripts the demos after the last deliverable and before the fi
     // The skill and the role are named in plain words: a ${qory:...} reference would fail the
     // compose of a stack with no module that ships them, and a stack has no optional role.
     assert.doesNotMatch(WORKFLOW, /\$\{qory:(skills\/scripting-demos|agents\/demo-author)\}/);
-    contains(demos, 'When the skill ends the run, end as it lists, and skip "The submission".');
+    contains(demos, 'When the skill ends the run, end as it lists, and skip "The submission". ' +
+      'Otherwise run the call of step 1 again.');
   });
+
+test('the session starts no developer for a finding that a corrected demo script answers', () => {
+  // Catches: a developer that gets the finding of a fault of the script, which no change of the
+  // code closes, and a finding of the product whose developer does not get the cause.
+  const demos = section(WORKFLOW, 'Demo scripts');
+  contains(demos, '"Start no developer for <ids>: the script of <scenario> was corrected.": do ' +
+    'no step `fix:<id>` for these findings. The next verification closes them.');
+  contains(demos, '"Give the developer of <ids> the cause of the failed demo of <scenario>.": ' +
+    'in the step `fix:<id>` of each, give `<agent>` the lines under it too, quoted.');
+  // The author of a script takes none of these lines for a fault of the script.
+  contains(read(MODULES, 'browser-screens/skills/scripting-demos/SKILL.md'), 'starts with none ' +
+    'of "Start check-reviewer", "Start no developer", "Give the developer" and "Load the ' +
+    'skill".');
+  contains(section(WORKFLOW, 'The order of the run'), 'but no finding that step 4 of "Demo ' +
+    'scripts" leaves out');
+  contains(section(WORKFLOW, 'The end'), 'With no step of these kinds, and a line "Start no ' +
+    'developer for" in step 4 of "Demo scripts", end with "The change is ready for review: the ' +
+    'script of 1 demo was corrected.", or "the scripts of 2 demos were corrected" for 2 such ' +
+    'lines.');
+});
 
 test('each new agent has guardrails, stop conditions, expected output and tier thinking', () => {
   for (const name of ['software-developer', 'software-debugger']) {
@@ -992,6 +1014,95 @@ test('the session builds two deliverables as two frozen commits with two ledger 
   assert.equal(again.status, 0, again.out);
   assert.match(again.lines.at(-1), /^Replay deliverable:d-1 from pass 1: /);
 });
+
+// scriptStep runs the step id of the demo script of scenario-1 with text, the draft that
+// check-reviewer passed, and stores it as version number, as the skill of the demo surface does.
+function scriptStep(w, call, id, number, text) {
+  const begun = call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w));
+  assert.equal(begun.status, 0, begun.out + begun.err);
+  fs.mkdirSync(path.join(w.artifacts, '.demo'), { recursive: true });
+  fs.writeFileSync(path.join(w.artifacts, '.demo', 'scenario-1.json'), text);
+  const sha = crypto.createHash('sha256').update(text).digest('hex');
+  const passed = path.join(w.artifacts, '.step-reports', 'check-reviewer', `${sha}.json`);
+  fs.mkdirSync(path.dirname(passed), { recursive: true });
+  fs.writeFileSync(passed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
+  const ended = call('step', 'end', id, 'done', '--script-sha256', sha);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  version(w.store, 'demo-script', number, 'scenario-1.json', text, 'scenario-1');
+  const index = path.join(w.store, 'index.json');
+  const data = JSON.parse(read(index));
+  const one = data.artifacts.find((each) => each.type === 'demo-script' &&
+    each.name === 'scenario-1');
+  one.versions = one.versions.filter((each) => each.number !== number);
+  fs.writeFileSync(index, JSON.stringify(data));
+  listVersion(index, 'demo-script', number, call.run,
+    path.join(w.store, 'demo-script', 'scenario-1', `v${number}`, 'scenario-1.json'),
+    'scenario-1');
+  // The pull after the push.
+  fs.cpSync(w.store, w.artifacts, { recursive: true });
+}
+
+test('a run that only corrected a demo script ends with its findings open and no step for them',
+  () => {
+    // Catches: an end check, or a check of the build report, that needs a step or a reply for
+    // each open finding.
+    const w = work();
+    // A member approved version 2 of the demo scenarios.
+    const file = path.join(w.store, 'index.json');
+    const index = JSON.parse(read(file));
+    const listed = index.artifacts.find((one) => one.type === 'demo-scenarios');
+    listed.approved_version = listed.versions.at(-1).id;
+    listed.versions.at(-1).files = [{ filename: 'demo-scenarios.md',
+      sha256: crypto.createHash('sha256').update(SCENARIOS).digest('hex') }];
+    fs.writeFileSync(file, JSON.stringify(index));
+    fs.copyFileSync(file, path.join(w.artifacts, 'index.json'));
+    const script = (target) => JSON.stringify({ scenario: 'scenario-1',
+      title: 'Export the orders', evidence: 'pictures', source: { version: 2 }, setup: [],
+      steps: [{ step: 1, title: 'Export the orders.',
+        expected: 'The export has one line per order.', actions: [{ do: 'click', target }] }] });
+    // The first run of Build wrote the script.
+    const first = session(w);
+    lockFirst(w, first);
+    assert.equal(first('resume').status, 0);
+    scriptStep(w, first, 'script:scenario-1', 1, script('text=Export'));
+    // Verify failed its demo, and qory opened a finding for the criterion and the scenario.
+    const line = 'The demo "Export the orders" failed in step 1: The page shows no export.';
+    version(w.store, 'demo-evidence', 1, 'scenario-1.json', JSON.stringify({
+      scenario: 'scenario-1', title: 'Export the orders', verdict: 'failed', class: 'script',
+      cause: 'The click opens the menu "Export" and chooses nothing.',
+      script: { type: 'demo-script', name: 'scenario-1', version: 1 },
+      steps: [{ step: 1, verdict: 'failed', finding: 'The page shows no export.' }] }),
+    'scenario-1');
+    listVersion(file, 'demo-evidence', 1, 'run-verify', path.join(w.store,
+      'demo-evidence/scenario-1/v1/scenario-1.json'), 'scenario-1');
+    fs.cpSync(w.store, w.artifacts, { recursive: true });
+    const finding = (id, kind, name) => ({ id, stage: 'verify', source: { kind, name },
+      severity: 'blocking', state: 'open', quote: '', problem: line, fix: '', proof: '',
+      point: line, disputed: false, replies: [] });
+    fs.writeFileSync(path.join(path.dirname(w.inputs), 'open-findings.json'), JSON.stringify({
+      round: 1, findings: [finding('f7', 'criterion', 'ac-1'),
+        finding('f8', 'scenario', 'scenario-1')] }));
+    const call = session(w);
+    assert.equal(call('resume').status, 0);
+    const check = () => call('demo', 'check', '--inputs', w.inputs);
+    const fault = check();
+    assert.equal(fault.lines[0],
+      'Fix the actions of scenario-1: Verify found the script at fault in step 1.', fault.err);
+    assert.doesNotMatch(fault.out, /Start no developer/);
+    scriptStep(w, call, 'script:scenario-1#2', 2, script('text=Export all'));
+    const after = check();
+    assert.deepEqual(after.lines, ['Start no developer for f7, f8: the script of scenario-1 ' +
+      'was corrected.', 'No demo script to write: each scenario has one.'], after.err);
+    // No step fix:f7 and no step fix:f8: the run writes its texts and ends.
+    assert.equal(submits(w), true);
+    submit(w, call);
+    const ended = call('end', w.artifacts, '--inputs', withOutput(w));
+    assert.equal(ended.status, 0, ended.out + ended.err);
+    const { steps } = newest(w, 'build-ledger', 'build-ledger.json');
+    assert.deepEqual(steps.map((one) => [one.id, one.state, one.reply]),
+      [['script:scenario-1', 'done', undefined], ['script:scenario-1#2', 'done', undefined]]);
+  });
 
 test('the session counts a check as green that the developer ran green on the same commit', () => {
   // Catches: each check run by the developer and again by the session in each step, and a last

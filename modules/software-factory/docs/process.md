@@ -525,6 +525,16 @@ entry. `record-demos` ends so after a setup fault
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
+After such a return, `implement-plan` runs `demo check`, which reads the newest demo evidence
+and the open findings (`skills/running-a-software-workflow/verbs/demo.cjs`, `answers`). With
+the class `script`, the demo author gets the finding, the cause and the path of the evidence,
+and corrects the script. The findings that only this demo caused then get no developer, no
+step and no reply: the next verification closes them. These are the finding of the scenario,
+and that of a criterion whose problem is the sentence of this demo. A finding with another
+cause gets a developer. So do the findings of a script that this run did not correct, such as
+after a third correction, which is refused. With the class `product`, the developer gets the
+finding, with the cause and the path of the evidence.
+
 `verify-implementation` stores the verification, then makes the walkthrough. When the
 walkthrough fails, the stage goes on, and the last message of the run adds "The walkthrough
 was not stored: <reason>." The type marks its two agents as `optional`
@@ -653,7 +663,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:137-149`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:143-155`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -697,7 +707,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:112-135`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:118-141`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

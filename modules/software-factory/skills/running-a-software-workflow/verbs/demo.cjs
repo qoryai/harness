@@ -16,8 +16,15 @@
 //                         froze is a correction: the third one is a fault, and the first and the
 //                         second print the line "Start check-reviewer". A frozen script that
 //                         the newest demo evidence faults as failed with the class script is a
-//                         fault too, and the fix is a correction. A pushed script that
-//                         differs from that script and has no draft is a fault. Its last line
+//                         fault too, and the fix is a correction, with the finding, the cause
+//                         and the path of that evidence. A pushed script that
+//                         differs from that script and has no draft is a fault. With no
+//                         scenario, it also reads the open-findings.json beside --inputs, for
+//                         the findings that only the failed demo of a scenario caused. For a
+//                         script that was corrected in this run, it prints "Start no developer
+//                         for <ids>: the script of <scenario> was corrected.", and for the
+//                         class product "Give the developer of <ids> the cause of the failed
+//                         demo of <scenario>.", with that cause and the path. Its last line
 //                         lists the scenarios that have no demo script yet, else counts the
 //                         faults. With a scenario, it checks that scenario's script alone.
 //   demo write <scenario> builds <folder>/.demo/<scenario>.json from the approved scenario and
@@ -64,9 +71,10 @@ const USAGE = 'Give demo check or demo surface, or demo write or demo run with a
 
 module.exports = (lib) => {
   const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, NO_SURFACE,
-    acceptedScenarios, artifactFolder, boundedText, cut, doneRows, draftScript, evidenceOf,
-    isObject, newestNamed, plural, readLedger, runVariables, scenarios, scriptErrors,
-    scriptFindings, sha256, short, stepRows, surfaceOf, within, writeJson } = lib;
+    acceptedScenarios, artifactFolder, boundedText, cleanLine, cut, doneRows, draftScript,
+    evidenceOf, failedStart, failedStep, isObject, newestNamed, plural, readLedger,
+    runVariables, scenarios, scriptErrors, scriptFindings, sha256, short, stepRows, surfaceOf,
+    within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
   // readScenarios returns { root, number, live } of the demo scenarios that a person
@@ -199,10 +207,22 @@ module.exports = (lib) => {
       `done step ${last.id}.`;
   }
 
-  // faulted returns the finding for a script that Verify found at fault: the newest demo
-  // evidence of id is failed with the class script, for the version of the script that counts.
-  // It returns null for no such evidence.
-  function faulted(root, io, id) {
+  // The most characters of a line of wrapped, with the two spaces and the label before it: print
+  // cuts a line at 200.
+  const WRAP = 180;
+
+  // wrapped returns label and text, an agent's words or the output of a run, as whole lines of
+  // at most WRAP characters.
+  const wrapped = (label, text) => {
+    const words = cleanLine(text).replace(/\s+/g, ' ').trim();
+    return words ? [`${label}: ${words}`.match(
+      new RegExp(`\\S.{0,${WRAP - 1}}(?=\\s|$)|\\S{1,${WRAP}}`, 'gu')).join('\n')] : [];
+  };
+
+  // failedDemo returns { data, version, lines } of the newest demo evidence of scenario id when
+  // it failed, or null: version is that of the demo script that counts, and lines the cause of
+  // the evidence, whole, when it has one, and the path of its file.
+  function failedDemo(root, io, id) {
     const context = new Context(root, 'check', io.home);
     const newest = newestNamed(context, 'demo-evidence', id, `${id}.json`);
     let data = null;
@@ -211,14 +231,63 @@ module.exports = (lib) => {
     } catch {
       return null;
     }
-    if (!isObject(data) || data.verdict !== 'failed' || data.class !== 'script' ||
-      !isObject(data.script) || data.script.version !== context.counted('demo-script', id)) {
-      return null;
-    }
-    const step = (Array.isArray(data.steps) ? data.steps : [])
-      .find((one) => isObject(one) && one.verdict === 'failed');
-    return `Fix the actions of ${id}: Verify found the script at fault` +
-      `${step ? ` in step ${step.step}` : ''}.\n${short(String(step ? step.finding : ''), 200)}`;
+    if (!isObject(data) || data.verdict !== 'failed' || !isObject(data.script)) return null;
+    return { data, version: context.counted('demo-script', id),
+      lines: [...(typeof data.cause === 'string' ? wrapped('Cause', data.cause) : []),
+        `Evidence: ${path.resolve(root, 'demo-evidence', id, `v${newest.number}`,
+          `${id}.json`)}`] };
+  }
+
+  // faulted returns the finding for a script that Verify found at fault: the newest demo
+  // evidence of id is failed with the class script, for the version of the script that counts.
+  // It returns null for no such evidence.
+  function faulted(root, io, id) {
+    const failed = failedDemo(root, io, id);
+    if (!failed || failed.data.class !== 'script' ||
+      failed.data.script.version !== failed.version) return null;
+    const step = failedStep(failed.data);
+    return [`Fix the actions of ${id}: Verify found the script at fault` +
+      `${step ? ` in step ${step.step}` : ''}.`,
+    ...(step && step.finding ? wrapped('Finding', step.finding) : []), ...failed.lines].join('\n');
+  }
+
+  // causedBy reports whether finding, an open finding of readRound, has the failed demo of data,
+  // the demo evidence of scenario id, as its only cause: the finding of the scenario, or that of
+  // a criterion whose row has the sentence of that demo (failedText of lib/demo-evidence.cjs).
+  // Any other finding of the criterion, such as that no run verified it, has another cause.
+  function causedBy(finding, id, data) {
+    const { kind, name } = finding.source;
+    if (kind === 'scenario') return name === id;
+    const start = failedStart(data);
+    return kind === 'criterion' && finding.problem !== null &&
+      finding.problem.startsWith(start) && /^[.:]/.test(finding.problem.slice(start.length));
+  }
+
+  // answers returns the lines of demo check on the open findings beside --inputs that a failed
+  // demo of live alone caused: that no developer starts, for a script that a step of this run
+  // corrected since that demo and that has no fault, an id of faulty; and the cause, for a
+  // fault of the product. Any other finding gets no line, and a developer.
+  function answers(io, given, { root, live, ledger, faulty }) {
+    const round = given.inputs === undefined ? null
+      : lib.readRound(path.resolve(io.cwd, given.inputs), io.registry().finding_kinds);
+    if (!round || !round.findings.length) return [];
+    const run = lib.runId(io, 'demo check');
+    const corrected = (id) => Boolean(run) && doneRows(ledger, id)
+      .some((row) => row.id !== `script:${id}` && row.run === run);
+    return live.flatMap(({ id }) => {
+      const failed = failedDemo(root, io, id);
+      const ids = failed ? round.findings.filter((one) => causedBy(one, id, failed.data))
+        .map((one) => one.id).join(', ') : '';
+      if (!ids) return [];
+      const { data, version, lines } = failed;
+      if (data.class === 'script' && !faulty.has(id) && version > data.script.version &&
+        corrected(id)) {
+        return [`Start no developer for ${ids}: the script of ${id} was corrected.`];
+      }
+      return data.class === 'product' && data.cause
+        ? [[`Give the developer of ${ids} the cause of the failed demo of ${id}.`, ...lines]
+          .join('\n')] : [];
+    });
   }
 
   // inspect returns { findings, notes } of the script of scenario: its faults, with the fix
@@ -279,12 +348,14 @@ module.exports = (lib) => {
     const findings = [];
     const notes = [];
     const reviews = [];
+    const faulty = new Set();
     for (const scenario of live.filter((one) => !only || one.id === only)) {
       const got = scriptOf(root, io, scenario.id, done, surface);
       if (got.none) continue;
       const found = got.findings ? got
         : inspect(scenario, got, { address, ledger, root, io, done });
       findings.push(...found.findings);
+      if (found.findings.length) faulty.add(scenario.id);
       notes.push(...(found.notes || []));
       if (found.notes && found.notes.length) reviews.push(scenario.id);
     }
@@ -297,7 +368,8 @@ module.exports = (lib) => {
           'check-reviewer.' : 'No demo script to write: each scenario has one.';
     // The demo author loads the skill only when there is a script to write, fix or review.
     const work = todo.length || findings.length || reviews.length;
-    io.print([...findings, ...notes, ...(work ? [loadLine(surface)] : [])], last);
+    const told = only ? [] : answers(io, given, { root, live, ledger, faulty });
+    io.print([...findings, ...notes, ...told, ...(work ? [loadLine(surface)] : [])], last);
     return 0;
   }
 

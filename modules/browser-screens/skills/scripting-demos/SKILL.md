@@ -18,7 +18,8 @@ scenarios with no script, in order, and the version `<S>` of the demo scenarios.
 scenario" for each scenario of that list, then for each other scenario that a fault line or
 a line "Start check-reviewer" is about.
 A fault line of `demo check` is a line before its last line that starts at column 0 and
-starts with neither "Start check-reviewer" nor "Load the skill".
+starts with none of "Start check-reviewer", "Start no developer", "Give the developer" and
+"Load the skill".
 
 ## For each scenario
 
