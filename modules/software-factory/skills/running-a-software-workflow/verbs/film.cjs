@@ -52,7 +52,9 @@
 //                         counts. The first form reads the report of demo-reviewer in <file>,
 //                         one line "Step <N>: passed", "Step <N>: failed: <finding>" or "Step
 //                         <N>: not-reached" for each step, and the line "Class: product",
-//                         "Class: script" or "Class: setup" for a failed step; <N> of --media
+//                         "Class: script" or "Class: setup" for a failed step. A line "Cause:
+//                         <text>" for a failed step becomes the cause of the evidence, which
+//                         Build reads; a report without it gives none. <N> of --media
 //                         is the version of the demo-video or the screenshot that the session
 //                         pushed; a run that failed in a step (exit 5 of film) takes no --media,
 //                         and the report fails that step and does not reach the later ones.
@@ -60,8 +62,8 @@
 //                         script with the evidence pictures, and a report with steps under
 //                         "Needs film:" needs it there. The second form records a
 //                         scenario with no film: the steps before step N passed, step N, the
-//                         last by default, failed with the cause as its finding, and the later
-//                         steps were not reached.
+//                         last by default, failed with no finding, and the later steps were not
+//                         reached. The text of --cause is the cause of the evidence.
 //   film steps [--highlight <colour>]
 //                         runs in the step film of the acceptance lock, which qory runs
 //                         before the session of record-demos with the app that it started.
@@ -220,6 +222,10 @@ const FAILED_FILE = 'failed.json';
 // The file with before of lib/capture.cjs, for film frames.
 const BEFORE_FILE = 'before.json';
 const CLASSES = ['product', 'script', 'setup'];
+// The line of a report of demo-reviewer with the cause of the first failed step, and the most
+// characters of the cause in the evidence, as its schema has it: a longer one is cut.
+const CAUSE_LINE = /^(?:\*\*)?Cause:(?:\*\*)?[ \t]+(\S.*)$/;
+const MAX_CAUSE = 2000;
 const RECORD_USAGE = 'Give film record a scenario id, then --review and --media, or --class ' +
   'and --cause.\nAdd --step <N> with --class and --cause to name the failed step. A run that ' +
   'failed in a step takes --review with no --media.';
@@ -1000,10 +1006,10 @@ module.exports = (lib) => {
   }
 
   // reviewOf returns the verdict of each step and the class from the report of demo-reviewer in
-  // file, as { steps: [{ verdict, finding }], klass, needsFilm }, or { problem } with the fix
-  // first. needsFilm is true when the report lists a step under "Needs film:". With stopped,
-  // the step that the run failed in, the report fails that step and does not reach the later
-  // ones.
+  // file, as { steps: [{ verdict, finding }], klass, cause, needsFilm }, or { problem } with the
+  // fix first. cause is the text of its first line "Cause:", or undefined. needsFilm is true
+  // when the report lists a step under "Needs film:". With stopped, the step that the run
+  // failed in, the report fails that step and does not reach the later ones.
   function reviewOf(file, count, stopped) {
     const read = boundedText(file);
     if (read.why) {
@@ -1012,6 +1018,7 @@ module.exports = (lib) => {
     }
     const steps = [];
     let klass = null;
+    let cause;
     for (const line of read.text.split('\n')) {
       const step = /^Step ([1-9][0-9]?): (passed|failed|not-reached)(?:: (.+))?$/.exec(line);
       if (step && Number(step[1]) === steps.length + 1) {
@@ -1019,6 +1026,7 @@ module.exports = (lib) => {
       }
       const named = /^Class: (product|script|setup)$/.exec(line);
       if (named) klass = named[1];
+      if (cause === undefined) cause = (CAUSE_LINE.exec(line.trimEnd()) || [])[1];
     }
     const failed = steps.filter((one) => one.verdict === 'failed');
     if (steps.length !== count) {
@@ -1037,7 +1045,7 @@ module.exports = (lib) => {
       return { problem: `Report step ${stopped} as failed and each later step as not-reached.\n` +
         `The run failed in step ${stopped}.` };
     }
-    return { steps, klass,
+    return { steps, klass, cause,
       needsFilm: /^Needs film:[\s-]*(?:steps? )?[1-9]/im.test(read.text) };
   }
 
@@ -1061,7 +1069,7 @@ module.exports = (lib) => {
     let steps;
     let evidence = 'none';
     let verdict = 'failed';
-    let klass = given.klass;
+    let { klass, cause } = given;
     let media = null;
     if (given.review === undefined) {
       const failed = given.step || script.steps.length;
@@ -1071,8 +1079,7 @@ module.exports = (lib) => {
         return 1;
       }
       steps = script.steps.map((_, at) => ({ verdict: at + 1 < failed ? 'passed'
-        : at + 1 === failed ? 'failed' : 'not-reached',
-      finding: at + 1 === failed ? given.cause : undefined }));
+        : at + 1 === failed ? 'failed' : 'not-reached' }));
     } else {
       const reviewed = reviewOf(path.resolve(io.cwd, given.review), script.steps.length,
         stopped && stopped.step);
@@ -1080,7 +1087,7 @@ module.exports = (lib) => {
         io.print([reviewed.problem], 'Wrote no demo evidence.');
         return 1;
       }
-      ({ steps, klass } = reviewed);
+      ({ steps, klass, cause } = reviewed);
       verdict = steps.every((one) => one.verdict === 'passed') ? 'passed' : 'failed';
       // The pictures do not show a step under "Needs film:" whole, so the evidence is the film.
       if (!stopped && !given.film && script.evidence === 'pictures' && reviewed.needsFilm) {
@@ -1113,8 +1120,10 @@ module.exports = (lib) => {
     }
     const times = evidence === 'film'
       ? pictureTimes(cuesOf(fs.readFileSync(path.join(dir, `${id}.vtt`), 'utf8'))) : [];
+    const why = verdict === 'failed' && cause ? cut(cause.trim(), MAX_CAUSE) : '';
     const data = { scenario: id, title: script.title, commit: head, planned: script.evidence,
       evidence, verdict, ...(verdict === 'failed' ? { class: klass } : {}),
+      ...(why ? { cause: why } : {}),
       script: { type: 'demo-script', name: id, version }, ...(media ? { media } : {}),
       steps: script.steps.map((step, at) => ({ step: at + 1, title: step.title,
         expected: step.expected, verdict: steps[at].verdict,

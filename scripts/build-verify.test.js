@@ -231,13 +231,13 @@ const VERIFICATION = {
   matrix: [
     { criterion: 'ac-1', state: 'met', proof: FILM_1 },
     { criterion: 'ac-2', state: 'met', proof: FILM_1 },
-    { criterion: 'ac-3', state: 'not_met', evidence: 'The demo of scenario-2 failed in step 2: ' +
-      'The page is empty.' },
+    { criterion: 'ac-3', state: 'not_met', evidence: 'The demo "Read the closed day" ' +
+      'failed in step 2: The page is empty.' },
     { criterion: 'ac-4', state: 'met',
       evidence: 'Each customer with the old hours gets a corrected reply.' },
   ],
-  failed_scenarios: [{ scenario: 'scenario-2', cause: 'The demo of scenario-2 failed in step ' +
-    '2: The page is empty.' }],
+  failed_scenarios: [{ scenario: 'scenario-2', cause: 'The demo "Read the closed day" ' +
+    'failed in step 2: The page is empty.' }],
   model_families: ['claude', 'deepseek'],
 };
 
@@ -5528,7 +5528,7 @@ test('verification: a criterion with the check Person has the state person, with
 // oneDemo returns VERIFICATION with ac-1 the one met row of a demo, ac-2 not met, after
 // change.
 const oneDemo = (change = () => {}) => verified((doc) => {
-  doc.matrix[1] = { criterion: 'ac-2', state: 'not_met', evidence: 'The demo of scenario-1 ' +
+  doc.matrix[1] = { criterion: 'ac-2', state: 'not_met', evidence: 'The demo "Read the new hours" ' +
     'failed in step 2: The hours are missing.' };
   change(doc);
 });
@@ -5570,8 +5570,8 @@ test('verification: a push judges each met demo row again from the demo evidence
     verdict: 'failed', class: 'product', steps: EVIDENCE_DOC.steps.map((step, place) =>
       (place ? { ...step, verdict: 'failed', finding: 'The hours are missing.' } : step)) });
   exactly(push(failed, 'verification', file), 'Run matrix again, or set ac-1 to not_met in ' +
-    'verification.json with the line below as its evidence.\nThe demo of scenario-1 failed in step 2 (product): The ' +
-    'hours are missing.');
+    'verification.json with the line below as its evidence.\nThe demo "Read the ' +
+    'new hours" failed in step 2: The hours are missing.');
   // Catches: the judgment skipped with the criteria, when criteria_version is not the version
   // of the push store. The file is text, so that atNewest keeps its version.
   exactly(push(bare(), 'verification', verificationFile(JSON.stringify(oneDemo((doc) => {
@@ -5593,8 +5593,8 @@ test('verification: a push judges each met demo row again from the demo evidence
   // A demo row that is not met keeps only the proof of its failed demo.
   // Catches: a film of another scenario put on a row that is not met.
   const notMet = (proof) => verificationFile(oneDemo((doc) => {
-    doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The demo of scenario-1 ' +
-      'failed in step 2 (product): The hours are missing.', proof };
+    doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The demo "Read the new ' +
+      'hours" failed in step 2: The hours are missing.', proof };
   }));
   passes(push(failed, 'verification', notMet(FILM_1)), 'verification');
   exactly(push(failed, 'verification', notMet([{ type: 'demo-video', file: 'scenario-2.mp4' }])),
