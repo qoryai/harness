@@ -24,10 +24,11 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { NEW_WINDOW, OPEN_MS, findBrowser } = require('./browser.cjs');
-const { CALL_MS, IMAGES_MS, RUN_BUDGET_MS, START_MS, STOP_MS } = require('./budget.cjs');
+const { IMAGES_MS, MARGIN_MS, RUN_BUDGET_MS, START_MS, STOP_MS, TOOL_CALL_MS,
+} = require('./budget.cjs');
 const git = require('./git.cjs');
 const { ACTION_MS, SIGNED_IN_MS, signInSetups, variablesOf } = require('./replay.cjs');
-const { credentialNames } = require('./run-lists.cjs');
+const { credentialNames, shellCallMax } = require('./run-lists.cjs');
 const { runKey } = require('./secrets.cjs');
 const startOf = require('./start.cjs');
 
@@ -35,11 +36,13 @@ const RUNNER = path.join(__dirname, 'preflight-run.cjs');
 
 // The time of a runner that only looks for the browser.
 const TOOL_MS = 30000;
-// The time of any other runner. It is not the sum of the actions, because the time in which
-// the app loads is not known before. The runner stops its replay at this limit, and the
-// preflight stops the runner STOP_MS after it, so a call ends within CALL_MS of
-// lib/budget.cjs, 585 s.
-const MAX_MS = CALL_MS - STOP_MS;
+// maxMs returns the time of any other runner in the session of env. It is not the sum of the
+// actions, because the time in which the app loads is not known before. The runner stops its
+// replay at this limit, and the preflight stops the runner STOP_MS after it, so a call ends
+// MARGIN_MS before TOOL_CALL_MS of lib/budget.cjs, 600 s, or before the cap of a shell call
+// when that is shorter.
+const maxMs = (env) => Math.max(Math.min(TOOL_CALL_MS, shellCallMax(env)) - MARGIN_MS -
+  STOP_MS, 1);
 // The most bytes of the result file of the runner: 35,000 frames take about 1.4 MB.
 const MAX_RESULT = 64 * 1024 * 1024;
 
@@ -638,8 +641,8 @@ module.exports = (lib) => {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: setups.map(({ actions, names }) => ({ actions, names })),
       typed: typedNames(scripts),
-      startMs, actionMs, signedInMs, openMs: options.openMs, limitMs: options.maxMs || MAX_MS,
-      browserMs: options.browserMs, proc: options.proc,
+      startMs, actionMs, signedInMs, openMs: options.openMs,
+      limitMs: options.maxMs || maxMs(io.env), browserMs: options.browserMs, proc: options.proc,
     }, null, replay, { files: serve.files });
     if (result.part) did.push(result.part);
     if (result.missing) found.push(missingOf(result.missing));
@@ -742,7 +745,7 @@ module.exports = (lib) => {
       browsers: options.browsers, setups: [],
       runs: [{ setup: script.setup, steps, names, capture: shared }], typed: names,
       startMs, actionMs, signedInMs, openMs: options.openMs || (pages ? OPEN_MS : undefined),
-      limitMs: options.maxMs || MAX_MS, browserMs: options.browserMs, proc: options.proc,
+      limitMs: options.maxMs || maxMs(io.env), browserMs: options.browserMs, proc: options.proc,
     }, capture && ((ms, loadingMs) => stopped(script, capture.kind, ms, loadingMs)), replay,
     { files: !capture || pages ? serve.files : undefined });
     if (result.missing) return { missing: result.missing };
@@ -751,6 +754,6 @@ module.exports = (lib) => {
   }
 
   return { preflight, runScript, toolCheck, typedKey, serveOf, serveStart,
-    demoScripts, appStarted, pointOf, joined, withCause, moduleFolders, MAX_MS,
+    demoScripts, appStarted, pointOf, joined, withCause, moduleFolders, maxMs,
     RUN_BUDGET_MS, STOP_MS };
 };

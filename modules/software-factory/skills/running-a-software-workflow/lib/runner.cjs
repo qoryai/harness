@@ -23,16 +23,16 @@ const { stripVTControlCharacters } = require('node:util');
 
 const { MOST } = require('./limits.cjs');
 const { setting } = require('./repository-settings.cjs');
+const { shellCallMax } = require('./run-lists.cjs');
 const secrets = require('./secrets.cjs');
 
 const SUPERVISOR = path.join(__dirname, 'supervise.cjs');
-// The cap of a Bash call of Claude Code, BASH_MAX_TIMEOUT_MS, which qory sets, and the
-// reserve before it: every command of a call stops RESERVE_MS before the cap, so the verb
-// still writes its record and its red line. The wait for the supervisor adds WAIT_MS to
-// the limit of its command, so that the supervisor, which stops the command with SIGINT for
-// some test tools, 5 seconds later SIGTERM and 5 seconds later SIGKILL, stops it first; the
-// wait ends within the reserve, so the reserve covers both.
-const CAP_MS = 60 * 60 * 1000;
+// The reserve before the cap of a Bash call, shellCallMax of lib/run-lists.cjs: every command
+// of a call stops RESERVE_MS before the cap, so the verb still writes its record and its red
+// line. The wait for the supervisor adds WAIT_MS to the limit of its command, so that the
+// supervisor, which stops the command with SIGINT for some test tools, 5 seconds later SIGTERM
+// and 5 seconds later SIGKILL, stops it first; the wait ends within the reserve, so the
+// reserve covers both.
 const RESERVE_MS = 60 * 1000;
 const WAIT_MS = 15 * 1000;
 // The most files, or tests with a rerun template, that run once more alone, and the most bytes
@@ -151,7 +151,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   const raise = (key) => setting('command_limits_minutes', `/${key}`);
   // The reason when the command ran until the reserve before the cap of the Bash call.
   const CAPPED = `The script stopped it ${RESERVE_MS / 1000} seconds before the cap of the ` +
-    `Bash call, ${CAP_MS / 60000} minutes.`;
+    'Bash call.';
   // The reason when a process of the command still ran after the supervisor stopped it.
   const escapedLine = (count) => `${count === 1 ? '1 process' : `${count} processes`} of the ` +
     'command still ran after SIGKILL, so the check is red.';
@@ -853,10 +853,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
 
   // capOf returns the time, in milliseconds since the epoch, at which every command of the
   // call of io stops: RESERVE_MS before the cap of the Bash call, counted from the start of
-  // this process. io.callStart and io.capMs replace the start and the cap only in a test. It
-  // is a whole number, as spawnSync takes no other timeout.
+  // this process, or Infinity for a session with no cap. io.callStart replaces the start only
+  // in a test. A time is a whole number, as spawnSync takes no other timeout.
   const capOf = (io) => Math.floor(io.callStart === undefined ? performance.timeOrigin
-    : io.callStart) + (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
+    : io.callStart) + shellCallMax(io.env) - RESERVE_MS;
 
   // changeWords returns the findings of a fault of the run of command name of a module, which
   // the verb command runs, as planWords does for a kind of the build plan. takes is true when

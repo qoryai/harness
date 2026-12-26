@@ -1,6 +1,6 @@
 // The lists of a run that qory writes as members of qory in the inputs.json of the harness
 // home: qory.credential_variables and qory.key_shapes, and what qory writes there about the
-// session: its models. The home is the one that bindHome
+// session: its models and the cap of a shell call. The home is the one that bindHome
 // binds to the env object of a verb: workflow-checks.cjs binds the home that pluginHome of core
 // finds from the plugin folder of the verb, or none, before the verb runs. qory names the
 // same folder in $QORY_HARNESS_HOME, but the read never takes that variable, which an agent
@@ -171,6 +171,15 @@ function agentModel(env, agent) {
   return typeof id === 'string' && MODEL.test(id) ? id : 'unknown';
 }
 
+// shellCallMax returns the most time of a shell call of the agent in the session of env, in ms:
+// qory.runtime_limits.shell_call_max_ms, or Infinity without one, as for a runtime with no such
+// cap and outside a run.
+function shellCallMax(env) {
+  const { runtime_limits: limits } = qoryOf(env).qory || {};
+  const most = isMap(limits) ? limits.shell_call_max_ms : undefined;
+  return Number.isInteger(most) && most > 0 ? most : Infinity;
+}
+
 // The form of an entry of a list of variable names: a name, or a prefix with * at its end.
 const ENTRY = /^[A-Za-z_][A-Za-z0-9_]*\*?$/;
 const LIST = 'credential_variables';
@@ -302,5 +311,5 @@ function credentialNames(env, folders = [], pluginHome = null, plugin = null) {
 
 module.exports = {
   FIX, FLOOR, FLOOR_FILE, MAX_INPUTS, NO_HOME, agentModel, bindHome, boundHome,
-  credentialNames, floorOf, homeProblem, member,
+  credentialNames, floorOf, homeProblem, member, shellCallMax,
 };

@@ -1,7 +1,7 @@
 // The time limit of each kind of check, in minutes: command_limits_minutes of the settings
 // that lib/repository-settings.cjs reads, each key optional, else the default. Each limit is
-// at most 60 minutes, because a Bash call of Claude Code stops at BASH_MAX_TIMEOUT_MS, which
-// qory sets to 60 minutes. No workflow and no verb sets another limit.
+// at most MOST, the maximum of extensions.schema.json. No workflow and no verb sets another
+// limit.
 'use strict';
 
 const extensions = require('./repository-settings.cjs');
@@ -24,15 +24,6 @@ function limits({ inputs, top, env, folder }) {
   }
   const set = got.settings !== null && typeof got.settings === 'object' &&
     !Array.isArray(got.settings) ? got.settings[KEY] : undefined;
-  if (set !== null && typeof set === 'object' && !Array.isArray(set)) {
-    for (const [name, value] of Object.entries(set)) {
-      if (Number.isInteger(value) && value > MOST && Object.hasOwn(DEFAULTS, name)) {
-        return { minutes: null, source: got.source, problem: `Set ` +
-          `${extensions.setting(KEY, `/${name}`)} to at most ${MOST}.\nIt is ${value}.`,
-        more: [`A Bash call of the agent stops after ${MOST} minutes.`] };
-      }
-    }
-  }
   const findings = extensions.check(got.settings, [KEY]);
   if (findings.length) {
     return { minutes: null, source: got.source, problem: findings[0], more: findings.slice(1),
