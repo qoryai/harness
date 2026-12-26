@@ -1723,6 +1723,18 @@ test('scenarios: a scenario from before the intro passes as long as it stays the
   fails(push(root, 'demo-scenarios'), /^Add the line "Intro: .*" under the heading of scenario-2\.$/);
 });
 
+test('scenarios: a change cannot drop the intro that a scenario had', () => {
+  // Catches: a scenario with no Intro line that passes as one from before the line.
+  const root = fixture(['demo-scenarios.md', LAST_INTRO, '']);
+  const file = path.join(root, 'demo-scenarios.md');
+  const none = fs.readFileSync(file, 'utf8');
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md', none);
+  passes(push(root, 'demo-scenarios'));
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md',
+    fs.readFileSync(path.join(fixture(), 'demo-scenarios.md'), 'utf8'));
+  fails(push(root, 'demo-scenarios'), /^Add the line "Intro: .*" under the heading of scenario-2\.$/);
+});
+
 test('scenarios: a long scenario id is shortened on line 1 and whole on a later line', () => {
   const id = `scenario-${'7'.repeat(30)}`;
   const result = push(fixture(['demo-scenarios.md', '### scenario-2:', `### ${id}:`],

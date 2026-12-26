@@ -64,15 +64,16 @@ module.exports = (lib) => {
     });
   }
 
-  // unchanged reports whether the newest version has scenario with the same text, its Screens,
-  // the line Evidence: that nothing reads and the blank lines aside: a change from a person's
-  // feedback keeps every other scenario, and fixes only a stale Screen or drops that line there.
+  // unchanged reports whether the newest version has scenario with no intro and the same text,
+  // its Screens, the line Evidence: that nothing reads and the blank lines aside: a change from a
+  // person's feedback keeps every other scenario, and fixes only a stale Screen or drops that
+  // line there. A scenario that had an intro and lost it is changed.
   function unchanged(previous, scenario) {
     const text = (one) => [one.title, ...one.lines.filter((line) => !blank(line) &&
       (line.fenced || !line.text.startsWith('Evidence:'))).map((line) => line.text
       .replace(/^(\|.*\|)[^|]*\|\s*$/, '$1'))].join('\n');
     return Boolean(previous) && scenarios(previous.text)
-      .some((one) => one.id === scenario.id && text(one) === text(scenario));
+      .some((one) => one.id === scenario.id && !one.intro && text(one) === text(scenario));
   }
 
   function idList(text) {
