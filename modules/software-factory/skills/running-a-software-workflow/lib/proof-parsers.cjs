@@ -520,3 +520,4 @@ module.exports = (lib) => {
 
 module.exports.spawn = spawn;
 module.exports.LIMIT_MS = LIMIT_MS;
+module.exports.MAX_FILE = MAX_FILE;

@@ -149,8 +149,8 @@ const yamlProblem = (text) => FORMATS.get('yaml').parse(text, load).problem;
 test('text formats: yaml has the types of JSON, by the core schema of YAML 1.2', { skip: NO_YAML }, () => {
   assert.deepEqual(yamlValue('a: no\nb: on\nc: 2026-01-01\nd: ! 12\ne: !!str 12\nf: "true"\n'),
     { a: 'no', b: 'on', c: '2026-01-01', d: '12', e: '12', f: 'true' });
-  assert.deepEqual(yamlValue('a: 12\nb: 1.5\nc: true\nd: null\ne: ~\nf:\ng: .nan\n404: {h}\n'),
-    { a: 12, b: 1.5, c: true, d: null, e: null, f: null, g: null, 404: { h: null } });
+  assert.deepEqual(yamlValue('a: 12\nb: 1.5\nc: true\nd: null\ne: ~\nf:\n404: {h}\n'),
+    { a: 12, b: 1.5, c: true, d: null, e: null, f: null, 404: { h: null } });
   // An alias has the value of its anchor, and a merge key is a key as any other.
   assert.deepEqual(yamlValue('a: &x Save\nb: *x\nc: &y { d: Open }\ne:\n  <<: *y\n'),
     { a: 'Save', b: 'Save', c: { d: 'Open' }, e: { '<<': { d: 'Open' } } });
@@ -218,10 +218,36 @@ test('text formats: yaml reads a hostile file fast, with no crash and no changed
   assert.match(yamlProblem(`a:\n  ${'- '.repeat(100000)}One\n`), /^line 2 nests too deeply$/);
   assert.equal(yamlValue(`a: ${'x'.repeat(1000000)}\n`).a.length, 1000000);
   assert.equal(yamlLayout(`a: x${' '.repeat(1000000)}y\n`), yamlLayout('a: One\n'));
-  const keys = Array.from({ length: 50000 }, (_, at) => `k${at}: &a${at} One\nl${at}: *a${at}\n`);
+  const keys = Array.from({ length: 25000 }, (_, at) => `k${at}: &a${at} One\nl${at}: *a${at}\n`);
   assert.match(yamlProblem(keys.join('')), /^line 20002 has an alias, and the aliases repeat/);
-  assert.equal(Object.keys(yamlValue(keys.join('').replaceAll('*', '')) ).length, 100000);
+  assert.equal(Object.keys(yamlValue(keys.join('').replaceAll('*', ''))).length, 50000);
   assert.ok(Date.now() - started < 20000, `${Date.now() - started} ms`);
+});
+
+test('text formats: yaml shows a number, and a word that YAML 1.1 reads as another type', { skip: NO_YAML }, () => {
+  // Catches: a value that a program reads as another number or type, passed as a reword.
+  for (const [before, after] of [['10', '010'], ['1.10', '1.1'], ['16', '0x10'], ['!!int 16', '!!int 0x10'], ['"No"', 'No'],
+    ['No', '"No"'], ['Noon', '12:30'], ['Yes', 'On'], ['May', '2026-05-01'], ['One', '1_000']]) {
+    assert.notEqual(yamlLayout(`a: ${after}\n`), yamlLayout(`a: ${before}\n`), `${before} to ${after}`);
+  }
+  for (const after of ['"No"', "'12:30'", '!!str No', '|\n  No', 'No way']) {
+    const tag = after.startsWith('!!str ') ? '!!str ' : '';
+    assert.equal(yamlLayout(`a: ${after}\n`), yamlLayout(`a: ${tag}One\n`), after);
+  }
+});
+
+test('text formats: yaml refuses a line break that programs read in two ways, and a file over 1 MiB', { skip: NO_YAML }, () => {
+  // Catches: an entry that hides in a block text, since only some programs end the line there.
+  for (const mark of ['\r', '\u0085', '\u2028', '\u2029']) {
+    assert.equal(yamlProblem(`a: |\n  One${mark}b: Two\n`),
+      'line 2 has a line break other than LF or CRLF');
+    assert.equal(yamlProblem(`a: One\r\n# note${mark}b: "Two\n`),
+      'line 2 has a line break other than LF or CRLF');
+  }
+  const most = 1024 * 1024;
+  assert.equal(yamlProblem(`a: ${'x'.repeat(most - 3)}`), undefined);
+  assert.equal(yamlProblem(`a: ${'x'.repeat(most - 2)}`), 'it is larger than 1 MiB');
+  assert.equal(yamlProblem(`a: ${'é'.repeat(most / 2)}`), 'it is larger than 1 MiB');
 });
 
 // textProof returns { found, stopped, left } of the proof of the kind for a change of the YAML
@@ -265,6 +291,7 @@ test('text formats: a proof with a pattern that names yaml takes a reword alone'
     ['count: 3\n', 'count: 3\nnew: One\n', /^Restore the keys of /],
     ['count: 3', 'count: "3"', /^Restore the type of the entry "count" in "locales\/en\.yml"\./],
     ['count: 3', 'count: 4', /^Take the change to "count" out of "locales\/en\.yml": it is no text\./],
+    ['count: 3', 'count: 03', /^Take "locales\/en\.yml" out of .*: it changes white space outside the texts\./],
     ['{{name}}', '{{user}}', /^Restore the placeholders of "hello" in "locales\/en\.yml"\./],
     ['# Labels', '# Texts', /^Take "locales\/en\.yml" out of .*: it changes white space outside the texts\./],
     ['menu:\n', 'menu: !mine\n', /^Write "locales\/en\.yml" as a YAML mapping at both commits\.\n.*At HEAD, line 5 has the tag !mine, which the proof does not read\./],

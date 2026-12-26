@@ -9,15 +9,16 @@
 //   text is no file of the format;
 // - layout(text, helpers): text with each entry text replaced by one mark, so that two layouts
 //   are the same only when the rest of the file is.
-// helpers are { layout, jsonLayout, cut, load }: layout and jsonLayout of lib/layout.cjs, cut of
-// lib, and load(name), the exports of a package of qory.parsers_path (lib/proof-parsers.cjs). A
-// format calls load only when it reads a file, so that a proof with no such file needs no
-// package.
+// helpers are { layout, jsonLayout, cut, load, MAX_FILE }: layout and jsonLayout of
+// lib/layout.cjs, cut of lib, load(name), the exports of a package of qory.parsers_path, and
+// MAX_FILE of lib/proof-parsers.cjs, the most bytes of a file that such a package reads. A format
+// calls load only when it reads a file, so that a proof with no such file needs no package.
 'use strict';
 
 const path = require('node:path');
 
 const { layout, jsonLayout } = require('./layout.cjs');
+const proofParsers = require('./proof-parsers.cjs');
 
 const FOLDER = 'text-formats';
 // The formats of each list of files that moduleFiles returns.
@@ -25,7 +26,8 @@ const LOADED = new Map();
 
 module.exports = (lib) => {
   const { Missing, cut, moduleFiles } = lib;
-  const parsers = require('./proof-parsers.cjs')(lib);
+  const parsers = proofParsers(lib);
+  const helpers = { layout, jsonLayout, cut, MAX_FILE: proofParsers.MAX_FILE };
 
   // loader returns the load of the helpers for one proof, with env and given as folders of
   // lib/proof-parsers.cjs takes them. A package that the folder lacks throws an Error with lack,
@@ -59,8 +61,8 @@ module.exports = (lib) => {
       got.set(format.id, Object.freeze({
         id: format.id,
         form: format.form,
-        parse: (text, load) => format.parse(text, { layout, jsonLayout, cut, load }),
-        layout: (text, load) => format.layout(text, { layout, jsonLayout, cut, load }),
+        parse: (text, load) => format.parse(text, { ...helpers, load }),
+        layout: (text, load) => format.layout(text, { ...helpers, load }),
       }));
     }
     LOADED.set(key, got);
