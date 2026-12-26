@@ -10,7 +10,7 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
 
 `process.yaml` is a `qory.process/v2` document (`process.yaml:21`), whose schema is
 `skills/running-a-software-workflow/schemas/process.schema.json`. Its `processes` list every
-process of a workspace made from the template (`process.yaml:32-294`). A process is a chain
+process of a workspace made from the template (`process.yaml:32-284`). A process is a chain
 of stages, and a work item can be in several processes at once.
 
 - `start` lists what starts the process: `take_in: true`, `event: <kind>`, `feedback: new`
@@ -25,7 +25,7 @@ of stages, and a work item can be in several processes at once.
 - The order of `processes` is the rank when runs of two processes wait to write the same
   place. This template lists them in the order of their lanes (1240 (a)).
 
-This template has five processes:
+This template has four processes:
 
 - **Deliver** (`process.yaml:33-206`): Explore, Shape, Build, Verify and Release. It starts
   at take in.
@@ -39,8 +39,6 @@ This template has five processes:
   of Deliver is set to its id ("The start of a change request" below).
 - **Fix failed checks** (`process.yaml:262-284`): it runs `fix-failed-checks` on the event
   `change.checks_failed` or from the menu.
-- **Update from base** (`process.yaml:285-294`): one stage with no workflow, on the event
-  `change.out_of_date`.
 
 Resolve conflicts, Analyze feedback and Fix failed checks each have one stage with one
 workflow, no loop, the gate `none` and `shared_run: true`. Resolve conflicts and Fix failed
@@ -510,7 +508,7 @@ escalation (`process.yaml:5`). A stage whose sequence ends with an open blocking
 escalates, a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
-`deliver: {send: after_gate}` (`process.yaml:317`), and Qory Apiary sends such a type when
+`deliver: {send: after_gate}` (`process.yaml:307`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
 ## Verify and its returns
@@ -776,7 +774,7 @@ Qory Apiary's states are `running`, `waiting_inputs`, `waiting_answers`,
 ## The schemas of custom types
 
 For a custom type, `process.yaml` has the same JSON Schema as
-`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:319`).
+`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:309`).
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was
