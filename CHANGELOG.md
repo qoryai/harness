@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The step `film` makes one film of all demo scenarios of a work item, `demo.mp4` with
+  `demo.vtt` and `demo.json`, beside the film of each scenario. A screen before each scenario
+  shows its number, its title and, when the demo script has one, its intro. `demo.json` has the
+  time of each scenario and of each step in the film. A scenario that failed is in it, up to its
+  failure. A film over the limit of one version is encoded once more, at 1280 x 720 px.
 - The evidence of a failed demo has a new optional field, `cause`: why the step failed, for the
   one who repairs it. The demo reviewer writes it on a line "Cause:", and a run that failed
   with no review stores its output there. `demo check` prints the whole cause, with the path
@@ -1895,14 +1900,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no agent.
 - One `demo-video` fits one qory version. `film` encodes with `-crf 28` and a bitrate cap
   `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))` kbit/s, 300 for a film of 535 s.
-  A film that is still over 32 MiB as qory counts it (base64 of the files and 16 KiB) exits 4
-  and keeps its frames, and `film recode <scenario>` encodes them again at `-crf 32`, half the
-  cap and 960 x 540 px. A film that is over the limit after both encodes exits 1 with "Shorten
-  the waits of <scenario> or split it in Shape.", and the session records the scenario as
-  failed with the class `script`. The text of a film of random full-frame motion can be
-  unreadable at the cap. Pass 1 took 29 s for 28,000 frames with 18 CPUs and 61 s with 2 in a
-  `debian:trixie-slim` container; a pass 1 that runs out of time keeps the frames and exits 4
-  too. `film frames <scenario>` takes two pictures of each step for the
+  The text of a film of random full-frame motion can be unreadable at the cap. The encode took
+  29 s for 28,000 frames with 18 CPUs and 61 s with 2 in a `debian:trixie-slim` container.
+  `film frames <scenario>` takes two pictures of each step for the
   reviewer, `film todo` lists what to film and withdraw, and `film record <scenario>` writes
   the `demo-evidence` file.
 - The push check of `demo-script` reads the newest `build-ledger`. It fails a script that
@@ -3026,6 +3026,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A film no longer shows the time in which the player only waited for the app. An empty page goes
+  whole, and any other loading state keeps its first second. A step that failed stays whole, and
+  so does the time after the app answered. The result of each step stays 3 seconds, up from 1.
+  `film frames` takes its pictures from the recording, so they stay the same.
 - The description of the stage Verify says "Agents change no code in this stage." Before, it
   said that the stage changes no code, and qory now merges the base into the branch before
   Verify's first session.
