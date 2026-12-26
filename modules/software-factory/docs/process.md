@@ -196,8 +196,8 @@ escalates when the starts of an agent run out: it makes one attempt, and in its 
 stops the run through `fault.json`, with no verdict, when no start of its reviewer is left,
 a review ends `blocked`, or it cannot withdraw, record or push evidence. Its
 `changes-requested` would return the work item to Build, which has nothing to repair.
-Evidence that the run pushed stays, and the next run on the same commit reviews only the
-other scenarios.
+Evidence that the run pushed stays. When a scenario still needs a film, the next run films and
+reviews all of them again, as they share one film.
 
 ### A work item with no acceptance criteria
 

@@ -64,12 +64,13 @@ module.exports = (lib) => {
     });
   }
 
-  // unchanged reports whether the newest version has scenario with the same text, its Screens
-  // aside: a change from a person's feedback keeps every other scenario, and fixes only a stale
-  // Screen there.
+  // unchanged reports whether the newest version has scenario with the same text, its Screens,
+  // the line Evidence: that nothing reads and the blank lines aside: a change from a person's
+  // feedback keeps every other scenario, and fixes only a stale Screen or drops that line there.
   function unchanged(previous, scenario) {
-    const text = (one) => [one.title, ...one.lines.map((line) => line.text
-      .replace(/^(\|.*\|)[^|]*\|\s*$/, '$1'))].join('\n').trimEnd();
+    const text = (one) => [one.title, ...one.lines.filter((line) => !blank(line) &&
+      (line.fenced || !line.text.startsWith('Evidence:'))).map((line) => line.text
+      .replace(/^(\|.*\|)[^|]*\|\s*$/, '$1'))].join('\n');
     return Boolean(previous) && scenarios(previous.text)
       .some((one) => one.id === scenario.id && text(one) === text(scenario));
   }

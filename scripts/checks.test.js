@@ -1713,6 +1713,12 @@ test('scenarios: a scenario from before the intro passes as long as it stays the
   passes(push(root, 'demo-scenarios'));
   fs.writeFileSync(file, old.replace('The hours apply every day,', 'The hours apply each day,'));
   passes(push(root, 'demo-scenarios'));
+  // The line Evidence: of the version before is no longer read, so a scenario that only drops it
+  // stays the same.
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md',
+    old.replace(/^Shows: .*$/gm, '$&\n\nEvidence: film'));
+  fs.writeFileSync(file, old);
+  passes(push(root, 'demo-scenarios'));
   fs.writeFileSync(file, old.replace('is closed on 25 December.', 'is closed on 26 December.'));
   fails(push(root, 'demo-scenarios'), /^Add the line "Intro: .*" under the heading of scenario-2\.$/);
 });
