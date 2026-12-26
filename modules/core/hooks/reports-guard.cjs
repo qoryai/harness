@@ -217,8 +217,11 @@ function unquoted(command, double) {
 const SETTING = /[ \t\n]*([A-Za-z])=(\/[\w./+-]*)[ \t]*(?:;|&&|\n)/gy;
 // The names that decide which file or which node runs, in a text of bareText.
 const MOVES = /\b(?:PATH|HOME|QORY_HARNESS_HOME|NODE_OPTIONS)\b|\bpath\+?=/;
-// The words after which a variable can be lost: a shell does not have the variables of the call.
-const LOSES = /\b(?:export|unset|IFS)\b|(?<![\w.-])(?:ba|da|z)?sh(?![\w.-])/;
+// IFS, which splits a value, and a shell, which does not have the variables of the call.
+const LOSES = /\bIFS\b|(?<![\w.-])(?:ba|da|z)?sh(?![\w.-])/;
+// A character by which a word can become a name that the text does not show, as in $'\x53',
+// ? and {R..T}.
+const HIDES = /[$`\\*?[{]/;
 // bareText returns text without quotes, backslashes and each $NAME and ${NAME}, so that a name
 // in it stands there in a way that can set it.
 const bareText = (text) => text.replace(/\\\n|\$\{\w+\}|\$\w+|['"\\]/g, '');
@@ -226,7 +229,8 @@ const bareText = (text) => text.replace(/\\\n|\$\{\w+\}|\$\w+|['"\\]/g, '');
 // callStart returns { vars, rest } for command, the text of a whole call: rest is command after
 // the commands of SETTING at its start, up to a NAME that env has, and vars the path of each
 // NAME that they set and that bareText of rest does not have. vars is empty with a word of LOSES
-// there, and null with a name of MOVES: the guard cannot tell which file or node runs.
+// there, or a character of HIDES outside $? and the $NAME and ${NAME} of vars. vars is null with
+// a name of MOVES: the guard cannot tell which file or node runs.
 function callStart(command, env) {
   const vars = new Map();
   let at = 0;
@@ -238,8 +242,10 @@ function callStart(command, env) {
   const rest = command.slice(at);
   const bare = bareText(rest);
   if (MOVES.test(bare)) return { vars: null, rest };
-  if (LOSES.test(bare)) vars.clear();
-  for (const [name] of vars.size > 0 ? bare.matchAll(/\w+/g) : []) vars.delete(name);
+  const left = rest.replace(/\$(?:\?|(\w+)|\{(\w+)\})/g, (all, name, braced) =>
+    (all === '$?' || vars.has(name || braced) ? '' : all));
+  if (HIDES.test(left) || LOSES.test(bare)) vars.clear();
+  for (const [name] of bare.matchAll(/\w+/g)) vars.delete(name);
   return { vars, rest };
 }
 

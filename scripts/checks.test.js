@@ -14838,7 +14838,12 @@ test('reports-guard finds checks.cjs by a variable that the call sets', () => {
     ...['\r', '\v', '\u00a0', '\ufeff'].map((space) => `${space}S=${dir}; ${call}`),
     ...['OLDPWD', 'RANDOM', 'MATCH', '_', 'dir'].map((name) =>
       `${name}=${dir}; $${name}/checks.cjs ${report}`),
+    // A name in quotes.
+    ...['S""=/x', '"S"=/x', "'S'=/x", 'export "S"=/x', "unset ''S", 'export {S,T}=/x']
+      .map((set) => `S=${dir}; ${set}; ${call}`),
     // The commands that can change a variable by a name that the text hides.
+    ...["[ -v $'A[\\x53=1]' ]", 'echo ${A:E}', 'export {R..T}=/x', 'unset {R..T}'].map((set) =>
+      `S=${dir}; ${set}; ${call}`),
     ...['unset ?', 'un\\set ?', 'command unset ?', "export $'\\x53'=/x", `ex""port $'\\x53=/x'`,
       `command export $'\\x53=/x'`, "N=$'\\x53'; export $N=/x", 'IFS=X', 'export IFS=X'].map((set) => `S=${dir}; ${set}; ${call}`),
     // No run called checks.cjs in these ways.
@@ -14848,7 +14853,8 @@ test('reports-guard finds checks.cjs by a variable that the call sets', () => {
   }
   // Commands that the guard cannot read, which can set the variable.
   for (const set of ['S+=/x', 'S\\\n=/x', 'read S', 'builtin unset ?', 'I\\\nFS=X', "read $'\\x53' < f", "declare $'\\x53=/x'",
-    "typeset $'\\x53=/x'", "printf -v $'\\x53' /x", 'U=unset; $U ?', '. ./f']) {
+    "typeset $'\\x53=/x'", "set -A $'\\x53' /x", "wait -p $'\\x53'", 'read {R..T}',
+    "printf -v $'\\x53' /x", 'U=unset; $U ?', '. ./f']) {
     assert.notEqual(denied(`S=${dir}; ${set}; ${call}`), null, set);
   }
   // A shell does not have S, so it runs python3 here.
