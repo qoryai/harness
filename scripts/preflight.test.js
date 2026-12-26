@@ -3808,10 +3808,10 @@ test('film steps: each film has the highlight of --highlight, and else the harne
   assert.equal(highlightOfCall(['--highlight', 'red;}body{display:none']), HIGHLIGHT);
 });
 
-// stopText returns the first lines of a film call that the limit of the runner stopped, for a
-// scenario with the evidence in kind, run with the dependencies of faked.
-async function stopText(kind, fake = 'late', count = 2) {
-  const here = await filming([scenario('scenario-1', kind, ...ORDERS)]);
+// stopText returns the first lines of a film call that the limit of the runner stopped,
+// run with the dependencies of faked.
+async function stopText(fake = 'late', count = 2) {
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const deps = { ...here.deps, env: { ...here.deps.env, FILM_FAKE: fake },
     preflight: { ...here.deps.preflight, browsers: [process.execPath], runner: FAKE_RUNNER,
       ffmpegs: [FAKE_FFMPEG] } };
@@ -3821,21 +3821,21 @@ async function stopText(kind, fake = 'late', count = 2) {
 }
 
 test('film: a run that the limit stops prints the film text, not the text of preflight', async () => {
-  assert.deepEqual(await stopText('film'), ['Shorten the waits or the steps of ' +
+  assert.deepEqual(await stopText(), ['Shorten the waits or the steps of ' +
     'scenario-1.json, then film it again.', '  The film ran past its limit of 535 s.']);
   // The app was loading for most of the time, so the script is not at fault.
-  assert.deepEqual(await stopText('film', 'loading', 3), ['Make the app load faster.',
+  assert.deepEqual(await stopText('loading', 3), ['Make the app load faster.',
     '  The film ran past its limit of 535 s, and the app was loading for 400 s of it.',
     '  Kind: setup']);
 });
 
 test('film: a start deadline that ran out before the browser started prints the fix first', async () => {
-  const film = await stopText('film', 'start');
+  const film = await stopText('start');
   assert.deepEqual(film, ['Shorten the sign-in steps of scenario-1.json, or make the app ' +
     'start faster, then film it again.', '  The 120 s for the app start, the sign-in and the ' +
     'browser ran out before the browser started.']);
   // A sign-in that fails after the deadline prints the same lines, not "Check the sign-in".
-  const signin = await stopText('film', 'signin');
+  const signin = await stopText('signin');
   assert.deepEqual(signin, film);
 });
 
