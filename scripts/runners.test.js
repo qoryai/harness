@@ -2028,11 +2028,12 @@ test('limits: a bad file of --inputs or a bad value in it exits 3 with the reaso
     'Write command_limits_minutes.fast_checks in qory.yaml as a whole number.\nIt is text.');
   assert.equal(problem(inputsFile(ofInputs({ fast_checks: 2.5 }))),
     'Round command_limits_minutes.fast_checks in qory.yaml to a whole number.\nIt is 2.5.');
-  assert.equal(problem(inputsFile(ofInputs({ targeted_checks: 90 }))),
-    'Set command_limits_minutes.targeted_checks in qory.yaml to at most 60.\nIt is 90.');
-  assert.deepEqual(limits({ inputs: inputsFile(ofInputs({ targeted_checks: 90 })), top: dir,
-    env: bound({}) }).more,
-    []);
+  for (const key of ['full_suite', 'fast_checks', 'targeted_checks']) {
+    const over = limits({ inputs: inputsFile(ofInputs({ [key]: 90 })), top: dir, env: bound({}) });
+    assert.equal(over.problem,
+      `Set command_limits_minutes.${key} in qory.yaml to at most 60.\nIt is 90.`);
+    assert.deepEqual(over.more, []);
+  }
   assert.match(problem(inputsFile(ofInputs({ suite: 5 }))), /^Remove the member "suite" from command_limits_minutes/);
   assert.match(problem(inputsFile(ofInputs(null))), /as an object\.\nIt is null\./);
   // Only command_limits_minutes sets the limits: another key, even an unknown one, changes none.
