@@ -14842,7 +14842,11 @@ test('reports-guard finds checks.cjs by a variable that the call sets', () => {
     ...['S""=/x', '"S"=/x', "'S'=/x", 'export "S"=/x', "unset ''S", 'export {S,T}=/x']
       .map((set) => `S=${dir}; ${set}; ${call}`),
     // The commands that can change a variable by a name that the text hides.
-    ...["[ -v $'A[\\x53=1]' ]", 'echo ${A:E}', 'export {R..T}=/x', 'unset {R..T}'].map((set) =>
+    ...["[ -v $'A[\\x53=1]' ]", 'echo ${A:E}', 'export {R..T}=/x', 'unset {R..T}',
+      // The other wildcards of zsh, which can match a file named S.
+      'set -o extendedglob; set -A ^zz /x',
+      'set -o extendedglob; set -A z#s /x',
+      'unset (cd|ls)'].map((set) =>
       `S=${dir}; ${set}; ${call}`),
     ...['unset ?', 'un\\set ?', 'command unset ?', "export $'\\x53'=/x", `ex""port $'\\x53=/x'`,
       `command export $'\\x53=/x'`, "N=$'\\x53'; export $N=/x", 'IFS=X', 'export IFS=X'].map((set) => `S=${dir}; ${set}; ${call}`),

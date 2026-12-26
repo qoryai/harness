@@ -47,7 +47,7 @@ with `./` is relative to the current folder
   (`callStart`). A shell sets longer names itself, such as `OLDPWD`. These do not count: a
   setting after another command, a name that the environment of the hook has, and a name that
   stands after the settings in another way than `$N` or `${N}`. No name counts when the text
-  after the settings has `IFS`, a shell such as `sh -c`, or one of ``$ ` \ * ? [ {`` other than
+  after the settings has `IFS`, a shell such as `sh -c`, or one of ``$ ` \ * ? [ { ^ # (`` other than
   in `$N`, `${N}` and `$?`: such a character can make a name that the text does not show, as in
   `unset ?`. A quoted value, a relative path and a value with another variable in it do not
   count either, as no run called `checks.cjs` so.

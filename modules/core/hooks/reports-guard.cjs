@@ -220,8 +220,8 @@ const MOVES = /\b(?:PATH|HOME|QORY_HARNESS_HOME|NODE_OPTIONS)\b|\bpath\+?=/;
 // IFS, which splits a value, and a shell, which does not have the variables of the call.
 const LOSES = /\bIFS\b|(?<![\w.-])(?:ba|da|z)?sh(?![\w.-])/;
 // A character by which a word can become a name that the text does not show, as in $'\x53',
-// ? and {R..T}.
-const HIDES = /[$`\\*?[{]/;
+// {R..T} and the wildcards, of which ^, # and ( are those of zsh.
+const HIDES = /[$`\\*?[{^#(]/;
 // bareText returns text without quotes, backslashes and each $NAME and ${NAME}, so that a name
 // in it stands there in a way that can set it.
 const bareText = (text) => text.replace(/\\\n|\$\{\w+\}|\$\w+|['"\\]/g, '');
