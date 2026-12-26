@@ -1,8 +1,8 @@
 // logs: prints the work item as `qory work-item show` does, without the logs of the failed
-// checks, and writes each log of the open note to a file of its own: the newest note of the
+// checks, and writes each log of the open note to a numbered file: the newest note of the
 // event change.checks_failed, when its event.key is HEAD. event.failed_checks of that note is a
 // list of at most CHECKS objects { name, log }, with log, the end of the output of the step that
-// failed, left out when the forge gave none. A name is outside text, so the files are numbered:
+// failed, left out when the forge gave none. A name is outside text, so the file is
 // FOLDER/<n>.log of the artifact folder, <n> the place of the check in the list. After the work
 // item, it prints one line for each check, with its file or that it has none. A list of another
 // form counts as no logs, and a line says so. With no list, the work item prints unchanged.

@@ -4282,6 +4282,8 @@ test('a session of fix-failed-checks writes the logs, the explorer reads them, a
   'log runs no command', () => {
   const fix = sessionSetup(() => ({ workflow: { name: 'fix-failed-checks' } }));
   assert.equal(fix.call(bashAs(`node ${SESSION_CHECKS} logs`)), null);
+  // The session reads the repair before it commits it.
+  assert.equal(fix.call(bashAs('git diff HEAD')), null);
   const log = path.join(fix.runFolder, '.reports/failed-checks/1.log');
   for (const type of [undefined, 'harness:code-explorer']) {
     assert.equal(fix.call(claude('Read', { file_path: log }, type)), null);

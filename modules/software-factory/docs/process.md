@@ -49,8 +49,8 @@ newest `change.checks_failed` note of `<qory> work-item show`, and works on it o
 its `event.key` is the head commit of `.` at the start of the session. When that note has
 `event.failed_checks`, `checks.cjs logs` writes the end of each failed job's log to
 `.reports/failed-checks/<n>.log` of the artifact folder. A test that a log names as failed and
-that passes in the run depends on timing or order: the developer makes it fail on purpose
-before the repair, and its file must then pass ten times.
+that passes in the run can depend on timing or order: the developer makes it fail on purpose
+before the repair. After a repair, the test files of the log must pass ten times.
 
 ### The start of a change request
 

@@ -239,8 +239,10 @@ test('the developer starts once, and the fix stays inside the plan', () => {
   'commit with the two commands of "The end"', 'scope --plan --inputs <inputs>',
   'off the Fast track, `checks.cjs lock --verify`', '`git reset -q <head>`, never with `--hard`',
   'With `blocked`, a red call, a call whose last line says "not run", no change to commit, or a ' +
-    'report on "Failed elsewhere:" that lacks the red or the green run with the delay, do "A ' +
-    'check that stays failing".');
+    'report on "Failed elsewhere:" that lacks one of the three runs of a path, red with the ' +
+    'delay, green with it and green without it, do "A check that stays failing".', 'A call is ' +
+    'red when it exits with 1, when its last line says red, or for a log call when that line ' +
+    'has "green only alone".');
   assert.doesNotMatch(FLAT, /debugger|attempts?\b|second start/);
   // scope takes the id of no step here, and no build ledger is written.
   assert.doesNotMatch(FLAT, /scope (?:fix|deliverable):|step begin|checks\.cjs freeze/);
@@ -272,25 +274,29 @@ test('the developer knows the workflow and its calls with no path', () => {
 test('a failed test of a log runs alone, and a green one must pass ten times after the repair', () => {
   inOrder(section('A failure in a log'), 'Type nothing of it but the path of a test file, in ' +
     'single quotes.', 'For each check with no call that is red, timed out or says "not run"',
-  'those in `.`, with no `\'` in the path, that the Test files of one `targeted` row of ' +
-    '`## Commands` match', 'the log call of the check. A log call with "green only alone" in ' +
-    'its last line is red:', 'Exit 0 and red: it is one of the red calls of the check.',
-  'Exit 0 and green: the tests depend on timing or order.', 'Any other result, a refused call, ' +
+  'those in `.`, no locked file, with no `\'` in the path, each matched by exactly one ' +
+    '`targeted` row of `## Commands`.', 'the log call of the check:', 'Exit 0 and red, as "A ' +
+    'check" lists: it is one of the red calls of the check.', 'Exit 0 and green: the tests can ' +
+    'depend on timing or order.', 'Any other result, a refused call, ' +
     'or no such file: the check has no log call.');
-  inOrder(section('A check'), 'but with a green log call only when that commit repaired its ' +
-    'files', 'quoted, each line that its red calls printed and each fact of the explorer\'s ' +
+  inOrder(section('A check'), 'but with a green log call only when that commit fixed a check ' +
+    'whose log call has the same files.', 'quoted, each line that its red calls printed and each fact of the explorer\'s ' +
     'report on a failed test of its log', 'With a green log call, add the line "Failed ' +
-    'elsewhere:" with its paths.', 'Before them, run a log call that was green ten times, up to ' +
-    'the first that is not green.', 'When each is green, commit');
+    'elsewhere:" with its paths.', 'Before them, run the log call of the check ten times, up to ' +
+    'the first that is not green.', 'With a green log call, read `git diff HEAD`. With a delay ' +
+    'made for the proof, or a longer wait or timeout in place of a repair, do "A check that ' +
+    'stays failing".', 'When each is green, commit');
   // The words that run prints for a file that passes only alone.
   assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
     'running-a-software-workflow/verbs/run.cjs'), 'utf8'), /unit, units\)\} green only alone`/);
   const rules = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
     'changing-code/SKILL.md'), 'utf8'));
-  inOrder(rules, 'A line `Failed elsewhere: <path>`', 'Make it fail here on purpose',
-    'until the test is green with the delay still in, then take the delay out. List the red ' +
-    'run and that green run under `Checks:`.', '`Blocked: the test did not fail here`',
-    'To make a test pass, never delete or weaken it, or give it more retries.');
+  inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'Make it fail here on purpose, with ' +
+    'the message that the log gives', 'such as by waiting for the event itself, until the test ' +
+    'is green with the delay still in. Then take the delay out, and run the test again. Never ' +
+    'delete or weaken the test, or give it more retries, a longer wait or a longer timeout.',
+  'List three runs for each path under `Checks:`: red with the delay, green with the delay, ' +
+    'green without it.', '`Blocked: the test did not fail here`');
 });
 
 // loggedRun returns { dir, root, head, logs }: a checkout, an artifact folder, the head of the
