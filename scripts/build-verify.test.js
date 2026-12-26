@@ -1034,7 +1034,7 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
     'Agents record each demo scenario as a demo video or pictures, run the acceptance',
     'checks from Build, and mark each acceptance criterion Met, Not met, or yours to',
     'judge. When Verify finds a failure, the work item returns to Build, at most 2',
-    'times for the same failure. The stage changes no code. It ends with the',
+    'times for the same failure. Agents change no code in this stage. It ends with the',
     'verification and the recorded demos. On the Fast track, no demos are recorded.']
     .map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.

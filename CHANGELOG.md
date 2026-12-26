@@ -3026,6 +3026,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The description of the stage Verify says "Agents change no code in this stage." Before, it
+  said that the stage changes no code, and qory now merges the base into the branch before
+  Verify's first session.
 - The sentence for a failed demo is for the member who reads it: "The demo "Read the new
   hours" failed in step 2: The page shows no hours, and the step expects 8:00 to 20:00." After
   a run that failed with no review, it ends at the step. Before, it named the scenario by its
