@@ -104,9 +104,9 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
 5. Run the calls of the check, of each check that passed in step 5 of "The order of the run",
    and of each that a commit of this session fixed, each once. Before them, run the log
    call of the check ten times, up to the first that is not green.
-6. With a log call, run the `git add` of "The end", then read `git diff HEAD`. With a delay
-   made for the proof, or anything that the line "Repair the cause:" forbids, do "A check
-   that stays failing".
+6. With a log, run the `git add` of "The end", then read `git diff HEAD`. With a delay made
+   for the proof, or anything that the line "Repair the cause:" forbids, do "A check that
+   stays failing".
 7. When each is green, commit with the two commands of "The end", then run `checks.cjs scope
    --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. For a fix
    in a named change request's folder, add `--folder <name>` to `scope`: it allows that

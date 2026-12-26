@@ -286,7 +286,7 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
     'delete or weaken a test, or give it more retries, a longer wait or a longer timeout.", ' +
     'and with a green log call the line "Failed elsewhere:" with its paths.',
   'Before them, run the log call of the check ten times, up to ' +
-    'the first that is not green.', 'With a log call, run the `git add` of "The end", then ' +
+    'the first that is not green.', 'With a log, run the `git add` of "The end", then ' +
     'read `git diff HEAD`. With a delay ' +
     'made for the proof, or anything that the line "Repair the cause:" forbids, do "A check that ' +
     'stays failing".', 'When each is green, commit');
