@@ -2631,7 +2631,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   <path>`, and exit 3 for a file with no `qory` or `qory.harness_extensions` member; without
   it, from `.qory/harness-report.json`. Every command of a call stops 60 seconds before
   `qory.runtime_limits.shell_call_max_ms`, so the call still writes its record and its red
-  line, or only at its own limit when that member is absent.
+  line. Without that member, a command stops only at its limit in `command_limits_minutes`.
 - The check runners read the start of the run from `inputs.json`: `scope` and `freeze`
   take the base from `qory.start_commits`, and `run`, `probe`, `scope` and `freeze` read
   the build plan from `qory.start_artifacts`, or from the folder of the new option
