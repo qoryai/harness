@@ -809,27 +809,40 @@ test('matrix: a criterion shows the result that its check measured, how, and its
   const checked = () => call(wk, ['check', 'verification', file]);
   assert.match(checked().err, /; 0 findings\./);
   // The push takes the proof only as a picture of the newest checks that Verify pushed.
-  const push = () => call({ ...wk, dir: wk.server }, ['push', 'verification', file]);
+  const run = ['--inputs', path.join(wk.home, 'inputs.json')];
+  const push = (inputs = run) => call({ ...wk, dir: wk.server },
+    ['push', 'verification', ...inputs, file]);
   const lacks = push();
   assert.equal(lacks.status, 1, lacks.out + lacks.err);
   assert.match(lacks.out, /Remove the proof of ac-4 from verification\.json, or run matrix again\./);
   const index = path.join(wk.server, 'index.json');
-  const listed = (workflow, filename) => {
+  const listed = (workflow, filename, id = 'run_1') => {
     const data = JSON.parse(fs.readFileSync(index, 'utf8'));
     data.artifacts = data.artifacts.filter((one) => one.name !== 'checks');
     data.artifacts.push(listing('screenshot', 'checks', [stored('av_checks', 1,
-      { writer: { kind: 'run', run_id: 'run_1', workflow }, files: [{ filename }] })]));
+      { writer: { kind: 'run', run_id: id, workflow }, files: [{ filename }] })]));
     write(index, data);
   };
-  for (const other of [['implement-plan', 'ac-4-1.png'], ['verify-implementation', 'ac-4-2.png']]) {
+  // Catches: the picture of an earlier run, which has the same name and shows another commit.
+  for (const other of [['implement-plan', 'ac-4-1.png'], ['verify-implementation', 'ac-4-2.png'],
+    ['verify-implementation', 'ac-4-1.png', 'run_0']]) {
     listed(...other);
     assert.equal(push().status, 1, other.join(' '));
   }
   listed('verify-implementation', 'ac-4-1.png');
   const passed = push();
   assert.equal(passed.status, 0, passed.out + passed.err);
-  // Catches: a picture that a session names by hand, or a result that it types.
+  // With no inputs.json, the run is unknown.
+  assert.equal(push([]).status, 1);
+  // Catches: the picture of another criterion, which the version has.
   const doc = verification(wk);
+  doc.matrix[3].proof = shots('ac-3-1.png');
+  write(file, doc);
+  listed('verify-implementation', 'ac-3-1.png');
+  const foreign = push();
+  assert.equal(foreign.status, 1, foreign.out + foreign.err);
+  assert.match(foreign.out, /Remove the proof of ac-4 /);
+  // Catches: a picture that a session names by hand, or a result that it types.
   doc.matrix[3].proof = shots('ac-4-2.png');
   write(file, doc);
   assert.match(checked().out, /Set the proof of ac-4 in verification\.json to the record's/);
@@ -883,19 +896,25 @@ test('matrix: a fault in a result or a picture changes no state, and shows nothi
   assert.deepEqual(shown({ 'ac-4.txt': 'The reply took\r\n12\u0007 seconds.\u200b\n' }),
     ['met', `The reply took 12 seconds.\n${OBSERVED}`]);
   const [, long] = shown({ 'ac-4.txt': 'x'.repeat(5000) });
-  assert.equal(long, `${'x'.repeat(1997)}...`);
+  assert.equal(long, `${'x'.repeat(2000 - OBSERVED.length - 4)}...\n${OBSERVED}`);
 });
 
 test('matrix: two checks of one criterion give both results and the pictures of both', () => {
   const paths = ['tests/ac-4.test.js', 'tests/ac-4-b.test.js'];
-  const wk = work({ records: [{ checks: paths.map((file) => check('ac-4', 'green', { path: file })) }],
-    evidence: DEMO_1, lock: { checks: paths.map((file) => ({ criterion: 'ac-4', path: file,
+  // The check of ac-3 comes first, so that the place of a check is not its place in ac-4.
+  const wk = work({ records: [{ checks: [check('ac-3', 'green'),
+    ...paths.map((file) => check('ac-4', 'green', { path: file }))] }],
+  evidence: DEMO_1, lock: { checks: paths.map((file) => ({ criterion: 'ac-4', path: file,
       sha256: LOCKED_SHA, command: 'node t.js', failed_with: 1, observed: OBSERVED })) } });
   output(wk, 'ac-4-1', { 'ac-4.txt': 'One.', 'ac-4-10.png': PNG, 'ac-4-2.png': Buffer.concat([PNG, PNG]) });
   output(wk, 'ac-4-2', { 'ac-4.txt': 'Two.', 'ac-4-1.png': PNG });
   assert.equal(matrix(wk).status, 0);
   assert.deepEqual(row4(wk), ['met', `One. Two.\n${OBSERVED}`,
     shots('ac-4-1.png', 'ac-4-2.png', 'ac-4-3.png')]);
+  // The same text of both checks shows once.
+  output(wk, 'ac-4-2', { 'ac-4.txt': 'One.' });
+  assert.equal(matrix(wk).status, 0);
+  assert.equal(row4(wk)[1], `One.\n${OBSERVED}`);
   // Picture 2 comes before picture 10, and matrix again replaces what the first one copied.
   const folder = path.join(wk.store, '.reports', 'checks');
   assert.equal(fs.readFileSync(path.join(folder, 'ac-4-1.png')).length, 20);

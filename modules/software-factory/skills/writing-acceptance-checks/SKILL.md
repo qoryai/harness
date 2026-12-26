@@ -69,13 +69,15 @@ for the files of this check. With no `QORY_STEP_OUTPUT`, as in Build, write none
 
 - For each criterion of the check, write its result to `<criterion>.txt`, such as
   `ac-4.txt`: at most 2 short sentences, with the limit when the criterion has one, such as
-  "The reply took 12 seconds. The limit is 30 seconds."
+  "The reply took 12 seconds. The limit is 30 seconds." When the outcome is no number, give
+  the value that the check read, such as "The next reply gives the hours 9 to 17."
 - Fix the words in the check. Each result in them is a value that the check measured in that
   run: type none in.
 - When the check opens a screen, save a PNG of the result as `<criterion>-<n>.png`,
   `ac-4-1.png` first. One is enough: Verify keeps at most 10 of all checks.
 - Write the text and the picture before the check judges the result, so that a failed check
-  shows them too.
+  shows them too. Catch an error in writing these files or in taking the picture, and only
+  that: an error in the measurement still fails the check.
 - Use the member's words: no test name, path, command, tool or secret. Put only these files
   in the folder, and no link.
 

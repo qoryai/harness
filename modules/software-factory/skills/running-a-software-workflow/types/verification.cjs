@@ -164,7 +164,7 @@ module.exports = (lib) => {
           !picturesShow(run.context, row.criterion, row.proof)) {
           run.find(`Remove the proof of ${row.criterion} from ${FILE}, or run matrix again.\n` +
             'Its criterion has no demo check, and the proof is no picture of its checks in the ' +
-            'newest screenshot checks of Verify.');
+            'newest screenshot checks of this run.');
         }
         continue;
       }

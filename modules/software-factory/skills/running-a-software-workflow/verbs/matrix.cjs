@@ -188,10 +188,13 @@ module.exports = (lib) => {
 
   // withResult returns the evidence of a criterion with the check Tests: with result, what its
   // checks wrote in the first run, the result, after text, the cause, when it is not met, then
-  // method, how it was checked; with no result, text.
-  const withResult = ({ state, text }, result, method) => cut(result
-    ? [state === 'met' ? result : `${text} ${result}`, method].filter(Boolean).join('\n')
-    : text, MAX_EVIDENCE);
+  // method, how it was checked; with no result, text. A long result is cut, not method.
+  const withResult = ({ state, text }, result, method) => {
+    if (!result) return cut(text, MAX_EVIDENCE);
+    const line = cut(state === 'met' ? result : `${text} ${result}`,
+      MAX_EVIDENCE - method.length - 1);
+    return cut([line, method].filter(Boolean).join('\n'), MAX_EVIDENCE);
+  };
 
   // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
   // results of the locked checks that qory ran before the session, or { reason } when the run

@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { SCREENSHOT_MOST_BYTES, SCREENSHOT_MOST_FILES } = require('./capture.cjs');
+const { readQory } = require('./repository-settings.cjs');
 const { MAX_STEP_BYTES, regular } = require('./runner.cjs');
 const secrets = require('./secrets.cjs');
 
@@ -78,12 +79,17 @@ module.exports = (lib) => {
   }
 
   // picturesShow reports whether proof, that of a row of the criterion id, is pictures of id in
-  // the newest version of the screenshot CHECKS that counts, which a Verify session pushed.
+  // the newest version of the screenshot CHECKS that counts, which this run of Verify pushed.
+  // The names are the same in each run, so a version of another run has pictures of another
+  // commit. With no inputs.json, the run is unknown, and no picture counts.
   function picturesShow(context, id, proof) {
+    const { qory } = context.inputs
+      ? readQory(context.workingFolder || process.cwd(), context.inputs, context.env) : {};
     const number = context.counted('screenshot', CHECKS);
     const { writer, files } = context.counts('screenshot', CHECKS)
       .find((one) => one.number === number) || { writer: null, files: [] };
     return isObject(writer) && writer.workflow === 'verify-implementation' &&
+      isObject(qory) && Boolean(qory.run_id) && writer.run_id === qory.run_id &&
       proof.every((one) => one.type === 'screenshot' &&
         (PICTURE.exec(one.file) || [])[1] === id &&
         files.some((file) => file.filename === one.file));

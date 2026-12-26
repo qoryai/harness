@@ -5590,7 +5590,7 @@ test('verification: a push judges each met demo row again from the demo evidence
     doc.matrix[3].proof = FILM_1;
   }))), 'Remove the proof of ac-4 from verification.json, or run matrix again.\nIts ' +
     'criterion has no demo check, and the proof is no picture of its checks in the newest ' +
-    'screenshot checks of Verify.');
+    'screenshot checks of this run.');
   // A demo row that is not met keeps only the proof of its failed demo.
   // Catches: a film of another scenario put on a row that is not met.
   const notMet = (proof) => verificationFile(oneDemo((doc) => {
