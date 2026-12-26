@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The evidence of a failed demo has a new optional field, `cause`: why the step failed, for the
+  one who repairs it. The demo reviewer writes it on a line "Cause:", and a run that failed
+  with no review stores its output there. `demo check` prints the whole cause, with the path
+  of the evidence, to the author of the demo script, and for a fault of the product to the
+  developer. Evidence with no `cause` stays valid.
 - An acceptance criterion with the check `Tests` shows the result that its check measured, how
   it was checked, and a picture when the check opens a screen, also when it is not met. In
   Verify, a check writes the result to `<ac-N>.txt` and a picture to `<ac-N>-<n>.png` in the
@@ -3020,6 +3025,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The sentence for a failed demo is for the member who reads it: "The demo "Read the new
+  hours" failed in step 2: The page shows no hours, and the step expects 8:00 to 20:00." After
+  a run that failed with no review, it ends at the step. Before, it named the scenario by its
+  id, the class of the fault, and the actions of the script or the output of the run.
+- Build starts no developer for a finding that only a fault of the demo script caused, when the
+  script is newer than the one of the failed demo and `demo check` finds no fault in it.
+  Before, a developer got a finding that no change of the code could close. When nothing else
+  was built, the run ends with "The change is ready for review: the script of 1 demo was
+  corrected."
 - A change request that is only behind its base starts no run any more.
 - The demo author gets five more starts for a script whose `demo run` fails, beside the two
   for the findings of the checks and the review. A failed run names only its first failed

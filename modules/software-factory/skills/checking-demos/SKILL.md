@@ -33,8 +33,11 @@ each later step is `not-reached`, and the class sorts why the action failed.
    does not list makes it `failed`.
 3. The step is `not-reached` only when the run stopped in an earlier step. A step whose
    frames show another screen than the one it needs is `failed`.
-4. Write the finding of a `failed` step as one sentence for a person who has not seen the
-   frames: what the frame shows, in its words, and what the step expects. Quote no secret.
+4. Write the finding of a `failed` step as one sentence for a member who has not seen the
+   frames: what the frame shows, in its words, and what the step expects, and nothing of the
+   script or its actions. Quote no secret.
+5. Write the cause of the first `failed` step for the one who repairs it: what in the script,
+   the app or its state makes the step fail. With a reason of the run, give it too. Quote no secret.
 
 Judge nothing that the `expected` result does not list.
 
@@ -64,5 +67,6 @@ Use the shape of the section "Expected output" of your agent file.
 - One line for each step, in order: `Step <N>: passed`, `Step <N>: failed: <the finding>`
   or `Step <N>: not-reached`, with no other text on them.
 - `Class: <class>` with a failed step, one of `product`, `script` and `setup`.
+- `Cause: <the cause>` with a failed step, on one line.
 - Under "Unverified:", a claim that you could not check.
 - The last line is `done`, or `blocked` when you stopped before the end of the review.

@@ -849,7 +849,7 @@ test('film todo and film record: a failed setup records each scenario of To film
     const file = path.join(here.root, `${id}.json`);
     assert.equal(call(['check', 'demo-evidence', file], here.deps).status, 0);
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.deepEqual([data.commit, data.verdict, data.class, data.steps[0].finding],
+    assert.deepEqual([data.commit, data.verdict, data.class, data.cause],
       [head, 'failed', 'setup', 'The app did not start.']);
     // The push puts it in the store as a new version of the evidence.
     entries.push(stored(here.root, 'demo-evidence', id, { [`${id}.json`]: JSON.stringify(data) }));
@@ -1339,7 +1339,7 @@ test('film record: a failed step needs its finding and a class, and the evidence
   assert.match(short.out, /The script has 2 steps, and the report has 1 such line\./);
 });
 
-test('film record: a scenario with no film is a failed evidence of class script, with the cause in the last step', () => {
+test('film record: a scenario with no film is a failed evidence of class script, with its output as the cause', () => {
   const here = filmed();
   const cause = 'The film of scenario-1 is 31.0 MiB encoded after pass 2.';
   const done = call(['film', 'record', 'scenario-1', '--class', 'script', '--cause', cause],
@@ -1349,7 +1349,9 @@ test('film record: a scenario with no film is a failed evidence of class script,
   assert.deepEqual([data.evidence, data.verdict, data.class, data.media],
     ['none', 'failed', 'script', undefined]);
   assert.deepEqual(data.steps.map((step) => step.verdict), ['passed', 'failed']);
-  assert.equal(data.steps[1].finding, cause);
+  // Catches: the output of the run as the finding, which a member reads.
+  assert.equal(data.cause, cause);
+  assert.equal('finding' in data.steps[1], false);
   assert.deepEqual(data.steps.map((step) => step.frames), [[], []]);
   assert.equal(here.pushed().status, 0, here.pushed().out);
   const first = call(['film', 'record', 'scenario-1', '--class', 'setup', '--cause', 'No page.',
@@ -1597,11 +1599,15 @@ test('push check of demo-script: a third correction fails', () => {
 
 test('demo check: a frozen script that Verify faulted is a correction, and the third is refused', () => {
   const frozenText = JSON.stringify(scriptTwo('text=Delayed order'));
-  const fault = { scenario: 'scenario-2', verdict: 'failed', class: 'script',
-    script: { type: 'demo-script', name: 'scenario-2', version: 1 },
-    steps: [{ step: 1, verdict: 'failed', finding: 'The target matches no element.' }] };
+  // A cause as long as the log of a run, in words that its end must not lose.
+  const words = Array.from({ length: 120 }, (_, at) => `word${at}`).join(' ');
+  const fault = { scenario: 'scenario-2', title: 'Read the closed day', verdict: 'failed',
+    class: 'script', script: { type: 'demo-script', name: 'scenario-2', version: 1 },
+    cause: `The click opens another reply: ${words}.`,
+    steps: [{ step: 1, verdict: 'failed', finding: 'The page shows no closed day.' }] };
+  let root;
   const checking = (rows, evidenceData) => {
-    const root = ledgered(rows, frozenText);
+    root = ledgered(rows, frozenText);
     if (evidenceData) {
       const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
       index.artifacts.push(stored(root, 'demo-evidence', 'scenario-2',
@@ -1613,10 +1619,22 @@ test('demo check: a frozen script that Verify faulted is a correction, and the t
   const rows = [done('script:scenario-2', frozenText)];
   const faulted = checking(rows, fault);
   assert.equal(faulted.status, 0, faulted.out);
-  assert.deepEqual(faulted.out.split('\n').slice(0, 3), [
+  // The author of the script gets the finding, the whole cause and the path of the evidence.
+  // Catches: a cause that ends at the 200 characters of a printed line.
+  const lines = faulted.out.split('\n');
+  const at = lines.findIndex((line) => line.startsWith('  Evidence: '));
+  assert.deepEqual(lines.slice(0, 2), [
     'Fix the actions of scenario-2: Verify found the script at fault in step 1.',
-    '  "The target matches no element."',
+    '  Finding: The page shows no closed day.']);
+  assert.equal(lines.slice(2, at).map((line) => line.trim()).join(' '), `Cause: ${fault.cause}`);
+  assert.ok(lines.every((line) => line.length <= 200), faulted.out);
+  assert.deepEqual(lines.slice(at, at + 2), [
+    `  Evidence: ${path.join(root, 'demo-evidence/scenario-2/v1/scenario-2.json')}`,
     'Write scenario-2 again as the step script:scenario-2#2, then run demo check scenario-2.']);
+  // Evidence with no cause, as an earlier version of the harness wrote it, has no such line.
+  const { cause, ...earlier } = fault;
+  assert.ok(cause);
+  assert.doesNotMatch(checking(rows, earlier).out, /Cause/);
   // Evidence of a product fault, of another script version or a passed one is no correction.
   for (const other of [{ ...fault, class: 'product' }, { ...fault, verdict: 'passed' },
     { ...fault, script: { ...fault.script, version: 2 } }]) {
@@ -1627,6 +1645,114 @@ test('demo check: a frozen script that Verify faulted is a correction, and the t
   assert.equal(refused.status, 0, refused.out);
   assert.equal(refused.out.split('\n')[0], 'Keep the script of scenario-2 as it is: it has had ' +
     '2 corrections, and a third is refused.');
+});
+
+// answering runs demo check in the run run-1 on the pushed versions of the script of scenario-2,
+// the ledger with rows, the newest evidence data and the open findings, and returns its lines
+// up to the last one.
+function answering({ versions, rows, data, findings, argv = [] }) {
+  const root = ledgered(rows, versions[0]);
+  const file = path.join(root, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const scripts = index.artifacts.find((one) => one.type === 'demo-script');
+  for (const [at, text] of versions.entries()) {
+    if (!at) continue;
+    const dir = path.join(root, 'demo-script', 'scenario-2', `v${at + 1}`);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'scenario-2.json'), text);
+    scripts.versions.push({ id: `av_demo-script_scenario-2_${at + 1}`, number: at + 1 });
+    scripts.newest_version = at + 1;
+  }
+  index.artifacts.push(stored(root, 'demo-evidence', 'scenario-2',
+    { 'scenario-2.json': JSON.stringify(data) }));
+  // In a run, only a file that index.json lists is read.
+  index.artifacts[0].versions[0].files = [{ filename: 'demo-scenarios.md',
+    sha256: sha256(SCENARIOS) }];
+  fs.writeFileSync(file, JSON.stringify(index));
+  const inputs = next('inputs');
+  fs.mkdirSync(inputs, { recursive: true });
+  const given = path.join(inputs, 'inputs.json');
+  fs.writeFileSync(given, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
+  fs.writeFileSync(path.join(inputs, 'open-findings.json'), JSON.stringify({ round: 2, findings }));
+  // Each pull finds the folder as the store has it.
+  const got = call(['demo', 'check', ...argv, '--inputs', given], { cwd: tmp,
+    artifacts: [root], env: { ...process.env }, plugin: RUN_PLUGIN,
+    spawn: () => ({ status: 0, stdout: `${root}\n`, stderr: '' }) });
+  assert.equal(got.status, 0, got.out + got.err);
+  return { lines: got.out.split('\n').filter(Boolean),
+    evidence: path.join(root, 'demo-evidence/scenario-2/v1/scenario-2.json') };
+}
+
+// An open finding of Verify, as qory writes it to open-findings.json.
+const verified = (id, kind, name, problem) => ({ id, stage: 'verify', source: { kind, name },
+  severity: 'blocking', state: 'open', quote: '', problem, fix: '', proof: '',
+  point: problem, disputed: false, replies: [] });
+
+const MEMBER_LINE = 'The demo "Read the closed day" failed in step 1: The page shows no closed day.';
+const OPEN = [verified('f7', 'criterion', 'ac-2', MEMBER_LINE),
+  verified('f8', 'scenario', 'scenario-2', MEMBER_LINE)];
+const FAILED = { scenario: 'scenario-2', title: 'Read the closed day', verdict: 'failed',
+  class: 'script', script: { type: 'demo-script', name: 'scenario-2', version: 1 },
+  cause: 'The click opens another reply.',
+  steps: [{ step: 1, verdict: 'failed', finding: 'The page shows no closed day.' }] };
+const START_NONE = /^Start no developer for/;
+
+test('demo check: a script that is newer than its failed demo answers the findings of that demo', () => {
+  const versions = ['text=Delayed order', 'text=Delayed order reply']
+    .map((target) => JSON.stringify(scriptTwo(target)));
+  const by = (id, text, run) => ({ ...done(id, text), run });
+  const rows = [by('script:scenario-2', versions[0], 'run-0'),
+    by('script:scenario-2#2', versions[1], 'run-1')];
+  const base = { versions, rows, data: FAILED, findings: OPEN };
+  const told = (more) => answering({ ...base, ...more }).lines.filter((one) => START_NONE.test(one));
+  assert.deepEqual(told({}),
+    ['Start no developer for f7, f8: the script of scenario-2 was corrected.']);
+  // The same after a run that failed with no review, whose sentence ends at its step.
+  const bare = 'The demo "Read the closed day" failed in step 1.';
+  assert.deepEqual(told({ data: { ...FAILED, steps: [{ step: 1, verdict: 'failed' }] },
+    findings: [verified('f7', 'criterion', 'ac-2', bare)] }),
+  ['Start no developer for f7: the script of scenario-2 was corrected.']);
+  // Catches: no developer for a finding of the same criterion with another cause, for another
+  // scenario, for a reviewer's finding, or for a step whose number only starts with 1.
+  assert.deepEqual(told({ findings: [
+    verified('f1', 'criterion', 'ac-2', 'The verification does not list it.'),
+    verified('f2', 'scenario', 'scenario-1', MEMBER_LINE),
+    verified('f3', 'reviewer', 'code-reviewer', MEMBER_LINE),
+    verified('f4', 'criterion', 'ac-2', 'The demo "Read the closed day" failed in step 12: x.'),
+  ] }), []);
+  // Catches: a developer after a Build that corrected the script, ended early and started again,
+  // or after a script that a member uploaded, which has no step.
+  for (const other of [[rows[0], { ...rows[1], run: 'run-0' }], null]) {
+    assert.deepEqual(told({ rows: other }),
+      ['Start no developer for f7, f8: the script of scenario-2 was corrected.']);
+  }
+  // The script of the failed demo is still the newest one.
+  assert.deepEqual(told({ versions: versions.slice(0, 1), rows: rows.slice(0, 1) }), []);
+  // The corrected script failed again, and a third correction is refused: all goes as before.
+  const third = [...rows, by('script:scenario-2#3', versions[1], 'run-1')];
+  const refused = answering({ ...base, rows: third,
+    data: { ...FAILED, script: { ...FAILED.script, version: 2 } } });
+  assert.match(refused.lines[0], /and a third is refused\.$/);
+  assert.equal(refused.lines.some((one) => START_NONE.test(one)), false);
+  // A check of one scenario, which its author runs, says nothing of a developer.
+  assert.deepEqual(told({ argv: ['scenario-2'] }), []);
+});
+
+test('demo check: the developer of a finding of the class product gets the cause', () => {
+  const versions = [JSON.stringify(scriptTwo('text=Delayed order'))];
+  const base = { versions, rows: [done('script:scenario-2', versions[0])], findings: OPEN };
+  const { lines, evidence: file } = answering({ ...base, data: { ...FAILED, class: 'product',
+    cause: 'The reply is read from the texts of last year.' } });
+  assert.deepEqual(lines.slice(0, 3), [
+    'Give the developer of f7, f8 the cause of the failed demo of scenario-2.',
+    '  Cause: The reply is read from the texts of last year.', `  Evidence: ${file}`]);
+  assert.equal(lines.some((one) => START_NONE.test(one)), false);
+  // Evidence with no cause gives none.
+  const { cause, ...without } = FAILED;
+  assert.ok(cause);
+  assert.doesNotMatch(answering({ ...base, data: { ...without, class: 'product' } })
+    .lines.join('\n'), /Give the developer|Cause/);
 });
 
 // ---- the newest demo script that a check reads -----------------------------------------------
@@ -1676,6 +1802,27 @@ test('film record reads the lines that demo-reviewer writes', () => {
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual([here.written().class, here.written().steps[1].finding],
     ['script', 'The page shows no date.']);
+  // A report with no line "Cause:" is a whole report, and its evidence has no cause.
+  assert.equal('cause' in here.written(), false);
+  const cause = (...lines) => {
+    fs.writeFileSync(file, text.replace('Class: script', ['Class: script', ...lines].join('\n')));
+    const got = call(['film', 'record', 'scenario-1', '--review', file, '--media', '1'],
+      here.deps);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.equal(here.pushed().status, 0, here.pushed().out);
+    return here.written().cause;
+  };
+  assert.equal(cause('Cause: The click opens another order.'),
+    'The click opens another order.');
+  assert.equal(cause('**Cause:** One.', 'Cause: Two.'), 'One.');
+  // Catches: a report refused for the length or the form of its cause.
+  assert.equal(cause(`Cause: ${'x'.repeat(3000)}`), `${'x'.repeat(1997)}...`);
+  assert.equal(cause('Cause:'), undefined);
+  // A passed evidence has no cause.
+  fs.writeFileSync(file, 'Step 1: passed\nStep 2: passed\nCause: none\ndone\n');
+  assert.equal(call(['film', 'record', 'scenario-1', '--review', file, '--media', '1'],
+    here.deps).status, 0);
+  assert.equal('cause' in here.written(), false);
 });
 
 // ---- the build plan of a session with no plan --------------------------------------------------
@@ -1826,6 +1973,9 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   const setup = section('A setup fault');
   assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
   assert.ok(setup.includes('after `check points`'));
+  // Catches: the finding for the member stored as the cause for Build.
+  assert.ok(setup.replace(/\s+/g, ' ').includes('For a review, it is the text of the report\'s ' +
+    'line "Cause:", or with none the finding.'));
   assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
   // The reviewer gets the frames and the pictures at its first start, and a step that its picture
   // does not show whole is recorded from that report on the film: no return, no second start.
@@ -1852,6 +2002,14 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   // has a class, and film record takes it.
   assert.ok(checking.includes('The step is `not-reached` only when the run stopped in an ' +
     'earlier step. A step whose frames show another screen than the one it needs is `failed`.'));
+  // The member reads the finding, and the one who repairs the step reads the cause. Catches: an
+  // action of the script in the text for the member.
+  assert.ok(checking.includes('what the frame shows, in its words, and what the step expects, ' +
+    'and nothing of the script or its actions.'));
+  assert.ok(checking.includes('Write the cause of the first `failed` step for the one who ' +
+    'repairs it: what in the script, the app or its state makes the step fail.'));
+  assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/agents/demo-reviewer.md'),
+    'utf8'), /\nClass: <[^\n]+>\nCause: <why the step failed, for the one who repairs it>\n/);
   // The page at the start can still show the state of the step before.
   assert.ok(checking.includes('`start` counts only for what the result says shows before the ' +
     'first action.'));

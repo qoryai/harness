@@ -18,7 +18,8 @@ scenarios with no script, in order, and the version `<S>` of the demo scenarios.
 scenario" for each scenario of that list, then for each other scenario that a fault line or
 a line "Start check-reviewer" is about.
 A fault line of `demo check` is a line before its last line that starts at column 0 and
-starts with neither "Start check-reviewer" nor "Load the skill".
+starts with none of "Start check-reviewer", "Start no developer", "Give the developer" and
+"Load the skill".
 
 ## For each scenario
 
@@ -131,5 +132,5 @@ step 4. For one script before its first push, or for one correction, start it at
 - five times more for a failed `demo run`. When it still fails after that, do the same, with
   the cause "its demo still fails after five fixes".
 
-When every scenario has its script, go back to "The order of the run" of
+When every scenario has its script, go back to step 3 of "Demo scripts" of
 `workflow-implement-plan`.

@@ -109,7 +109,8 @@ as step 3 of "The review" lists, with the line of "Failures" for it.
 1. For each scenario of "To film" with no demo evidence of this run, run
    `film record <id> --class setup --cause "<cause>" --step 1` (the step `<k>` of a review),
    and check and push it as "One scenario" step 6 lists. The cause is the first two lines of
-   the output of `film result`, or the review's finding.
+   the output of `film result`. For a review, it is the text of the report's line "Cause:", or
+   with none the finding.
 2. For `film result`, write the film point. For a review, write `<folder>/points.json` as
    "Points" of `running-a-workflow` lists, with one `run_again` point, whose `text` is "The
    demo of <id>, "<title>", failed in step <k> in the setup: <the finding in plain words>.",

@@ -51,6 +51,7 @@ What you read:
 
 Step <N>: <passed, failed: the finding, or not-reached>
 Class: <product, script or setup>
+Cause: <why the step failed, for the one who repairs it>
 Needs film: <the steps that their picture does not show whole, such as 2 and 3>
 
 Unverified:
@@ -61,6 +62,6 @@ Blocked: <the path or skill, and why>
 ```
 
 Only a step after the one that stopped the run is `not-reached`. "Class:" is the one class of
-the first failed step. Leave out "Class:" when no step failed, "Needs film:" when the
-evidence is `film` or each picture shows its whole step, "Unverified:" when it has no item,
-and "Blocked:" unless you report `blocked`.
+the first failed step, and "Cause:" its cause. Leave out both when no step failed, "Needs
+film:" when the evidence is `film` or each picture shows its whole step, "Unverified:" when
+it has no item, and "Blocked:" unless you report `blocked`.

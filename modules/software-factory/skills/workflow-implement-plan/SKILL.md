@@ -47,8 +47,9 @@ the planner and the plan reviewer.
    `<skill folder>/checks.cjs hooks after-deliverable`; then do "Demo scripts"; then each
    feedback point, then each `Fix first` finding, the findings of Verify, and each `open`
    `Left unfixed` finding that you choose to fix, in the order printed, as the step
-   `fix:<id>`, such as `fix:p2` or `fix:f3`. A step that ends otherwise than done ends the
-   steps, unless it fixes a `non-blocking` finding and needs a change to the build plan.
+   `fix:<id>`, such as `fix:p2` or `fix:f3`, but no finding that step 4 of "Demo scripts"
+   leaves out. A step that ends otherwise than done ends the steps, unless it fixes a
+   `non-blocking` finding and needs a change to the build plan.
 5. Do "The end".
 
 ## The facts of the steps
@@ -93,8 +94,7 @@ the planner and the plan reviewer.
 ## Demo scripts
 
 1. Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.
-   - With 0 and a last line that starts with "No demo script to write", skip the rest of
-     this section.
+   - With 0 and a last line that starts with "No demo script to write", go on with step 4.
    - With 1 and the first line "Add a module that films demos, such as browser-screens, to
      the harness.", start no agent, and end as "Points" of `running-a-workflow` lists, with
      one `run_again` point. Its text is "The demo scenarios need a module that scripts
@@ -107,7 +107,13 @@ the planner and the plan reviewer.
    demo script, so it wrote no demo script.", after you write it as
    `{"reason": "<the line>", "module": "<qory.workflow.module of the input file>"}` to
    `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
-3. When the skill ends the run, end as it lists, and skip "The submission". Otherwise go on.
+3. When the skill ends the run, end as it lists, and skip "The submission". Otherwise run
+   the call of step 1 again.
+4. Take these lines of the last `demo check`:
+   - "Start no developer for <ids>: the script of <scenario> was corrected.": do no step
+     `fix:<id>` for these findings. The next verification closes them.
+   - "Give the developer of <ids> the cause of the failed demo of <scenario>.": in the step
+     `fix:<id>` of each, give `<agent>` the lines under it too, quoted.
 
 ## The folder of a step
 
@@ -424,15 +430,19 @@ that it ended done whose report has the line `Reply: fixed:` or `Reply: disputed
 planned change" and "1 finding" for one. A step `fix:p<N>` counts in neither `<m>` nor
 `<d>`. When this session ended such a step done, write ", and <p> points of feedback fixed"
 before the full stop, and "1 point of feedback fixed" for one. With no step of these kinds,
-end with "The change is ready for review: each planned change was built before this run, and
-no finding is open.", or, with no deliverable, "The change already does what was asked."
+and a line "Start no developer for" in step 4 of "Demo scripts", end with "The change is
+ready for review: the script of 1 demo was corrected.", or "the scripts of 2 demos were
+corrected" for 2 such lines. With neither, end with "The change is ready for review: each
+planned change was built before this run, and no finding is open.", or, with no deliverable,
+"The change already does what was asked."
 
 `<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 of
 "A change to the build plan" lists. When `<f>` is 1 or more, add "<f> non-blocking findings
 stay open, because their fix needs a change to the build plan." at the end of that line, or
 "1 non-blocking finding stays open, because its fix needs a change to the build plan." for
-one. With no step of the other kinds, that sentence follows "The change is ready for review:
-each planned change was built before this run."
+one. With no step of the other kinds, that sentence follows the line of the corrected
+scripts, or with none "The change is ready for review: each planned change was built before
+this run."
 
 Commit every change before you end. When a merge or a cherry-pick is in progress,
 run `git reset -q` first. In each checkout with a change, run these two commands, with what
