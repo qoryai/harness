@@ -35,8 +35,8 @@
 // which writes build-report.md and the outbox file of the pull request, the verb matrix,
 // which writes the draft verification.json of Verify from records, and the verb demo, which
 // checks that the harness has a demo surface and builds a demo script from the
-// actions of the demo author, the verb film, which stores the film or the pictures of a
-// demo script and the pictures of pages, the verb changes, which lists the criteria that
+// actions of the demo author, the verb film, which stores the film of the demo scenarios,
+// their demo evidence and the pictures of pages, the verb changes, which lists the criteria that
 // changed since the newest acceptance lock and writes .qory/build/changes.json, the verb files,
 // which writes .reports/changed-files.json, the list of the changed files of the work branch
 // that the walkthrough writer reads, the verb feedback, which prints the notes that no

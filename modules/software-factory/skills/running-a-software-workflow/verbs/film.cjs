@@ -1,27 +1,23 @@
-// film: the evidence of a demo scenario, one film or one set of pictures, from the pushed
-// demo script of the scenario.
+// film: the film of the demo scenarios, from their pushed demo scripts, and the demo evidence of
+// each scenario.
 //
-//   film <scenario> [--film] [--inputs <path>] [--artifacts <folder>]
+//   film <scenario> [--inputs <path>] [--artifacts <folder>]
 //                         reads the build plan from --inputs or --artifacts, and exits 3 with
 //                         neither. It runs the newest demo script of the scenario that counts, in
 //                         <folder>/.film/<scenario>/. The runner of preflight starts the app of
 //                         the build plan at its App address, in a new window of 1280 x 720 px,
-//                         and replays the setup as a sign-in. With the evidence film, it then
-//                         records the page from the start of step 1 to the last action, with
-//                         a cursor and a spreading ring at each click in the colour highlight
+//                         and replays the setup as a sign-in. It then records the page from
+//                         the start of step 1 to the last action, with a cursor and a
+//                         spreading ring at each click in the colour highlight
 //                         of $QORY_HARNESS_HOME/inputs.json, else the harness's, and
 //                         ffmpeg makes <scenario>.mp4 and <scenario>.vtt, whose cue of each
-//                         step starts at the start of that step. With the evidence pictures,
-//                         it runs with video off and writes <scenario>-step-<N>.png, the page
-//                         after step N. It exits 0, and prints a line that names the files. A
-//                         run that fails in the sign-in, or in a step before anything was
-//                         recorded, stores nothing and exits 1 with the fix first. A run that
-//                         fails in step N after the film or the pictures began keeps the film
-//                         of the steps up to N (no size limit applies) or the pictures before
-//                         it, writes failed.json with the step, and exits 5 with the line
-//                         "Start demo-reviewer on step N of <scenario>, then record it.". With
-//                         --film, a scenario whose script has the evidence pictures is filmed
-//                         too, for a step that a picture cannot show. The first encode (pass
+//                         step starts at the start of that step. It exits 0, and prints a line
+//                         that names the files. A run that fails in the sign-in, or in a step
+//                         before anything was recorded, stores nothing and exits 1 with the
+//                         fix first. A run that fails in step N after the film began keeps the
+//                         film of the steps up to N (no size limit applies), writes failed.json
+//                         with the step, and exits 5 with the line "Start demo-reviewer on step
+//                         N of <scenario>, then record it.". The first encode (pass
 //                         1) caps the bitrate so that the film fits one version of qory. When
 //                         the film is still over the limit, the call keeps .film/<scenario>/
 //                         with the frames and exits 4 with the line "Run film recode
@@ -40,12 +36,14 @@
 //                         frames/step-<N>-start.png and frames/step-<N>-reached.png. For each
 //                         click, scroll and open after the first action of the step, it also takes
 //                         the page just before action <A>, as frames/step-<N>-before-<A>.jpg.
-//   film todo             prints the scenarios to film, those of the approved demo scenarios
-//                         with a demo script and no demo evidence for the commit of the working
-//                         folder and the version of that script, or with evidence of the class
-//                         setup, and the pushed artifacts to withdraw, those of a scenario that
+//   film todo             prints the scenarios to film: each of the approved demo scenarios with
+//                         a demo script, or none. All are filmed when one has no demo evidence
+//                         for the commit of the working folder and the version of its script,
+//                         has evidence of the class setup, or has evidence of another film than
+//                         the others, as the times of the evidence are those of one film. It
+//                         also prints the pushed artifacts to withdraw, those of a scenario that
 //                         the approved demo scenarios removed.
-//   film record <scenario> --review <file> [--media <N>] [--film]
+//   film record <scenario> --review <file> --media <N>
 //   film record <scenario> --class <class> --cause <text> [--step <N>]
 //                         writes <folder>/<scenario>.json, the demo evidence of the scenario
 //                         for the commit of the working folder and the newest demo script that
@@ -54,13 +52,13 @@
 //                         <N>: not-reached" for each step, and the line "Class: product",
 //                         "Class: script" or "Class: setup" for a failed step. A line "Cause:
 //                         <text>" for a failed step becomes the cause of the evidence, which
-//                         Build reads; a report without it gives none. <N> of --media
-//                         is the version of the demo-video or the screenshot that the session
-//                         pushed; a run that failed in a step (exit 5 of film) takes no --media,
-//                         and the report fails that step and does not reach the later ones.
-//                         The evidence is that of the script; --film records the film of a
-//                         script with the evidence pictures, and a report with steps under
-//                         "Needs film:" needs it there. The second form records a
+//                         Build reads; a report without it gives none. A line "Shows <ac-N>:
+//                         step <N>" gives the step that shows a criterion of the scenario; with
+//                         none, the evidence has the criterion alone. <N> of --media is the
+//                         version of the demo-video demo that the session pushed, and the times
+//                         are those of demo.json beside that film. After a run that failed in a
+//                         step, the report fails that step and does not reach the later ones.
+//                         The second form records a
 //                         scenario with no film: the steps before step N passed, step N, the
 //                         last by default, failed with no finding, and the later steps were not
 //                         reached. The text of --cause is the cause of the evidence.
@@ -84,7 +82,9 @@
 //                         its status. It reads first/film/ of qory.step_results in
 //                         $QORY_HARNESS_HOME/inputs.json. An app that did not start exits 3
 //                         with qory's line and "Kind: setup". With no step film, it exits 3
-//                         with the line of a build plan with no serve command.
+//                         with the line of a build plan with no serve command. For a scenario
+//                         that demo-reviewer judges, exit 0 or 5, it also prints the lines
+//                         "What the scenario shows:", with each criterion and its words.
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
 //                         takes pictures of the pages that the paths open, each from its top
 //                         to its end, for the two screen reviewers and for the build report of
@@ -130,8 +130,8 @@
 // the WebVTT file, each as base64, and an envelope of 16 KiB, at most 32 MiB.
 // film <scenario> and film pages store nothing in Qory Apiary, write no demo evidence and no
 // ledger row: the session pushes the files. Only film record writes demo evidence, to a file.
-// In a session with qory.step_results, film record reads the files of the scenario from
-// first/film/output/<scenario>/ there, and else from .film/<scenario>/.
+// In a session with qory.step_results, film record reads demo.json and <scenario>/failed.json
+// from first/film/output/ there, and else from .film/.
 // Exit 3 means that an input is missing, that ffmpeg or the browser is missing, or that the
 // app, the browser or ffmpeg did not run. Exit 4 means that pass 1 left a film over the limit,
 // or ran out of time, and kept its frames. Exit 5 means that the run failed in a step and kept
@@ -226,9 +226,10 @@ const CLASSES = ['product', 'script', 'setup'];
 // characters of the cause in the evidence, as its schema has it: a longer one is cut.
 const CAUSE_LINE = /^(?:\*\*)?Cause:(?:\*\*)?[ \t]+(\S.*)$/;
 const MAX_CAUSE = 2000;
+// The line of a report of demo-reviewer with the step that shows a criterion.
+const SHOWS_LINE = /^Shows (ac-[1-9][0-9]{0,3}): step ([1-9])\b/;
 const RECORD_USAGE = 'Give film record a scenario id, then --review and --media, or --class ' +
-  'and --cause.\nAdd --step <N> with --class and --cause to name the failed step. A run that ' +
-  'failed in a step takes --review with no --media.';
+  'and --cause.\nAdd --step <N> with --class and --cause to name the failed step.';
 
 // rateCap returns the cap of pass 1 in kbit/s for a film of seconds: the rate at which the
 // film takes SHARE of FILES_BYTES, at most MOST_KBIT.
@@ -312,9 +313,9 @@ const pictureTimes = (cues) => cues.map((cue) => ({ start: cue.start,
   reached: Math.max(Math.floor((cue.end - FRAME_MS) / FRAME_MS) * FRAME_MS, cue.start) }));
 
 module.exports = (lib) => {
-  const { Context, MAX_BYTES, Missing, acceptedScenarios, artifactFolder, boundedText, cut,
-    isObject, newestNamed, parseJson, plural, readFile, scenarios, schema, short, within,
-    writeJson } = lib;
+  const { Context, DEMO_FILM, MAX_BYTES, MEDIA, Missing, acceptedScenarios, artifactFolder,
+    boundedText, cleanLine, cut, isObject, liveIn, newestNamed, parseJson, plural, readFile,
+    scenarios, schema, short, within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
   const starts = startOf(lib);
   const { pull } = lib.lockReader;
@@ -338,9 +339,7 @@ module.exports = (lib) => {
     if (folder !== undefined && inputs === undefined) {
       return { problem: 'Give --folder with --inputs <path>.' };
     }
-    const film = left.includes('--film');
-    return { inputs, artifacts, folder, film, highlight,
-      rest: left.filter((one) => one !== '--film') };
+    return { inputs, artifacts, folder, highlight, rest: left };
   }
 
   // serveOf returns the serve row of the build plan, which film and film pages read from
@@ -758,7 +757,7 @@ module.exports = (lib) => {
     }
   }
 
-  // filmOf runs the script of scenario `id` and stores its film or its pictures.
+  // filmOf runs the script of scenario `id` and stores its film.
   function filmOf(io, id, given) {
     const root = artifactFolder(io);
     const serve = serveOf(io, given, 'film');
@@ -772,7 +771,7 @@ module.exports = (lib) => {
       throw new Missing(`Push the demo script of ${id}, then run film ${id} again.\nThe artifact ` +
         `folder has no demo script named ${id} that counts.`);
     }
-    return shoot(io, root, { id, serve, script, film: given.film, pictures: false,
+    return shoot(io, root, { id, serve, script, film: true, pictures: false,
       highlight: sessionHighlight(io) });
   }
 
@@ -962,22 +961,31 @@ module.exports = (lib) => {
       throw new Missing('Pull the artifacts again.\nThe artifact folder has no approved demo ' +
         'scenarios.');
     }
-    const film = live.filter((id) => {
-      const version = context.counted('demo-script', id);
-      if (version === null || context.withdrawn('demo-script', id)) return false;
+    const scripted = live.filter((id) => context.counted('demo-script', id) !== null &&
+      !context.withdrawn('demo-script', id));
+    const withdraw = ['demo-evidence', 'demo-video', 'screenshot'].flatMap((type) =>
+      (context.index ? context.index.artifacts : [])
+        .filter((one) => isObject(one) && one.type === type && (ID.test(one.name)
+          ? !live.includes(one.name)
+          : type === MEDIA.film && one.name === DEMO_FILM && !live.length) &&
+          !context.withdrawn(type, one.name) && context.counted(type, one.name) !== null)
+        .map((one) => `${type} ${one.name}`));
+    // The times of the evidence are those of one film, so all scenarios are filmed or none. The
+    // film of a removed scenario is out of date too.
+    const films = new Set();
+    const due = withdraw.some((one) => one.startsWith('demo-evidence ')) || scripted.some((id) => {
       const evidence = evidenceOf(context, id);
       // A scenario that failed in the setup is filmed again, whatever the commit: a product or
       // script fault stands as the verdict of that commit.
-      return !evidence || evidence.commit !== head || !isObject(evidence.script) ||
-        evidence.script.version !== version ||
-        (evidence.verdict === 'failed' && evidence.class === 'setup');
+      if (!evidence || evidence.commit !== head || !isObject(evidence.script) ||
+        evidence.script.version !== context.counted('demo-script', id) ||
+        (evidence.verdict === 'failed' && evidence.class === 'setup')) return true;
+      if (!isObject(evidence.media)) return false;
+      films.add(evidence.media.version);
+      return evidence.media.type !== MEDIA.film || evidence.media.name !== DEMO_FILM ||
+        films.size > 1;
     });
-    const withdraw = ['demo-evidence', 'demo-video', 'screenshot'].flatMap((type) =>
-      (context.index ? context.index.artifacts : [])
-        .filter((one) => isObject(one) && one.type === type && ID.test(one.name) &&
-          !live.includes(one.name) && !context.withdrawn(type, one.name) &&
-          context.counted(type, one.name) !== null)
-        .map((one) => `${type} ${one.name}`));
+    const film = due ? scripted : [];
     io.print([`To film: ${film.length ? film.join(', ') : 'none'}.`],
       `To withdraw: ${withdraw.length ? withdraw.join(', ') : 'none'}.`);
     return 0;
@@ -996,7 +1004,7 @@ module.exports = (lib) => {
       rest = taken.rest;
     }
     const whole = (text) => text === undefined || /^[1-9][0-9]{0,5}$/.test(text);
-    const reviewed = got.review !== undefined &&
+    const reviewed = got.review !== undefined && got.media !== undefined &&
       [got.klass, got.cause, got.step].every((one) => one === undefined);
     const none = got.klass !== undefined && got.cause !== undefined &&
       [got.review, got.media].every((one) => one === undefined);
@@ -1006,10 +1014,10 @@ module.exports = (lib) => {
   }
 
   // reviewOf returns the verdict of each step and the class from the report of demo-reviewer in
-  // file, as { steps: [{ verdict, finding }], klass, cause, needsFilm }, or { problem } with the
-  // fix first. cause is the text of its first line "Cause:", or undefined. needsFilm is true
-  // when the report lists a step under "Needs film:". With stopped, the step that the run
-  // failed in, the report fails that step and does not reach the later ones.
+  // file, as { steps: [{ verdict, finding }], klass, cause, shows }, or { problem } with the
+  // fix first. cause is the text of its first line "Cause:", or undefined. shows maps each
+  // criterion of a line "Shows" to its step, one of the count steps. With stopped, the step that
+  // the run failed in, the report fails that step and does not reach the later ones.
   function reviewOf(file, count, stopped) {
     const read = boundedText(file);
     if (read.why) {
@@ -1019,6 +1027,7 @@ module.exports = (lib) => {
     const steps = [];
     let klass = null;
     let cause;
+    const shows = new Map();
     for (const line of read.text.split('\n')) {
       const step = /^Step ([1-9][0-9]?): (passed|failed|not-reached)(?:: (.+))?$/.exec(line);
       if (step && Number(step[1]) === steps.length + 1) {
@@ -1026,6 +1035,8 @@ module.exports = (lib) => {
       }
       const named = /^Class: (product|script|setup)$/.exec(line);
       if (named) klass = named[1];
+      const shown = SHOWS_LINE.exec(line.trimEnd());
+      if (shown && Number(shown[2]) <= count) shows.set(shown[1], Number(shown[2]));
       if (cause === undefined) cause = (CAUSE_LINE.exec(line.trimEnd()) || [])[1];
     }
     const failed = steps.filter((one) => one.verdict === 'failed');
@@ -1045,8 +1056,26 @@ module.exports = (lib) => {
       return { problem: `Report step ${stopped} as failed and each later step as not-reached.\n` +
         `The run failed in step ${stopped}.` };
     }
-    return { steps, klass, cause,
-      needsFilm: /^Needs film:[\s-]*(?:steps? )?[1-9]/im.test(read.text) };
+    return { steps, klass, cause, shows };
+  }
+
+  // shownBy returns the ids on the Shows: line of scenario id, in the approved demo scenarios of
+  // the artifact folder root, or none.
+  function shownBy(io, root, id) {
+    const version = lib.approved(new Context(root, 'check', io.home), 'demo-scenarios',
+      'demo-scenarios.md', { accepted: true, again: 'run the verb' });
+    const found = version && scenarios(version.text).find((one) => one.id === id);
+    return found ? found.shows : [];
+  }
+
+  // partOf returns the entry { scenario, start_ms, steps } of scenario id in demo.json, which the
+  // step film wrote beside the film of all scenarios in dir, or null for a scenario that has no
+  // part in it. steps has { start_ms, reached_ms } of each step that began.
+  function partOf(dir, id) {
+    const read = boundedText(path.join(dir, `${DEMO_FILM}.json`));
+    if (read.why) return null;
+    const data = parseJson(read.text, `${DEMO_FILM}.json`, 'scenarios');
+    return data.scenarios.find((one) => isObject(one) && one.scenario === id) || null;
   }
 
   // recordOf writes the demo evidence of scenario id, from the arguments that recordOptions
@@ -1064,13 +1093,13 @@ module.exports = (lib) => {
     }
     const version = new Context(root, 'check', io.home).counted('demo-script', id);
     const step = stepFilm(io, 'film record');
-    const dir = step ? path.join(step, 'output', id) : path.join(root, FOLDER, id);
-    const stopped = failedOf(dir);
+    const dir = step ? path.join(step, 'output') : path.join(root, FOLDER);
+    const stopped = failedOf(path.join(dir, id));
     let steps;
-    let evidence = 'none';
+    let part = null;
+    let shows = new Map();
     let verdict = 'failed';
     let { klass, cause } = given;
-    let media = null;
     if (given.review === undefined) {
       const failed = given.step || script.steps.length;
       if (failed > script.steps.length) {
@@ -1087,50 +1116,31 @@ module.exports = (lib) => {
         io.print([reviewed.problem], 'Wrote no demo evidence.');
         return 1;
       }
-      ({ steps, klass, cause } = reviewed);
+      ({ steps, klass, cause, shows } = reviewed);
       verdict = steps.every((one) => one.verdict === 'passed') ? 'passed' : 'failed';
-      // The pictures do not show a step under "Needs film:" whole, so the evidence is the film.
-      if (!stopped && !given.film && script.evidence === 'pictures' && reviewed.needsFilm) {
-        io.print([`Push the film of ${id} as demo-video, then add --film and give --media its ` +
-          'version.\nThe report lists steps under "Needs film:", which the pictures do not ' +
-          'show whole.'], 'Wrote no demo evidence.');
+      part = partOf(dir, id);
+      if (!part) {
+        io.print([`Record ${id} with --class and --cause.\nThe film has no part of ${id}.`],
+          'Wrote no demo evidence.');
         return 1;
-      }
-      // The film or the pictures of a run that failed in a step are for the review only: the
-      // session pushes none, and the evidence has none.
-      if (stopped ? given.media !== undefined : given.media === undefined) {
-        io.print([stopped ? `Leave out --media.\nThe run of ${id} failed in step ${stopped.step}, ` +
-          'and the session pushes no film or pictures of it.'
-          : `Give --media the version of the film or pictures that the session pushed.\n${id} ` +
-            'has files to push, and the evidence needs their version.'], 'Wrote no demo evidence.');
-        return 1;
-      }
-      if (!stopped) {
-        // A film of a scenario with the evidence pictures counts only with --film.
-        const want = given.film || script.evidence === 'film' ? 'film' : 'pictures';
-        evidence = regular(path.join(dir, want === 'film' ? `${id}.mp4` : `${id}-step-1.png`))
-          ? want : null;
-        if (!evidence) {
-          throw new Missing(`Run film ${id}, then run film record ${id} again.\n` +
-            `${path.join(FOLDER, id)} has no film and no pictures.`);
-        }
-        media = { type: evidence === 'film' ? 'demo-video' : 'screenshot', name: id,
-          version: given.media };
       }
     }
-    const times = evidence === 'film'
-      ? pictureTimes(cuesOf(fs.readFileSync(path.join(dir, `${id}.vtt`), 'utf8'))) : [];
+    const evidence = part ? 'film' : 'none';
+    const criteria = shownBy(io, root, id);
     const why = verdict === 'failed' && cause ? cut(cause.trim(), MAX_CAUSE) : '';
-    const data = { scenario: id, title: script.title, commit: head, planned: script.evidence,
-      evidence, verdict, ...(verdict === 'failed' ? { class: klass } : {}),
+    const data = { scenario: id, title: script.title, commit: head, evidence, verdict,
+      ...(verdict === 'failed' ? { class: klass } : {}),
       ...(why ? { cause: why } : {}),
-      script: { type: 'demo-script', name: id, version }, ...(media ? { media } : {}),
+      script: { type: 'demo-script', name: id, version },
+      ...(part ? { media: { type: MEDIA.film, name: DEMO_FILM, version: given.media },
+        start_ms: Math.floor(part.start_ms) } : {}),
+      ...(criteria.length ? { shows: criteria.map((criterion) => ({ criterion,
+        ...(shows.has(criterion) ? { step: shows.get(criterion) } : {}) })) } : {}),
       steps: script.steps.map((step, at) => ({ step: at + 1, title: step.title,
         expected: step.expected, verdict: steps[at].verdict,
-        frames: evidence === 'film' && times[at]
-          ? [{ at: 'start', time_ms: Math.round(times[at].start) },
-            { at: 'reached', time_ms: Math.round(times[at].reached) }]
-          : evidence === 'pictures' ? [{ at: 'reached', file: `${id}-step-${at + 1}.png` }] : [],
+        frames: part && part.steps[at]
+          ? [{ at: 'start', time_ms: Math.floor(part.steps[at].start_ms) },
+            { at: 'reached', time_ms: Math.floor(part.steps[at].reached_ms) }] : [],
         ...(steps[at].finding ? { finding: steps[at].finding } : {}) })) };
     const found = schema.errors(schema.load(SCHEMAS, 'demo-evidence'), data, `${id}.json`);
     if (found.length) {
@@ -1251,8 +1261,20 @@ module.exports = (lib) => {
     return session && session.folder ? path.join(session.folder, 'first', FILM_STEP.id) : null;
   }
 
-  // resultOf is film result: it prints what the step film printed for scenario id and returns
-  // its status.
+  // showsLines returns the lines "What the scenario shows:" for demo-reviewer: each criterion on
+  // the Shows: line of scenario id with its words in the approved acceptance criteria.
+  function showsLines(io, id) {
+    const root = artifactFolder(io);
+    const version = lib.approved(new Context(root, 'check', io.home), 'acceptance-criteria',
+      'acceptance-criteria.json', { accepted: true, again: 'run the verb' });
+    const words = new Map((version ? liveIn(version.text) : []).map((one) => [one.id, one.text]));
+    const lines = shownBy(io, root, id).map((one) =>
+      `- ${one}${words.has(one) ? `: ${cleanLine(words.get(one))}` : ''}\n`);
+    return lines.length ? `What the scenario shows:\n${lines.join('')}` : '';
+  }
+
+  // resultOf is film result: it prints what the step film printed for scenario id, with
+  // showsLines for a scenario that demo-reviewer judges, and returns its status.
   function resultOf(io, id) {
     const folder = stepFilm(io, 'film result');
     if (!folder) {
@@ -1283,6 +1305,7 @@ module.exports = (lib) => {
         `${path.join(folder, 'log')}.`);
     }
     io.out.write(one.output);
+    if ([0, 5].includes(one.status)) io.out.write(showsLines(io, id));
     return one.status;
   }
 
@@ -1501,9 +1524,9 @@ module.exports = (lib) => {
 
   return {
     film: {
-      usage: ['film <scenario> [--film] [--inputs <path>] [--artifacts <folder>]',
+      usage: ['film <scenario> [--inputs <path>] [--artifacts <folder>]',
         'film recode <scenario>', 'film frames <scenario>', 'film todo',
-        'film record <scenario> --review <file> [--media <N>] [--film]',
+        'film record <scenario> --review <file> --media <N>',
         'film record <scenario> --class <class> --cause <text> [--step <N>]',
         'film steps [--highlight <colour>]', 'film result <scenario>',
         'film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]',
@@ -1514,9 +1537,6 @@ module.exports = (lib) => {
         if (given.problem) return given.problem;
         const [first, ...paths] = given.rest;
         if (given.highlight !== undefined && first !== 'steps') return USAGE;
-        if (given.film && !(given.rest.length === 1 && ID.test(first)) && first !== 'record') {
-          return USAGE;
-        }
         if (first === 'pages' && paths.includes('--due')) {
           return dueArgs(given, paths) ? null
             : 'Give film pages --due only --inputs and --report, each once, with a path.';
@@ -1547,7 +1567,7 @@ module.exports = (lib) => {
         if (first === 'steps') return stepsOf(io, given.highlight);
         if (first === 'result') return resultOf(io, paths[0]);
         if (first === 'record') {
-          return recordOf(io, paths[0], { ...recordOptions(paths.slice(1)), film: given.film });
+          return recordOf(io, paths[0], recordOptions(paths.slice(1)));
         }
         if (first === 'pages' && paths.includes('--due')) {
           return dueOf(io, given, dueArgs(given, paths));

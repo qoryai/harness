@@ -5,7 +5,7 @@
 //                         removed and no demo surface in the composed harness (readDemoSurface
 //                         of core), it exits 1 with the fix. Otherwise it checks the script of
 //                         each scenario, the draft <folder>/.demo/<scenario>.json, else the
-//                         pushed one, against the scenario: a title, an evidence, a step title
+//                         pushed one, against the scenario: a title, an intro, a step title
 //                         or an expected result that differs by one character, an action that
 //                         the action schema of the demo surface refuses, and, on a surface
 //                         whose address is a url, an open of the setup, the sign-in, that is no
@@ -29,8 +29,8 @@
 //                         faults. With a scenario, it checks that scenario's script alone.
 //   demo write <scenario> builds <folder>/.demo/<scenario>.json from the approved scenario and
 //                         the actions in <folder>/.demo/<scenario>.actions.json, which the
-//                         demo author writes: the title, the expected result of each step, the
-//                         evidence and the version of the scenarios are the script's, so no
+//                         demo author writes: the title, the intro, the expected result of each
+//                         step and the version of the scenarios are the script's, so no
 //                         agent types them, and variables lists AGENT_ and the name of each
 //                         variable that a type action types. It checks the result against the
 //                         schema of demo-script, and prints a finding for each fault, with the
@@ -72,7 +72,7 @@ const USAGE = 'Give demo check or demo surface, or demo write or demo run with a
 module.exports = (lib) => {
   const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, NO_SURFACE,
     acceptedScenarios, artifactFolder, boundedText, cleanLine, cut, doneRows, draftScript,
-    evidenceOf, failedStart, failedStep, isObject, newestNamed, plural, readLedger,
+    failedStart, failedStep, isObject, newestNamed, plural, readLedger,
     runVariables, scenarios, scriptErrors, scriptFindings, sha256, short, stepRows, surfaceOf,
     within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
@@ -450,11 +450,9 @@ module.exports = (lib) => {
       return 1;
     }
     const rows = stepRows(scenario);
-    const evidence = evidenceOf(scenario);
-    if (!rows || !rows.length || !evidence) {
-      io.print([`Fix the scenario ${id} in the demo scenarios.\n` +
-        `${id} has ${rows && rows.length ? 'no Evidence line' : 'no table of steps'} that ` +
-        'demo write can read.'], 'Wrote no demo script.');
+    if (!rows || !rows.length) {
+      io.print([`Fix the scenario ${id} in the demo scenarios.\n${id} has no table of steps ` +
+        'that demo write can read.'], 'Wrote no demo script.');
       return 0;
     }
     const shown = path.join(FOLDER, `${id}.actions.json`);
@@ -466,7 +464,7 @@ module.exports = (lib) => {
     const script = {
       scenario: id,
       title: scenario.title,
-      evidence,
+      ...(scenario.intro ? { intro: scenario.intro } : {}),
       source: { version: number },
       setup: read.actions.setup,
       steps: rows.map((row, place) => ({ step: place + 1, title: row.action, expected: row.sees,

@@ -620,18 +620,19 @@ test('demo check with --artifacts reads the scenarios of the session folder', ()
     [LOAD, 'Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
 });
 
-test('demo write builds the title, the expected results and the evidence from the scenario', () => {
+test('demo write builds the title, the intro and the expected results from the scenario', () => {
   const root = artifacts();
   actions(root, 'scenario-1', ONE);
   const got = call(root, ['demo', 'write', 'scenario-1']);
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, ['Wrote .demo/scenario-1.json, the demo script of scenario-1.']);
   const script = JSON.parse(fs.readFileSync(path.join(root, '.demo/scenario-1.json'), 'utf8'));
-  assert.deepEqual(Object.keys(script), ['scenario', 'title', 'evidence', 'source', 'setup',
+  assert.deepEqual(Object.keys(script), ['scenario', 'title', 'intro', 'source', 'setup',
     'steps', 'variables']);
   assert.deepEqual(script.variables, ['AGENT_DEMO_PASSWORD']);
   assert.equal(script.title, 'Read the new hours');
-  assert.equal(script.evidence, 'pictures');
+  assert.equal(script.intro, 'Support is now open longer. The saved reply for delayed orders ' +
+    'shows the new hours.');
   assert.deepEqual(script.source, { version: 1 });
   assert.deepEqual(script.setup, SIGN_IN);
   assert.deepEqual(script.steps.map((one) => [one.step, one.title, one.expected]), [
@@ -763,22 +764,18 @@ test('demo write refuses an actions file that is a link', () => {
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
 });
 
-test('demo write refuses a scenario with no Evidence line or no table of steps', () => {
-  const noEvidence = SCENARIOS.replace(/Evidence: pictures\n(?![\s\S]*Evidence: pictures)/, '');
+test('demo write refuses a scenario with no table of steps', () => {
   const [first, second] = SCENARIOS.split('### scenario-2');
   const table = /\| Step \|[\s\S]*?\n\nShows:/;
   const noTable = `${first}### scenario-2${second.replace(table, 'Shows:')}`;
-  assert.notEqual(noEvidence, SCENARIOS);
   assert.notEqual(noTable, SCENARIOS);
-  for (const [text, what] of [[noEvidence, 'no Evidence line'], [noTable, 'no table of steps']]) {
-    const root = artifacts(text);
-    actions(root, 'scenario-2', TWO);
-    const got = call(root, ['demo', 'write', 'scenario-2']);
-    assert.equal(got.status, 0, got.out);
-    assert.equal(got.lines[0], FIX_SCENARIO_2);
-    assert.equal(got.lines[1], `  scenario-2 has ${what} that demo write can read.`);
-    assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
-  }
+  const root = artifacts(noTable);
+  actions(root, 'scenario-2', TWO);
+  const got = call(root, ['demo', 'write', 'scenario-2']);
+  assert.equal(got.status, 0, got.out);
+  assert.equal(got.lines[0], FIX_SCENARIO_2);
+  assert.equal(got.lines[1], '  scenario-2 has no table of steps that demo write can read.');
+  assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
 });
 
 test('demo write exits 3 when it cannot write the script', () => {
@@ -982,7 +979,7 @@ function ledger(root, ids, hashes) {
 
 const text = (root, id) => fs.readFileSync(path.join(root, DRAFT(id)), 'utf8');
 
-test('demo check refuses a script with a changed expected result, title or evidence', () => {
+test('demo check refuses a script with a changed expected result, title or intro', () => {
   const faults = [
     ['an expected result', (id, script) => { script.steps[0].expected = 'The hours show.'; },
       'Set the expected of step 1 of scenario-1.json to What the viewer sees of the scenario.'],
@@ -990,8 +987,10 @@ test('demo check refuses a script with a changed expected result, title or evide
       'Set the title of step 2 of scenario-1.json to the Action of the scenario.'],
     ['a title', (id, script) => { script.title = 'Read the hours'; },
       'Set /title of scenario-1.json to the title of scenario-1.'],
-    ['an evidence', (id, script) => { script.evidence = 'film'; },
-      'Set /evidence of scenario-1.json to the Evidence line of scenario-1.'],
+    ['an intro', (id, script) => { script.intro = 'Other.'; },
+      'Set /intro of scenario-1.json to the Intro of scenario-1.'],
+    ['no intro', (id, script) => { delete script.intro; },
+      'Set /intro of scenario-1.json to the Intro of scenario-1.'],
   ];
   for (const [what, change, line] of faults) {
     const got = call(drafted(['scenario-1'], change), ['demo', 'check']);
@@ -1097,13 +1096,30 @@ test('demo check <scenario> reads that scenario alone', () => {
   assert.equal(call(root, ['demo', 'check', 'scenario-3']).status, 1);
 });
 
-test('the push check of demo-script refuses an evidence that differs from the scenario', () => {
-  const root = drafted(['scenario-1'], (id, script) => { script.evidence = 'film'; });
+test('the push check of demo-script refuses an intro that differs from the scenario', () => {
+  const root = drafted(['scenario-1'], (id, script) => { script.intro = 'Other.'; });
   const got = call(root, ['check', 'demo-script', path.join(root, DRAFT('scenario-1'))]);
   assert.equal(got.status, 0, got.out);
-  assert.equal(got.lines[0],
-    'Set /evidence of scenario-1.json to the Evidence line of scenario-1.');
-  assert.equal(got.lines[1], '  That line is "Evidence: pictures". /evidence is "film".');
+  assert.equal(got.lines[0], 'Set /intro of scenario-1.json to the Intro of scenario-1.');
+});
+
+test('a script and its scenario from before the intro pass, with the evidence that nothing reads', () => {
+  const old = SCENARIOS.replace(/Intro: .*\n\n/g, '')
+    .replace(/^Shows: .*$/gm, '$&\n\nEvidence: pictures');
+  const root = drafted(['scenario-1'], (id, script) => {
+    delete script.intro;
+    script.evidence = 'pictures';
+  });
+  fs.writeFileSync(path.join(root, 'demo-scenarios/main/v1/demo-scenarios.md'), old);
+  const got = call(root, ['check', 'demo-script', path.join(root, DRAFT('scenario-1'))]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.err || got.out, /; 0 findings\./);
+  // demo write takes such a scenario too, and its script has no intro.
+  const fresh = artifacts(old);
+  actions(fresh, 'scenario-1', ONE);
+  assert.deepEqual(call(fresh, ['demo', 'write', 'scenario-1']).lines,
+    ['Wrote .demo/scenario-1.json, the demo script of scenario-1.']);
+  assert.equal('intro' in JSON.parse(text(fresh, 'scenario-1')), false);
 });
 
 test('a change to a frozen script starts check-reviewer, and a third correction is refused', () => {

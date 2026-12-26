@@ -3569,13 +3569,13 @@ decision-record:software-factory:acceptance-criteria,questions
 demo-evidence:software-factory:demo-script
 demo-scenarios:software-factory:acceptance-criteria
 demo-script:software-factory:demo-scenarios,build-ledger
-demo-video:software-factory:demo-script
+demo-video:software-factory:
 feedback:software-factory:acceptance-criteria,questions
 proposal:software-factory:
 pull-request:software-factory:
 questions:core:
 review-comments:core:questions
-screenshot:software-factory:demo-script
+screenshot:software-factory:
 spec:software-factory:
 verification:software-factory:acceptance-criteria,acceptance-lock,questions,demo-evidence,demo-scenarios,build-ledger,screenshot
 walkthrough:software-factory:'

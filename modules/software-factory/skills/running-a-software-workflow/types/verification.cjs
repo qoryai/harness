@@ -140,7 +140,7 @@ module.exports = (lib) => {
       /^pages-/.test(one.file));
     const judge = (row, demo) => (pages(row)
       ? byPages(run.context, run.context, data.target_version)
-      : byDemo(run.context, demo[1].trim(), data.target_version));
+      : byDemo(run.context, row.criterion, demo[1].trim(), data.target_version));
     const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
     const wrong = (row) => `Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not ` +
       'the film or picture of its demo.';

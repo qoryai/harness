@@ -6,7 +6,6 @@
   "required": [
     "scenario",
     "title",
-    "evidence",
     "source",
     "setup",
     "steps"
@@ -23,7 +22,15 @@
       "minLength": 1,
       "maxLength": 500
     },
+    "intro": {
+      "description": "What the viewer sees next, shown on the screen before the scenario in the film.",
+      "type": "string",
+      "$ref": "#/$defs/line",
+      "minLength": 1,
+      "maxLength": 500
+    },
     "evidence": {
+      "description": "Not read: a script from before the one film of all scenarios has it.",
       "enum": [
         "film",
         "pictures"

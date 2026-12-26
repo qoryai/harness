@@ -1202,6 +1202,8 @@ One scenario shows the export file.
 
 ### scenario-1: The export file
 
+Intro: The member exports the orders and opens the file.
+
 Starting state: the member \`sam@example.com\` signs in. The order list is open.
 
 | Step | Action | What the viewer sees | Screen |
@@ -1209,8 +1211,6 @@ Starting state: the member \`sam@example.com\` signs in. The order list is open.
 | 1 | Open the export file. | The file has one row ${words}. | \`export-file\` |
 
 Shows: ac-2
-
-Evidence: pictures
 `;
 
 test('the planner rewords a criterion that a demo checks: the push needs the record of ' +

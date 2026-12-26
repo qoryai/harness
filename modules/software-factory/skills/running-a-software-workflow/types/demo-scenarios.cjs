@@ -13,10 +13,6 @@ module.exports = (lib) => {
   } = lib;
 
   const STEP_COLUMNS = ['Step', 'Action', 'What the viewer sees', 'Screen'];
-  // The two Evidence lines: the line sets whether the scenario's demo is a film or a picture
-  // of each step.
-  const EVIDENCE = ['Evidence: film', 'Evidence: pictures'];
-  const EVIDENCE_TEXT = EVIDENCE.map((line) => `"${line}"`).join(' or ');
 
   // idOf returns an id as the first line of a finding shows it: up to 24 characters, else its
   // start and its end. A heading may have any number of digits, and a Shows: line any text.
@@ -26,19 +22,25 @@ module.exports = (lib) => {
   const whole = (...ids) => ids.filter((id) => idOf(id) !== id)
     .map((id) => `\nThe whole id is ${id}.`).join('');
 
-  // scenarios reads demo-scenarios.md: one entry per ### heading.
+  // scenarios reads demo-scenarios.md: one entry per ### heading. intro is the text of the line
+  // Intro:, '' for none, and lines has the lines without it: a version from before the line
+  // reads the same.
   function scenarios(text) {
     return sections(lines(text), 3)
       .slice(1)
       .map((part) => {
         const heading = /^scenario-(\d+): (.+)$/.exec(part.title);
-        const filled = part.lines.filter((line) => !blank(line));
+        const isIntro = (line) => !line.fenced && line.text.startsWith('Intro:');
+        const intro = part.lines.find(isIntro);
+        const rest = part.lines.filter((line) => !isIntro(line));
+        const filled = rest.filter((line) => !blank(line));
         const shows = filled.find((line) => line.text.startsWith('Shows:'));
         return {
           heading: part.title,
           id: heading ? `scenario-${heading[1]}` : null,
           title: heading ? heading[2].trim() : null,
-          lines: part.lines,
+          intro: intro ? intro.text.slice('Intro:'.length).trim() : '',
+          lines: rest,
           removed: filled.length === 1 && REMOVED.test(filled[0].text.trim()),
           marked: filled.some((line) => line.text.trim().startsWith('Removed')),
           shows: shows ? idList(shows.text.slice('Shows:'.length)) : [],
@@ -62,18 +64,14 @@ module.exports = (lib) => {
     });
   }
 
-  // evidence checks the Evidence line of scenario id, which evidenceOf of lib/demo-script.cjs
-  // reads anywhere in the scenario: one line "Evidence: film" or "Evidence: pictures".
-  function evidence(run, id, list) {
-    const name = idOf(id);
-    const line = list.find((one) => !one.fenced && one.text.trim().startsWith('Evidence:'));
-    if (!line) {
-      run.find(`Add an Evidence line after the Shows: line of ${name}, with a blank line ` +
-        `between.\nThe Evidence line is ${EVIDENCE_TEXT}.\n${id} has no Evidence line.`);
-    } else if (!EVIDENCE.includes(line.text.trim())) {
-      run.find(`Set the Evidence line of ${name} to ${EVIDENCE_TEXT}.\nThe Evidence line is ` +
-        `${quote(line.text.trim())}.${whole(id)}`);
-    }
+  // unchanged reports whether the newest version has scenario with the same text, its Screens
+  // aside: a change from a person's feedback keeps every other scenario, and fixes only a stale
+  // Screen there.
+  function unchanged(previous, scenario) {
+    const text = (one) => [one.title, ...one.lines.map((line) => line.text
+      .replace(/^(\|.*\|)[^|]*\|\s*$/, '$1'))].join('\n').trimEnd();
+    return Boolean(previous) && scenarios(previous.text)
+      .some((one) => one.id === scenario.id && text(one) === text(scenario));
   }
 
   function idList(text) {
@@ -186,7 +184,7 @@ module.exports = (lib) => {
   function demoScenarios(run, files) {
     const md = files.get('demo-scenarios.md');
     const previous = run.context.history('demo-scenarios', 'demo-scenarios.md');
-    // writing-demo-scenarios (SKILL.md:80-81: "no summary, no heading and no blank line"): a
+    // writing-demo-scenarios (SKILL.md:81-82: "no summary, no heading and no blank line"): a
     // version with no scenario is a file of 0 bytes, with the reasons in the version's note.
     // It replaces a newest version that has scenarios. A criterion planned as a demo still
     // needs its scenario.
@@ -213,8 +211,8 @@ module.exports = (lib) => {
       return;
     }
     // What a program reads of each scenario: its heading, its step table of at most 8 rows
-    // (the steps of its demo script), its Shows: line and its Evidence line, or only its
-    // reason when removed.
+    // (the steps of its demo script), its Shows: line and its Intro: line, or only its reason
+    // when removed.
     const all = scenarios(md);
     run.did('scenarios');
     run.did('ids in steps');
@@ -244,7 +242,10 @@ module.exports = (lib) => {
       } else if (scenario.shows.length === 0) {
         run.find(`List at least one ac-N on the Shows: line of ${name}.${full}`);
       }
-      evidence(run, scenario.id, scenario.lines);
+      if (!scenario.intro && !unchanged(previous, scenario)) {
+        run.find(`Add the line "Intro: <what the viewer sees next>" under the heading of ` +
+          `${name}.${full}`);
+      }
       if (mockup && found && same(found.header, STEP_COLUMNS)) {
         screens(run, scenario.id, found.rows, mockup);
       }
@@ -259,7 +260,7 @@ module.exports = (lib) => {
           'is removed.');
     }
     plannedDemos(run, all.filter((scenario) => scenario.id && !scenario.removed));
-    // writing-demo-scenarios (SKILL.md:61-62: "for each id that its note lists"): an empty
+    // writing-demo-scenarios (SKILL.md:62-63: "for each id that its note lists"): an empty
     // newest version has its ids in its note, each removed.
     let history = previous && { number: previous.number, items: scenarios(previous.text) };
     if (previous && previous.text === '') history = emptyHistory(run, previous);
@@ -271,7 +272,7 @@ module.exports = (lib) => {
 
   // plannedDemos checks open, the scenarios that are not removed, against the criteria.
   function plannedDemos(run, open) {
-    // writing-demo-scenarios (SKILL.md:38-39, 42: "with the title of the criteria's") and
+    // writing-demo-scenarios (SKILL.md:38-39, 45: "with the title of the criteria's") and
     // writing-specs (SKILL.md:50-51: "The demo scenario with that title shows the criterion"):
     // each Demo: <title> is on the Shows: line of the one scenario with that title, and each ac-N
     // on a Shows: line is planned so, or as Person, which any scenario may show. Only
