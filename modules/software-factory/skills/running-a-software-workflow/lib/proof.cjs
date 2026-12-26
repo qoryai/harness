@@ -340,6 +340,21 @@ module.exports = (lib) => {
     }
   }
 
+  // notInstalled adds the finding of lack, a package or a file of the parsers that the machine
+  // lacks (lib/proof-parsers.cjs) to prove file, once for each cause. With parsers.leave, the
+  // file is left to the push step instead.
+  function notInstalled(ctx, found, file, lack) {
+    if (ctx.parsers.leave) {
+      ctx.left.add(lack.here);
+      return;
+    }
+    if (ctx.lacks.has(lack.cause)) return;
+    ctx.lacks.add(lack.cause);
+    ctx.stopped.push('a tool that the check needs is not installed on the machine');
+    found.push(finding('Propose the standard track: the parsers are not installed.',
+      `${lack.cause}, which the proof of ${quote(shown(ctx, file))} needs.`));
+  }
+
   // parsedProof returns the proof of one of the three kinds that a parser proves: each changed
   // file by the parser plugin that reads it in the mode of the kind. A file that no plugin reads,
   // or that a grammar cannot read at the start commit, is a finding that says to propose the
@@ -355,7 +370,6 @@ module.exports = (lib) => {
       const { dir, grammars } = parsers.folders(ctx.env, ctx.parsers);
       const given = { dir, env: ctx.env, programs: ctx.programs };
       const { languages, lack: unread } = parsers.grammarsOf(list, mode, grammars);
-      const missing = new Set();
       for (const change of ctx.net) {
         if (late(ctx, found)) return;
         if (!regular(ctx, change, found)) continue;
@@ -378,13 +392,7 @@ module.exports = (lib) => {
         const lack = chosen
           ? parsers.missing(chosen.plugin, chosen.variant, given, chosen.grammar) : unread;
         if (lack) {
-          if (ctx.parsers.leave) ctx.left.add(lack.here);
-          if (!ctx.parsers.leave && !missing.has(lack.cause)) {
-            missing.add(lack.cause);
-            ctx.stopped.push('a tool that the check needs is not installed on the machine');
-            found.push(finding('Propose the standard track: the parsers are not installed.',
-              `${lack.cause}, which the proof of ${quote(shown(ctx, change.file))} needs.`));
-          }
+          notInstalled(ctx, found, change.file, lack);
           continue;
         }
         const read = blobs(ctx, change, found);
@@ -416,8 +424,8 @@ module.exports = (lib) => {
   const PROOFS = {
     'a document': documentProof,
     'a text that the product shows': (ctx, found) => text.productTextProof(ctx, found, {
-      blob, blobs, late, left: objects.left, contents, regular, whitespace, whitespaceFinding, notOfKind, takeOut, shown, fitted,
-      finding,
+      blob, blobs, late, left: objects.left, contents, regular, whitespace, whitespaceFinding,
+      notOfKind, notInstalled, takeOut, shown, fitted, finding,
     }),
     'a comment': parsedProof('a comment'),
     'a text value in a code file': parsedProof('a text value in a code file'),
@@ -517,7 +525,7 @@ module.exports = (lib) => {
       values: secrets.secretValues(env), net: null, left: new Set(), limits, deadline,
       spent: false, areas: [], stopped: [],
       parsers: { ...where, leave: Boolean(where.leave) },
-      programs: new Map() };
+      programs: new Map(), lacks: new Set() };
     // A locked check that the change adds counts only for the sensitive areas.
     const checks = lockedAdds(ctx, locked);
     const own = paths.filter((file) => !checks.has(file));
