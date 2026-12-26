@@ -50,9 +50,9 @@ Stop and write no file when a skill cannot be loaded, the write is denied, or:
   `repositories`, or `previous_findings` is set and its file cannot be read.
 - The file of `verification` of `qory.review_session` cannot be read,
   `qory.start_artifacts` is missing from the input file, or the newest version of the
-  acceptance criteria, the acceptance lock, a picture of a page or the `demo-evidence` of a
-  scenario that a row names cannot be read, or that scenario has no path under
-  "Evidence of this commit:", as "What the review reads" of `judging-criteria` lists.
+  acceptance criteria, the acceptance lock, a picture of a page or of a check, or the
+  `demo-evidence` of a scenario that a row names cannot be read, or that scenario has no path
+  under "Evidence of this commit:", as "What the review reads" of `judging-criteria` lists.
 
 These cases are no reason to stop:
 

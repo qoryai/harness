@@ -945,14 +945,14 @@ module.exports = (lib) => {
   }
 
   // unobserved returns a finding for each check of data with no observed line, which the
-  // verification shows the member as what the passing check shows (verbs/matrix.cjs).
+  // verification shows the member as how the criterion was checked (verbs/matrix.cjs).
   function unobserved(data) {
     const found = [];
     (Array.isArray(data.checks) ? data.checks : []).forEach((check, place) => {
       if (!isObject(check) || check.observed !== undefined) return;
       found.push([`Add "observed" to check ${place + 1} of ${FILE}, then lock again.`,
-        `It is one sentence of what the passing check of ${check.criterion} shows, such as ` +
-        '"An order export has one row per order."']);
+        `It is one sentence of how the check tests ${check.criterion}, such as ` +
+        '"Exported 3 orders and counted the rows."']);
     });
     return found;
   }

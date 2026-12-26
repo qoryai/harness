@@ -84,8 +84,16 @@ that both runs printed. Find in them what the result depends on, and judge it by
    finding. A missing record and no failure on the start commit are no finding for an entry
    with `"not_run": "branch-commits"`, nor for a kept check. Judge an entry with
    `"already_met": true` as above.
-   The `observed` line of each entry is true of its check, in the member's words. One that
-   is not is a finding marked `writer`, `no direction` and `no break`.
+   The `observed` line of each entry is true of its check, in the member's words. In an entry
+   that the writer wrote, it is how the check tests the criterion, and no result. A line
+   that is not is a finding marked `writer`, `no direction` and `no break`.
+   With `QORY_STEP_OUTPUT` set, a check that the writer wrote puts its result in the file
+   `<criterion>.txt` of that folder, and a picture in `<criterion>-<n>.png` when it opens a
+   screen, both before it judges the result. An error in writing these files or in taking
+   the picture does not fail the check, and an error in the measurement does. A check that
+   differs is a finding marked `writer`, `no direction` and `no break`. A result in the text
+   that the check does not measure in the run, such as a number typed in, is a finding
+   marked `writer`, `no direction` and `break`.
 5. A check whose command or files change the setup of the tests, such as a flag or a
    variable in the command that the targeted row lacks, is such a finding.
 6. A test of a check with a skip, xfail or only mark, such as `test.skip`, `it.only`, `xit`,

@@ -21,6 +21,8 @@ const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
+const { LIBRARY } = require(path.join(MODULES,
+  'core/skills/running-a-workflow/lib/registry.cjs'));
 const { familyOf } = require(path.join(FACTORY,
   'skills/running-a-software-workflow/verbs/matrix.cjs'));
 
@@ -782,6 +784,174 @@ test('matrix: a green check is met with its observed line, a demo with its film 
   assert.deepEqual(doc.failed_scenarios, []);
   assert.deepEqual(recordOf(wk), { commit: wk.commit, lock: 1,
     matrix: doc.matrix, failed_scenarios: [] });
+  // A check that wrote nothing has no picture to push, and matrix says nothing of one.
+  assert.equal(got.lines.length, 1);
+  assert.ok(!fs.existsSync(path.join(wk.store, '.reports', 'checks')));
+});
+
+// PNG is the bytes that matrix takes for a picture, and output writes files, by name, to the
+// output folder of the step in pass, as qory copies it from QORY_STEP_OUTPUT.
+const PNG = Buffer.from('89504e470d0a1a0a0000', 'hex');
+const output = (wk, step, files, pass = 'first') => {
+  const folder = path.join(wk.steps, pass, step, 'output');
+  fs.mkdirSync(folder, { recursive: true });
+  for (const [name, data] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), data);
+  return folder;
+};
+const RESULT = 'The reply took 12 seconds. The limit is 30 seconds.';
+const shots = (...names) => names.map((file) => ({ type: 'screenshot', file }));
+const row4 = (wk) => rows(verification(wk))[3].slice(1);
+
+test('matrix: a criterion shows the result that its check measured, how, and its picture', () => {
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  output(wk, 'ac-4-1', { 'ac-4.txt': `${RESULT}\n`, 'ac-4-1.png': PNG });
+  // Catches: a result of the second run, whose copy has other files beside the check.
+  output(wk, 'ac-4-1', { 'ac-4.txt': 'The reply took 99 seconds.' }, 'second');
+  const got = matrix(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.lines, ['Push the pictures of the checks before the verification.',
+    `4 met, 0 not met at ${wk.commit.slice(0, 8)}.`]);
+  assert.deepEqual(row4(wk), ['met', `${RESULT}\n${OBSERVED}`, shots('ac-4-1.png')]);
+  assert.deepEqual(recordOf(wk).matrix, verification(wk).matrix);
+  assert.deepEqual(fs.readFileSync(path.join(wk.store, '.reports', 'checks', 'ac-4-1.png')), PNG);
+  const file = path.join(wk.store, 'verification.json');
+  const checked = () => call(wk, ['check', 'verification', file]);
+  assert.match(checked().err, /; 0 findings\./);
+  // The push takes the proof only as a picture of the newest checks that Verify pushed.
+  const run = ['--inputs', path.join(wk.home, 'inputs.json')];
+  const push = (inputs = run) => call({ ...wk, dir: wk.server },
+    ['push', 'verification', ...inputs, file]);
+  const lacks = push();
+  assert.equal(lacks.status, 1, lacks.out + lacks.err);
+  assert.match(lacks.out, /Remove the proof of ac-4 from verification\.json, or run matrix again\./);
+  const index = path.join(wk.server, 'index.json');
+  const listed = (workflow, filename, id = 'run_1') => {
+    const data = JSON.parse(fs.readFileSync(index, 'utf8'));
+    data.artifacts = data.artifacts.filter((one) => one.name !== 'checks');
+    data.artifacts.push(listing('screenshot', 'checks', [stored('av_checks', 1,
+      { writer: { kind: 'run', run_id: id, workflow }, files: [{ filename }] })]));
+    write(index, data);
+  };
+  // Catches: the picture of an earlier run, which has the same name and shows another commit.
+  for (const other of [['implement-plan', 'ac-4-1.png'], ['verify-implementation', 'ac-4-2.png'],
+    ['verify-implementation', 'ac-4-1.png', 'run_0']]) {
+    listed(...other);
+    assert.equal(push().status, 1, other.join(' '));
+  }
+  listed('verify-implementation', 'ac-4-1.png');
+  const passed = push();
+  assert.equal(passed.status, 0, passed.out + passed.err);
+  // With no inputs.json, the run is unknown.
+  assert.equal(push([]).status, 1);
+  // Catches: the picture of another criterion, which the version has.
+  const doc = verification(wk);
+  doc.matrix[3].proof = shots('ac-3-1.png');
+  write(file, doc);
+  listed('verify-implementation', 'ac-3-1.png');
+  const foreign = push();
+  assert.equal(foreign.status, 1, foreign.out + foreign.err);
+  assert.match(foreign.out, /Remove the proof of ac-4 /);
+  // Catches: a picture that a session names by hand, or a result that it types.
+  doc.matrix[3].proof = shots('ac-4-2.png');
+  write(file, doc);
+  assert.match(checked().out, /Set the proof of ac-4 in verification\.json to the record's/);
+  doc.matrix[3].proof = shots('ac-4-1.png');
+  doc.matrix[3].evidence = 'The reply took 1 second.';
+  write(file, doc);
+  assert.match(checked().out, /Set the evidence of ac-4 in verification\.json to the record's/);
+});
+
+test('matrix: a criterion that is not met shows its result after the cause', () => {
+  const red = (extra) => work({ records: [{ state: 'red', checks: [check('ac-4', 'red', extra)] }],
+    evidence: DEMO_1 });
+  const failed = red();
+  output(failed, 'ac-4-1', { 'ac-4.txt': RESULT, 'ac-4-1.png': PNG });
+  const got = matrix(failed);
+  assert.equal(got.status, 0, got.out + got.err);
+  // The lines for Build stay the cause alone.
+  assert.deepEqual(got.lines.slice(0, 2), ['Fix ac-4 in Build: Its tests failed.',
+    '  Locked check `tests/ac-4.test.js`.']);
+  assert.deepEqual(row4(failed), ['not_met', `Its tests failed. ${RESULT}\n${OBSERVED}`,
+    shots('ac-4-1.png')]);
+  // With nothing written, the cause stands alone.
+  const slow = red({ timed_out: true });
+  assert.equal(matrix(slow).status, 0);
+  assert.deepEqual(row4(slow), ['not_met', 'Its tests ran out of time.']);
+});
+
+test('matrix: a fault in a result or a picture changes no state, and shows nothing of it', () => {
+  const secret = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz';
+  const shown = (files, link) => {
+    const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+    const folder = output(wk, 'ac-4-1', files);
+    for (const name of link || []) {
+      fs.symlinkSync(path.join(wk.dir, 'a.txt'), path.join(folder, name));
+    }
+    const got = matrix(wk);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.match(call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]).err,
+      /; 0 findings\./);
+    return row4(wk);
+  };
+  const plain = ['met', OBSERVED];
+  assert.deepEqual(shown({ 'ac-4.txt': ' \n\n' }), plain);
+  assert.deepEqual(shown({ 'ac-4.txt': `The key is ${secret}.` }), plain);
+  assert.deepEqual(shown({ 'ac-4.txt': 'The app is in /home/agent/shop.' }), plain);
+  assert.deepEqual(shown({}, ['ac-4.txt', 'ac-4-1.png']), plain);
+  // Only the exact names of the criterion count, and only a PNG.
+  assert.deepEqual(shown({ 'ac-1.txt': RESULT, 'ac-41.txt': RESULT, 'ac-41-1.png': PNG,
+    'ac-4-01.png': PNG, 'ac-4.png': PNG, 'ac-4-1.png': 'no picture' }), plain);
+  // A result on several lines is one line, and a long one is cut to the limit of the format.
+  assert.deepEqual(shown({ 'ac-4.txt': 'The reply took\r\n12\u0007 seconds.\u200b\n' }),
+    ['met', `The reply took 12 seconds.\n${OBSERVED}`]);
+  const [, long] = shown({ 'ac-4.txt': 'x'.repeat(5000) });
+  assert.equal(long, `${'x'.repeat(2000 - OBSERVED.length - 4)}...\n${OBSERVED}`);
+});
+
+test('matrix: two checks of one criterion give both results and the pictures of both', () => {
+  const paths = ['tests/ac-4.test.js', 'tests/ac-4-b.test.js'];
+  // The check of ac-3 comes first, so that the place of a check is not its place in ac-4.
+  const wk = work({ records: [{ checks: [check('ac-3', 'green'),
+    ...paths.map((file) => check('ac-4', 'green', { path: file }))] }],
+  evidence: DEMO_1, lock: { checks: paths.map((file) => ({ criterion: 'ac-4', path: file,
+      sha256: LOCKED_SHA, command: 'node t.js', failed_with: 1, observed: OBSERVED })) } });
+  output(wk, 'ac-4-1', { 'ac-4.txt': 'One.', 'ac-4-10.png': PNG, 'ac-4-2.png': Buffer.concat([PNG, PNG]) });
+  output(wk, 'ac-4-2', { 'ac-4.txt': 'Two.', 'ac-4-1.png': PNG });
+  assert.equal(matrix(wk).status, 0);
+  assert.deepEqual(row4(wk), ['met', `One. Two.\n${OBSERVED}`,
+    shots('ac-4-1.png', 'ac-4-2.png', 'ac-4-3.png')]);
+  // The same text of both checks shows once.
+  output(wk, 'ac-4-2', { 'ac-4.txt': 'One.' });
+  assert.equal(matrix(wk).status, 0);
+  assert.equal(row4(wk)[1], `One.\n${OBSERVED}`);
+  // Picture 2 comes before picture 10, and matrix again replaces what the first one copied.
+  const folder = path.join(wk.store, '.reports', 'checks');
+  assert.equal(fs.readFileSync(path.join(folder, 'ac-4-1.png')).length, 20);
+  fs.rmSync(path.join(wk.steps, 'first', 'ac-4-2', 'output'), { recursive: true });
+  assert.equal(matrix(wk).status, 0);
+  assert.deepEqual(fs.readdirSync(folder), ['ac-4-1.png', 'ac-4-2.png']);
+});
+
+test('the pictures of the checks fit one version: the first of each criterion comes first', () => {
+  const lib = { ...LIBRARY, paths() {} };
+  const { storePictures } = require(path.join(FACTORY,
+    'skills/running-a-software-workflow/lib/measured.cjs'))(lib);
+  const folder = next('pictures');
+  const picture = (name, bytes = 10) => {
+    write(path.join(folder, name), '');
+    fs.writeFileSync(path.join(folder, name), Buffer.concat([PNG], bytes));
+    return path.join(folder, name);
+  };
+  const three = (id) => [1, 2, 3].map((n) => picture(`${id}-${n}.png`));
+  const kept = storePictures(next('root'), new Map(['ac-1', 'ac-2', 'ac-3', 'ac-4']
+    .map((id) => [id, three(id)])));
+  assert.deepEqual([...kept].map(([id, names]) => [id, names.length]),
+    [['ac-1', 3], ['ac-2', 3], ['ac-3', 2], ['ac-4', 2]]);
+  // A picture that takes the version over 10 MiB is left out, and a smaller one still fits.
+  const MIB = 1024 * 1024;
+  const sizes = storePictures(next('root'), new Map([['ac-1', [picture('a.png', 6 * MIB)]],
+    ['ac-2', [picture('b.png', 6 * MIB)]], ['ac-3', [picture('c.png', 3 * MIB)]]]));
+  assert.deepEqual([...sizes.keys()], ['ac-1', 'ac-3']);
 });
 
 test('matrix: a lock with no observed line gives a plain line; the proof is the last reached ' +
@@ -2695,7 +2865,8 @@ test('the skill starts no reviewer and records no verdict: the review session ru
     /submission-writer|QORY_SUBMISSION_HANDOFF|report-build|pull-request\.json/);
   // The outbox gets only fault.json of a stop, written as the lines with FAULT_WRITE say.
   assert.doesNotMatch(oneLine(WORKFLOW).split(FAULT_WRITE).join(''), /qory\.outbox|<outbox>/);
-  assert.ok(oneLine(WORKFLOW).includes('Push only `verification` and `walkthrough`.'));
+  assert.ok(oneLine(WORKFLOW).includes('Push only `verification`, `walkthrough` and the ' +
+    '`screenshot` `checks`.'));
   assert.ok(oneLine(WORKFLOW).includes('Start no agent but the two walkthrough agents.'));
 });
 
@@ -2795,6 +2966,62 @@ test('evidence: a scenario with none has a line, and a work item with no scenari
   const without = call(reviewing({ evidence: {} }), ['evidence']);
   assert.equal(without.status, 0, without.out + without.err);
   assert.deepEqual(without.lines, ['Evidence of this commit: none.']);
+});
+
+// pictured gives the store a verification of the run run_1 and the commit, and the pictures of
+// the checks, a version 1 by run_0 with ac-4-1.png and, unless old, a version 2 by run_1.
+// fields replaces fields of version 2, and target the commit of the verification.
+const pictured = ({ old = false, target, fields = {} } = {}) => (store, artifacts, commit) => {
+  const by = (id) => ({ kind: 'run', run_id: id, workflow: 'verify-implementation' });
+  write(path.join(store, 'verification', 'main', 'v1', 'verification.json'),
+    { target_version: target || commit, matrix: [] });
+  artifacts.push(listing('verification', 'main', [stored('av_v', 1, { writer: by('run_1') })]));
+  const names = (...list) => list.map((filename) => ({ filename }));
+  const versions = [stored('av_c1', 1, { writer: by('run_0'), files: names('ac-4-1.png') })];
+  if (!old) {
+    versions.unshift(stored('av_c2', 2, { writer: by('run_1'),
+      files: names('ac-12-1.png', 'ac-4-10.png', 'ac-4-2.png'), ...fields }));
+  }
+  artifacts.push(listing('screenshot', 'checks', versions));
+};
+const PICTURES = [['ac-4', 'ac-4-2.png'], ['ac-4', 'ac-4-10.png'], ['ac-12', 'ac-12-1.png']];
+const pictureLines = (wk) => PICTURES.map(([id, file]) =>
+  `- ${id}: ${path.join(wk.store, 'screenshot', 'checks', 'v2', file)}`);
+const evidenceOf = (wk) => {
+  const got = call(wk, ['evidence']);
+  assert.equal(got.status, 0, got.out + got.err);
+  return got.lines;
+};
+
+test('evidence: the pictures of the checks, with their criterion, after the scenarios', () => {
+  const both = reviewing({ forge: pictured() });
+  assert.deepEqual(evidenceOf(both), [HEAD,
+    `- scenario-1: ${evidenceFile(both, 'scenario-1', 1)}`,
+    `- scenario-2: ${evidenceFile(both, 'scenario-2', 1)}`, ...pictureLines(both)]);
+  const alone = reviewing({ evidence: {}, forge: pictured() });
+  assert.deepEqual(evidenceOf(alone), [HEAD, ...pictureLines(alone)]);
+});
+
+test('evidence: no picture but those of the run whose verification is reviewed', () => {
+  // Catches: the picture of an earlier run, which has the same name and shows another commit.
+  for (const [what, forge] of [['an earlier run', pictured({ old: true })],
+    ['another workflow', pictured({ fields: { writer: { kind: 'run', run_id: 'run_1',
+      workflow: 'implement-plan' } } })],
+    ['a verification of another commit', pictured({ target: 'b'.repeat(40) })]]) {
+    assert.deepEqual(evidenceOf(reviewing({ evidence: {}, forge })),
+      ['Evidence of this commit: none.'], what);
+  }
+});
+
+test('judging-criteria: the reviewer opens the pictures of the checks and judges them', () => {
+  const skill = oneLine(read('skills', 'judging-criteria', 'SKILL.md'));
+  assert.ok(skill.includes('A file `ac-<N>-<n>.png` is a picture that a check of the criterion ' +
+    'took: open it at its path under that line in the prompt.'));
+  assert.ok(skill.includes('When the row has `proof`, open each picture: the pictures and the ' +
+    'result in `evidence` show the criterion\'s words.'));
+  // A picture of a check is no demo evidence.
+  assert.ok(skill.includes('When the row of a criterion with another `check` has `proof`, its ' +
+    'scenario\'s `demo-evidence` has the `verdict` `passed`'));
 });
 
 test('evidence: with no commit of a review session it exits 3', () => {

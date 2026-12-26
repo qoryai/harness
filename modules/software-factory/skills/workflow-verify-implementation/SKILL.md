@@ -22,8 +22,8 @@ skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_arti
 as step 3 finds it. `<lines>` is the lines of "A work item with no acceptance criteria" of
 `running-a-software-workflow` for such a work item, else nothing.
 
-Write nothing in the checkout. Push only `verification` and `walkthrough`. Start no agent
-but the two walkthrough agents.
+Write nothing in the checkout. Push only `verification`, `walkthrough` and the `screenshot`
+`checks`. Start no agent but the two walkthrough agents.
 
 For a work item with no acceptance criteria, a missing `qory.step_results` is no reason to
 end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix
@@ -100,7 +100,10 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
    findings and a first line that starts with "Write the verification after", end as
    "Points" lists, with that line. With any other findings, end as "Points" lists, with
    "The run stopped at the check of the verification before its push, because the
-   verification that the run wrote breaks its format rules."
+   verification that the run wrote breaks its format rules." When `matrix` printed "Push the
+   pictures of the checks before the verification.", push them now with `<qory> artifact
+   push screenshot --name checks <folder>/.reports/checks/*.png`. When the push is still
+   refused after the third attempt, end as step 8 does.
 8. Push with `<qory> artifact push verification <folder>/verification.json` in every round,
    with no `compare`, whatever its states. When the push is still refused after the third
    attempt, stop the run as "Failures" of `running-a-workflow` lists, with "The run could

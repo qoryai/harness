@@ -1,6 +1,7 @@
 // evidence: prints where the files are that prove the rows of the verification, for the
 // verification reviewer, one line for each file: the demo evidence of each scenario, as
-// evidenceFiles of lib/demo-evidence.cjs selects it. The files are in the pulled artifact
+// evidenceFiles of lib/demo-evidence.cjs selects it, then each picture that a locked check
+// took, with its criterion, as pictureFiles of lib/measured.cjs selects them. The files are in the pulled artifact
 // folder, because qory.start_artifacts has only versions that a gate approved, and what Verify
 // pushes is approved at its gate. The commit is that of the review session. It prints no
 // count and cuts no line, as the session passes the lines on unchanged.
@@ -11,6 +12,7 @@ const NONE = 'no demo evidence of this commit';
 module.exports = (lib) => {
   const { Context, Missing, artifactFolder, cleanLine, evidenceFiles, isObject } = lib;
   const starts = require('../lib/start.cjs')(lib);
+  const { pictureFiles } = require('../lib/measured.cjs')(lib);
 
   // reviewCommit returns the commit of the review session that inputs.json of the harness home
   // has.
@@ -25,7 +27,8 @@ module.exports = (lib) => {
 
   function run(io) {
     const commit = reviewCommit(io);
-    const files = evidenceFiles(new Context(artifactFolder(io), 'check', io.home), commit);
+    const context = new Context(artifactFolder(io), 'check', io.home);
+    const files = [...evidenceFiles(context, commit), ...pictureFiles(context, commit)];
     const lines = files.map(({ name, file }) => cleanLine(`- ${name}: ${file || NONE}`));
     io.out.write(lines.length ? `${['Evidence of this commit:', ...lines].join('\n')}\n`
       : 'Evidence of this commit: none.\n');
