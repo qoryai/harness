@@ -69,9 +69,15 @@
 //                         A type action of a variable <name> types AGENT_<name>, which qory
 //                         gives the step.
 //                         It copies the film, its captions, the pictures, the frames and
-//                         failed.json of each scenario to QORY_STEP_OUTPUT/<scenario>/, and
-//                         writes what each call printed and its status to STEP_RESULT in the
-//                         working folder.
+//                         failed.json of each scenario to QORY_STEP_OUTPUT/<scenario>/. Then it
+//                         joins the films in the order of the scenarios, with a screen before
+//                         each, to the one film of the work item: demo.mp4, demo.vtt and
+//                         demo.json in QORY_STEP_OUTPUT. A scenario that recorded nothing is in
+//                         none of them. demo.json is { length_ms, scenarios: [{ scenario,
+//                         start_ms, steps: [{ start_ms, reached_ms }] }] }, with the times in
+//                         demo.mp4 of each screen and of each step that began. What each call
+//                         printed and its status go to STEP_RESULT in the working folder, as
+//                         scenarios, and those of the join as demo.
 //   film result <scenario>
 //                         prints what the step film printed for the scenario, and exits with
 //                         its status. It reads first/film/ of qory.step_results in
@@ -146,6 +152,7 @@ const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
 const { PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
 const { cut: cutFilm } = require('../lib/film-cut.cjs');
+const { screenHtml, screenMs } = require('../lib/film-screens.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const { variablesOf } = require('../lib/replay.cjs');
 const runLists = require('../lib/run-lists.cjs');
@@ -155,6 +162,7 @@ const { ARTIFACTS_USAGE } = startOf;
 const { SCHEMAS } = require('../lib/template.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
+const SCREENS = require.resolve('../lib/film-screens.cjs');
 const FOLDER = '.film';
 const ID = /^scenario-[1-9][0-9]?$/;
 const FRAME = /^f[0-9]{6}\.jpg$/;
@@ -196,6 +204,13 @@ const FFMPEG = ['/usr/bin/ffmpeg', 'ffmpeg'];
 // The most time of ffmpeg, and the least: ffmpegLimitMs gives it what is left of CALL_MS.
 const FFMPEG_MS = 90000;
 const FFMPEG_LEAST_MS = 5000;
+// The second encode of the whole film of a work item: its most time, and the preset that keeps
+// small text readable at the low rate of a long film. Measured for 10 minutes of a table that
+// scrolls half of the time, with ffmpeg 7.1.5 and 2 CPUs in a container: 99 s.
+const WHOLE_MS = 600000;
+const WHOLE_PRESET = 'medium';
+// The most time for the browser to draw the screens.
+const SCREENS_MS = 120000;
 const FRAMES_PER_SECOND = 25;
 
 // The size that qory accepts for one version: the files, each as base64 (ceil(n / 3) * 4
@@ -216,6 +231,8 @@ const SHOT = /^(start\.png|before-[1-9][0-9]{0,3}\.jpg|reached\.png)$/;
 // The most bytes of a frame that can have one colour: with the standard tables of JPEG, one of
 // 1280 x 720 px takes 15 KB. Only such a frame is measured.
 const PLAIN_BYTES = 16 * 1024;
+// The name of the files of the one film of a work item.
+const DEMO = 'demo';
 const CLASSES = ['product', 'script', 'setup'];
 // The line of a report of demo-reviewer with the cause of the first failed step, and the most
 // characters of the cause in the evidence, as its schema has it: a longer one is cut.
@@ -234,7 +251,7 @@ function rateCap(seconds, limit = VERSION_LIMIT) {
 }
 
 // The arguments of ffmpeg for the picture and the rate of each film, with the cap kbit.
-const encoding = (kbit) => ['-c:v', 'libx264', '-preset', 'veryfast',
+const encoding = (kbit, preset = 'veryfast') => ['-c:v', 'libx264', '-preset', preset,
   '-crf', '28', '-maxrate', `${kbit}k`, '-bufsize', `${2 * kbit}k`, '-movflags', '+faststart',
   '-an', '-f', 'mp4'];
 const QUIET = ['-y', '-hide_banner', '-loglevel', 'error'];
@@ -1138,6 +1155,94 @@ module.exports = (lib) => {
     }
   }
 
+  // joinOf joins the films of scripts in root, in their order, with a screen before each, and
+  // writes DEMO.mp4, DEMO.vtt and DEMO.json to output. The parts have the settings of one
+  // encoder, so ffmpeg copies them. A film over the limit of one version is encoded once more,
+  // at the rate of its length.
+  function joinOf(io, root, scripts, output) {
+    const parts = scripts.map((script) => ({ script,
+      film: path.join(root, FOLDER, script.scenario, script.scenario) }))
+      .filter(({ film }) => regular(`${film}.mp4`));
+    if (!parts.length) {
+      io.print([], 'Made no film of the work item: no scenario has a film.');
+      return 1;
+    }
+    const ffmpeg = findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG);
+    const lengthOf = (file) => Math.round(Number(runTool(io, root, path.join(path.dirname(ffmpeg),
+      'ffprobe'), ['-v', 'error', '-show_entries', 'format=duration', '-of',
+      'default=noprint_wrappers=1:nokey=1', file], FFMPEG_LEAST_MS * 6,
+    'ffprobe did not read the length of a film')) * 1000);
+    const dir = freshFolder(root, DEMO);
+    const screens = parts.map(({ script }, at) => ({
+      file: path.join(dir, `f${String(at + 1).padStart(6, '0')}.jpg`),
+      html: screenHtml({ place: at + 1, count: parts.length, title: script.title,
+        intro: script.intro }) }));
+    drawScreens(io, screens);
+    const cues = [];
+    const list = [];
+    const data = { length_ms: 0, scenarios: [] };
+    parts.forEach(({ script, film }, at) => {
+      const screen = `screen-${at + 1}`;
+      listFrames(io, dir, screen, { frames: [{ file: path.basename(screens[at].file), at: 0 }],
+        end: screenMs(script.title, script.intro) }, ffmpeg, ffmpegMs(io, FFMPEG_MS));
+      const start = data.length_ms;
+      const first = start + lengthOf(path.join(dir, `${screen}.mp4`));
+      data.length_ms = first + lengthOf(`${film}.mp4`);
+      // The film ends on a whole frame, which can be before the end of its last cue.
+      const steps = cuesOf(fs.readFileSync(`${film}.vtt`, 'utf8')).map((cue) => (
+        { start: first + cue.start, end: Math.min(first + cue.end, data.length_ms) }));
+      cues.push({ start, end: first, title: `Scenario ${at + 1} of ${parts.length}: ` +
+        script.title.replaceAll('-->', '→') },
+      ...steps.map((step, place) => ({ ...step, title: script.steps[place].title })));
+      data.scenarios.push({ scenario: script.scenario, start_ms: start,
+        steps: pictureTimes(steps).map((time) => (
+          { start_ms: time.start, reached_ms: time.reached })) });
+      list.push(`file '${screen}.mp4'`, `file '${path.relative(dir, film)}.mp4'`);
+    });
+    const [mp4, vtt, json] = ['mp4', 'vtt', 'json'].map((kind) => path.join(dir,
+      `${DEMO}.${kind}`));
+    fs.writeFileSync(vtt, webvtt(cues));
+    fs.writeFileSync(json, `${JSON.stringify(data)}\n`);
+    fs.writeFileSync(path.join(dir, 'parts.txt'), `${list.join('\n')}\n`);
+    runTool(io, dir, ffmpeg, [...QUIET, '-f', 'concat', '-safe', '0', '-i', 'parts.txt', '-c',
+      'copy', '-movflags', '+faststart', mp4], ffmpegMs(io, FFMPEG_MS),
+    'ffmpeg did not join the films');
+    const size = () => encodedSize([mp4, vtt].map((file) => fs.statSync(file).size));
+    if (size() > limitOf(io)) {
+      const whole = path.join(dir, 'whole.mp4');
+      runTool(io, dir, ffmpeg, [...QUIET, '-i', mp4,
+        ...encoding(rateCap(data.length_ms / 1000, limitOf(io)), WHOLE_PRESET), whole],
+      ffmpegMs(io, WHOLE_MS), 'ffmpeg did not encode the whole film again');
+      place(whole, mp4);
+    }
+    const length = lengthOf(mp4);
+    if (size() > limitOf(io) || Math.abs(length - data.length_ms) > FRAME_MS) {
+      throw new Missing('End the run: the film of the work item cannot be stored.\nIt is ' +
+        `${mib(size())} MiB encoded, and the limit of one version is ${mib(limitOf(io))} MiB. It ` +
+        `is ${length} ms long, and its parts are ${data.length_ms} ms.`);
+    }
+    for (const file of [mp4, vtt, json]) {
+      fs.copyFileSync(file, path.join(output, path.basename(file)));
+    }
+    io.print([], `Made ${DEMO}.mp4 of ${plural(parts.length, 'demo scenario')}: ` +
+      `${Math.round(length / 1000)} s, ${mib(size())} MiB encoded.`);
+    return 0;
+  }
+
+  // drawScreens writes the picture of each of screens, { file, html }, with the browser of the
+  // films.
+  function drawScreens(io, screens) {
+    const { browsers, browserMs } = io.preflight || {};
+    const drawn = childProcess.spawnSync(process.execPath, [SCREENS], { encoding: 'utf8',
+      input: JSON.stringify({ browser: findBrowser(io.env, browsers), browserMs, screens }),
+      env: { PATH: io.env.PATH || '/usr/bin:/bin', HOME: io.env.HOME || os.tmpdir() },
+      timeout: SCREENS_MS, maxBuffer: 1024 * 1024 });
+    if (drawn.status !== 0) {
+      throw new Missing('End the run: the browser did not draw the screens of the film.\n' +
+        short(drawn.stderr.trim().split('\n')[0] || `exit ${drawn.status}`, 160));
+    }
+  }
+
   // stepsOf is film steps. Each film draws its click rings in highlight, the value of
   // --highlight, as highlightOf of lib/browser.cjs takes it.
   function stepsOf(io, highlight) {
@@ -1151,6 +1256,7 @@ module.exports = (lib) => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'qory-film-'));
     const serve = { command: null, url: address, cwd: work };
     const results = [];
+    let demo;
     try {
       for (const script of scripts) {
         const id = script.scenario;
@@ -1172,10 +1278,11 @@ module.exports = (lib) => {
         copyFilm(path.join(work, FOLDER, id), path.join(output, id));
         results.push({ scenario: id, status: got.status, output: got.output });
       }
+      demo = printed(io, () => joinOf(io, work, scripts, output));
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
     }
-    writeJson(path.join(io.cwd, STEP_RESULT), { scenarios: results }, 'the working folder');
+    writeJson(path.join(io.cwd, STEP_RESULT), { scenarios: results, demo }, 'the working folder');
     io.print([], `Filmed ${plural(results.length, 'demo scenario')} in ${output}.`);
     return 0;
   }
