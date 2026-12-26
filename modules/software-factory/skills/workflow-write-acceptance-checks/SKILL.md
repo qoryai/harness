@@ -16,8 +16,8 @@ load the rules it needs, so it pushed no acceptance lock.", after you write it a
 `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
-skill. `<inputs>` is the input file. Give each Bash call of `run locked` the timeout
-3600000 ms, and run no other command in the same call.
+skill. `<inputs>` is the input file. Give each Bash call of `run locked` the longest
+timeout that the tool takes, and run no other command in the same call.
 
 Give the line "Working folder: read" at each start of the acceptance check writer, the check
 reviewer and the questions writer.

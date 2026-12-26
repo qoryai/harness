@@ -3020,6 +3020,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The build ledger and `matrix` read the model of an agent from qory: `qory.agent_models` of
+  `inputs.json`, else `qory.model`, else `unknown`. Before, the harness looked for it in the
+  files of two runtimes, and any other runtime got `unknown`. This needs a qory from
+  `68006929`; an older one gives `unknown`.
+- `run`, `probe` and `command` stop 60 seconds before the cap of a shell call that qory states
+  in `qory.runtime_limits.shell_call_max_ms`. Without that member, each command stops only at
+  its limit in `command_limits_minutes`. Before, the cap was 60 minutes on every runtime. With
+  a cap under 600 s, `preflight`, `demo run` and `film pages` stop before it too. This needs a
+  qory from `a0c4022d`; with an older one, a call that reaches the cap of the runtime writes no
+  record.
+- The skills give each Bash call of `run`, `probe` and `command` the longest timeout that the
+  tool takes, in place of 3600000 ms.
+- The finding on a limit over 60 in `command_limits_minutes` no longer says that a Bash call
+  stops after 60 minutes, and a check that stops at the cap no longer names 60 minutes.
 - A change request that is only behind its base starts no run any more.
 - The demo author gets five more starts for a script whose `demo run` fails, beside the two
   for the findings of the checks and the review. A failed run names only its first failed

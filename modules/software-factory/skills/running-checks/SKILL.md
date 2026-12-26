@@ -289,7 +289,7 @@ time, probe a test file that runs faster, or raise `command_limits_minutes.targe
 
 ### Tool timeouts
 
-Run each call of `run`, `probe` and `command` with a tool timeout of at least 3600 s. A
+Give each Bash call of `run`, `probe` and `command` the longest timeout that the tool takes. A
 locked check that the call has no time left for is red: run fewer checks per call.
 
 Run each call of `preflight`, `demo run` and `film pages` with a tool timeout of at least

@@ -113,7 +113,8 @@ states for this skill.
 <skill folder>/checks.cjs run targeted '<path>' --inputs <input file>
 ```
 
-Give each such Bash call the timeout 3600000 ms, and run no other command in it.
+Give each such Bash call the longest timeout that the tool takes, and run no other command in
+it.
 
 - A check fails right when the last line of the run ends with "The check failed a test, as a
   new check must before the build.", and the log shows that an assertion failed because the

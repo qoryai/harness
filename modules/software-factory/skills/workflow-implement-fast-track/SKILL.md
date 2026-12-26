@@ -17,8 +17,8 @@ is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in
-`qory.start_artifacts`. Give each Bash call of `run` the timeout 3600000 ms, and run no
-other command in the same call.
+`qory.start_artifacts`. Give each Bash call of `run` the longest timeout that the tool takes,
+and run no other command in the same call.
 
 The developer is ${qory:agents/developer}. In a report path, a `notes` call and `--attempt`,
 `<agent>` is the name of the agent that you start, without the prefix of the runtime.

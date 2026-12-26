@@ -18,10 +18,10 @@ run could not load the rules it needs, so it changed no code.", after you write 
 `<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
-skill. Give each Bash call of `run` the timeout 3600000 ms, alone in its call. Give the line
-"Working folder: read" at each start of the questions writer and the developer,
-${qory:agents/developer}. `<agent>` is the developer's name without the prefix of the
-runtime.
+skill. Give each Bash call of `run` the longest timeout that the tool takes, alone in its
+call. Give the line "Working folder: read" at each start of the questions writer and the
+developer, ${qory:agents/developer}. `<agent>` is the developer's name without the prefix of
+the runtime.
 
 ## The merge
 

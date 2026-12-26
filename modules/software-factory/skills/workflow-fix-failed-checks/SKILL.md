@@ -17,8 +17,8 @@ the input file when that is an absolute path.
 
 `<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.
-Give each Bash call of `run` the timeout 3600000 ms, alone in its call. Give the line
-"Working folder: read" at each start of the explorer, ${qory:agents/explorer}, the
+Give each Bash call of `run` the longest timeout that the tool takes, alone in its call. Give
+the line "Working folder: read" at each start of the explorer, ${qory:agents/explorer}, the
 developer, ${qory:agents/developer}, and the questions writer. `<agent>` is the started
 agent's name, without the prefix of the runtime.
 
