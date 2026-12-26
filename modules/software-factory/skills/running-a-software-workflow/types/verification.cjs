@@ -9,9 +9,11 @@
 // has the state person exactly when its check is Person. In a push, a met criterion with a demo
 // check needs demo evidence that shows it met, with that proof, and a criterion with the check
 // Person the proof and evidence that matrix computes from the demo evidence; a row whose proof
-// is the pictures of the changed pages of the fast track, the proof that byPages computes. For a
-// work item with no acceptance criteria (criterialess of lib/build.cjs), no criteria are
-// read, and only the record of matrix --no-criteria is compared.
+// is the pictures of the changed pages of the fast track, the proof that byPages computes. The
+// proof of a criterion with the check Tests is pictures that its checks took, in the newest
+// version of the screenshot checks (picturesShow of lib/measured.cjs). For a work item with no
+// acceptance criteria (criterialess of lib/build.cjs), no criteria are read, and only the
+// record of matrix --no-criteria is compared.
 'use strict';
 
 const fs = require('node:fs');
@@ -22,8 +24,8 @@ module.exports = (lib) => {
   const { COMMIT, MATRIX_RECORD, byDemo, byPages, characters, criteriaVersion, criterialess,
     fastBuilt, forPerson, isObject, jsonFile, paths, personPages, short } = lib;
 
+  const { picturesShow } = require('../lib/measured.cjs')(lib);
   const FILE = 'verification.json';
-
 
   // A state, from the highest: the record of matrix is the ceiling of the file. person has no
   // rank: the state of a criterion with the check Person is person, and no other is.
@@ -122,7 +124,8 @@ module.exports = (lib) => {
   // target_version with the row's proof, as byDemo of lib/demo-evidence.cjs judges it for
   // matrix; a not met row of such a criterion with proof other than its failed demo's; a row
   // of a criterion with the check Person with other proof or evidence than forPerson returns;
-  // and proof on a row of a criterion of live with no such check. The record of matrix is in the
+  // and proof on a row of a criterion of live with the check Tests that is no picture of its
+  // checks, as picturesShow reads it. The record of matrix is in the
   // session, so the push judges the evidence again. It runs whatever criteria_version is: a
   // row of a criterion that live lacks is not judged here. A target_version that is no commit
   // id is a finding already, so it judges nothing then.
@@ -157,9 +160,11 @@ module.exports = (lib) => {
         continue;
       }
       if (!demo) {
-        if (demos.has(row.criterion) && row.proof) {
+        if (demos.has(row.criterion) && row.proof &&
+          !picturesShow(run.context, row.criterion, row.proof)) {
           run.find(`Remove the proof of ${row.criterion} from ${FILE}, or run matrix again.\n` +
-            'Its criterion has no demo check.');
+            'Its criterion has no demo check, and the proof is no picture of its checks in the ' +
+            'newest screenshot checks of Verify.');
         }
         continue;
       }

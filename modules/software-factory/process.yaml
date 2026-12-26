@@ -997,7 +997,7 @@ artifact_types:
                 "const": true
               },
               "observed": {
-                "description": "What the passing check shows, in one sentence for the person who reads the verification, such as \"An order export has one row per order.\"",
+                "description": "How the check tests its criterion, in one sentence for the person who reads the verification, such as \"Exported 3 orders and counted the rows.\" Never a result: the check writes its result when it runs.",
                 "$ref": "#/$defs/line",
                 "minLength": 1,
                 "maxLength": 300

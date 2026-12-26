@@ -4720,8 +4720,8 @@ test('lock: a check with no observed line locks nothing, and the line is in the 
   const refused = lock(artifacts(), working(), draft);
   exitsWith(refused, 0);
   assert.deepEqual(refused.lines, ['Add "observed" to check 1 of acceptance-lock.json, then ' +
-    'lock again.', '  It is one sentence of what the passing check of ac-4 shows, such as "An ' +
-    'order export has one row per order."', 'Locked nothing: 1 finding on the draft.']);
+    'lock again.', '  It is one sentence of how the check tests ac-4, such as "Exported 3 ' +
+    'orders and counted the rows."', 'Locked nothing: 1 finding on the draft.']);
   const locked = lock(artifacts(), working(), DRAFT);
   exitsWith(locked, 0);
   assert.equal(readJson(locked.file).checks[0].observed, DRAFT.checks[0].observed);

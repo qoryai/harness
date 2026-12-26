@@ -1,0 +1,95 @@
+// What a locked check measured in the first run of Verify. A check of the criterion ac-N writes
+// its result as one sentence to ac-N.txt, and a picture of it to ac-N-<n>.png, in the folder
+// QORY_STEP_OUTPUT, which qory copies to first/<step id>/output/ of the step results, read-only
+// for the session. The code under test can write there too, so matrix reads only the exact names
+// of the criterion, follows no link, and leaves out a sentence with a key or a path of the
+// machine, and a picture that is no PNG. A fault in a sentence or a picture changes no state.
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { SCREENSHOT_MOST_BYTES, SCREENSHOT_MOST_FILES } = require('./capture.cjs');
+const { MAX_STEP_BYTES, regular } = require('./runner.cjs');
+const secrets = require('./secrets.cjs');
+
+// The name of the screenshot artifact of the pictures, the folder below the artifact folder
+// that matrix copies them to, and a picture in both, with its criterion.
+const CHECKS = 'checks';
+const FOLDER = path.join('.reports', CHECKS);
+const PICTURE = /^(ac-[1-9][0-9]{0,3})-[1-9][0-9]?\.png$/;
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
+
+module.exports = (lib) => {
+  const { isObject, paths, plainText } = lib;
+  const { stepIds } = require('./second-run.cjs')(lib);
+
+  // measured returns { text, pictures } of the criterion id from steps, the step results, and
+  // checks, those of the record of the first run: the sentence of each of its checks, once each,
+  // on one line, or '' for none, and the path of each picture, by check and number.
+  function measured(io, context, steps, checks, id) {
+    const ids = stepIds(checks);
+    const folders = ids.filter((_, at) => checks[at].criterion === id)
+      .map((step) => path.join(steps, 'first', step, 'output'));
+    const shown = (text) => {
+      if (!text || secrets.scanLine(text, secrets.secretValues(io.env))) return false;
+      const found = [];
+      paths({ context, did() {}, find: (line) => found.push(line) }, `${id}.txt`, null, text);
+      return !found.length;
+    };
+    const texts = folders.map((folder) => regular(path.join(folder, `${id}.txt`), MAX_STEP_BYTES))
+      .map((bytes) => (bytes ? plainText(bytes.toString('utf8')).replace(/\s+/g, ' ') : ''));
+    const pictures = folders.flatMap((folder) => {
+      const names = fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+      return names.filter((name) => (PICTURE.exec(name) || [])[1] === id)
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+        .map((name) => path.join(folder, name));
+    });
+    return { text: [...new Set(texts.filter(shown))].join(' '), pictures };
+  }
+
+  // storePictures copies the pictures of taken, a map of a criterion to its paths, to FOLDER
+  // below root in place of those of an earlier matrix, and returns a map of a criterion to the
+  // names of its copies. A version of screenshot has at most SCREENSHOT_MOST_FILES files and
+  // SCREENSHOT_MOST_BYTES in all, so each criterion gets its first picture before any gets its
+  // second, and a picture past a limit is left out.
+  function storePictures(root, taken) {
+    const folder = path.join(root, FOLDER);
+    fs.rmSync(folder, { recursive: true, force: true });
+    const kept = new Map();
+    const most = Math.max(0, ...[...taken.values()].map((list) => list.length));
+    let count = 0;
+    let bytes = 0;
+    for (let at = 0; at < most; at += 1) {
+      for (const [id, list] of taken) {
+        const data = count < SCREENSHOT_MOST_FILES && list[at]
+          ? regular(list[at], SCREENSHOT_MOST_BYTES - bytes) : null;
+        if (!data || !data.subarray(0, PNG.length).equals(PNG)) continue;
+        const names = kept.get(id) || [];
+        names.push(`${id}-${names.length + 1}.png`);
+        kept.set(id, names);
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, names[names.length - 1]), data);
+        count += 1;
+        bytes += data.length;
+      }
+    }
+    return kept;
+  }
+
+  // picturesShow reports whether proof, that of a row of the criterion id, is pictures of id in
+  // the newest version of the screenshot CHECKS that counts, which a Verify session pushed.
+  function picturesShow(context, id, proof) {
+    const number = context.counted('screenshot', CHECKS);
+    const { writer, files } = context.counts('screenshot', CHECKS)
+      .find((one) => one.number === number) || { writer: null, files: [] };
+    return isObject(writer) && writer.workflow === 'verify-implementation' &&
+      proof.every((one) => one.type === 'screenshot' &&
+        (PICTURE.exec(one.file) || [])[1] === id &&
+        files.some((file) => file.filename === one.file));
+  }
+
+  return { measured, picturesShow, storePictures };
+};
+
+module.exports.PICTURE = PICTURE;

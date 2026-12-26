@@ -665,18 +665,18 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 `source.json`. That version must be the approved version of the snapshot, whose file it
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:325-327`, `:417-418`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:339-341`, `:447-448`,
 `skills/running-a-software-workflow/lib/build.cjs:1167-1275`, `:1277-1302`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
 proof of each matrix row, the cause of each criterion with the check `Tests` that is not
 met, and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:269-273`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:283-287`).
 `check verification` reads that record: the commit must equal `target_version`, each row
 must be in the record, no state may be above the state in the record, and each evidence and
 proof must be the record's
-(`skills/running-a-software-workflow/types/verification.cjs:67-118`). In the file, and in
+(`skills/running-a-software-workflow/types/verification.cjs:69-120`). In the file, and in
 the record, a criterion has the state `person` exactly when its check is `Person`
-(`skills/running-a-software-workflow/types/verification.cjs:185-199`).
+(`skills/running-a-software-workflow/types/verification.cjs:190-204`).
 On every track, `matrix` writes `sensitive_areas` to the verification and its record: each
 sensitive area that the change touches, with its files. It matches each file that differs
 between the base of a folder of the run and its HEAD, both paths of a rename, against the
@@ -694,28 +694,33 @@ change are unknown." and the cause on the next line. It is a fault of the run: t
 stops the run with "The run could not list the sensitive areas of the change."
 (`skills/workflow-verify-implementation/SKILL.md`, step 6,
 `skills/running-a-software-workflow/lib/sensitive-areas.cjs:28-76`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:244-253`). `check verification` refuses
+`skills/running-a-software-workflow/verbs/matrix.cjs:258-267`). `check verification` refuses
 `sensitive_areas` other than the record's, so that no area or file is left out or added. The
 push has neither the record nor the checkout, so it checks only the schema
-(`skills/running-a-software-workflow/types/verification.cjs:97-100`).
+(`skills/running-a-software-workflow/types/verification.cjs:99-102`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
 check the criteria of the rows only when `criteria_version` is the version that their store
-has (`skills/running-a-software-workflow/types/verification.cjs:225-250`). Both judge the
-state `person` in each case (`skills/running-a-software-workflow/types/verification.cjs:251-252`).
+has (`skills/running-a-software-workflow/types/verification.cjs:230-255`). Both judge the
+state `person` in each case (`skills/running-a-software-workflow/types/verification.cjs:256-257`).
 A row has `evidence`, `proof`, or both, for the member who reads the verification. For a
-criterion with the check `Tests`, `evidence` is the `observed` line of each of its checks in
-the lock, which the check writer wrote when it locked the check, or "Its tests pass." when
-the lock has none. The first and the second run are judged alike: a check that failed gives
-"Its tests failed.", one that timed out "Its tests ran out of time.", an app of the checks
-that did not start, as the step results show, "The app did not start.", and a finding of
-the second run "Other changed files alter its test result." The evidence names no check,
-path, exit code or test count. `matrix` prints, before its last line, a line "Fix <ac-N> in
-Build: <evidence>" for each such criterion, with its cause below it: the check and its
-reasons, the files of the second run's findings, or the cause of the app. It writes the same
-cause to its record (`skills/running-a-software-workflow/verbs/matrix.cjs:113-180`, `:412`,
-`:421-423`). For a criterion with a demo check, `proof` is the film of its scenario,
+criterion with the check `Tests`, `evidence` has two lines: what its checks measured, and how
+they checked it. The first line is the text that each check wrote to `<ac-N>.txt` in the
+folder `QORY_STEP_OUTPUT`, which qory copies to `first/<step>/output/` of the step results.
+The second line is the `observed` line of each check in the lock, which the check writer
+wrote when it locked the check. When the criterion is not met, the first line starts with the
+cause. The first and the second run are judged alike: a check that failed gives "Its tests
+failed.", one that timed out "Its tests ran out of time.", an app of the checks that did not
+start, as the step results show, "The app did not start.", and a finding of the second run
+"Other changed files alter its test result." When no check wrote a text, as in a lock from
+before the checks wrote one, `evidence` is the cause, or for a met criterion the `observed`
+lines, or "Its tests pass." when the lock has none. The evidence names no check, path, exit
+code or test count. `matrix` prints, before its last line, a line "Fix <ac-N> in Build:
+<cause>" for each criterion that is not met, with the check and its reasons, the files of the
+second run's findings, or the cause of the app below it. It writes the same to its record
+(`skills/running-a-software-workflow/verbs/matrix.cjs:120-194`, `:428-431`, `:451-453`).
+For a criterion with a demo check, `proof` is the film of its scenario,
 `{"type": "demo-video", "file": "scenario-<N>.mp4"}`, or for pictures the last reached
 picture: that of the first step that did not pass, else of the last step, by the name that
 `film` gives it in the media version, `scenario-<N>-step-<M>.png`
@@ -730,14 +735,14 @@ Only demo scenarios that a member approved count: `matrix` pulls their approved 
 from the run for such a criterion. Its last line counts these rows, as "<m> met, <n> not
 met, <p> for a person to judge at <commit>.", with no person part when there are none
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:144-172`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:339-354`, `:390-394`, `:419-423`).
+`skills/running-a-software-workflow/verbs/matrix.cjs:353-368`, `:406-410`, `:449-453`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
 dependencies that did not install, or no demo evidence from Record demos. `matrix` writes no
 file and exits 3 with "Report to a member: the run could not prove <ac-N>." and the cause on
 the next line. The session stops the run with `fault.json` and the reason "The run could not
 prove <AC-N>."; the cause stays in its output
-(`skills/running-a-software-workflow/verbs/matrix.cjs:408-411`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:424-427`,
 `skills/workflow-verify-implementation/SKILL.md`, step 6).
 A criterion with the check `Demo: <title>` reads the newest `demo-evidence` version of the
 scenario with that title. It counts only when a Record demos session pushed it, as
@@ -747,11 +752,25 @@ withdrawn nor cancelled, and a Record demos session pushed it too
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:25-59`, `:83-142`). The push
 check of `verification` reads `demo-evidence` and judges each met row of such a criterion
 again, with its proof, so that a met row that the evidence does not show is refused outside
-the session. It refuses `proof` on a row whose criterion has neither a demo check nor the
-check `Person`, and on a row that is not met unless it is the proof of the failed demo. It
+the session. On a row of a criterion with the check `Tests`, it refuses `proof` other than
+the pictures of its checks. On a row of a demo check that is not met, it refuses `proof`
+other than that of the failed demo. It
 reads the demo scenarios too, and refuses a row of a criterion with the check `Person`
 whose proof or evidence differs from what `matrix` writes for it
-(`skills/running-a-software-workflow/types/verification.cjs:120-183`).
+(`skills/running-a-software-workflow/types/verification.cjs:122-188`).
+
+The code under test can write to `QORY_STEP_OUTPUT` too, so `matrix` reads only `<ac-N>.txt`
+and `<ac-N>-<n>.png` of the steps of the criterion, and follows no link. It puts the text on
+one line without control and hidden characters, and leaves out one with a key, by the scan of
+`freeze`, or with a path of the machine, which `check verification` refuses. The whole
+evidence is cut to 2000 characters, the limit of the format. A picture is a PNG by its first
+bytes. `matrix` copies the pictures to `.reports/checks/`, numbered from 1 for each criterion,
+and names them in `proof`. The session pushes them as the screenshot `checks` before the
+verification. A version has at most 10 files and 10 MiB, so each criterion gets its first
+picture before any gets its second, and a picture past a limit is left out. No fault in a
+text or a picture changes a state. The push check takes such a proof only when the newest
+version of `checks`, pushed by `verify-implementation`, has the picture and its name has the
+criterion (`skills/running-a-software-workflow/lib/measured.cjs`).
 
 `matrix --no-criteria` is for a work item with no acceptance criteria
 (`criterialess` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
@@ -760,9 +779,9 @@ criteria, from before Explore wrote them. A version of the build ledger by
 `implement-fast-track` shows the fast track. It writes the verification with an empty
 `matrix`, the failed scenarios, and no `criteria_version`, and the record with the lock
 `null`
-(`skills/running-a-software-workflow/verbs/matrix.cjs:276-282`). `check verification` of
+(`skills/running-a-software-workflow/verbs/matrix.cjs:290-296`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:203-223`).
+(`skills/running-a-software-workflow/types/verification.cjs:208-228`).
 
 `matrix --no-lock` is for approved criteria with no criterion with the check `Tests`. They
 need no lock, so qory runs no check before the session, and the run has no
@@ -774,7 +793,7 @@ with the lock `null`. `matrix --tests` prints "No criterion with the check Tests
 criteria, else a line with the first criterion that has that check. `review-verification`
 gives that first line to both reviewers, which then review with no lock and no step results
 (`skills/running-a-software-workflow/lib/build.cjs:1209-1275`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:284-295`, `:311-327`, `:429-439`).
+`skills/running-a-software-workflow/verbs/matrix.cjs:298-309`, `:325-341`, `:459-469`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `pages-<N>-<width>.png` of the screenshot
@@ -808,5 +827,5 @@ matrix takes it only on the fast track; it reads the build ledger and the screen
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:187-264`,
 `skills/running-a-software-workflow/verbs/film.cjs:1270-1349`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:385-395`,
-`skills/running-a-software-workflow/types/verification.cjs:129-142`, `:149-152`).
+`skills/running-a-software-workflow/verbs/matrix.cjs:401-411`,
+`skills/running-a-software-workflow/types/verification.cjs:132-145`, `:152-155`).

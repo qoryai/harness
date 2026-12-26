@@ -2,9 +2,13 @@
 // state, and .reports/matrix-record.json, which check verification reads. matrix --version
 // <N> takes the newest record of `run locked` for lock version N on the commit of HEAD,
 // whatever its criteria, and uses it only when it is a full, clean run with results; a
-// criterion with a locked check is met when each of its checks is green, with the observed
-// line of each check of lock version N as its evidence, and not met when one is red or timed
-// out, or the app of the checks did not start. The newest record of the second run of that
+// criterion with a locked check is met when each of its checks is green, and not met when one
+// is red or timed out, or the app of the checks did not start. Its evidence is the result that
+// its checks wrote in the first run, after the cause when it is not met, and on the next line
+// the observed lines of lock version N, how it was checked; with no result, the observed lines
+// of a met criterion, or the cause. Its proof is the pictures that its checks took in the first
+// run, copied to .reports/checks/ for the screenshot checks (lib/measured.cjs). The newest
+// record of the second run of that
 // record, `run locked --second-run`, judges a met criterion again the same way, and a check
 // whose result differs between the two runs, or a binary file beside it, makes its criterion
 // not met (lib/second-run.cjs). matrix prints the cause of each criterion with the check
@@ -73,6 +77,8 @@ const VERSION = /^[1-9][0-9]{0,8}$/;
 // A model id as the build ledger takes it, and the schema's most characters of a family.
 const MODEL = /^[!-~]{1,100}$/;
 const MAX_FAMILY = 64;
+// The schema's most characters of the evidence of a row.
+const MAX_EVIDENCE = 2000;
 
 // familyOf returns the family of a model id: the text after the last `/` and after a prefix of
 // dotted words, such as us.anthropic., up to the first `-`. A missing, unknown or unreadable
@@ -106,6 +112,7 @@ module.exports = (lib) => {
   }
 
   const secondRuns = require('../lib/second-run.cjs')(lib);
+  const { measured, storePictures } = require('../lib/measured.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const { touchedAreas } = require('../lib/sensitive-areas.cjs')(lib);
 
@@ -166,18 +173,25 @@ module.exports = (lib) => {
 
   // byTests returns { state, text } of a criterion with a locked check from the checks of the
   // record for id, or { reason } when none has a result, or one did not run for a cause of the
-  // run. The text is for the member: the observed line of each check of locked, the checks of
-  // the lock, when all passed; it names no check, path or count.
+  // run. The text is for the member, and names no check, path or count.
   function byTests(checks, id, locked) {
     const own = checks.filter((check) => isObject(check) && check.criterion === id);
     if (!own.length) return { reason: 'The locked checks have no check of this criterion.' };
-    const judged = byChecks(own);
-    if (judged) return judged;
-    const lines = locked.filter((check) => isObject(check) && check.criterion === id &&
-      typeof check.observed === 'string').map((check) => check.observed);
-    return { state: 'met',
-      text: lines.length ? cut([...new Set(lines)].join(' '), 2000) : 'Its tests pass.' };
+    return byChecks(own) || { state: 'met', text: observedOf(locked, id) || 'Its tests pass.' };
   }
+
+  // observedOf returns the observed line of each check of the criterion id in locked, the checks
+  // of the lock, once each, or '' for none.
+  const observedOf = (locked, id) => [...new Set(locked.filter((check) => isObject(check) &&
+    check.criterion === id && typeof check.observed === 'string')
+    .map((check) => check.observed))].join(' ');
+
+  // withResult returns the evidence of a criterion with the check Tests: with result, what its
+  // checks wrote in the first run, the result, after text, the cause, when it is not met, then
+  // method, how it was checked; with no result, text.
+  const withResult = ({ state, text }, result, method) => cut(result
+    ? [state === 'met' ? result : `${text} ${result}`, method].filter(Boolean).join('\n')
+    : text, MAX_EVIDENCE);
 
   // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
   // results of the locked checks that qory ran before the session, or { reason } when the run
@@ -382,6 +396,8 @@ module.exports = (lib) => {
     const locked = lockData && Array.isArray(lockData.checks) ? lockData.checks : [];
     const matrix = [];
     const causes = new Map();
+    const fixes = [];
+    const taken = new Map();
     // On the fast track, the ledger of Build, whose steps name the pictures they pushed.
     const ledger = starts.runTrack(io, 'matrix') === TRACK_LISTS.track
       ? pulled('build-ledger', true) : undefined;
@@ -409,18 +425,32 @@ module.exports = (lib) => {
         throw new Missing(`Report to a member: the run could not prove ${criterion.id}.\n` +
           got.reason);
       }
-      if (got.causes) causes.set(criterion.id, got.causes);
+      if (got.causes) {
+        causes.set(criterion.id, got.causes);
+        fixes.push([`Fix ${criterion.id} in Build: ${got.text}`, ...got.causes].join('\n'));
+      }
+      if (!demo && !person && record) {
+        const { text, pictures } = measured(io, context, steps.folder, record.checks,
+          criterion.id);
+        got.text = withResult(got, text, observedOf(locked, criterion.id));
+        taken.set(criterion.id, pictures);
+      }
       matrix.push({ criterion: criterion.id, state: got.state,
         ...(got.text ? { evidence: got.text } : {}),
         ...(got.proof && got.proof.length ? { proof: got.proof } : {}) });
+    }
+    const kept = storePictures(root, taken);
+    for (const row of matrix) {
+      const files = kept.get(row.criterion);
+      if (files) row.proof = files.map((file) => ({ type: 'screenshot', file }));
     }
     writeDraft(io, call, { lock: locks ? number : null, number: judged.number, matrix,
       demos: evidence(), causes, ledger });
     const count = (state) => matrix.filter((row) => row.state === state).length;
     const people = count('person') ? `, ${count('person')} for a person to judge` : '';
-    io.print(matrix.filter((row) => causes.has(row.criterion)).map((row) =>
-      [`Fix ${row.criterion} in Build: ${row.evidence}`, ...causes.get(row.criterion)].join('\n')),
-    `${count('met')} met, ${count('not_met')} not met${people} at ${commit.slice(0, 8)}.`);
+    if (kept.size) fixes.push('Push the pictures of the checks before the verification.');
+    io.print(fixes,
+      `${count('met')} met, ${count('not_met')} not met${people} at ${commit.slice(0, 8)}.`);
     return 0;
   }
 
