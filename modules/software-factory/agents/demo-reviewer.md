@@ -49,7 +49,7 @@ What you read:
 - <path>
 - Could not read <path>: <why>
 
-Step <N>: <passed, failed: the finding, or not-reached>
+Step <N>: <passed, failed: the finding, or not-reached after the step that stopped the run>
 Class: <product, script or setup>
 Needs film: <the steps that their picture does not show whole, such as 2 and 3>
 

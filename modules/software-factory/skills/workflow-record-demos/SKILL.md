@@ -27,7 +27,8 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. When it printed no `run.id`, start nothing and
-   end as "Failures" lists, with "No demo was filmed, because the run has no id."
+   stop the run as step 3 of "The review" lists, with "No demo was filmed, because the run
+   has no id."
 2. Run `<skill folder>/checks.cjs film todo`. It prints "To film: <ids>." and "To withdraw:
    <type> <id>, ....", or "none". With 3 and a first line that starts with "End the run,
    and film nothing: ", film nothing, withdraw nothing, and go to "The end". With 1, end the
@@ -36,13 +37,13 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
    "<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox`
    of the input file when that is an absolute path.
 3. For each `<type> <id>` of "To withdraw", run
-   `<qory> artifact push <type> --name <id> --withdraw`. With a failure other than 4, end
-   as "Failures" lists, with "The run could not withdraw the evidence of a removed demo
-   scenario."
+   `<qory> artifact push <type> --name <id> --withdraw`. With a failure other than 4, stop
+   the run as step 3 of "The review" lists, with "The run could not withdraw the evidence of
+   a removed demo scenario."
 4. With "To film: none", go to "The end".
 5. Do "One scenario" for each `<id>` of "To film", in order, until an end of "A setup
-   fault" or "An outside cause".
-6. Do "The end".
+   fault" or "An outside cause", or a stop of "One scenario" or "The review".
+6. Do "The end", unless one of these ended the run.
 
 ## One scenario
 
@@ -61,18 +62,19 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
    that exists, with `<N>` the number of the step, such as `step-3-start.png`. With the
    evidence `pictures`, each picture `<film>/<id>-step-<N>.png` that exists is a frame too.
 3. Do "The review".
-4. Push the media once, and take the number that the push printed: with `film`, `<qory>
-   artifact push demo-video --name <id> <film>/<id>.mp4 <film>/<id>.vtt`; with `pictures`,
-   `<qory> artifact push screenshot --name <id> <film>/<id>-step-*.png`. With `pictures`
-   and "Needs film:" in the report, push as for `film`, and no pictures. Skip this step for
-   a run that failed in a step.
+4. Push the media once, and take the number that the push printed. With `pictures` and no
+   "Needs film:" in the report, run `<qory> artifact push screenshot --name <id>
+   <film>/<id>-step-*.png`. With `film`, or with `pictures` and "Needs film:" in the report,
+   run `<qory> artifact push demo-video --name <id> <film>/<id>.mp4 <film>/<id>.vtt`. Skip
+   this step for a run that failed in a step.
 5. Run `<skill folder>/checks.cjs film record <id> --review <report> --media <number>`,
    where `<report>` is `<folder>/.reports/demo-reviewer-<n>.md`, with `--film` when step 4
    pushed a film for `pictures`; with no `--media` for a run that failed in a step. For a
    scenario that has no film, run `film record <id> --class <class> --cause "<cause>"`, with
    `--step <k>` for a step. Join the lines of a cause with a space, without the line
    "Kind:". With 1, fix the input that its first line points to and run it again, at most
-   twice, then end as "Failures" lists.
+   twice. When it still exits with 1, stop the run as step 3 of "The review" lists, with
+   "The run could not record the demo of "<title>"."
 6. Run `<skill folder>/checks.cjs check demo-evidence --inputs <inputs> <folder>/<id>.json`.
    With findings, do the fix in its first line, at most twice. Then push `<qory> artifact
    push demo-evidence --name <id> <folder>/<id>.json`. When a push of steps 4 or 6 is still

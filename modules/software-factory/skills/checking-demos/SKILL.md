@@ -31,8 +31,8 @@ each later step is `not-reached`, and the class sorts why the action failed.
    the order of the result. `start` counts only for what the result says shows before the
    first action. A different value, a missing element or an error message that the result
    does not list makes it `failed`.
-3. The step is `not-reached` when the run stopped earlier, or when its frames show another
-   screen than the one the step needs.
+3. The step is `not-reached` only when the run stopped in an earlier step. A step whose
+   frames show another screen than the one it needs is `failed`.
 4. Write the finding of a `failed` step as one sentence for a person who has not seen the
    frames: what the frame shows, in its words, and what the step expects. Quote no secret.
 

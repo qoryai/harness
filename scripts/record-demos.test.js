@@ -1282,6 +1282,19 @@ test('film result and film record read the film of the step film in qory.step_re
   assert.deepEqual(data.steps[1].frames, [{ at: 'start', time_ms: 2000 },
     { at: 'reached', time_ms: 3960 }]);
   assert.equal(here.pushed().status, 0, here.pushed().out);
+  // Without --film the pictures would stand for steps that they do not show whole.
+  for (const needs of ['Needs film: 2', 'Needs film: steps 1 and 2', 'Needs film:\n- 2']) {
+    const refused = call(['film', 'record', 'scenario-1', '--review',
+      here.review('Step 1: passed', 'Step 2: passed', needs), '--media', '2'], deps);
+    assert.equal(refused.status, 1, needs);
+    assert.equal(refused.out.split('\n')[0], 'Push the film of scenario-1 as ' +
+      'demo-video, then add --film and give --media its version.');
+  }
+  for (const needs of ['Needs film:', 'Needs film: none']) {
+    assert.equal(call(['film', 'record', 'scenario-1', '--review',
+      here.review('Step 1: passed', 'Step 2: passed', needs), '--media', '2'], deps).status, 0,
+    needs);
+  }
   // An app that did not start is a setup fault, with qory's line first.
   fs.writeFileSync(path.join(steps, 'first', 'start.json'), JSON.stringify({ pass: 'first',
     result: 'failed', cause: 'Fix the start command: it exited with 1.' }));
@@ -1811,8 +1824,10 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   assert.ok(one.includes('2. The frames are `<film>/frames/step-<N>-start.png`'));
   assert.ok(one.includes('With the evidence `pictures`, each picture `<film>/<id>-step-<N>.png` ' +
     'that exists is a frame too.'));
-  assert.ok(one.includes('With `pictures` and "Needs film:" in the report, push as for `film`, ' +
-    'and no pictures.'));
+  assert.ok(one.includes('With `pictures` and no "Needs film:" in the report, run `<qory> ' +
+    'artifact push screenshot --name <id> <film>/<id>-step-*.png`. With `film`, or with ' +
+    '`pictures` and "Needs film:" in the report, run `<qory> artifact push demo-video ' +
+    '--name <id> <film>/<id>.mp4 <film>/<id>.vtt`.'));
   assert.ok(one.includes('with `--film` when step 4 pushed a film for `pictures`'));
   assert.ok(section('The review').includes('When the report has "Needs film:" and the evidence ' +
     'is `pictures`, start no reviewer again: steps 4 and 5 of "One scenario" push the film and ' +
@@ -1824,6 +1839,10 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
     'whose result is a change over time. Judge these steps as any other: a part that no frame ' +
     'shows makes the step `failed`.'));
   assert.doesNotMatch(checking, /in this report only/);
+  // A completed run has no step that it did not reach: another screen is a failed step, which
+  // has a class, and film record takes it.
+  assert.ok(checking.includes('The step is `not-reached` only when the run stopped in an ' +
+    'earlier step. A step whose frames show another screen than the one it needs is `failed`.'));
   // The page at the start can still show the state of the step before.
   assert.ok(checking.includes('`start` counts only for what the result says shows before the ' +
     'first action.'));
@@ -1952,6 +1971,17 @@ test('the skill: a review that did not finish stops the run with its line and no
   assert.ok(review.includes(`When its report ends \`blocked\`, stop the run with "${LINE}": write ` +
     'it as the `reason` in `<folder>/fault.json`, and run `end`, as "To stop the run with a ' +
     'line" of `running-a-workflow` lists. Write no `points.json`, and run no verdict command.'));
+  // Every other stop of the workflow ends the same way, and none reaches "The end".
+  const stop = 'stop the run as step 3 of "The review" lists, with';
+  const order = section('The order of the run');
+  assert.ok(order.includes(`${stop} "No demo was filmed, because the run has no id."`));
+  assert.ok(order.includes(`${stop} "The run could not withdraw the evidence of a removed demo ` +
+    'scenario."'));
+  assert.ok(order.includes('until an end of "A setup fault" or "An outside cause", or a stop ' +
+    'of "One scenario" or "The review". 6. Do "The end", unless one of these ended the run.'));
+  assert.ok(section('One scenario').includes(`When it still exits with 1, ${stop} "The run ` +
+    'could not record the demo of "<title>"."'));
+  assert.doesNotMatch(WORKFLOW, /end\s+as\s+"Failures"/);
   // The session as the skill states it: the demo reviewer started and wrote no report.
   const here = checkout([script('scenario-1')]);
   const home = next('home');

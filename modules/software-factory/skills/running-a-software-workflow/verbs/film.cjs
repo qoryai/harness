@@ -57,7 +57,8 @@
 //                         pushed; a run that failed in a step (exit 5 of film) takes no --media,
 //                         and the report fails that step and does not reach the later ones.
 //                         The evidence is that of the script; --film records the film of a
-//                         script with the evidence pictures. The second form records a
+//                         script with the evidence pictures, and a report with steps under
+//                         "Needs film:" needs it there. The second form records a
 //                         scenario with no film: the steps before step N passed, step N, the
 //                         last by default, failed with the cause as its finding, and the later
 //                         steps were not reached.
@@ -999,9 +1000,10 @@ module.exports = (lib) => {
   }
 
   // reviewOf returns the verdict of each step and the class from the report of demo-reviewer in
-  // file, as { steps: [{ verdict, finding }], klass }, or { problem } with the fix first. With
-  // stopped, the step that the run failed in, the report fails that step and does not reach the
-  // later ones.
+  // file, as { steps: [{ verdict, finding }], klass, needsFilm }, or { problem } with the fix
+  // first. needsFilm is true when the report lists a step under "Needs film:". With stopped,
+  // the step that the run failed in, the report fails that step and does not reach the later
+  // ones.
   function reviewOf(file, count, stopped) {
     const read = boundedText(file);
     if (read.why) {
@@ -1035,7 +1037,8 @@ module.exports = (lib) => {
       return { problem: `Report step ${stopped} as failed and each later step as not-reached.\n` +
         `The run failed in step ${stopped}.` };
     }
-    return { steps, klass };
+    return { steps, klass,
+      needsFilm: /^Needs film:[\s-]*(?:steps? )?[1-9]/im.test(read.text) };
   }
 
   // recordOf writes the demo evidence of scenario id, from the arguments that recordOptions
@@ -1079,6 +1082,13 @@ module.exports = (lib) => {
       }
       ({ steps, klass } = reviewed);
       verdict = steps.every((one) => one.verdict === 'passed') ? 'passed' : 'failed';
+      // The pictures do not show a step under "Needs film:" whole, so the evidence is the film.
+      if (!stopped && !given.film && script.evidence === 'pictures' && reviewed.needsFilm) {
+        io.print([`Push the film of ${id} as demo-video, then add --film and give --media its ` +
+          'version.\nThe report lists steps under "Needs film:", which the pictures do not ' +
+          'show whole.'], 'Wrote no demo evidence.');
+        return 1;
+      }
       // The film or the pictures of a run that failed in a step are for the review only: the
       // session pushes none, and the evidence has none.
       if (stopped ? given.media !== undefined : given.media === undefined) {

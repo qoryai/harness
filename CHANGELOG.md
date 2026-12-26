@@ -4976,14 +4976,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `write-acceptance-checks`, and a reviewer in a second follow of a workflow.
 - `record-demos` stops the run when a review of a demo ends `blocked` or no start of
   `demo-reviewer` is left, with the line "The review of the demo of "<title>" did not finish:
-  <the cause>." in `fault.json`, and records no verdict. Evidence that it pushed stays, and
+  <the cause>." in `fault.json`, and records no verdict. It stops the same way when the run
+  has no id, or when it cannot withdraw or record evidence. Evidence that it pushed stays, and
   the next run reviews only the other scenarios. Before, the run could end with
   `changes-requested`, which returned the work item to Build with nothing to repair there.
 - `demo-reviewer` gets the frames of the film also for a scenario with the evidence
   `pictures`, and judges each step from both. When a frame shows a part of a result that the
   picture does not, or the result is a change over time, `record-demos` pushes the film in
-  place of the pictures and records it from the same report. Before, the reviewer gave such a
-  step `not-reached`, and started a second time on the film.
+  place of the pictures and records it from the same report. `film record` refuses such a
+  report without `--film`. Before, the reviewer gave such a step `not-reached`, and started a
+  second time on the film.
+- `demo-reviewer` gives a step whose frames show another screen than the one it needs
+  `failed`, and `not-reached` only after the step that stopped the run. Before, such a step of
+  a completed run was `not-reached`, and `film record` refused the report each time.
 - `scripting-demos` counts the later reviews of a demo script per scenario, as
   `implement-plan-<id>-check-reviewer`, and `plan-implementation` counts the review of a
   scenario that the end check asks to write again as

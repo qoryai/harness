@@ -373,7 +373,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:790-791`, `:1419-1420`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:791-792`, `:1429-1430`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:445-448`,
 `skills/running-a-software-workflow/lib/preflight.cjs:724-726`).
@@ -412,7 +412,7 @@ skill ends the run. When the app was loading for more than half of the time, `fi
 ## The size of a film
 
 Pass 1 caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:204-231`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:205-232`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:30`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:154-160` asserts 300 at 535 s and 274 at
@@ -444,8 +444,8 @@ folder, and copies the film, captions and frames of each scenario to
 judges such a scenario from both, and when a picture does not show its whole step,
 `record-demos` pushes the film in place of the pictures. The command writes the status and
 output of each scenario to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1185-1226`). In `record-demos`,
-`film result <id>` prints that output and exits with that status (`:1235-1268`), and
+(`skills/running-a-software-workflow/verbs/film.cjs:1195-1236`). In `record-demos`,
+`film result <id>` prints that output and exits with that status (`:1245-1278`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
@@ -456,7 +456,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:174-193`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:175-194`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -807,7 +807,7 @@ same way, and refuses a `Person` row without the pictures that Build took. It ta
 picture as proof only for a work item with a build ledger by `implement-fast-track`, as
 matrix takes it only on the fast track; it reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:187-264`,
-`skills/running-a-software-workflow/verbs/film.cjs:1270-1349`,
+`skills/running-a-software-workflow/verbs/film.cjs:1280-1359`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:385-395`,
 `skills/running-a-software-workflow/types/verification.cjs:129-142`, `:149-152`).

@@ -190,11 +190,12 @@ The sequence (`process.yaml:103-130`):
 `implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. `implement-fast-track` still
 escalates when the starts of an agent run out: it makes one attempt, and in its loop a
-`changes-requested` would run `review-fast-track` next, not the change again.
-`record-demos` stops the run through `fault.json`, with no verdict, when no start of its
-reviewer is left or a review ends `blocked`. Its `changes-requested` would return the work
-item to Build, which has nothing to repair. Evidence that the run pushed stays, and the next
-run on the same commit reviews only the other scenarios.
+`changes-requested` would run `review-fast-track` next, not the change again. `record-demos`
+stops the run through `fault.json`, with no verdict, when no start of its reviewer is left,
+a review ends `blocked`, or it cannot withdraw, record or push evidence. Its
+`changes-requested` would return the work item to Build, which has nothing to repair.
+Evidence that the run pushed stays, and the next run on the same commit reviews only the
+other scenarios.
 
 ### A work item with no acceptance criteria
 
@@ -522,7 +523,7 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:181`, `:185`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:112`). Qory Apiary counts the returns of each
+(`skills/workflow-record-demos/SKILL.md:114`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -564,7 +565,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1351-1396`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1361-1406`).
 
 ## The fast track
 
@@ -621,7 +622,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:31-42`, `:141`).
+  (`skills/workflow-record-demos/SKILL.md:32-43`, `:143`).
 
 ## Folders of a run
 
