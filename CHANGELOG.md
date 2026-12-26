@@ -4999,6 +4999,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   higher, so Build passed a demo whose text the film cut off.
 - `matrix` gives the whole finding of a failed demo, up to 2,000 characters. Before, it cut the
   finding at 200 characters, in the middle of a sentence.
+- The reviewer of a verification finds the demo evidence. `checks.cjs evidence` prints, for each
+  demo scenario, the path in the pulled artifact folder of its newest evidence that counts, by
+  Record demos and of the commit of the review, or that there is none. `review-verification`
+  gives these lines to `verification-reviewer`. Before, it looked in `qory.start_artifacts`,
+  which never has the evidence of the running Verify, so it stopped with no report and the work
+  item went back to Build.
 - `scripting-demos` counts the later reviews of a demo script per scenario, as
   `implement-plan-<id>-check-reviewer`, and `plan-implementation` counts the review of a
   scenario that the end check asks to write again as

@@ -82,6 +82,24 @@ module.exports = (lib) => {
       one.data.verdict !== 'passed')
     .map((one) => ({ scenario: one.scenario, cause: failedText(one) }));
 
+  // evidenceFiles returns { name, file } of each scenario, by its number: of each live one of the
+  // approved demo scenarios and each with demo evidence. file is the absolute path of its
+  // newest demo-evidence when a Record demos session pushed it and it is of commit, else null.
+  function evidenceFiles(context, commit) {
+    const version = lib.approved(context, 'demo-scenarios', 'demo-scenarios.md',
+      { accepted: true });
+    const files = new Map((version ? lib.scenarios(version.text) : [])
+      .filter((one) => one.id && !one.removed).map((one) => [one.id, null]));
+    for (const one of demosOf(context)) {
+      files.set(one.scenario, recorded(one.version) && one.data.commit === commit
+        ? path.resolve(context.store, 'demo-evidence', one.scenario, `v${one.version.number}`,
+          `${one.scenario}.json`) : null);
+    }
+    const number = (name) => Number(name.split('-')[1]);
+    return [...files].map(([name, file]) => ({ name, file }))
+      .sort((a, b) => number(a.name) - number(b.name));
+  }
+
   // shows reports whether the media of one, an entry of demosOf, is a version of the type that
   // its evidence names, of its scenario, that counts in index.json and that a Record demos
   // session pushed.
@@ -265,6 +283,6 @@ module.exports = (lib) => {
       paths: [...paths].filter(inside).slice(0, MOST_PAGES) };
   }
 
-  return { MEDIA, RECORD_DEMOS, byDemo, byPages, failedScenarios, forPerson, pagesDue,
-    personPages, stepsOf };
+  return { MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles, failedScenarios, forPerson,
+    pagesDue, personPages, stepsOf };
 };

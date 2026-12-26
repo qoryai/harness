@@ -119,7 +119,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:210-213`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:212-215`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -541,6 +541,13 @@ verification a second time, also when the walkthrough was not stored. With no se
 finished review, the first version stands. When the list still breaks a rule, the check of the
 verification fails or the second push is refused, it stands too, and the last message of the
 run adds "What to look at was not stored: <reason>."
+
+`review-verification` gives `verification-reviewer` the lines of `checks.cjs evidence`: for
+each scenario the path of its newest demo evidence that counts, by Record demos and of the
+commit of the review (`skills/running-a-software-workflow/verbs/evidence.cjs`). The path is
+in the pulled artifact folder, because `qory.start_artifacts` has only versions that a gate
+approved, and demo evidence is approved at Verify's own gate. A row whose scenario has no
+path stops the review.
 
 ### Request changes at Verify's gate
 

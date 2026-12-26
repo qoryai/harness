@@ -243,7 +243,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:238-241`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:240-243`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
@@ -255,7 +255,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:257-271`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:259-273`).
 
 The changes that count:
 
@@ -296,7 +296,7 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:218-237`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:220-239`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
@@ -720,7 +720,7 @@ cause to its record (`skills/running-a-software-workflow/verbs/matrix.cjs:113-18
 `{"type": "demo-video", "file": "scenario-<N>.mp4"}`, or for pictures the last reached
 picture: that of the first step that did not pass, else of the last step, by the name that
 `film` gives it in the media version, `scenario-<N>-step-<M>.png`
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:98-144`). `matrix` writes `proof`
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:116-162`). `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`.
 A criterion with the check `Person` has the state `person`: a member judges it at the gate,
 so it blocks nothing and sends nothing back to Build. Its `proof` is the film, else each
@@ -730,7 +730,7 @@ commit, passed or not. With no such file, its `evidence` is "No picture or film 
 Only demo scenarios that a member approved count: `matrix` pulls their approved version
 from the run for such a criterion. Its last line counts these rows, as "<m> met, <n> not
 met, <p> for a person to judge at <commit>.", with no person part when there are none
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:146-174`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:164-192`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:339-354`, `:390-394`, `:419-423`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
@@ -745,7 +745,7 @@ scenario with that title. It counts only when a Record demos session pushed it, 
 `writer.workflow` of `index.json` records it, and `matrix` never reads an older version. A
 film or pictures count only when the evidence's `media` version is in `index.json`, neither
 withdrawn nor cancelled, and a Record demos session pushed it too
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:25-59`, `:85-144`). The push
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:25-59`, `:103-162`). The push
 check of `verification` reads `demo-evidence` and judges each met row of such a criterion
 again, with its proof, so that a met row that the evidence does not show is refused outside
 the session. It refuses `proof` on a row whose criterion has neither a demo check nor the
@@ -806,7 +806,7 @@ picture or film shows it." The push check judges a row whose proof is such a pic
 same way, and refuses a `Person` row without the pictures that Build took. It takes such a
 picture as proof only for a work item with a build ledger by `implement-fast-track`, as
 matrix takes it only on the fast track; it reads the build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:189-266`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:207-284`,
 `skills/running-a-software-workflow/verbs/film.cjs:1280-1359`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:385-395`,
