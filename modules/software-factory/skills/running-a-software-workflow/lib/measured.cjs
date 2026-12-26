@@ -78,6 +78,21 @@ module.exports = (lib) => {
     return kept;
   }
 
+  // newestOf returns the entry of index.json of the newest version of type and name that counts,
+  // or null for none.
+  function newestOf(context, type, name) {
+    const number = context.counted(type, name);
+    return context.counts(type, name).find((one) => one.number === number) || null;
+  }
+
+  // pushedBy returns the newest version of the screenshot CHECKS that counts, when a session of
+  // verify-implementation in the run with the id run pushed it, else null.
+  function pushedBy(context, run) {
+    const version = newestOf(context, 'screenshot', CHECKS);
+    return version && run && isObject(version.writer) && version.writer.run_id === run &&
+      version.writer.workflow === 'verify-implementation' ? version : null;
+  }
+
   // picturesShow reports whether proof, that of a row of the criterion id, is pictures of id in
   // the newest version of the screenshot CHECKS that counts, which this run of Verify pushed.
   // The names are the same in each run, so a version of another run has pictures of another
@@ -85,17 +100,30 @@ module.exports = (lib) => {
   function picturesShow(context, id, proof) {
     const { qory } = context.inputs
       ? readQory(context.workingFolder || process.cwd(), context.inputs, context.env) : {};
-    const number = context.counted('screenshot', CHECKS);
-    const { writer, files } = context.counts('screenshot', CHECKS)
-      .find((one) => one.number === number) || { writer: null, files: [] };
-    return isObject(writer) && writer.workflow === 'verify-implementation' &&
-      isObject(qory) && Boolean(qory.run_id) && writer.run_id === qory.run_id &&
-      proof.every((one) => one.type === 'screenshot' &&
-        (PICTURE.exec(one.file) || [])[1] === id &&
-        files.some((file) => file.filename === one.file));
+    const version = isObject(qory) ? pushedBy(context, qory.run_id) : null;
+    return version !== null && proof.every((one) => one.type === 'screenshot' &&
+      (PICTURE.exec(one.file) || [])[1] === id &&
+      version.files.some((file) => file.filename === one.file));
   }
 
-  return { measured, picturesShow, storePictures };
+  // pictureFiles returns { name, file } of each picture that the newest verification can name as
+  // proof, by criterion and number: the criterion, and the absolute path in the pulled folder.
+  // It has those of the run that pushed that verification, when it is of commit, as
+  // picturesShow judged them in the push.
+  function pictureFiles(context, commit) {
+    const newest = newestOf(context, 'verification', 'main');
+    const run = newest && isObject(newest.writer) ? newest.writer.run_id : null;
+    const version = pushedBy(context, run);
+    if (!version) return [];
+    const { text } = lib.newestNamed(context, 'verification', 'main', 'verification.json');
+    if (lib.parseJson(text, 'verification').target_version !== commit) return [];
+    return version.files.map((file) => file.filename).filter((name) => PICTURE.test(name))
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      .map((name) => ({ name: PICTURE.exec(name)[1], file: path.resolve(context.store,
+        'screenshot', CHECKS, `v${version.number}`, name) }));
+  }
+
+  return { measured, pictureFiles, picturesShow, storePictures };
 };
 
 module.exports.PICTURE = PICTURE;

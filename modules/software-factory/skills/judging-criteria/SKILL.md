@@ -27,7 +27,7 @@ Load `reviewing-changes` first and `judging-findings` next.
   a picture of a page instead, which Build took: open it at
   `<start>/screenshot/pages/v<N>/<file>`, where `<N>` is the `newest_version` of the entry
   of `screenshot` with the `name` `pages`. A file `ac-<N>-<n>.png` is a picture that a
-  locked check took: read none of them.
+  check of the criterion took: open it at its path under that line in the prompt.
 - The file at `qory.review_session.diff`, and the read-only folder at
   `qory.review_session.commit_folder`, as the working folder is empty. When
   `qory.review_session.repositories` exists, also the `diff` and the `commit_folder` of each
@@ -46,8 +46,8 @@ lock, and write an empty `findings` list. The verification cannot be read when i
 does not exist, is a link, or is no JSON. A file of `<start>` cannot be read also when
 `<name>` is `.`, `..` or has more than letters, digits, `.`, `_` and `-`. When the
 verification, `qory.start_artifacts`, one of the two files of `<start>`, a picture of a page
-or the `demo-evidence` of a scenario that a row names cannot be read, or that scenario has
-no path in the prompt, stop and write no file.
+or of a check, or the `demo-evidence` of a scenario that a row names cannot be read, or that
+scenario has no path in the prompt, stop and write no file.
 
 ## Lowering a state
 
@@ -67,7 +67,9 @@ Quote a criterion as its id in capitals and its first sentence:
 2. When the criterion's `check` is `Tests`, take each check of the lock whose `criterion`
    is its id, and trace one input that the criterion describes through the check's file in
    the copy: the check must assert the criterion's outcome, and `evidence` must state no
-   more than the check shows.
+   more than the check shows. When the row has `proof`, open each picture: the pictures and
+   the result in `evidence` show the criterion's words. Words that neither can show are met
+   when the check asserts them.
 3. When the row of a criterion with another `check` has `proof`, its scenario's
    `demo-evidence` has the `verdict` `passed` and each step passed, and its steps show the
    criterion's words. Words that a passed step of another scenario shows count too, when

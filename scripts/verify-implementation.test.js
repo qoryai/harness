@@ -2968,6 +2968,62 @@ test('evidence: a scenario with none has a line, and a work item with no scenari
   assert.deepEqual(without.lines, ['Evidence of this commit: none.']);
 });
 
+// pictured gives the store a verification of the run run_1 and the commit, and the pictures of
+// the checks, a version 1 by run_0 with ac-4-1.png and, unless old, a version 2 by run_1.
+// fields replaces fields of version 2, and target the commit of the verification.
+const pictured = ({ old = false, target, fields = {} } = {}) => (store, artifacts, commit) => {
+  const by = (id) => ({ kind: 'run', run_id: id, workflow: 'verify-implementation' });
+  write(path.join(store, 'verification', 'main', 'v1', 'verification.json'),
+    { target_version: target || commit, matrix: [] });
+  artifacts.push(listing('verification', 'main', [stored('av_v', 1, { writer: by('run_1') })]));
+  const names = (...list) => list.map((filename) => ({ filename }));
+  const versions = [stored('av_c1', 1, { writer: by('run_0'), files: names('ac-4-1.png') })];
+  if (!old) {
+    versions.unshift(stored('av_c2', 2, { writer: by('run_1'),
+      files: names('ac-12-1.png', 'ac-4-10.png', 'ac-4-2.png'), ...fields }));
+  }
+  artifacts.push(listing('screenshot', 'checks', versions));
+};
+const PICTURES = [['ac-4', 'ac-4-2.png'], ['ac-4', 'ac-4-10.png'], ['ac-12', 'ac-12-1.png']];
+const pictureLines = (wk) => PICTURES.map(([id, file]) =>
+  `- ${id}: ${path.join(wk.store, 'screenshot', 'checks', 'v2', file)}`);
+const evidenceOf = (wk) => {
+  const got = call(wk, ['evidence']);
+  assert.equal(got.status, 0, got.out + got.err);
+  return got.lines;
+};
+
+test('evidence: the pictures of the checks, with their criterion, after the scenarios', () => {
+  const both = reviewing({ forge: pictured() });
+  assert.deepEqual(evidenceOf(both), [HEAD,
+    `- scenario-1: ${evidenceFile(both, 'scenario-1', 1)}`,
+    `- scenario-2: ${evidenceFile(both, 'scenario-2', 1)}`, ...pictureLines(both)]);
+  const alone = reviewing({ evidence: {}, forge: pictured() });
+  assert.deepEqual(evidenceOf(alone), [HEAD, ...pictureLines(alone)]);
+});
+
+test('evidence: no picture but those of the run whose verification is reviewed', () => {
+  // Catches: the picture of an earlier run, which has the same name and shows another commit.
+  for (const [what, forge] of [['an earlier run', pictured({ old: true })],
+    ['another workflow', pictured({ fields: { writer: { kind: 'run', run_id: 'run_1',
+      workflow: 'implement-plan' } } })],
+    ['a verification of another commit', pictured({ target: 'b'.repeat(40) })]]) {
+    assert.deepEqual(evidenceOf(reviewing({ evidence: {}, forge })),
+      ['Evidence of this commit: none.'], what);
+  }
+});
+
+test('judging-criteria: the reviewer opens the pictures of the checks and judges them', () => {
+  const skill = oneLine(read('skills', 'judging-criteria', 'SKILL.md'));
+  assert.ok(skill.includes('A file `ac-<N>-<n>.png` is a picture that a check of the criterion ' +
+    'took: open it at its path under that line in the prompt.'));
+  assert.ok(skill.includes('When the row has `proof`, open each picture: the pictures and the ' +
+    'result in `evidence` show the criterion\'s words.'));
+  // A picture of a check is no demo evidence.
+  assert.ok(skill.includes('When the row of a criterion with another `check` has `proof`, its ' +
+    'scenario\'s `demo-evidence` has the `verdict` `passed`'));
+});
+
 test('evidence: with no commit of a review session it exits 3', () => {
   const got = call(reviewing({ review: false }), ['evidence']);
   assert.equal(got.status, 3, got.out);

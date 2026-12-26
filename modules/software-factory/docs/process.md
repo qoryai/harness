@@ -117,7 +117,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:212-215`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:213-216`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -545,7 +545,10 @@ each scenario the path of its newest demo evidence that counts, by Record demos 
 commit of the review (`skills/running-a-software-workflow/verbs/evidence.cjs`). The path is
 in the pulled artifact folder, because `qory.start_artifacts` has only versions that a gate
 approved, and demo evidence is approved at Verify's own gate. A row whose scenario has no
-path stops the review.
+path stops the review. After the scenarios, the lines have each picture that a locked check
+took, with its criterion, from the screenshot `checks` of the run that pushed the reviewed
+verification (`skills/running-a-software-workflow/lib/measured.cjs`). Pictures of another run
+have the same names and show another commit, so they get no line.
 
 ### Request changes at Verify's gate
 
