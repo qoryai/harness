@@ -2,10 +2,13 @@
 // scenario-<N>-step-<S>.png per step of the newest demo script of a scenario whose evidence is
 // pictures. The artifact pages of the fast track has the pictures that film pages takes:
 // pages-<N>-<width>.png for the Nth page, at each width of PAGE_WIDTHS of lib/capture.cjs, for
-// at most MOST_PAGES pages, so that the version fits the file limit of the type.
+// at most MOST_PAGES pages, so that the version fits the file limit of the type. The artifact
+// checks has the pictures that the locked checks took in Verify, ac-<N>-<n>.png for the nth
+// picture of the criterion ac-<N> (lib/measured.cjs).
 'use strict';
 
 const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require('../lib/capture.cjs');
+const { PICTURE } = require('../lib/measured.cjs');
 
 module.exports = (lib) => {
   const { newestNamed, parseJson, plural } = lib;
@@ -46,9 +49,17 @@ module.exports = (lib) => {
       pages(run, names);
       return;
     }
-    if (names.some((name) => PAGE.test(name))) {
+    if (names.length && names.every((name) => PICTURE.test(name))) {
+      run.did('files');
+      if (names.length > SCREENSHOT_MOST_FILES) {
+        run.find(`Give the screenshot version at most ${SCREENSHOT_MOST_FILES} pictures of ` +
+          `checks.\nThe version has ${names.length}.`);
+      }
+      return;
+    }
+    if (names.some((name) => PAGE.test(name) || PICTURE.test(name))) {
       run.find('Give the screenshot version the pictures of one scenario, or those of pages ' +
-        'alone.\nIt has pictures of pages and of a scenario.');
+        'or of checks alone.\nIt has pictures of more than one kind.');
       return;
     }
     const ids = new Set(names.map((name) => FILE.exec(name)[1]));
@@ -95,7 +106,7 @@ module.exports = (lib) => {
     words: 'screenshots',
     reviewer: null,
     mainOptional: true,
-    allowed: (name) => FILE.test(name) || PAGE.test(name),
+    allowed: (name) => FILE.test(name) || PAGE.test(name) || PICTURE.test(name),
     binary: () => true,
     // The pictures of several scenarios at the top of the artifact folder are several
     // artifacts, so end takes none of them as a draft of this type.

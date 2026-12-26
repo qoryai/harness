@@ -34,6 +34,8 @@ const PAGES_FILE = 'pages.json';
 // The most files of one version of the standard type screenshot in Qory Apiary, and so the
 // most pages whose pictures at every width of PAGE_WIDTHS fit one version.
 const SCREENSHOT_MOST_FILES = 10;
+// The most bytes of all files of one version of screenshot together.
+const SCREENSHOT_MOST_BYTES = 10 * 1024 * 1024;
 const MOST_PAGES = Math.floor(SCREENSHOT_MOST_FILES / PAGE_WIDTHS.length);
 const HOLD_MS = 1000;
 // Four frames of the film: at of before is the second, so a film that is a frame off still
@@ -162,6 +164,7 @@ function diskFault(error) {
 }
 
 module.exports = {
-  HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_FILES, capture,
+  HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES, SCREENSHOT_MOST_FILES,
+  capture,
   diskFault,
 };

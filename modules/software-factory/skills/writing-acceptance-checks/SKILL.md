@@ -62,6 +62,25 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
   `new URL('/login', process.env.QORY_APP_ADDRESS)`, and never writes one. A check that
   opens the app is never `already_met`; Verify proves it.
 
+## The result of a check
+
+The member reads what the check measured in Verify. There, `QORY_STEP_OUTPUT` is a folder
+for the files of this check. With no `QORY_STEP_OUTPUT`, as in Build, write none of them.
+
+- For each criterion of the check, write its result to `<criterion>.txt`, such as
+  `ac-4.txt`: at most 2 short sentences, with the limit when the criterion has one, such as
+  "The reply took 12 seconds. The limit is 30 seconds." When the outcome is no number, give
+  the value that the check read, such as "The next reply gives the hours 9 to 17."
+- Fix the words in the check. Each result in them is a value that the check measured in that
+  run: type none in.
+- When the check opens a screen, save a PNG of the result as `<criterion>-<n>.png`,
+  `ac-4-1.png` first. One is enough: Verify keeps at most 10 of all checks.
+- Write the text and the picture before the check judges the result, so that a failed check
+  shows them too. Catch an error in writing these files or in taking the picture, and only
+  that: an error in the measurement still fails the check.
+- Use the member's words: no test name, path, command, tool or secret. Put only these files
+  in the folder, and no link.
+
 ## The command
 
 The command of a check is the command of the targeted row whose Test files match the Check
@@ -143,7 +162,7 @@ Write `acceptance-lock.json` at the top of the artifact folder:
       "path": "tests/corrected-reply.test.ts",
       "command": "npm test -- tests/corrected-reply.test.ts",
       "failed_with": 1,
-      "observed": "A customer with the old hours gets a corrected reply."
+      "observed": "Sent the old hours to a customer and read the next reply."
     }
   ]
 }
@@ -156,9 +175,9 @@ Write `acceptance-lock.json` at the top of the artifact folder:
   the criteria. `failed_with` is the `exit` of the record of the last run of that check, or
   the entry has `"not_run": "branch-commits"` or `"already_met": true` in its place. Where a
   check has `not_run`, no check gets `already_met`.
-- `observed`: one sentence of what the passing check shows, for the member who reads the
-  verification, such as "An order export has one row per order." Use the member's words:
-  no test name, path, command, count or tool.
+- `observed`: one sentence of how the check tests the criterion, for the member who reads the
+  verification, such as "Exported 3 orders and counted the rows." It states no result: the
+  check writes that. Use the member's words: no test name, path, command or tool.
 - Write no `sha256`, `criterion_sha256`, `/criteria/sha256`, `build_plan` or
   `step_manifest`: `lock` fills them.
 - For a check whose Check cell is `<name>: <path>`, a check of another folder of the run,
