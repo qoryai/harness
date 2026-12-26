@@ -291,9 +291,10 @@ test('text formats: a proof with a pattern that names yaml takes a reword alone'
     ['count: 3\n', 'count: 3\nnew: One\n', /^Restore the keys of /],
     ['count: 3', 'count: "3"', /^Restore the type of the entry "count" in "locales\/en\.yml"\./],
     ['count: 3', 'count: 4', /^Take the change to "count" out of "locales\/en\.yml": it is no text\./],
-    ['count: 3', 'count: 03', /^Take "locales\/en\.yml" out of .*: it changes white space outside the texts\./],
+    ['count: 3', 'count: 03', /^Take "locales\/en\.yml" out of .*: it changes more than the texts\./],
     ['{{name}}', '{{user}}', /^Restore the placeholders of "hello" in "locales\/en\.yml"\./],
-    ['# Labels', '# Texts', /^Take "locales\/en\.yml" out of .*: it changes white space outside the texts\./],
+    ['save: Save', 'save: No', /^Take "locales\/en\.yml" out of .*: it changes more than the texts\./],
+    ['# Labels', '# Texts', /^Take "locales\/en\.yml" out of .*: it changes more than the texts\./],
     ['menu:\n', 'menu: !mine\n', /^Write "locales\/en\.yml" as a YAML mapping at both commits\.\n.*At HEAD, line 5 has the tag !mine, which the proof does not read\./],
   ]) {
     const { findings } = textProof(file, file.replace(from, to));

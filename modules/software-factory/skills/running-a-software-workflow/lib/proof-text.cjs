@@ -201,9 +201,9 @@ module.exports = (lib) => {
         h);
       if (found.length === already &&
         group.format.layout(read.before, load) !== group.format.layout(read.after, load)) {
-        found.push(h.takeOut(ctx, change.file, 'it changes white space outside the texts',
-          'The kind changes the wording of entries, and the layout of the file, its white space ' +
-            'and its other characters, stays as at the start commit.'));
+        found.push(h.takeOut(ctx, change.file, 'it changes more than the texts',
+          'The kind changes the wording of entries. Every other character, and each value that ' +
+            'is no text in the format, stays as at the start commit.'));
         continue;
       }
       if (keys.length) changed.push({ change, group, keys });

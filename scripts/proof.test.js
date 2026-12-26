@@ -1037,7 +1037,7 @@ test('prove: a changed text and a new indentation of the translation file fail',
   const run = scene({ 'locales/en.json': json(en), 'locales/de.json': json(en) }, TEXT);
   const reindented = JSON.stringify({ ...en, save: 'Save it' }, null, 4);
   commit(run.dir, { 'locales/en.json': `${reindented}\n` });
-  fails(prove(run), /^Take "locales\/en\.json" out of the commits since the base: it changes white space outside the texts\./);
+  fails(prove(run), /^Take "locales\/en\.json" out of the commits since the base: it changes more than the texts\. The kind changes the wording of entries\. Every other character, and each value that is no text in the format, stays as at the start commit\./);
   // The same change with the layout of the file passes.
   const same = scene({ 'locales/en.json': json(en), 'locales/de.json': json(en) }, TEXT);
   commit(same.dir, { 'locales/en.json': json({ ...en, save: 'Save it' }) });

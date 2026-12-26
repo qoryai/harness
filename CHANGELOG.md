@@ -3029,6 +3029,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The description of the stage Verify says "Agents change no code in this stage." Before, it
   said that the stage changes no code, and qory now merges the base into the branch before
   Verify's first session.
+- The finding on a translation file that changes outside its texts says "it changes more than
+  the texts". Before, it named only white space.
 - The model of an agent in the build ledger and `matrix` comes from qory. Before, the harness
   looked for it in the files of two runtimes, and any other runtime got `unknown`. This needs a
   qory from `68006929`; an older one gives `unknown`.

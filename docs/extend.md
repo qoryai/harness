@@ -252,7 +252,8 @@ The proof of "a text that the product shows" reads translation files in the form
 `kind_data` of `short-path.json` is a text, for a JSON file, or names its format:
 `{ "pattern": "**/<lang>/LC_MESSAGES/*.po", "format": "gettext" }`. Only the gettext
 pattern ships with a format. A YAML file must have one document, with a mapping at the top
-and no custom tag, and its proof needs the package `yaml` in `qory.parsers_path`. Another format needs a module of the harness:
+and no custom tag, and its proof needs the package `yaml` in `qory.parsers_path`. Another
+format needs a module of the harness:
 
 1. Write `text-formats/<id>.cjs` at the top of the module folder, with the exports at the
    top of [`lib/text-formats.cjs`][formats]: `id`, `form`, `parse` and `layout`.
