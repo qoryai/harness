@@ -746,7 +746,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     exit: (exit) => [`Fix the code so that the locked check of ${criterion} exits 0, or ` +
       `report to a member.`, `${Check} exited ${exit}, the result file has no failed test, ` +
       'and a check that exits other than 0 is red.'],
-    // Verify changes no code, so a failed test is a result with no fix.
+    // Agents change no code in Verify, so a failed test is a result with no fix.
     notRun: (file, count, why) => [`${Check} failed: ${count} of its tests did not run after a ` +
       `failure in ${file}${why ? `: ${why}` : ''}.`],
     failed: (failed, tests) => [`${Check} failed: ${failed} of ${tests} tests failed.`] };

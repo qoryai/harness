@@ -221,12 +221,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   harness home, not from a fixed path. Without that member, the finding is "Propose the
   standard track: the parsers are not installed."
 - The proof of "a text that the product shows" reads translation files in the formats
-  `gettext`, `properties` and `android-xml` besides JSON. A file pattern of the kind may
-  name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext.
-  Properties and Android XML files are read once a module adds a pattern with their format
-  to `short-path.json`. A module adds a format with one file, `text-formats/<id>.cjs`,
-  under the trust hash. JSON is such a file too, so with no harness home no format is
-  read.
+  `gettext`, `properties`, `android-xml` and `yaml` besides JSON. A file pattern of the kind
+  may name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext.
+  Properties, Android XML and YAML files are read once a module adds a pattern with their
+  format to `short-path.json`. A YAML file has one document, with a mapping at the top and no
+  custom tag, and its proof needs the package `yaml` in `qory.parsers_path`. A module adds a
+  format with one file, `text-formats/<id>.cjs`, under the trust hash. JSON is such a file
+  too, so with no harness home no format is read.
 - A module adds a demo surface with the member `demo_surface` of its `surface-rules.json`:
   the surface, the skill of the demo author, how the app is reached (`address.kind` `url`,
   `none` or `pattern`), the schema of one action and the replay program, a file of the
@@ -3025,6 +3026,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The description of the stage Verify says "Agents change no code in this stage." Before, it
+  said that the stage changes no code, and qory now merges the base into the branch before
+  Verify's first session.
+- The finding on a translation file that changes outside its texts says "it changes more than
+  the texts". Before, it named only white space.
 - The model of an agent in the build ledger and `matrix` comes from qory. Before, the harness
   looked for it in the files of two runtimes, and any other runtime got `unknown`. This needs a
   qory from `68006929`; an older one gives `unknown`.

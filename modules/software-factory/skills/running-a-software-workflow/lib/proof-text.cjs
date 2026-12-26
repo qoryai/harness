@@ -33,6 +33,7 @@ const RISKY = new RegExp([String.raw`[a-z0-9+.-]://`, String.raw`(?:^|[\s(])//[a
 
 module.exports = (lib) => {
   const { Missing, cut, globRegExp, quote } = lib;
+  const { loader } = require('./text-formats.cjs')(lib);
 
   // langPatterns returns, for each file pattern of the kind, { regex, format }: the regular
   // expression that matches a path and gives the place of the code of the language in its
@@ -90,15 +91,16 @@ module.exports = (lib) => {
   }
 
   // parse returns the entries of the bytes in format as flatten returns them, or { problem }
-  // with the reason that they are no file of the format.
-  function parse(bytes, format) {
+  // with the reason that they are no file of the format. load is from loader of
+  // lib/text-formats.cjs, and a package that it lacks throws.
+  function parse(bytes, format, load) {
     let text;
     try {
       text = UTF8.decode(bytes).replace(/^\uFEFF/, '');
     } catch {
       return { problem: 'it is not valid UTF-8' };
     }
-    const got = format.parse(text);
+    const got = format.parse(text, load);
     if (got.problem) return { problem: got.problem };
     const data = got.value;
     if (data === null || typeof data !== 'object' || Array.isArray(data)) {
@@ -151,6 +153,7 @@ module.exports = (lib) => {
           `${quote(h.shown(ctx, file))} matches no file pattern of that kind in short-path.json.`));
       }
     }
+    const load = loader(ctx.env, ctx.parsers);
     const changed = [];
     for (const change of ctx.net) {
       if (h.late(ctx, found)) return;
@@ -169,8 +172,16 @@ module.exports = (lib) => {
         found.push(h.whitespaceFinding(ctx, change.file));
         continue;
       }
-      const before = parse(bytes.before, group.format);
-      const after = parse(bytes.after, group.format);
+      let before;
+      let after;
+      try {
+        before = parse(bytes.before, group.format, load);
+        after = parse(bytes.after, group.format, load);
+      } catch (error) {
+        if (!error.lack) throw error;
+        h.notInstalled(ctx, found, change.file, error.lack);
+        continue;
+      }
       const bad = before.problem ? ['the start commit', before] : after.problem ? ['HEAD', after]
         : null;
       if (bad && bad[1].deep) {
@@ -189,15 +200,15 @@ module.exports = (lib) => {
       const keys = entriesProblem(ctx, change, before.entries, after.entries, expression, found,
         h);
       if (found.length === already &&
-        group.format.layout(read.before) !== group.format.layout(read.after)) {
-        found.push(h.takeOut(ctx, change.file, 'it changes white space outside the texts',
-          'The kind changes the wording of entries, and the layout of the file, its white space ' +
-            'and its other characters, stays as at the start commit.'));
+        group.format.layout(read.before, load) !== group.format.layout(read.after, load)) {
+        found.push(h.takeOut(ctx, change.file, 'it changes more than the texts',
+          'The kind changes the wording of entries. Every other character, and each value that ' +
+            'is no text in the format, stays as at the start commit.'));
         continue;
       }
       if (keys.length) changed.push({ change, group, keys });
     }
-    missingEntries(ctx, found, changed, patterns, h);
+    missingEntries(ctx, found, changed, patterns, h, load);
   }
 
   // entriesProblem adds the findings of the entries of one file, and returns the keys of the
@@ -254,7 +265,7 @@ module.exports = (lib) => {
 
   // missingEntries adds a finding for each entry with changed text that a language file of
   // its group lacks at HEAD, or a file of the group that is no file of its format at HEAD.
-  function missingEntries(ctx, found, changed, patterns, h) {
+  function missingEntries(ctx, found, changed, patterns, h, load) {
     if (!changed.length) return;
     const tree = git.names(git.ok(Missing, ctx.top, ['ls-tree', '-r', '-z', '--name-only',
       ctx.head], 'Run the proof again', { env: ctx.env, raw: true, timeout: h.left(ctx) }))
@@ -264,7 +275,7 @@ module.exports = (lib) => {
       if (!cache.has(file)) {
         const id = git.ok(Missing, ctx.top, ['rev-parse', `${ctx.head}:${file}`],
           'Run the proof again', { env: ctx.env, timeout: h.left(ctx) }).trim();
-        cache.set(file, parse(h.blob(ctx, id) || Buffer.alloc(0), format));
+        cache.set(file, parse(h.blob(ctx, id) || Buffer.alloc(0), format, load));
       }
       return cache.get(file);
     };

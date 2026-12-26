@@ -37,7 +37,7 @@
 // of more than 1 MiB fails. The packages of qory's agent image are
 //
 //   typescript 5.9.3, libpg-query 18.2.4 (WASM), parse5 8.1.1, postcss 8.5.33, postcss-scss 4.0.9,
-//   web-tree-sitter 0.27.3
+//   web-tree-sitter 0.27.3, yaml 2.9.1 for the text format yaml (lib/text-formats.cjs)
 //
 // The folder of the packages is qory.parsers_path of inputs.json of the harness home, and that of
 // the grammars is qory.code_grammars. Its grammars.json maps each language to { file, extensions,
@@ -228,6 +228,14 @@ module.exports = (lib) => {
     : { cause: `The folder ${dir} has no ${what}`,
       here: `The parsers in ${dir} are not installed here` });
 
+  // packageLack returns the lack, as lackOf returns it, of the first package of names that dir,
+  // the folder of the packages or null, lacks, or null.
+  function packageLack(dir, names) {
+    const lack = names.find((name) => dir === null ||
+      !fs.existsSync(path.join(dir, name, 'package.json')));
+    return lack ? lackOf(dir, 'parsers_path', lack) : null;
+  }
+
   // grammarsOf returns { languages, lack } of the folder dir of the grammars, for the plugins of
   // list in mode: languages is a Map from an extension to { language, file, comment_types }, with
   // file an absolute path. When dir is null or has no grammars.json that is JSON, languages is
@@ -314,10 +322,8 @@ module.exports = (lib) => {
       programOf(plugin, env, programs);
       return null;
     }
-    const names = plugin.needs.grammars || plugin.needs.packages[variant] || [];
-    const lack = names.find((name) => dir === null ||
-      !fs.existsSync(path.join(dir, name, 'package.json')));
-    if (lack) return lackOf(dir, 'parsers_path', lack);
+    const lack = packageLack(dir, plugin.needs.grammars || plugin.needs.packages[variant] || []);
+    if (lack) return lack;
     return grammar && !fs.existsSync(grammar.file)
       ? lackOf(path.dirname(grammar.file), 'code_grammars', path.basename(grammar.file)) : null;
   }
@@ -508,9 +514,10 @@ module.exports = (lib) => {
     return null;
   }
 
-  return { plugins, kindDataWhy, folders, grammarsOf, pluginFor, extensionsOf, missing, dataOf,
-    dumper, change };
+  return { plugins, kindDataWhy, folders, packageLack, grammarsOf, pluginFor, extensionsOf,
+    missing, dataOf, dumper, change };
 };
 
 module.exports.spawn = spawn;
 module.exports.LIMIT_MS = LIMIT_MS;
+module.exports.MAX_FILE = MAX_FILE;
