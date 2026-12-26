@@ -4989,6 +4989,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `demo-reviewer` gives a step whose frames show another screen than the one it needs
   `failed`, and `not-reached` only after the step that stopped the run. Before, such a step of
   a completed run was `not-reached`, and `film record` refused the report each time.
+- The action `scroll` of a demo script passes only when the page leaves the element where the
+  scroll put it: a move of more than a quarter of the window, or out of a window that had the
+  element whole, makes it scroll again within its time. When the page moves the element each
+  time, the action fails with "the page kept moving the element of the target for 5 s".
+  Before, an app that holds the page at its top for a moment after a change of the route undid
+  the scroll, the action passed, and the text stayed cut off.
 - `scripting-demos` counts the later reviews of a demo script per scenario, as
   `implement-plan-<id>-check-reviewer`, and `plan-implementation` counts the review of a
   scenario that the end check asks to write again as

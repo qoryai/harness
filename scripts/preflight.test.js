@@ -2228,6 +2228,72 @@ test('replay: a scroll brings a target into the window, in the page and in a dia
   }
 });
 
+test('replay: a scroll that the page undoes is done again, and fails when the page undoes it each time', { skip: NO_BROWSER }, async () => {
+  // Catches: a scroll that passes while the app holds the page at its top after a change of the
+  // route, so the text stays cut at the lower edge.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><body style="margin:0"><a href="#" id="go">Terms</a><div id="app">
+      </div><script>go.onclick = (event) => { event.preventDefault();
+        app.innerHTML = '<div style="height:650px"></div><p id="note" style="height:112px">' +
+          'The note</p><div style="height:3000px"></div>';
+        const end = performance.now() + Number(new URLSearchParams(location.search).get('hold'));
+        const hold = () => { if (performance.now() < end) { scrollTo(0, 0);
+          requestAnimationFrame(hold); } };
+        requestAnimationFrame(hold); };</script></body>`);
+  }, async (page, origin) => {
+    const act = (hold, target, actionMs) => replay.replay(page, [
+      { do: 'open', url: `/?hold=${hold}` }, { do: 'click', target: '#go' },
+      { do: 'wait', text: 'The note' }, { do: 'scroll', target }],
+    { base: origin, origin, actionMs });
+    assert.equal((await act(1000, 'text=The note', 5000)).failure, null);
+    const { top, bottom, height } = await page.evaluate(`(() => { const box =
+      note.getBoundingClientRect(); return { top: box.top, bottom: box.bottom,
+        height: innerHeight }; })()`);
+    assert.ok(top > 0 && bottom < height, `${top} to ${bottom} of ${height}`);
+    assert.ok(Math.abs((top + bottom) / 2 - height / 2) < 2, `${top} to ${bottom}`);
+    // The page never lets go: the scroll fails with its cause, and a click passes as before.
+    assert.equal((await act(60000, 'text=The note', 800)).failure.words, 'action 4 (scroll to ' +
+      'text=The note) failed: the page kept moving the element of the target for 0.8 s');
+    await page.click('#note', 800);
+  });
+});
+
+test('replay: a scroll passes for a target that cannot stand in the middle or that the page keeps moving a little', { skip: NO_BROWSER }, async () => {
+  // Catches: a scroll that asks for the exact middle, or for a page with no movement.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><style>body { margin: 0; overflow-anchor: none }
+      @keyframes shake { to { transform: translate(12px, 12px) } }
+      @keyframes along { from { transform: translateX(1200px) } to { transform: translateX(0) } }
+      </style><p id="top">top</p><div id="feed"></div><div style="height:1500px"></div>
+      <div id="shaken" style="animation:shake .1s infinite alternate">shaken</div>
+      <div id="ticker" style="width:300px;animation:along 4s linear infinite">ticker</div>
+      <div style="height:1500px"></div>
+      <div style="height:300px;overflow:auto"><div style="height:900px"></div><p id="inner">inner
+        </p><div style="height:20px"></div></div>
+      <div style="height:2000px"><div id="sticky" style="position:sticky;top:0">sticky</div></div>
+      <div id="tall" style="height:3000px">tall</div>
+      <div style="width:400px;overflow:hidden"><div id="slides" style="width:1200px"><div
+        id="slide" style="width:400px">slide</div></div></div>
+      <p id="fed">fed</p><div style="height:1500px"></div><p id="end">end</p>
+      <script>let at = 0;
+        setInterval(() => { at = (at + 1) % 2; slides.style.marginLeft = -40 * at + 'px'; }, 300);
+        if (location.search) setInterval(() => { const one = document.createElement('div');
+          one.style.height = '300px'; feed.append(one); }, 150);</script>`);
+  }, async (page, origin) => {
+    for (const url of ['/', '/?feed']) {
+      await page.goto(`${origin}${url}`);
+      for (const id of ['top', 'end', 'inner', 'sticky', 'tall', 'shaken', 'ticker', 'slide',
+        'fed']) {
+        const done = await replay.replay(page, [{ do: 'scroll', target: `#${id}` }],
+          { base: origin, origin, actionMs: 3000 });
+        assert.equal(done.failure && done.failure.words, null, `${url} ${id}`);
+      }
+    }
+  });
+});
+
 test('browser: a click waits until its target stands still in the window, and clicks one that an endless animation moves', { skip: NO_BROWSER }, async () => {
   // Catches: a click that takes the place of a target which still moves, and so misses it.
   const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));

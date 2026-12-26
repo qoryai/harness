@@ -440,8 +440,11 @@ function keyOf(given) {
 // also on the link, button or label that it is in, on the control of that label, and, for an
 // element in none of these, on a control over it in the same positioned box, such as the link
 // that covers a card. It reaches a field also on what the widget of the field draws over it,
-// which is in no control and in a box of about the size of the field.
-const LOCATE = `async (target, only, click) => {
+// which is in no control and in a box of about the size of the field. With stay true, it
+// returns { moved } when the page undid the scroll within the two frames: the element went more
+// than a quarter of the window away, or out of a window that had it whole. A smaller move, as
+// of an animation, is none.
+const LOCATE = `async (target, only, click, stay) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
@@ -471,6 +474,7 @@ const LOCATE = `async (target, only, click) => {
   };
   if (only) return centre();
   el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  const put = centre();
   const frame = () => new Promise((done) => requestAnimationFrame(() => done(centre())));
   const first = await frame();
   const at = await frame();
@@ -485,6 +489,13 @@ const LOCATE = `async (target, only, click) => {
   }
   const shown = ({ x, y }) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
   if (!shown(at)) return { why: 'did not come into the window' };
+  if (stay) {
+    const { width, height } = el.getBoundingClientRect();
+    const whole = ({ x, y }) => x >= width / 2 && y >= height / 2 &&
+      x + width / 2 <= innerWidth && y + height / 2 <= innerHeight;
+    if (Math.abs(at.x - put.x) > innerWidth / 4 || Math.abs(at.y - put.y) > innerHeight / 4 ||
+      (whole(put) && !whole(at))) return { moved: true };
+  }
   if (!click) return at;
   const control = 'a[href], button, input, select, textarea, summary, [role=button], ' +
     '[role=link], [onclick], [tabindex]:not([tabindex^="-"])';
@@ -908,20 +919,21 @@ class Page {
   // locate returns the centre of the element of target once it stands still in the window, or
   // throws when it does not within ms. With only true it waits just until the element shows,
   // and scrolls nothing. With click true it returns the point for a click, once one reaches
-  // the element.
-  async locate(target, ms, only = false, click = false) {
+  // the element. With stay true the page must also leave the element where the scroll put it.
+  async locate(target, ms, only = false, click = false, stay = false) {
     let last = null;
     const found = await this.poll(async () => {
       last = await this.evaluate(
-        `(${LOCATE})(${JSON.stringify(target)}, ${only}, ${click})`);
-      return last && (last.why || last.covered) ? null : last;
+        `(${LOCATE})(${JSON.stringify(target)}, ${only}, ${click}, ${stay})`);
+      return last && (last.why || last.covered || last.moved) ? null : last;
     }, ms);
     if (found && found.error) throw new Error(found.error);
     if (!found) {
-      const { why, covered, label } = last || {};
+      const { why, covered, label, moved } = last || {};
       const words = covered && this.shown(label, 40);
-      const what = covered ? 'the element of the target is covered by ' +
-        `<${covered.replace(SHELL, '')}>${words ? ` (${words})` : ''} after`
+      const what = moved ? 'the page kept moving the element of the target for'
+        : covered ? 'the element of the target is covered by ' +
+          `<${covered.replace(SHELL, '')}>${words ? ` (${words})` : ''} after`
         : `${why ? `the element of the target ${why}` : 'no element of the target showed'} within`;
       throw new Error(`${what} ${ms / 1000} s${this.open()}`);
     }
