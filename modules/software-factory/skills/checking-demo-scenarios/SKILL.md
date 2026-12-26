@@ -37,8 +37,8 @@ the file has no image. Judge the rest:
 
 - In the writer's list "Version note:", each reason is one short clause that the criteria, a
   person's word or the scenario's `Removed, because` line states. The note has no Markdown.
-- A scenario where every step shows a state that stays on the screen has
-  `Evidence: pictures`; one with a step that shows a change over time has `Evidence: film`.
+- The `Intro:` of a scenario is one or two sentences, at most 25 words, on what the viewer
+  sees next. It agrees with the steps, and a person who has not read the spec understands it.
 - With the lines "What a demo can show:", a Starting state or a step that they do not
   allow, or a result that they say no picture shows, is a finding. A part of a criterion
   that is left out for this reason is no finding: a test shows it. A page of another
@@ -52,7 +52,8 @@ When the run gives you the line "A change from a person's feedback:" and one JSO
 judge only the scenarios of its points, and each Screen that the draft changed:
 
 1. Read each point's `quote`. A scenario that does not show what the quote or the row after
-   states is a finding. So is a break of the check list's rule on "What a demo can show:".
+   states is a finding. So is a break of the check list's rules on "What a demo can show:"
+   and on `Intro:`.
 2. Each point on the writer's list "Already so:" is met by the newest version as it is, in
    the words that the list quotes. One that is not is a finding.
 3. A changed Screen that is not the screen where the viewer sees what its step states, as

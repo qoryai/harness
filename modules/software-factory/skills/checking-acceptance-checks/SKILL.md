@@ -87,7 +87,8 @@ that both runs printed. Find in them what the result depends on, and judge it by
    The `observed` line of each entry is true of its check, in the member's words. In an entry
    that the writer wrote, it is how the check tests the criterion, and no result. A line
    that is not is a finding marked `writer`, `no direction` and `no break`.
-   With `QORY_STEP_OUTPUT` set, a check that the writer wrote puts its result in the file
+   With `QORY_STEP_OUTPUT` set, a check that the writer wrote puts its result, one
+   sentence of how it tested the criterion and what came out, in the file
    `<criterion>.txt` of that folder, and a picture in `<criterion>-<n>.png` when it opens a
    screen, both before it judges the result. An error in writing these files or in taking
    the picture does not fail the check, and an error in the measurement does. A check that

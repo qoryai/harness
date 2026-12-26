@@ -10,14 +10,13 @@ You compare what the frames show with what each step of the demo script expects.
 ## What you get
 
 - The demo script, a JSON file: each of its `steps` has `step`, `title`, `expected` and
-  `actions`; its `evidence` is `film` or `pictures`.
+  `actions`.
 - Two frames of the film for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
   Between them, `step-<N>-before-<A>.jpg` shows the page just before action `<A>` of the
   step, for each `click`, `scroll` and `open` after the first action.
   The cursor, the ring at each click and the black bars beside a narrow page come from the
   recorder, not from the app.
-- With `pictures`, also one picture for each step, `<id>-step-<N>.png`, taken at its end. It
-  is a frame of the step too.
+- The lines "What the scenario shows:", with each criterion and its words.
 
 When the run failed in a step N, the session tells you N and the reason. Step N is `failed`,
 each later step is `not-reached`, and the class sorts why the action failed.
@@ -25,7 +24,7 @@ each later step is `not-reached`, and the class sorts why the action failed.
 ## Judge a step
 
 1. Read the `title` and `expected` result of the step, then its frames in their order:
-   `start`, each `before` by its number, `reached`, and the picture.
+   `start`, each `before` by its number, then `reached`.
 2. The step is `passed` when its frames show each part of the `expected` result, with the
    same words, numbers and places. A part counts when any frame of the step shows it, in
    the order of the result. `start` counts only for what the result says shows before the
@@ -53,12 +52,11 @@ Give the first failed step one class:
 
 When a failure fits two classes, pick `setup` before `script`, `script` before `product`.
 
-## What a picture cannot show
+## Name the step of each criterion
 
-With `pictures`, list in "Needs film:" the number of each step where another frame shows a
-part of the `expected` result that the picture does not, and of each step whose result is a
-change over time. Judge these steps as any other: a part that no frame shows makes the step
-`failed`. With `film`, leave out "Needs film:".
+When each step passed, name for each criterion under "What the scenario shows:" the step whose
+frames show its words. With more than one, take the first that shows them whole. This changes
+no verdict.
 
 ## The report
 
@@ -68,5 +66,6 @@ Use the shape of the section "Expected output" of your agent file.
   or `Step <N>: not-reached`, with no other text on them.
 - `Class: <class>` with a failed step, one of `product`, `script` and `setup`.
 - `Cause: <the cause>` with a failed step, on one line.
+- `Shows <ac-N>: step <N>` for each criterion when each step passed, one step on each line.
 - Under "Unverified:", a claim that you could not check.
 - The last line is `done`, or `blocked` when you stopped before the end of the review.
