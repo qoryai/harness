@@ -28,7 +28,7 @@
 //   it replays each setup as a sign-in, then each step, in place of setups.
 //   Only a test sets browserMs, the time for the browser to start, 15 s by default, and
 //   openMs, the time for a page to open, 240 s by default.
-//   A run with capture, { kind, dir, name, widths }, stores a film, pictures or page pictures
+//   A run with capture, { kind, dir, widths }, stores a film or the pictures of pages
 //   in dir, as lib/capture.cjs lists, and its result has capture.
 // Then it stops the browser, the process group of the command and each process with its
 // mark: SIGTERM, then SIGKILL 12 seconds later. proc is the folder of the process table, as
@@ -328,7 +328,7 @@ const signIns = (spec) => inBrowser(spec, spec.setups, (page, setup, env) =>
 // null. variable is the name of a variable with no value that failed the run. capture of a run
 // that failed in a step is what the steps before it and the failed one stored, and lost, with
 // the reason, replaces it when the capture could not finish.
-// With capture, { kind, dir, name, widths } of lib/capture.cjs, the page has the window of a
+// With capture, { kind, dir, widths } of lib/capture.cjs, the page has the window of a
 // film, the setup is no part of what is stored, and capture of the result is what finish of
 // lib/capture.cjs returns.
 const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
@@ -348,9 +348,8 @@ const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
         const failed = { ok: false, step: place + 1, why: done.failure.words,
           outside: done.failure.outside,
           ...(done.failure.variable ? { variable: done.failure.variable } : {}) };
-        // A film keeps its frames up to the failed step, and pictures the pictures of the steps
-        // before it, for the reviewer. A capture that cannot finish leaves the failure
-        // as it is, except for a full disk.
+        // A film keeps its frames up to the failed step, for the reviewer. A capture that cannot
+        // finish leaves the failure as it is, except for a full disk.
         if (taken) {
           try {
             failed.capture = await taken.finish();

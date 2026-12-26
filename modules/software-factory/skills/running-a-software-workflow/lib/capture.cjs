@@ -10,11 +10,8 @@
 //   ring in highlight, as showMarks of lib/browser.cjs draws them. Before each click,
 //   scroll and open of a step but its first action, the film shows the page for BEFORE_MS more,
 //   so that it has what the action can hide, and before of finish has { step, action, at }, a
-//   time in that part of the film. waits of finish has each time { from, to } in which the app had not
-//   answered while the player only waited, for cut of lib/film-cut.cjs. With pictures, it also
-//   takes the PNG <name>-step-<N>.png of the page after each step, without the marks, and
-//   finish returns them as files.
-// - pictures: the PNG <name>-step-<N>.png of the page HOLD_MS after the last action of each step.
+//   time in that part of the film. waits of finish has each time { from, to } in which the app
+//   had not answered while the player only waited, for cut of lib/film-cut.cjs.
 // - pages: with widths, the PNG pages-<N>-<width>.png of the whole page after each step, from
 //   its top to its end, at each width, then at the width of the window again. Before each, the
 //   images of the page get up to imagesMs to load (showImages of lib/browser.cjs). A page whose
@@ -51,9 +48,8 @@ const frameName = (number) => `f${String(number).padStart(6, '0')}.jpg`;
 // put writes data to a new file of dir: it fails for a name that exists, a link included.
 const put = (dir, file, data) => fs.writeFileSync(path.join(dir, file), data, { flag: 'wx' });
 
-async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
+async function startFilm(page, dir, { highlight }) {
   const frames = [];
-  const files = [];
   const starts = [];
   const before = [];
   let t0 = 0;
@@ -82,12 +78,8 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
       frames[0].at = 0;
       stop = await page.screencast(frame);
     },
-    async end(place) {
+    async end() {
       await sleep(HOLD_MS);
-      if (!pictures) return;
-      const file = `${scenario}-step-${place + 1}.png`;
-      put(dir, file, await page.screenshot());
-      files.push(file);
     },
     async stop() {
       const done = stop;
@@ -101,27 +93,19 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
       const waits = page.waits().map(([from, to]) => ({ from: Math.max(from - t0, 0),
         to: to - t0 })).filter(({ from, to }) => from < to);
       return { kind: 'film', frames, starts, before, waits,
-        end: frames[frames.length - 1].at + HOLD_MS,
-        ...(pictures ? { files } : {}) };
+        end: frames[frames.length - 1].at + HOLD_MS };
     },
   };
 }
 
-function startPictures(page, dir, { kind, name: scenario, widths, imagesMs }) {
+function startPages(page, dir, { widths, imagesMs }) {
   const files = [];
   const refused = [];
   return {
     async begin() {
-      if (kind === 'pages') await page.watchImages();
+      await page.watchImages();
     },
     async end(place) {
-      if (kind !== 'pages') {
-        await sleep(HOLD_MS);
-        const file = `${scenario}-step-${place + 1}.png`;
-        put(dir, file, await page.screenshot());
-        files.push(file);
-        return;
-      }
       const status = await page.status();
       if (status >= REFUSED) {
         refused.push({ step: place + 1, status });
@@ -139,20 +123,19 @@ function startPictures(page, dir, { kind, name: scenario, widths, imagesMs }) {
     },
     async stop() {},
     async finish() {
-      return { kind, files, ...(kind === 'pages' ? { refused } : {}) };
+      return { kind: 'pages', files, refused };
     },
   };
 }
 
 // capture returns { begin(place), end(place), stop(), finish() } for page. begin runs before
 // the actions of step place + 1, end after them, and stop ends a film that did not finish.
-// spec is { kind: 'film' | 'pictures' | 'pages', dir, name, widths, imagesMs, pictures,
-// highlight }: name is the scenario of a film or of pictures, widths the widths of pages,
-// imagesMs the most time for the images of one picture of a page, pictures true for a film
-// that also takes the pictures, and highlight the colour of the click rings of a film.
+// spec is { kind: 'film' | 'pages', dir, widths, imagesMs, highlight }: widths are the widths of
+// pages, imagesMs the most time for the images of one picture of a page, and highlight the
+// colour of the click rings of a film.
 function capture(page, spec) {
   return spec.kind === 'film' ? startFilm(page, spec.dir, spec)
-    : startPictures(page, spec.dir, spec);
+    : startPages(page, spec.dir, spec);
 }
 
 // The codes of a write that failed for the disk of the machine, not for the page or the script.

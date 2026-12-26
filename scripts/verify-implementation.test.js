@@ -1096,9 +1096,10 @@ test('matrix: with the one film, a proof is the start of the step that shows the
   const records = [{ checks: [check('ac-4', 'green')] }];
   const wk = work({ records, evidence: IN_FILM });
   assert.equal(matrix(wk).status, 0);
-  // Rounded down to one decimal. With no step named, the start of the scenario's screen.
-  assert.deepEqual(rows(verification(wk)).slice(0, 3), [['ac-1', 'met', undefined, filmAt(9.4)],
-    ['ac-2', 'met', undefined, filmAt(0.4)], ['ac-3', 'met', undefined, filmAt(19)]]);
+  // Rounded up to one decimal: 9.4 s is still the step before. With no step named, the start of
+  // the scenario's screen.
+  assert.deepEqual(rows(verification(wk)).slice(0, 3), [['ac-1', 'met', undefined, filmAt(9.5)],
+    ['ac-2', 'met', undefined, filmAt(0.5)], ['ac-3', 'met', undefined, filmAt(19)]]);
   const file = path.join(wk.store, 'verification.json');
   assert.match(call(wk, ['check', 'verification', file]).err, /; 0 findings\./);
   const pushed = call({ ...wk, dir: wk.server }, ['push', 'verification', '--inputs',
@@ -1116,7 +1117,7 @@ test('matrix: with the one film, a proof is the start of the step that shows the
   const two = work({ records, served: asPerson('Shows: ac-1, ac-2, ac-3'), evidence: IN_FILM });
   assert.equal(matrix(two).status, 0);
   assert.deepEqual(rows(verification(two))[2], ['ac-3', 'person', undefined,
-    filmAt(0.4, 19)]);
+    filmAt(0.5, 19)]);
 });
 
 test('matrix: a criterion with the check Person has the state person, with the film or each ' +

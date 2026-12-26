@@ -59,29 +59,30 @@
 //                         runs in the step film of the acceptance lock, which qory runs
 //                         before the session of record-demos with the app that it started.
 //                         It films each demo script of QORY_STEP_INPUTS/demo-script/ as film
-//                         <scenario> --film does, against QORY_APP_ADDRESS, and starts
-//                         nothing; a script with the evidence pictures gets its pictures too.
+//                         <scenario> does, against QORY_APP_ADDRESS, and starts nothing.
 //                         The click rings have the colour of --highlight, which lock writes
 //                         from the inputs.json of the session; a colour that highlightOf of
 //                         lib/browser.cjs refuses, or none, gives the harness's.
 //                         A type action of a variable <name> types AGENT_<name>, which qory
 //                         gives the step.
-//                         It copies the film, its captions, the pictures, the frames and
-//                         failed.json of each scenario to QORY_STEP_OUTPUT/<scenario>/. Then it
-//                         joins the films in the order of the scenarios, with a screen before
-//                         each, to the one film of the work item: demo.mp4, demo.vtt and
-//                         demo.json in QORY_STEP_OUTPUT. A scenario that recorded nothing is in
-//                         none of them. demo.json is { length_ms, scenarios: [{ scenario,
-//                         start_ms, steps: [{ start_ms, reached_ms }] }] }, with the times in
-//                         demo.mp4 of each screen and of each step that began. What each call
-//                         printed and its status go to STEP_RESULT in the working folder, as
-//                         scenarios, and those of the join as demo.
+//                         It copies the frames and failed.json of each scenario to
+//                         QORY_STEP_OUTPUT/<scenario>/. Then it joins the films in the order
+//                         of the scenarios, with a screen before each, to the one film of the
+//                         work item: demo.mp4, demo.vtt and demo.json in QORY_STEP_OUTPUT. A
+//                         scenario that recorded nothing is in none of them. demo.json is
+//                         { length_ms, scenarios: [{ scenario, start_ms, steps:
+//                         [{ start_ms, reached_ms }] }] }, with the times in demo.mp4 of each
+//                         screen and of each step that began. What each call printed and its
+//                         status go to STEP_RESULT in the working folder, as scenarios, and
+//                         those of the join as demo.
 //   film result <scenario>
 //                         prints what the step film printed for the scenario, and exits with
 //                         its status. It reads first/film/ of qory.step_results in
 //                         $QORY_HARNESS_HOME/inputs.json. An app that did not start exits 3
 //                         with qory's line and "Kind: setup". With no step film, it exits 3
-//                         with the line of a build plan with no serve command. For a scenario
+//                         with the line of a build plan with no serve command. When the join
+//                         made no film, a scenario with a film exits 3 with the cause and
+//                         "Kind: outside", as no change to the work repairs it. For a scenario
 //                         that demo-reviewer judges, exit 0 or 5, it also prints the lines
 //                         "What the scenario shows:", with each criterion and its words.
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
@@ -196,9 +197,6 @@ function commandHighlight(command) {
   }
   return highlightOf(command.slice(WITH_HIGHLIGHT.length, -1), null);
 }
-// The files of a scenario that film steps copies to the output folder: the film, its captions,
-// the pictures and failed.json; and the folder frames of film frames.
-const KEPT = /^(scenario-[1-9][0-9]?(\.mp4|\.vtt|-step-[1-9][0-9]?\.png)|failed\.json)$/;
 // The path of ffmpeg in the image of qory, which apt installs, and the name for the PATH.
 const FFMPEG = ['/usr/bin/ffmpeg', 'ffmpeg'];
 // The most time of ffmpeg, and the least: ffmpegLimitMs gives it what is left of CALL_MS.
@@ -681,8 +679,8 @@ module.exports = (lib) => {
   }
 
   // failed ends a run that failed. A run that failed in a step after step 1 began keeps what it
-  // recorded up to that step, for demo-reviewer: the film of the steps up to it, or the pictures
-  // of the steps before it, and the file failed.json with the step and the reason. It prints
+  // recorded up to that step, for demo-reviewer: the film of the steps up to it, and the file
+  // failed.json with the step and the reason. It prints
   // the finding and returns 5. A run with nothing recorded, a sign-in that failed and a
   // variable with no value store nothing: they print the finding of failure and return 1. A
   // capture that the runner could not write for the disk (lost) and an encode that ran past
@@ -690,33 +688,28 @@ module.exports = (lib) => {
   // shortcut: a film of a failed run that ffmpeg cannot encode for another reason than time
   // stores nothing, so the session records the step with the class script, with no frame;
   // replace it with the frames themselves when demo-reviewer can read them.
-  function failed(io, { dir, id, kind, script, run, ffmpeg, limitMs }) {
-    const what = kind === 'film' ? 'film' : 'pictures';
-    const recorded = run.capture ? (kind === 'film' ? run.capture.frames : run.capture.files) : [];
+  function failed(io, { dir, id, script, run, ffmpeg, limitMs }) {
+    const recorded = run.capture ? run.capture.frames : [];
     const none = () => {
       fs.rmSync(dir, { recursive: true, force: true });
-      return failure(io, run, what, `film ${id}`);
+      return failure(io, run, 'film', `film ${id}`);
     };
     if (run.step === 0 || run.variable) return none();
     if (run.lost) {
       throw caused('outside', 'Give the dev container more disk space, then run film ' +
-        `${id} again.`, `The runner could not write the ${what} of ${id} that it took before ` +
+        `${id} again.`, `The runner could not write the film of ${id} that it took before ` +
         `step ${run.step}: ${cut(String(run.lost), 160)}.`);
     }
     if (!Array.isArray(recorded) || !recorded.length) return none();
     fs.writeFileSync(path.join(dir, FAILED_FILE), JSON.stringify({ step: run.step, why: run.why }));
-    if (kind === 'film') {
-      try {
-        encode(io, dir, script, run.capture, ffmpeg, limitMs, run.step);
-      } catch (error) {
-        if (!(error instanceof Missing) || error.timedOut) throw error;
-        return none();
-      }
+    try {
+      encode(io, dir, script, run.capture, ffmpeg, limitMs, run.step);
+    } catch (error) {
+      if (!(error instanceof Missing) || error.timedOut) throw error;
+      return none();
     }
     io.print([`Start demo-reviewer on step ${run.step} of ${id}, then record it.\n${run.why}.`],
-      kind === 'film' ? `Filmed ${id} up to step ${run.step}: it failed in step ${run.step}.`
-        : `Took ${plural(recorded.length, 'picture')} of ${id} before step ${run.step}: it ` +
-          `failed in step ${run.step}.`);
+      `Filmed ${id} up to step ${run.step}: it failed in step ${run.step}.`);
     return 5;
   }
 
@@ -745,8 +738,7 @@ module.exports = (lib) => {
       throw new Missing(`Push the demo script of ${id}, then run film ${id} again.\nThe artifact ` +
         `folder has no demo script named ${id} that counts.`);
     }
-    return shoot(io, root, { id, serve, script, film: true, pictures: false,
-      highlight: sessionHighlight(io) });
+    return shoot(io, root, { id, serve, script, highlight: sessionHighlight(io) });
   }
 
   // sessionHighlight returns the member highlight of $QORY_HARNESS_HOME/inputs.json, Qory
@@ -762,16 +754,14 @@ module.exports = (lib) => {
   }
 
   // shoot runs script, the demo script of scenario id, against the app of serve, and stores its
-  // film or its pictures in .film/<id>/ of root: a film with film, else the evidence of the
-  // script. A film draws its click rings in highlight, as highlightOf of lib/browser.cjs takes
-  // it. encodeMs is the time for ffmpeg, by default what is left of the tool call.
-  function shoot(io, root, { id, serve, script, film, pictures, highlight, encodeMs }) {
+  // film in .film/<id>/ of root. The film draws its click rings in highlight, as highlightOf of
+  // lib/browser.cjs takes it. encodeMs is the time for ffmpeg, by default what is left of the
+  // tool call.
+  function shoot(io, root, { id, serve, script, highlight, encodeMs }) {
     const began = Date.now();
     const keyFix = `Remove the key from the demo scripts, then run film ${id} again.`;
     checks.typedKey(io, script, keyFix);
-    const kind = film ? 'film' : script.evidence;
-    const arrow = kind === 'film'
-      ? script.steps.findIndex((one) => one.title.includes('-->')) : -1;
+    const arrow = script.steps.findIndex((one) => one.title.includes('-->'));
     if (arrow >= 0) {
       // The title is the demo scenario's, so the script is at fault, and the session records the
       // step with the class script.
@@ -780,9 +770,8 @@ module.exports = (lib) => {
         'in a player.'], `Stored no film: it failed in step ${arrow + 1}.`);
       return 1;
     }
-    const ffmpeg = kind === 'film'
-      ? findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG) : null;
-    if (kind === 'film' && !ffmpeg) {
+    const ffmpeg = findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG);
+    if (!ffmpeg) {
       throw caused('outside', 'Add ffmpeg to the dev container, then run film again.',
         `Install ffmpeg: the film of ${id} needs it.`);
     }
@@ -790,27 +779,19 @@ module.exports = (lib) => {
     toolOf(io, replay);
     const dir = freshFolder(root, id);
     return cleaned(dir, () => {
-      const capture = { kind, dir, name: id, pictures,
-        ...(kind === 'film' ? { highlight: highlightOf(highlight) } : {}) };
+      const capture = { kind: 'film', dir, highlight: highlightOf(highlight) };
       const shorter = { ...io, preflight: { ...io.preflight,
         maxMs: Math.min((io.preflight || {}).maxMs || RUN_BUDGET_MS, RUN_BUDGET_MS) } };
-      const again = kind === 'film' ? 'film it' : 'run it';
       const ran = checks.runScript(shorter, root, { serve, script, capture, keyFix, replay });
       const run = ended(ran, serve,
         `film ${id}`, () => new Missing(`Shorten the sign-in steps of ${id}.json, or make the ` +
-          `app start faster, then ${again} again.\nThe ${START_MS / 1000} s for the app ` +
+          `app start faster, then film it again.\nThe ${START_MS / 1000} s for the app ` +
           'start, the sign-in and the browser ran out before the browser started.'));
       const limitMs = ffmpegMs(io, encodeMs || ffmpegLimitMs(Date.now() - began));
-      if (!run.ok) return failed(io, { dir, id, kind, script, run, ffmpeg, limitMs });
-      if (kind === 'film') {
-        encode(io, dir, script, run.capture, ffmpeg, limitMs);
-        io.print([], `Filmed ${id}: ${plural(script.steps.length, 'step')} in ` +
-          `${path.join(FOLDER, id, `${id}.mp4`)}, with the captions ${id}.vtt` +
-          `${pictures ? ', and a picture after each step' : ''}.`);
-      } else {
-        io.print([], `Took ${plural(run.capture.files.length, 'picture')} of ${id} in ` +
-          `${path.join(FOLDER, id)}/, one for each step.`);
-      }
+      if (!run.ok) return failed(io, { dir, id, script, run, ffmpeg, limitMs });
+      encode(io, dir, script, run.capture, ffmpeg, limitMs);
+      io.print([], `Filmed ${id}: ${plural(script.steps.length, 'step')} in ` +
+        `${path.join(FOLDER, id, `${id}.mp4`)}, with the captions ${id}.vtt.`);
       return 0;
     });
   }
@@ -1150,19 +1131,15 @@ module.exports = (lib) => {
     }
   }
 
-  // copyFilm copies the files of KEPT and the folder frames from from, the folder of a scenario
-  // in .film, to to. The frames of the capture stay: qory counts each file of the output
-  // folder against its 64 MiB.
+  // copyFilm copies FAILED_FILE and the folder frames from from, the folder of a scenario in
+  // .film, to to. The film and the frames of the capture stay: qory counts each file of the
+  // output folder against its 64 MiB.
   function copyFilm(from, to) {
     if (!fs.existsSync(from)) return;
     fs.mkdirSync(to, { recursive: true });
-    for (const name of fs.readdirSync(from)) {
-      if (name === 'frames') {
-        fs.cpSync(path.join(from, name), path.join(to, name), { recursive: true });
-      } else if (KEPT.test(name)) {
-        fs.copyFileSync(path.join(from, name), path.join(to, name));
-      }
-    }
+    const [frames, failedFile] = ['frames', FAILED_FILE].map((name) => path.join(from, name));
+    if (fs.existsSync(frames)) fs.cpSync(frames, path.join(to, 'frames'), { recursive: true });
+    if (regular(failedFile)) fs.copyFileSync(failedFile, path.join(to, FAILED_FILE));
   }
 
   // joinOf joins the films of scripts in root, in their order, with a screen before each, and
@@ -1277,10 +1254,8 @@ module.exports = (lib) => {
           if (io.env[`AGENT_${name}`] !== undefined) env[name] = io.env[`AGENT_${name}`];
         }
         runLists.bindHome(env, runLists.boundHome(io.env));
-        // Each scenario gets a film, and one with the evidence pictures its pictures too, so
-        // that record-demos has the film of a step that a picture cannot show.
-        let got = printed(io, () => shoot({ ...io, env }, work, { id, serve, script, film: true,
-          pictures: script.evidence === 'pictures', highlight, encodeMs: CALL_MS }));
+        let got = printed(io, () => shoot({ ...io, env }, work, { id, serve, script, highlight,
+          encodeMs: CALL_MS }));
         if ([0, 5].includes(got.status)) {
           const frames = printed(io, () => framesOf(io, id, work));
           if (frames.status !== 0) got = frames;
@@ -1346,6 +1321,14 @@ module.exports = (lib) => {
     if (!one || !Number.isInteger(one.status) || typeof one.output !== 'string') {
       throw new Missing(`End the run: the step film left no result for ${id}.\nIts log is ` +
         `${path.join(folder, 'log')}.`);
+    }
+    // Without the film of the work item no scenario with a film can be recorded. That is no
+    // fault of the change, so the session ends as for an outside cause.
+    const joined = isObject(data.demo) ? data.demo : {};
+    if ([0, 5].includes(one.status) && joined.status !== 0) {
+      const [first, why = ''] = String(joined.output ||
+        'End the run: the step film made no film of the work item.').split('\n');
+      throw caused('outside', first, why.trim());
     }
     io.out.write(one.output);
     if ([0, 5].includes(one.status)) io.out.write(showsLines(io, id));
@@ -1521,7 +1504,7 @@ module.exports = (lib) => {
       return error;
     };
     return cleaned(dir, () => {
-      const capture = { kind: 'pages', dir, name: 'pages', widths: WIDTHS };
+      const capture = { kind: 'pages', dir, widths: WIDTHS };
       let ran;
       try {
         ran = checks.runScript(io, root, { serve, script, capture, keyFix, replay });

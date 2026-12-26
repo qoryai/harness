@@ -1235,8 +1235,9 @@ test('film result and film record read the step film in qory.step_results', () =
   fs.renameSync(path.join(here.root, '.film'), path.join(step, 'output'));
   fs.writeFileSync(path.join(step, 'result.json'), '{}');
   const printed = 'Filmed scenario-1.\n';
-  const result = (status) => fs.writeFileSync(path.join(step, 'result'), JSON.stringify({
-    scenarios: [{ scenario: 'scenario-1', status, output: printed }] }));
+  const result = (status, demo = { status: 0, output: 'Made demo.mp4.\n' }) =>
+    fs.writeFileSync(path.join(step, 'result'), JSON.stringify({ demo,
+      scenarios: [{ scenario: 'scenario-1', status, output: printed }] }));
   const deps = { ...here.deps, plugin: composed.runHome(next('home'), { step_results: steps }) };
   // A scenario for demo-reviewer comes with the words of its criteria, any other without.
   for (const [status, criteria] of [[0, true], [5, true], [1, false]]) {
@@ -1246,6 +1247,18 @@ test('film result and film record read the step film in qory.step_results', () =
     assert.equal(shown.out, printed + (criteria ? 'What the scenario shows:\n' +
       '- ac-1: The page shows one date.\n- ac-2: The date is the later one.\n' : ''));
   }
+  // Films that Qory could not join are an outside cause, not a failure of the scenario. A
+  // scenario that failed before it had a film keeps its own result.
+  for (const status of [0, 5, 1]) {
+    result(status, { status: 3, output: 'End the run: ffmpeg did not join the films.\n' +
+      '  No space left on device\nChecked nothing: the film could not read its input.\n' });
+    const lost = call(['film', 'result', 'scenario-1'], deps);
+    assert.equal(lost.status, status === 1 ? 1 : 3, lost.out + lost.err);
+    assert.equal(lost.out, status === 1 ? printed : 'End the run: ffmpeg did not join the ' +
+      'films.\n  No space left on device\n  Kind: outside\nChecked nothing: the film could ' +
+      'not read its input.\n');
+  }
+  result(0);
   const done = call(['film', 'record', 'scenario-1', '--review',
     here.review('Step 1: passed', 'Step 2: passed'), '--media', '1'], deps);
   assert.equal(done.status, 0, done.out + done.err);
@@ -1296,7 +1309,7 @@ test('film record: a failed step needs its finding and a class, and the evidence
 
 test('film record: a scenario with no film is a failed evidence of class script, with its output as the cause', () => {
   const here = filmed();
-  const cause = 'The film of scenario-1 is 31.0 MiB encoded after pass 2.';
+  const cause = 'Check step 2 against the app, then run film scenario-1 again.';
   const done = call(['film', 'record', 'scenario-1', '--class', 'script', '--cause', cause],
     here.deps);
   assert.equal(done.status, 0, done.out + done.err);

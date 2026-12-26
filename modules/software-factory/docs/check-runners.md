@@ -373,7 +373,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:771-772`, `:1481-1482`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:762-763`, `:1487-1488`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:511-514`,
 `skills/running-a-software-workflow/lib/preflight.cjs:724-726`).
@@ -412,7 +412,7 @@ skill ends the run. When the app was loading for more than half of the time, `fi
 ## The size of a film
 
 The encode caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:216-251`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:214-250`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:160-169` asserts 300 at 535 s and 274 at
@@ -420,10 +420,11 @@ about 107 s. `scripts/record-demos.test.js:160-169` asserts 300 at 535 s and 274
 
 Measured sizes: the largest scenario that a script allows, 8 steps
 (`skills/running-a-software-workflow/schemas/demo-script.schema.json:59-62`) with waits
-that fill the film to 586 s, encoded to at most 25.8 MiB of the 32 MiB limit. These sizes come from one measurement, and no test checks
-them. The cap lowers the quality of a long film with much motion. Text stays readable in a
-film of a still page, a ticker and a scroll. Text can be unreadable in a film in which the
-whole frame changes at every frame, such as random full-frame motion.
+that fill the film to 586 s, encoded to at most 25.8 MiB of the 32 MiB limit. These sizes
+come from one measurement, and no test checks them. The cap lowers the quality of a long
+film with much motion. Text stays readable in a film of a still page, a ticker and a scroll.
+Text can be unreadable in a film in which the whole frame changes at every frame, such as
+random full-frame motion.
 
 ## The film of a work item
 
@@ -468,10 +469,12 @@ folder. `QORY_STEP_OUTPUT` gets the one film of all scenarios, `demo.mp4`, its c
 `demo.vtt` and its times `demo.json`, as "The film of a work item" describes, and in
 `<id>/frames/` the frames of each scenario for demo-reviewer. The command writes the status and
 output of each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's
-result file (`skills/running-a-software-workflow/verbs/film.cjs:1214-1255`). In `record-demos`,
+result file (`skills/running-a-software-workflow/verbs/film.cjs:1233-1273`). In `record-demos`,
 `film result <id>` prints that output, with the criteria that the scenario shows, and exits
-with that status (`:1276-1310`). `film record` reads the times from
-`first/film/output/demo.json` of `qory.step_results`.
+with that status (`:1294-1336`). `film record` reads the times from
+`first/film/output/demo.json` of `qory.step_results`. When the scenarios have films and the
+join failed, `film result` exits 3 with the cause and "Kind: outside" for each scenario with a
+film. The run then ends with a fault of Qory, and nothing goes back to Build.
 
 `record-demos` pushes the film once, as the version `demo` of `demo-video`, before the first
 review, and records each scenario against it, a failed one too. The demo evidence has the
@@ -488,7 +491,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:182-198`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:183-199`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -755,8 +758,8 @@ the app below it. It writes the same to its record
 For a criterion with a demo check, `proof` is the moment in the one film that shows it,
 `{"type": "demo-video", "file": "demo.mp4", "at": 72.4}`. `at` is the start of the step that
 `shows` of the demo evidence names, else of the scenario's screen, and for a demo that failed
-the start of the failed step. It is in seconds with at most one decimal, rounded down, so that
-the link never starts after the moment
+the start of the failed step. It is in seconds with at most one decimal, rounded up, so that
+the link never lands on the step before
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:145-198`). `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`. The `evidence` of a demo that
 failed is for the member: "The demo "<title>" failed in step <N>: <finding>.", with the
@@ -866,7 +869,7 @@ same way, and refuses a `Person` row without the pictures that Build took. It ta
 picture as proof only for a work item with a build ledger by `implement-fast-track`, as
 matrix takes it only on the fast track; it reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:245-322`,
-`skills/running-a-software-workflow/verbs/film.cjs:1312-1391`,
+`skills/running-a-software-workflow/verbs/film.cjs:1338-1417`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:399-409`,
 `skills/running-a-software-workflow/types/verification.cjs:132-145`, `:152-155`).

@@ -128,13 +128,13 @@ module.exports = (lib) => {
   }
 
   // momentOf returns the start of step number of data in the film of all scenarios, or with no
-  // such start that of the scenario's screen, in seconds with one decimal. It rounds down, so
-  // that a link never starts after the moment.
+  // such start that of the scenario's screen, in seconds with one decimal. It rounds up, so
+  // that a link never lands on the step before.
   function momentOf(data, number) {
     const step = data.steps.find((one) => isObject(one) && one.step === number);
     const start = step && Array.isArray(step.frames) &&
       step.frames.find((one) => isObject(one) && one.at === 'start');
-    return Math.floor((start ? start.time_ms : data.start_ms || 0) / 100) / 10;
+    return Math.ceil((start ? start.time_ms : data.start_ms || 0) / 100) / 10;
   }
 
   // shownIn returns the step of data that shows the criterion id, as demo-reviewer named it, or
