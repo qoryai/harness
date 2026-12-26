@@ -226,7 +226,7 @@ const REPORT_SHORT = [OPENING, ...[CHECKS, 'Not run', 'Left out'].map(section)].
 // filmAt returns the proof at the time at of the one film, and FILM_1 is that of a criterion
 // that step 1 of scenario-1 shows.
 const filmAt = (at) => [{ type: 'demo-video', file: 'demo.mp4', at }];
-const FILM_1 = filmAt(5.4);
+const FILM_1 = filmAt(5.5);
 
 // VERIFICATION is a verification of C2: ac-3 is not met, each other criterion is met.
 const VERIFICATION = {
@@ -5433,7 +5433,7 @@ test('verification: a criterion with the check Person has the state person, with
     doc.matrix[2] = { criterion: 'ac-3', state: 'person', ...row };
   }));
   // The evidence names no step for ac-3, so its proof is the scenario's screen.
-  const filmed = person({ proof: filmAt(0.4) });
+  const filmed = person({ proof: filmAt(0.5) });
   const unshown = person({ evidence: 'No picture or film shows it.' });
   const wrong = 'Run matrix again.\nThe proof of ac-3 in verification.json is not the film or ' +
     'pictures of the scenarios that show it.';
@@ -5477,10 +5477,10 @@ test('verification: a criterion with the check Person has the state person, with
   })), /^Set the state of ac-4 in verification\.json to met or not_met, or run matrix again\.$/);
   // In a check, the record of matrix has the criterion as person, and the file must too.
   const recordedPerson = (record) => { record.matrix[2] = { criterion: 'ac-3', state: 'person',
-    proof: filmAt(0.4) }; };
+    proof: filmAt(0.5) }; };
   passes(check(recorded(withPerson(), recordedPerson), 'verification', filmed), 'verification');
   const lowered = check(recorded(withPerson(), recordedPerson), 'verification',
-    person({ state: 'not_met', proof: filmAt(0.4) }));
+    person({ state: 'not_met', proof: filmAt(0.5) }));
   assert.ok(lowered.out.includes('Set the state of ac-3 in verification.json to person, or ' +
     'run matrix again.'), lowered.out);
   assert.match(lowered.lines.at(-1), /; 2 findings\.$/);
@@ -5541,7 +5541,7 @@ test('verification: a push judges each met demo row again from the demo evidence
   // A met row needs the proof of its demo.
   // Catches: another moment of the film put in by hand.
   exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {
-    doc.matrix[0].proof = filmAt(9.4);
+    doc.matrix[0].proof = filmAt(9.5);
   }))), refused('The proof of ac-1 in verification.json is not the film or picture of its ' +
     'demo.'));
   // Proof on a row of a criterion with no demo check is refused.
@@ -5557,7 +5557,7 @@ test('verification: a push judges each met demo row again from the demo evidence
     doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The demo "Read the new ' +
       'hours" failed in step 2: The hours are missing.', proof };
   }));
-  passes(push(failed, 'verification', notMet(filmAt(9.4))), 'verification');
+  passes(push(failed, 'verification', notMet(filmAt(9.5))), 'verification');
   exactly(push(failed, 'verification', notMet(FILM_1)),
     refused('The proof of ac-1 in verification.json is not the film or picture of its demo.'));
   // A demo row that is not met needs no evidence of the push store.
