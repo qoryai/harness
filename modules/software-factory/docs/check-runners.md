@@ -390,7 +390,7 @@ they have the real values, so only the wall keeps a credential from the app.
 A dev server may build a page on its first request. Each `open` of a demo script or a
 sign-in has 240 s, and the clock of each other action, and of the sign-in, stands while the
 page waits for the app, up to 240 s for one action
-(`skills/running-a-software-workflow/lib/browser.cjs:48-56`). A document, a script and a
+(`skills/running-a-software-workflow/lib/browser.cjs:49-57`). A document, a script and a
 stylesheet count until the page has all of them. A fetch counts until its first answer, so a
 stream that stays open stops no clock, and neither does a fetch that the document repeats,
 such as a poll. After 240 s, a request with no answer stops no clock again, and the line of
@@ -434,8 +434,11 @@ random full-frame motion.
 - **The waiting goes.** A wait is a time in which the app has not answered and the player only
   waits: an `open`, a `wait` or the search for a target. A wait whose picture has one colour,
   such as an empty page, goes whole. Any other keeps its first second, and a new document
-  starts a new wait. Nothing goes from a step that failed, or from the time after the answer
-  (`skills/running-a-software-workflow/lib/film-cut.cjs`).
+  starts a new wait. So does an `open`, a `wait` or a `scroll` that found what it names, so a
+  text that a `wait` names stays for a second. A short message that no `wait` names can go while
+  another first request is open. Nothing goes from a step whose action failed, or from the time
+  after the answer. The film is made before the review, so a step that only demo-reviewer fails
+  has no waiting either (`skills/running-a-software-workflow/lib/film-cut.cjs`).
 - **The result of each step stays 3 s.** The film holds its last picture 2 s longer than the
   recording. The pictures for demo-reviewer come from the recording, so neither the cut nor the
   longer result changes them.
@@ -485,7 +488,7 @@ from before the one film, needs a new film too.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:552-627`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:553-628`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
@@ -854,9 +857,9 @@ below the window, with the images that a page loads only near the window: before
 picture, `film pages` scrolls to the end of the page and back, and waits for the images that
 still load. The scroll goes on as images make the page longer, to at most 4 times its first
 height. The pictures of a call share 54 s for that, and an image with no answer by then
-stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1134-1189`,
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1141-1196`,
 `skills/running-a-software-workflow/lib/budget.cjs:35-39`). A page has 120 s to answer and
-load (`skills/running-a-software-workflow/lib/browser.cjs:45-47`). Three such pages and the
+load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pages and the
 start of the app fit in one call. A page that answers with a status
 of 400 or more gets no picture, and `film pages` names it and its status. The pictures count
 only as the newest version of `pages`, pushed by the run of the newest done

@@ -3026,8 +3026,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     line `Intro:` of the demo scenarios, which their check asks for in each new or changed
     scenario. The lines `Evidence:` and "Needs film:" are gone.
   - The film leaves out the time in which the player only waited for the app: an empty page
-    whole, any other picture after its first second. A step that failed stays whole. The result
-    of each step stays 3 seconds, up from 1.
+    whole, any other picture after its first second. A step whose action failed stays whole. The
+    result of each step stays 3 seconds, up from 1.
   - Record demos pushes the film once, as the version `demo` of `demo-video`, and records each
     scenario against it. When one scenario needs a new film, all are filmed again. A film that
     could not be joined ends the run as a fault of Qory.

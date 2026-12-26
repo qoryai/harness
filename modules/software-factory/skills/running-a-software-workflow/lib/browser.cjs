@@ -37,7 +37,8 @@ const HALT_MS = 1000;
 const RETRY_MS = 500;
 const POLL_MS = 100;
 // Two waits of the player with less than SAME_WAIT_MS and no action between them are one wait,
-// such as the search for a target and the wait for a quiet page after it. Two times in which
+// such as the search for a target and the wait for a quiet page after it. An open, a wait and a
+// scroll that found what they name end their wait, so the next one is another. Two times in which
 // the clock stood with at most SAME_LOAD_MS between them are one, as a page that loads modules
 // asks for the next one only once it ran the last.
 const SAME_WAIT_MS = 20;
@@ -656,8 +657,9 @@ class Page {
     this.standsSince = null;
     this.changedAt = 0;
     // For waits: the times [from, to] in which the clock stood, those in which the player only
-    // waited, in an open, a wait or the search for a target, whether it acted since, and the
-    // times at which the tab got a new document.
+    // waited, in an open, a wait or the search for a target, whether the next of these is a new
+    // wait, as the player acted or found what the action names, and the times at which the tab
+    // got a new document.
     this.opened = [];
     this.stands = [];
     this.idles = [];
@@ -920,8 +922,9 @@ class Page {
   }
 
   // goto opens url, and resolves once the page has loaded, or rejects after ms.
-  goto(url, ms = OPEN_MS) {
-    return this.idle(() => this.load(url, ms));
+  async goto(url, ms = OPEN_MS) {
+    await this.idle(() => this.load(url, ms));
+    this.acted = true;
   }
 
   async load(url, ms) {
@@ -996,6 +999,8 @@ class Page {
         : `${why ? `the element of the target ${why}` : 'no element of the target showed'} within`;
       throw new Error(`${what} ${ms / 1000} s${this.open()}`);
     }
+    // The scroll moved the page. The target of a click needs no such mark: the ring shows it.
+    if (stay) this.acted = true;
     return found;
   }
 
@@ -1087,6 +1092,8 @@ class Page {
     if (!found) {
       throw new Error(`the page showed no such text within ${ms / 1000} s${this.open()}`);
     }
+    // The page can take the text away during the next wait, which keeps its own first second.
+    this.acted = true;
   }
 
   // resize sets the width of the window of the page, in px, and keeps its height.

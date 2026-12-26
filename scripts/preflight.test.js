@@ -3300,13 +3300,27 @@ test('film screens: a long title and two long sentences fit in the window', { sk
 });
 
 test('browser: the waits of a page are the times in which the app has not answered while the player waits', { skip: NO_BROWSER }, async () => {
-  // Catches: a click, a ring or a typed text in a wait, a wait that goes on after the answer, and
-  // the loading text of a new page in the wait of the page before it.
+  // Catches: a click, a ring or a typed text in a wait, a wait that goes on after the answer, the
+  // loading text of a new page in the wait of the page before it, and a text that a wait found in
+  // the wait after it, which would cut it from the film.
   await paged((req, res) => {
     const { pathname } = new URL(req.url, 'http://x');
     const html = (body) => { res.setHeader('Content-Type', 'text/html'); res.end(body); };
     if (pathname === '/late') setTimeout(() => res.end('answer'), 1200);
-    else if (pathname === '/late.js') setTimeout(() => res.end('load.textContent = "ready"'), 1200);
+    else if (pathname === '/slow.js') setTimeout(() => res.end(''), 1200);
+    else if (pathname === '/save') setTimeout(() => res.end('Order saved'), 600);
+    else if (pathname === '/order') setTimeout(() => res.end('Order 5 details'), 2500);
+    else if (pathname === '/orders') {
+      html(`<!doctype html><button id="save">Save</button><p id="out">Orders</p>
+        <p id="far" style="margin-top:2000px" hidden>End</p><script>
+        const get = (url) => fetch(url).then((one) => one.text());
+        const show = (text) => { out.textContent = text; };
+        const order = () => get('/order').then(show);
+        save.onclick = () => get('/save').then((text) => { show(text); order();
+          far.hidden = false; setTimeout(() => show('Wait'), 1500); });
+        if (location.search) onload = order;</script>
+        ${req.url.includes('?') ? '<script src="/slow.js"></script>' : ''}`);
+    } else if (pathname === '/late.js') setTimeout(() => res.end('load.textContent = "ready"'), 1200);
     else if (pathname === '/next') {
       setTimeout(() => html('<p id="load">Loading</p><script src="/late.js"></script>'), 1200);
     } else {
@@ -3335,6 +3349,23 @@ test('browser: the waits of a page are the times in which the app has not answer
     const next = waits().slice(1).filter(([one, other]) => other - one > 500);
     assert.equal(next.length, 2, JSON.stringify(waits().map(([a, b]) => [a - since, b - since])));
     assert.ok(next[1][0] - next[0][1] < 50);
+    // What an open, a wait or a scroll found stays: the wait after it is another one, which
+    // starts there and keeps its own first second.
+    const found = async (find) => {
+      await find();
+      const at = Date.now();
+      await page.waitText('Order 5 details', 5000);
+      const [after] = page.waits().filter(([, to]) => to > at + 100);
+      assert.ok(Math.abs(after[0] - at) < 150, `${after[0] - at} ms after ${find}`);
+    };
+    const scroll = () => page.locate('#far', 3000, false, false, true);
+    await found(() => page.goto(`${origin}/orders?open`));
+    await page.goto(`${origin}/orders`);
+    await page.click('#save', 3000);
+    await found(() => page.waitText('Order saved', 3000));
+    await page.goto(`${origin}/orders`);
+    await page.click('#save', 3000);
+    await found(scroll);
   });
 });
 
