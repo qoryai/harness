@@ -8,6 +8,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- An acceptance criterion with the check `Tests` shows the result that its check measured, how
+  it was checked, and a picture when the check opens a screen, also when it is not met. In
+  Verify, a check writes the result to `<ac-N>.txt` and a picture to `<ac-N>-<n>.png` in the
+  folder `QORY_STEP_OUTPUT`. `matrix` puts the result and the check's `observed` line on two
+  lines of the evidence. Verify pushes the pictures, at most 10, as the screenshot `checks`,
+  and the rows name them as proof. `observed` is now how the check tests the criterion, never
+  a result, and the review of the checks refuses a result that is typed in. A check that was
+  locked before writes no result, so its criterion shows the same text as before, until the
+  check is written again.
 - A person gets a short list of what to look at before they accept the work: at most 5
   sentences on a choice that they may want otherwise, a part that was left out or not tested,
   or a risk. The two agents of the walkthrough write and review them. `checks.cjs look-at`

@@ -26,7 +26,8 @@ Load `reviewing-changes` first and `judging-findings` next.
   under the line "Evidence of this commit:" in the prompt. A file `pages-<n>-<width>.png` is
   a picture of a page instead, which Build took: open it at
   `<start>/screenshot/pages/v<N>/<file>`, where `<N>` is the `newest_version` of the entry
-  of `screenshot` with the `name` `pages`.
+  of `screenshot` with the `name` `pages`. A file `ac-<N>-<n>.png` is a picture that a
+  check of the criterion took: open it at its path under that line in the prompt.
 - The file at `qory.review_session.diff`, and the read-only folder at
   `qory.review_session.commit_folder`, as the working folder is empty. When
   `qory.review_session.repositories` exists, also the `diff` and the `commit_folder` of each
@@ -45,8 +46,8 @@ lock, and write an empty `findings` list. The verification cannot be read when i
 does not exist, is a link, or is no JSON. A file of `<start>` cannot be read also when
 `<name>` is `.`, `..` or has more than letters, digits, `.`, `_` and `-`. When the
 verification, `qory.start_artifacts`, one of the two files of `<start>`, a picture of a page
-or the `demo-evidence` of a scenario that a row names cannot be read, or that scenario has
-no path in the prompt, stop and write no file.
+or of a check, or the `demo-evidence` of a scenario that a row names cannot be read, or that
+scenario has no path in the prompt, stop and write no file.
 
 ## Lowering a state
 
@@ -66,15 +67,17 @@ Quote a criterion as its id in capitals and its first sentence:
 2. When the criterion's `check` is `Tests`, take each check of the lock whose `criterion`
    is its id, and trace one input that the criterion describes through the check's file in
    the copy: the check must assert the criterion's outcome, and `evidence` must state no
-   more than the check shows.
-3. When the row has `proof`, its scenario's `demo-evidence` has the `verdict` `passed` and
-   each step passed, and its steps show the criterion's words. Words that a passed step of
-   another scenario shows count too, when that scenario has a path in the prompt. When it is
-   pictures of pages, one picture shows them. With the lines "What a demo can show:" in the
-   prompt, a part of the criterion that they say no picture or no demo shows is met when a
-   test in the copy asserts it: trace that test as step 2 traces a check. It must not be
-   skipped. The `point` of such a finding names the part, and no test. A stand-in
-   that the step names counts for the other system.
+   more than the check shows. When the row has `proof`, open each picture: the pictures and
+   the result in `evidence` show the criterion's words. Words that neither can show are met
+   when the check asserts them.
+3. When the row of a criterion with another `check` has `proof`, its scenario's
+   `demo-evidence` has the `verdict` `passed` and each step passed, and its steps show the
+   criterion's words. Words that a passed step of another scenario shows count too, when
+   that scenario has a path in the prompt. When it is pictures of pages, one picture shows
+   them. With the lines "What a demo can show:" in the prompt, a part of the criterion that
+   they say no picture or no demo shows is met when a test in the copy asserts it: trace
+   that test as step 2 traces a check. It must not be skipped. The `point` of such a finding
+   names the part, and no test. A stand-in that the step names counts for the other system.
 4. With each row shown, write an empty `findings` list.
 
 ## Blocking in this area

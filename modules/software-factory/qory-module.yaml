@@ -73,8 +73,8 @@ description: >-
   which puts those sentences into the draft verification; the verb matrix of the checks
   script, which writes the draft verification of Verify from the records of the run; the
   verb files, which writes the list of the changed files of the pull request; the verb
-  evidence, which prints where the demo evidence of each scenario is, for
-  verification-reviewer; the skill workflow-verify-implementation, which judges the locked
+  evidence, which prints where the demo evidence of each scenario and the pictures of the
+  checks are, for verification-reviewer; the skill workflow-verify-implementation, which judges the locked
   checks and pushes the verification; the skill workflow-review-verification, the review
   session of Verify, which starts the two reviewers; the skill workflow-record-demos, which
   films the demo scenarios and stores their demo evidence, with the skill checking-demos and

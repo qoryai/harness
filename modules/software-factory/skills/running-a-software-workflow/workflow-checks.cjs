@@ -56,8 +56,9 @@
 // The verb logs prints the work item without the logs of the failed checks, which it writes to
 // files for fix-failed-checks (verbs/logs.cjs).
 // The verb look-at puts the sentences on what a person looks at before they accept the work
-// into the draft verification.json (verbs/look-at.cjs). The verb evidence prints the path of
-// the demo evidence of each scenario for the verification reviewer (verbs/evidence.cjs).
+// into the draft verification.json (verbs/look-at.cjs). The verb evidence prints the paths of
+// the demo evidence and of the pictures of the checks for the verification reviewer
+// (verbs/evidence.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
