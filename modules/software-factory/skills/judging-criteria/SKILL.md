@@ -21,10 +21,10 @@ Load `reviewing-changes` first and `judging-findings` next.
   criteria and `newest_version` of the entry for the lock; `<name>` is the entry's `name`,
   or `main`. Read `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is
   `acceptance-criteria.json` or `acceptance-lock.json`.
-- For each row with `proof`, the newest `demo-evidence` of the scenario of its file, such as
-  `scenario-2` for `scenario-2.mp4` or `scenario-2-step-3.png`, found as above with that
-  `<name>`, at `<start>/demo-evidence/<name>/v<N>/<name>.json`. A file
-  `pages-<n>-<width>.png` is a picture of a page instead, which Build took: open it at
+- For each row with `proof`, the `demo-evidence` of the scenario of its file, such as
+  `scenario-2` for `scenario-2.mp4` or `scenario-2-step-3.png`, at the path of that scenario
+  under the line "Evidence of this commit:" in the prompt. A file `pages-<n>-<width>.png` is
+  a picture of a page instead, which Build took: open it at
   `<start>/screenshot/pages/v<N>/<file>`, where `<N>` is the `newest_version` of the entry
   of `screenshot` with the `name` `pages`. A file `ac-<N>-<n>.png` is a picture that a
   locked check took: read none of them.
@@ -46,8 +46,8 @@ lock, and write an empty `findings` list. The verification cannot be read when i
 does not exist, is a link, or is no JSON. A file of `<start>` cannot be read also when
 `<name>` is `.`, `..` or has more than letters, digits, `.`, `_` and `-`. When the
 verification, `qory.start_artifacts`, one of the two files of `<start>`, a picture of a page
-or the `demo-evidence` of a scenario that a row names cannot be read, stop and write no
-file.
+or the `demo-evidence` of a scenario that a row names cannot be read, or that scenario has
+no path in the prompt, stop and write no file.
 
 ## Lowering a state
 
@@ -71,12 +71,11 @@ Quote a criterion as its id in capitals and its first sentence:
 3. When the row of a criterion with another `check` has `proof`, its scenario's
    `demo-evidence` has the `verdict` `passed` and each step passed, and its steps show the
    criterion's words. Words that a passed step of another scenario shows count too, when
-   the newest `demo-evidence` of that scenario has the same `commit`. When it is pictures of
-   pages, one picture shows them. With the lines "What a demo can show:" in the prompt, a
-   part of the criterion that they say no picture or no demo shows is met when a test in
-   the copy asserts it: trace that test as step 2 traces a check. It must not be skipped.
-   The `point` of such a finding names the part, and no test. A stand-in that the step
-   names counts for the other system.
+   that scenario has a path in the prompt. When it is pictures of pages, one picture shows
+   them. With the lines "What a demo can show:" in the prompt, a part of the criterion that
+   they say no picture or no demo shows is met when a test in the copy asserts it: trace
+   that test as step 2 traces a check. It must not be skipped. The `point` of such a finding
+   names the part, and no test. A stand-in that the step names counts for the other system.
 4. With each row shown, write an empty `findings` list.
 
 ## Blocking in this area

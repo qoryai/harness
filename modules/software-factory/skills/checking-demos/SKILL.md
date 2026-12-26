@@ -11,12 +11,13 @@ You compare what the frames show with what each step of the demo script expects.
 
 - The demo script, a JSON file: each of its `steps` has `step`, `title`, `expected` and
   `actions`; its `evidence` is `film` or `pictures`.
-- With `film`, two frames for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
+- Two frames of the film for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
   Between them, `step-<N>-before-<A>.jpg` shows the page just before action `<A>` of the
   step, for each `click`, `scroll` and `open` after the first action.
   The cursor, the ring at each click and the black bars beside a narrow page come from the
   recorder, not from the app.
-- With `pictures`, one picture for each step: `<id>-step-<N>.png`.
+- With `pictures`, also one picture for each step, `<id>-step-<N>.png`, taken at its end. It
+  is a frame of the step too.
 
 When the run failed in a step N, the session tells you N and the reason. Step N is `failed`,
 each later step is `not-reached`, and the class sorts why the action failed.
@@ -24,14 +25,14 @@ each later step is `not-reached`, and the class sorts why the action failed.
 ## Judge a step
 
 1. Read the `title` and `expected` result of the step, then its frames in their order:
-   `start`, each `before` by its number, and `reached`.
+   `start`, each `before` by its number, `reached`, and the picture.
 2. The step is `passed` when its frames show each part of the `expected` result, with the
    same words, numbers and places. A part counts when any frame of the step shows it, in
    the order of the result. `start` counts only for what the result says shows before the
    first action. A different value, a missing element or an error message that the result
    does not list makes it `failed`.
-3. The step is `not-reached` when the run stopped earlier, or when its frames show another
-   screen than the one the step needs.
+3. The step is `not-reached` only when the run stopped in an earlier step. A step whose
+   frames show another screen than the one it needs is `failed`.
 4. Write the finding of a `failed` step as one sentence for a person who has not seen the
    frames: what the frame shows, in its words, and what the step expects. Quote no secret.
 
@@ -51,9 +52,10 @@ When a failure fits two classes, pick `setup` before `script`, `script` before `
 
 ## What a picture cannot show
 
-With `pictures`, list in "Needs film:" the number of each step whose `expected` result is
-a change over time or has a part that its picture does not show, and give that step the
-line `not-reached` in this report only. With `film`, leave out "Needs film:".
+With `pictures`, list in "Needs film:" the number of each step where another frame shows a
+part of the `expected` result that the picture does not, and of each step whose result is a
+change over time. Judge these steps as any other: a part that no frame shows makes the step
+`failed`. With `film`, leave out "Needs film:".
 
 ## The report
 

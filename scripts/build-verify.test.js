@@ -817,14 +817,13 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
     'one short review.');
   const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
   // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
-  // one stages of Resolve conflicts, Analyze feedback, Fix failed checks and Update from base,
-  // after Deliver.
+  // one stages of Resolve conflicts, Analyze feedback and Fix failed checks, after Deliver.
   assert.deepEqual(gates, [
     'gate: {kind: person, approvers: members, tracks: [standard, fast-track]}',
     'gate: {kind: person, approvers: members}',
     'gate: {kind: none}',
     ...Array(2).fill('gate: {kind: person, approvers: members}'),
-    ...Array(4).fill('gate: {kind: none}'),
+    ...Array(3).fill('gate: {kind: none}'),
   ].map((line) => `          ${line}`));
 });
 

@@ -1,0 +1,42 @@
+// evidence: prints where the files are that prove the rows of the verification, for the
+// verification reviewer, one line for each file: the demo evidence of each scenario, as
+// evidenceFiles of lib/demo-evidence.cjs selects it. The files are in the pulled artifact
+// folder, because qory.start_artifacts has only versions that a gate approved, and what Verify
+// pushes is approved at its gate. The commit is that of the review session. It prints no
+// count and cuts no line, as the session passes the lines on unchanged.
+'use strict';
+
+const NONE = 'no demo evidence of this commit';
+
+module.exports = (lib) => {
+  const { Context, Missing, artifactFolder, cleanLine, evidenceFiles, isObject } = lib;
+  const starts = require('../lib/start.cjs')(lib);
+
+  // reviewCommit returns the commit of the review session that inputs.json of the harness home
+  // has.
+  function reviewCommit(io) {
+    const { review_session: session } = starts.homeQory(io, 'evidence') || {};
+    if (!isObject(session) || typeof session.commit !== 'string' || !session.commit) {
+      throw new Missing('Run evidence in a review session of qory.',
+        ['inputs.json has no qory.review_session.commit.']);
+    }
+    return session.commit;
+  }
+
+  function run(io) {
+    const commit = reviewCommit(io);
+    const files = evidenceFiles(new Context(artifactFolder(io), 'check', io.home), commit);
+    const lines = files.map(({ name, file }) => cleanLine(`- ${name}: ${file || NONE}`));
+    io.out.write(lines.length ? `${['Evidence of this commit:', ...lines].join('\n')}\n`
+      : 'Evidence of this commit: none.\n');
+    return 0;
+  }
+
+  return {
+    evidence: {
+      usage: ['evidence'],
+      args: (io, flag) => (flag === undefined ? null : 'Give evidence no argument.'),
+      run,
+    },
+  };
+};

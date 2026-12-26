@@ -282,16 +282,6 @@ process:
             - type: questions
               required: false
           gate: {kind: none}
-    - id: pr_mk63qn1fdz
-      name: Update from base
-      start: {event: change.out_of_date}
-      round_limit: 2
-      access: write
-      stages:
-        - id: st_2p9202s6j9
-          name: Update from base
-          sequence: []
-          gate: {kind: none}
 artifact_types:
   - name: acceptance-criteria
   - name: verification
