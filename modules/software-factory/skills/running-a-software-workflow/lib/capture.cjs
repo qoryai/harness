@@ -8,9 +8,10 @@
 //   of step 1. Each step ends HOLD_MS after its last action, so that its result shows. The
 //   film ends HOLD_MS after its last frame. Each click of the steps draws the cursor and a
 //   ring in highlight, as showMarks of lib/browser.cjs draws them. Before each click,
-//   scroll and open of a step but its first action, the film shows the page for BEFORE_MS more, so that
-//   it has what the action can hide, and before of finish has { step, action, at }, a time in
-//   that part of the film. With pictures, it also
+//   scroll and open of a step but its first action, the film shows the page for BEFORE_MS more,
+//   so that it has what the action can hide, and before of finish has { step, action, at }, a
+//   time in that part of the film. waits of finish has each time { from, to } in which the app had not
+//   answered while the player only waited, for cut of lib/film-cut.cjs. With pictures, it also
 //   takes the PNG <name>-step-<N>.png of the page after each step, without the marks, and
 //   finish returns them as files.
 // - pictures: the PNG <name>-step-<N>.png of the page HOLD_MS after the last action of each step.
@@ -97,7 +98,10 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
       await this.stop();
       frame(await page.screenshot('jpeg', { marks: true }));
       frames.sort((a, b) => a.at - b.at);
-      return { kind: 'film', frames, starts, before, end: frames[frames.length - 1].at + HOLD_MS,
+      const waits = page.waits().map(([from, to]) => ({ from: Math.max(from - t0, 0),
+        to: to - t0 })).filter(({ from, to }) => from < to);
+      return { kind: 'film', frames, starts, before, waits,
+        end: frames[frames.length - 1].at + HOLD_MS,
         ...(pictures ? { files } : {}) };
     },
   };

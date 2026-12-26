@@ -1,5 +1,5 @@
-// Tests of the workflow record-demos: the size of a film and its second encode (verbs/film.cjs:
-// film and film recode), the frames of a film, the list of scenarios to film, the record of the
+// Tests of the workflow record-demos: the size of a film (verbs/film.cjs), the cut of a film
+// (lib/film-cut.cjs), the frames of a film, the list of scenarios to film, the record of the
 // demo evidence, the check of the build ledger when a demo script is pushed, and the newest
 // demo script that a check reads. The tests run no browser: a runner that returns frames
 // stands in for it, and an ffmpeg that writes files of a size stands in for ffmpeg. The tests
@@ -161,9 +161,6 @@ test('film: the cap is 300 kbit/s for 535 s, 274 for 586 s and 1,500 for 10 s', 
   assert.equal(filmVerb.rateCap(535), 300);
   assert.equal(filmVerb.rateCap(586), 274);
   assert.equal(filmVerb.rateCap(10), 1500);
-  // Pass 2 has half the cap, at 960 x 540 px and the CRF 32.
-  assert.deepEqual(filmVerb.passesOf(535), [{ crf: 28, kbit: 300, scale: '1280:720' },
-    { crf: 32, kbit: 150, scale: '960:540' }]);
   // A film at the cap of its length keeps the files within 80 % of what one version holds:
   // the bytes of 535 s at 300 kbit/s, as qory counts them, are under 32 MiB.
   assert.ok(filmVerb.encodedSize([300 * 1000 / 8 * 535]) < 32 * MIB);
@@ -171,47 +168,26 @@ test('film: the cap is 300 kbit/s for 535 s, 274 for 586 s and 1,500 for 10 s', 
   assert.equal(filmVerb.encodedSize([1, 3, 4]), 16384 + 4 + 4 + 8);
 });
 
-test('film: pass 1 has the CRF 28 and the cap, pass 2 the CRF 32, half the cap and 960 x 540 px', () => {
-  const [one, two] = filmVerb.passesOf(535);
-  const first = filmVerb.ffmpegArguments('scenario-1', '1.000', one).join(' ');
-  assert.match(first, /-crf 28 -maxrate 300k -bufsize 600k /);
-  assert.match(first, /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,/);
-  assert.match(first, /scale=1280:720,format=yuv420p/);
-  const second = filmVerb.ffmpegArguments('scenario-1', '1.000', two).join(' ');
-  assert.match(second, /-crf 32 -maxrate 150k -bufsize 300k /);
-  assert.match(second, /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,/);
-  assert.match(second, /scale=960:540,format=yuv420p/);
+test('film: the encode has the CRF 28 and the cap of the length of the film', () => {
+  assert.match(filmVerb.ffmpegArguments('scenario-1', '1.000', 300).join(' '),
+    /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,.* -crf 28 -maxrate 300k -bufsize 600k /);
 });
 
-test('film: a film over the limit exits 4 and keeps the frames, and film recode makes it fit and removes them', () => {
-  const ffmpeg = sized(2 * MIB, 100);
-  const here = filming(ffmpeg, MIB);
-  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 4, done.out + done.err);
-  const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Run film recode scenario-1.');
-  assert.match(lines[1], /^ {2}The film of scenario-1 is 2\.7 MiB encoded, and the limit of one version is 1\.0 MiB\.$/);
-  assert.equal(lines.at(-1), 'Kept the frames of scenario-1: its film is over the size limit.');
-  assert.deepEqual(fs.readdirSync(here.film).sort(),
-    ['capture.json', 'f000001.jpg', 'f000002.jpg', 'scenario-1.vtt']);
-  assert.equal(ffmpeg.calls().length, 1);
-  assert.match(ffmpeg.calls()[0], /-crf 28 -maxrate 1500k -bufsize 3000k /);
-  const again = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(again.status, 0, again.out + again.err);
-  assert.match(again.out.trim(), /^Filmed scenario-1 again at 960 x 540 px, 0\.0 MiB encoded, in \.film\/scenario-1\/scenario-1\.mp4, with the captions scenario-1\.vtt\.$/);
-  assert.deepEqual(fs.readdirSync(here.film).sort(), ['scenario-1.mp4', 'scenario-1.vtt']);
-  assert.equal(ffmpeg.calls().length, 2);
-  assert.match(ffmpeg.calls()[1], /-crf 32 -maxrate 750k -bufsize 1500k /);
-  assert.match(ffmpeg.calls()[1], /scale=960:540,/);
-});
+// SHOTS are the files that film keeps for film frames in the folder of a film of FAKE_RUNNER.
+const SHOTS = ['f000001.jpg', 'f000002.jpg', 'shots.json'];
 
-test('film: a film that fits after pass 1 keeps no frame and needs no recode', () => {
+test('film: a film keeps the frames of its pictures and no other', () => {
   const ffmpeg = sized(100);
   const here = filming(ffmpeg, MIB);
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.deepEqual(fs.readdirSync(here.film).sort(), ['scenario-1.mp4', 'scenario-1.vtt']);
+  assert.deepEqual(fs.readdirSync(here.film).sort(), [...SHOTS.slice(0, 2), 'scenario-1.mp4',
+    'scenario-1.vtt', 'shots.json']);
   assert.equal(ffmpeg.calls().length, 1);
+  assert.match(ffmpeg.calls()[0], /-crf 28 -maxrate 1500k -bufsize 3000k /);
+  // The end of the film is 2 s after that of the capture: the result of the step stays 3 s.
+  assert.deepEqual(filmVerb.cuesOf(fs.readFileSync(path.join(here.film, 'scenario-1.vtt'),
+    'utf8')), [{ start: 0, end: 3040 }]);
 });
 
 test('film --film: a scenario with the evidence pictures is filmed, and the flag is for one scenario only', () => {
@@ -222,93 +198,104 @@ test('film --film: a scenario with the evidence pictures is filmed, and the flag
   const done = call(['film', 'scenario-1', '--film', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(fs.readdirSync(path.join(here.root, '.film', 'scenario-1')).sort(),
-    ['scenario-1.mp4', 'scenario-1.vtt']);
+    [...SHOTS.slice(0, 2), 'scenario-1.mp4', 'scenario-1.vtt', 'shots.json']);
   assert.equal(call(['film', 'pages', '/a', '--film'], here.deps).status, 2);
   assert.equal(call(['film', 'todo', '--film'], here.deps).status, 2);
 });
 
-test('film: a film that is over the limit after both passes exits 1, with the size and the limit, and removes the folder', () => {
-  const ffmpeg = sized(2 * MIB, 2 * MIB);
-  const here = filming(ffmpeg, MIB);
-  assert.equal(call(['film', 'scenario-1', '--artifacts', here.plan], here.deps).status, 4);
-  const done = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(done.status, 1, done.out + done.err);
-  const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Shorten the waits of scenario-1 or split it in Shape.');
-  assert.equal(lines[1], '  The film of scenario-1 is 2.7 MiB encoded after pass 2, and the ' +
-    'limit of one version is 1.0 MiB.');
-  assert.equal(lines.at(-1), 'Stored no film: it is over the size limit.');
-  assert.equal(fs.existsSync(here.film), false);
-  assert.equal(ffmpeg.calls().length, 2);
-});
-
-// sleepy returns an ffmpeg that runs for 5 s, and the file of its log of calls.
+// sleepy returns an ffmpeg that runs for 5 s.
 function sleepy() {
   const file = next('ffmpeg');
   fs.writeFileSync(file, '#!/bin/sh\nexec sleep 5\n', { mode: 0o755 });
   return file;
 }
 
-test('film recode: with no kept frames it exits 3, and a pass 2 that runs out of time is a cause outside', () => {
-  const ffmpeg = sized(2 * MIB, 100);
-  const here = filming(ffmpeg, MIB);
-  const none = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(none.status, 3, none.out + none.err);
-  assert.equal(none.out.split('\n')[0], 'Run film scenario-1, then run film recode ' +
-    'scenario-1 again.');
-  assert.doesNotMatch(none.out, /Kind:/);
-  assert.equal(call(['film', 'scenario-1', '--artifacts', here.plan], here.deps).status, 4);
-  const slow = { ...here.deps, preflight: { ...here.deps.preflight, ffmpegs: [sleepy()],
-    ffmpegMs: 300 } };
-  const late = call(['film', 'recode', 'scenario-1'], slow);
-  assert.equal(late.status, 3, late.out + late.err);
-  assert.deepEqual(late.out.trim().split('\n').slice(0, 3), [
-    'Give the dev container more CPU, then run film recode scenario-1 again.',
-    '  ffmpeg did not finish pass 2 of the film of scenario-1 within 0 s, after pass 1 did not ' +
-      'fit or did not finish.',
-    '  Kind: outside']);
-  // With no ffmpeg at all, the cause is outside too. The frames stay in both cases, so the call
-  // can run again, with an ffmpeg that finishes.
-  assert.ok(fs.existsSync(path.join(here.film, 'f000001.jpg')));
-  const absent = call(['film', 'recode', 'scenario-1'], { ...here.deps, preflight: {
-    ...here.deps.preflight, ffmpegs: [path.join(tmp, 'none')] } });
-  assert.equal(absent.status, 3, absent.out + absent.err);
-  assert.match(absent.out, /^ {2}Kind: outside$/m);
-  assert.equal(call(['film', 'recode', 'scenario-1'], here.deps).status, 0);
-});
-
-test('film: a pass 1 that runs out of time keeps the frames and exits 4, and film recode is its retry', () => {
-  const ffmpeg = sized(100);
-  const here = filming(ffmpeg, MIB);
+test('film: an ffmpeg that runs out of time is a cause outside, with no folder kept', () => {
+  const here = filming(sized(100), MIB);
   const slow = { ...here.deps, preflight: { ...here.deps.preflight, ffmpegs: [sleepy()],
     ffmpegMs: 300 } };
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], slow);
-  assert.equal(done.status, 4, done.out + done.err);
+  assert.equal(done.status, 3, done.out + done.err);
   const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Run film recode scenario-1.');
-  assert.match(lines[1], /^ {2}ffmpeg did not finish pass 1 of the film of scenario-1 within \d+ s\.$/);
-  assert.equal(lines.at(-1), 'Kept the frames of scenario-1: pass 1 ran out of time.');
-  assert.deepEqual(fs.readdirSync(here.film).sort(),
-    ['capture.json', 'f000001.jpg', 'f000002.jpg', 'scenario-1.vtt']);
-  const again = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(again.status, 0, again.out + again.err);
-  assert.deepEqual(fs.readdirSync(here.film).sort(), ['scenario-1.mp4', 'scenario-1.vtt']);
+  assert.equal(lines[0], 'Give the dev container more CPU, then run film scenario-1 again.');
+  assert.match(lines[1], /^ {2}ffmpeg did not finish the film of scenario-1 within \d+ s\.$/);
+  assert.equal(lines[2], '  Kind: outside');
+  assert.equal(fs.existsSync(here.film), false);
+  // film recode is gone.
+  assert.equal(call(['film', 'recode', 'scenario-1'], here.deps).status, 2);
 });
 
-test('film recode: a capture file with a frame that is no object or a link is refused, and nothing is encoded', () => {
-  const ffmpeg = sized(2 * MIB, 100);
-  const here = filming(ffmpeg, MIB);
-  assert.equal(call(['film', 'scenario-1', '--artifacts', here.plan], here.deps).status, 4);
-  const kept = path.join(here.film, 'capture.json');
-  fs.writeFileSync(kept, JSON.stringify({ end: 1040, frames: [null] }));
-  const bad = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(bad.status, 3, bad.out + bad.err);
-  fs.writeFileSync(kept, JSON.stringify({ end: 1040, frames: [{ file: '../x.jpg', at: 0 }] }));
-  const outside = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(outside.status, 3, outside.out + outside.err);
-  assert.equal(outside.out.split('\n')[0], 'End the run: the runner stored a frame that cannot ' +
-    'be read.');
-  assert.equal(ffmpeg.calls().length, 1);
+// ---- the cut of a film ------------------------------------------------------------------------
+
+const { cut } = require(path.join(SKILL, 'lib/film-cut.cjs'));
+
+// taken returns a capture: frames has the time of each picture by its name.
+const taken = (frames, starts, end, waits, before = []) => ({ kind: 'film', starts, before, end,
+  frames: Object.entries(frames).map(([file, at]) => ({ file, at })),
+  waits: waits.map(([from, to]) => ({ from, to })) });
+const timesOf = (film) => Object.fromEntries(film.frames.map(({ file, at }) => [file, at]));
+
+test('cut: a wait with a picture keeps its first second, and the result of the step stays 3 s', () => {
+  const film = cut(taken({ old: 0, loading: 500, spin: 3000, answer: 6050 }, [0], 7050,
+    [[400, 6000]]));
+  // 4.6 s go, from 1400 to 6000. The last picture before the answer stands in their place.
+  assert.deepEqual(timesOf(film), { old: 0, loading: 500, spin: 1400, answer: 1450 });
+  assert.equal(film.end, 7050 - 4600 + 2000);
+  // A wait of less than a second stays whole, and so does a film with no wait.
+  assert.equal(cut(taken({ a: 0, b: 900 }, [0], 2000, [[0, 900]])).end, 4000);
+  assert.equal(cut({ kind: 'film', frames: [{ file: 'a', at: 0 }], starts: [0], end: 1000 }).end,
+    3000);
+});
+
+test('cut: a blank picture goes whole, and the loading text after it keeps its first second', () => {
+  const film = cut(taken({ blank: 0, text: 5000, answer: 9100 }, [0], 10100, [[0, 9000]]),
+    { blank: new Set(['blank']) });
+  assert.deepEqual(timesOf(film), { text: 0, answer: 1100 });
+  assert.equal(film.end, 10100 - 5000 - 3000 + 2000);
+  // A blank picture outside each wait stays: the app had answered.
+  assert.deepEqual(timesOf(cut(taken({ blank: 0, text: 5000 }, [0], 6000, []),
+    { blank: new Set(['blank']) })), { blank: 0, text: 5000 });
+});
+
+test('cut: two waits in one step each keep a second, and the time before an action moves with them', () => {
+  const film = cut(taken({ a: 0, click: 5000, b: 5200, c: 9000 }, [0], 10000,
+    [[0, 4000], [5200, 9000]], [{ step: 1, action: 2, at: 4500 }]));
+  assert.deepEqual(timesOf(film), { a: 0, click: 2000, b: 2200, c: 3200 });
+  assert.deepEqual(film.before, [{ step: 1, action: 2, at: 1500 }]);
+  assert.equal(film.end, 6200);
+});
+
+test('cut: a wait over the border of two steps keeps the times in order', () => {
+  const capture = taken({ a: 0, b: 3000, c: 6000, d: 8000 }, [0, 5000], 9000, [[1000, 7900]],
+    [{ step: 2, action: 2, at: 8100 }]);
+  const film = cut(capture);
+  // The last picture of step 1 stays 2 s more, in front of the first of step 2.
+  assert.deepEqual(film.starts, [0, 4000]);
+  assert.deepEqual(timesOf(film), { a: 0, b: 2000, c: 4000, d: 4100 });
+  assert.deepEqual([film.before[0].at, film.end], [4200, 7100]);
+  const cues = filmVerb.cuesOf(filmVerb.captions({ steps: [{ title: 'A' }, { title: 'B' }] }, film));
+  assert.ok(cues[0].end <= cues[1].start && cues[1].end <= film.end);
+  // The pictures for the reviewer come from the capture, so no cut changes them.
+  assert.deepEqual(filmVerb.shotsOf(capture).map(({ name, file }) => [name, file]), [
+    ['start.png', 'a'], ['reached.png', 'b'], ['start.png', 'b'], ['before-2.jpg', 'd'],
+    ['reached.png', 'd']]);
+});
+
+test('cut: a spinner that never ends after the answer stays whole', () => {
+  // The answer came at 2 s, so the wait of the capture ends there.
+  const spin = Object.fromEntries(Array.from({ length: 20 }, (_, at) => [`s${at}`, 2000 + at * 500]));
+  const film = cut(taken({ a: 0, ...spin }, [0], 12500, [[0, 2000]]));
+  assert.equal(timesOf(film).s19 - timesOf(film).s0, 9500);
+  assert.equal(film.end, 12500 - 1000 + 2000);
+});
+
+test('cut: nothing goes from the step that failed, and the steps before it are cut', () => {
+  const capture = taken({ a: 0, b: 6000, blank: 8000 }, [0, 7000], 20000, [[0, 6000], [7000, 19000]]);
+  const film = cut(capture, { failed: 2, blank: new Set(['blank']) });
+  assert.deepEqual(film.starts, [0, 4000]);
+  assert.equal(film.end - film.starts[1], 13000 + 2000);
+  assert.deepEqual(timesOf(film), { a: 0, b: 1000, blank: 5000 });
+  assert.ok(cut(capture, { blank: new Set(['blank']) }).end < film.end);
 });
 
 // ---- a run that fails, and the kind of each cause --------------------------------------------
@@ -376,8 +363,8 @@ test('film: a run that fails in a step keeps its film up to that step for demo-r
     '  action 1 (click text=Order 1042) failed: no element.',
     'Filmed scenario-1 up to step 1: it failed in step 1.']);
   // The film and its captions of the begun step stay, with failed.json, which has the step.
-  assert.deepEqual(fs.readdirSync(here.film).sort(),
-    ['failed.json', 'scenario-1.mp4', 'scenario-1.vtt']);
+  assert.deepEqual(fs.readdirSync(here.film).sort(), [...SHOTS.slice(0, 2), 'failed.json',
+    'scenario-1.mp4', 'scenario-1.vtt', 'shots.json']);
   const cues = filmVerb.cuesOf(fs.readFileSync(path.join(here.film, 'scenario-1.vtt'), 'utf8'));
   assert.equal(cues.length, 1);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here.film, 'failed.json'), 'utf8')),
@@ -642,7 +629,7 @@ test('film: each cause that the session sorts ends with a Kind line, and a failu
   assert.deepEqual([missing.status, kind(missing)], [3, undefined]);
 });
 
-test('film: an ffmpeg that runs out of time on a failed run keeps the frames, and is a cause outside', () => {
+test('film: an ffmpeg that runs out of time on a failed run is a cause outside, with no folder kept', () => {
   const here = failing(two('scenario-1'), STEP_FAILED, { film: { frames: 2, starts: [0],
     end: 1040 } });
   const slow = { ...here.deps, preflight: { ...here.deps.preflight, ffmpegs: [sleepy()],
@@ -653,9 +640,7 @@ test('film: an ffmpeg that runs out of time on a failed run keeps the frames, an
   assert.equal(lines[0], 'Give the dev container more CPU, then run film scenario-1 again.');
   assert.match(lines[1], /^ {2}ffmpeg did not finish the film of scenario-1 up to step 1 within/);
   assert.equal(lines.at(-2), '  Kind: outside');
-  // The frames, the captions and failed.json stay, so that the film can run again.
-  assert.deepEqual(fs.readdirSync(here.film).sort(),
-    ['capture.json', 'f000001.jpg', 'f000002.jpg', 'failed.json', 'scenario-1.vtt']);
+  assert.equal(fs.existsSync(here.film), false);
 });
 
 test('film: a capture that the runner could not write is a cause outside, with no frame kept', () => {
@@ -687,6 +672,7 @@ test('capture: a write that failed for the disk is a cause outside, any other er
 
 test('film frames: a film with no ffmpeg on the machine is a cause outside', () => {
   const here = filmed();
+  fs.writeFileSync(path.join(here.root, '.film', 'scenario-1', 'shots.json'), '[]');
   const done = call(['film', 'frames', 'scenario-1'], { ...here.deps, preflight: {
     ...here.deps.preflight, ffmpegs: [path.join(tmp, 'none')] } });
   assert.equal(done.status, 3, done.out + done.err);
@@ -905,21 +891,26 @@ const NO_FFMPEG = FFMPEG && FFPROBE ? false : 'no ffmpeg and ffprobe, so no film
 const ffmpegPath = () => childProcess.spawnSync('sh', ['-c', 'command -v ffmpeg'],
   { encoding: 'utf8' }).stdout.trim();
 
-test('film frames: two pictures for each step, at the start of the step and a frame before its end', { skip: NO_FFMPEG }, () => {
-  const here = checkout([script('scenario-1')]);
+// shot writes the frames of 25 frames a second for seconds, and the pictures of a capture of
+// starts and before, to the folder of scenario-1 of here. It returns that folder.
+function shot(here, seconds, starts, before = []) {
   const dir = path.join(here.root, '.film', 'scenario-1');
   fs.mkdirSync(dir, { recursive: true });
-  // A film of 4 s that changes in each frame, with the cues of two steps of 2 s.
   assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
-    'testsrc2=size=320x180:rate=25', '-t', '4', '-pix_fmt', 'yuv420p',
-    path.join(dir, 'scenario-1.mp4')]).status, 0);
-  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 2000], end: 4000 }));
-  assert.deepEqual(filmVerb.pictureTimes(filmVerb.cuesOf(fs.readFileSync(
-    path.join(dir, 'scenario-1.vtt'), 'utf8'))), [{ start: 0, reached: 1960 },
-    { start: 2000, reached: 3960 }]);
-  const deps = { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } };
-  const done = call(['film', 'frames', 'scenario-1'], deps);
+    'testsrc2=size=320x720:rate=25', '-t', String(seconds), path.join(dir, 'f%06d.jpg')])
+    .status, 0);
+  const frames = fs.readdirSync(dir).filter((one) => one.endsWith('.jpg')).sort()
+    .map((file, at) => ({ file, at: at * 40 }));
+  fs.writeFileSync(path.join(dir, 'shots.json'), JSON.stringify(filmVerb.shotsOf(
+    { frames, starts, before, end: seconds * 1000 })));
+  return dir;
+}
+
+test('film frames: two pictures for each step, at the start of the step and a frame before its end', { skip: NO_FFMPEG }, () => {
+  const here = checkout([script('scenario-1')]);
+  const dir = shot(here, 4, [0, 2000]);
+  const done = call(['film', 'frames', 'scenario-1'],
+    { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(done.out.trim().split('\n'), [
     'Step 1: step-1-start.png at 0 ms, step-1-reached.png at 1960 ms.',
@@ -928,28 +919,22 @@ test('film frames: two pictures for each step, at the start of the step and a fr
   const names = fs.readdirSync(path.join(dir, 'frames')).sort();
   assert.deepEqual(names, ['step-1-reached.png', 'step-1-start.png', 'step-2-reached.png',
     'step-2-start.png']);
-  const sums = new Set(names.map((name) => fs.readFileSync(path.join(dir, 'frames', name))
-    .toString('base64')));
-  assert.equal(sums.size, 4);
-  for (const name of names) {
-    assert.equal(fs.readFileSync(path.join(dir, 'frames', name)).subarray(1, 4).toString(),
-      'PNG');
+  const files = names.map((name) => fs.readFileSync(path.join(dir, 'frames', name)));
+  assert.equal(new Set(files.map((one) => one.toString('base64'))).size, 4);
+  // Each is a PNG of 1280 x 720, as the film has it, also from a narrow window.
+  for (const one of files) {
+    assert.equal(one.subarray(1, 4).toString(), 'PNG');
+    assert.deepEqual([one.readUInt32BE(16), one.readUInt32BE(20)], [1280, 720]);
   }
 });
 
-test('film frames: a picture before each action that before.json names, between the two of its step', { skip: NO_FFMPEG }, () => {
+test('film frames: a picture before each action of the capture, between the two of its step', { skip: NO_FFMPEG }, () => {
   const here = checkout([script('scenario-1')]);
-  const dir = path.join(here.root, '.film', 'scenario-1');
-  fs.mkdirSync(dir, { recursive: true });
-  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
-    'testsrc2=size=320x180:rate=25', '-t', '4', '-pix_fmt', 'yuv420p',
-    path.join(dir, 'scenario-1.mp4')]).status, 0);
-  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 2000], end: 4000 }));
-  fs.writeFileSync(path.join(dir, 'before.json'),
-    JSON.stringify([{ step: 2, action: 2, at: 2513 }, { step: 2, action: 10, at: 3100 }]));
-  const done = call(['film', 'frames', 'scenario-1'],
+  const dir = shot(here, 4, [0, 2000], [{ step: 2, action: 2, at: 2513 },
+    { step: 2, action: 10, at: 3100 }]);
+  const frames = () => call(['film', 'frames', 'scenario-1'],
     { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+  const done = frames();
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(done.out.trim().split('\n'), [
     'Step 1: step-1-start.png at 0 ms, step-1-reached.png at 1960 ms.',
@@ -960,46 +945,21 @@ test('film frames: a picture before each action that before.json names, between 
   // A JPEG starts with FF D8.
   assert.equal(fs.readFileSync(path.join(dir, 'frames', 'step-2-before-2.jpg'))
     .subarray(0, 2).toString('hex'), 'ffd8');
-  // An action is part of a file name, so a list with anything but numbers takes no picture.
-  for (const text of ['{', '{}', '[null]', '[{"step":2,"action":"../x","at":1}]',
-    '[{"step":0,"action":2,"at":1}]', '[{"step":2,"action":1.5,"at":1}]',
-    '[{"step":2,"action":2,"at":"1"}]']) {
-    fs.writeFileSync(path.join(dir, 'before.json'), text);
-    const refused = call(['film', 'frames', 'scenario-1'],
-      { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+  // The step and the name are parts of a file name, so a list with any other takes no picture.
+  const good = { step: 2, name: 'start.png', at: 1, file: 'f000001.jpg' };
+  for (const text of ['{', '{}', '[null]', ...[{ name: 'before-../x.jpg' }, { step: 0 },
+    { step: 1.5 }, { at: '1' }, { file: '../x.jpg' }, { file: 'f999999.jpg' }]
+    .map((one) => JSON.stringify([{ ...good, ...one }]))]) {
+    fs.writeFileSync(path.join(dir, 'shots.json'), text);
+    const refused = frames();
     assert.equal(refused.status, 3, text);
     assert.match(refused.out + refused.err, /^End the run: the film has a list of pictures that/);
   }
 });
 
-test('film frames: a film that ends on its last whole frame before the last cue still has its pictures', { skip: NO_FFMPEG }, () => {
-  // Catches: a picture time after the last frame of the film, where ffmpeg writes no picture
-  // and exits 0, so the run ends with no frames.
-  const here = checkout([script('scenario-1')]);
-  const dir = path.join(here.root, '.film', 'scenario-1');
-  fs.mkdirSync(dir, { recursive: true });
-  // A film of 63 frames, 2.52 s, and the cues of two steps that end at 2533 ms.
-  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
-    'testsrc2=size=320x180:rate=25', '-frames:v', '63', '-pix_fmt', 'yuv420p',
-    path.join(dir, 'scenario-1.mp4')]).status, 0);
-  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 1000], end: 2533 }));
-  const done = call(['film', 'frames', 'scenario-1'],
-    { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
-  assert.equal(done.status, 0, done.out + done.err);
-  assert.equal(done.out.split('\n')[1], 'Step 2: step-2-start.png at 1000 ms, ' +
-    'step-2-reached.png at 2480 ms.');
-});
-
 test('film frames: the first line says which step the run failed in', { skip: NO_FFMPEG }, () => {
   const here = checkout([two('scenario-1')]);
-  const dir = path.join(here.root, '.film', 'scenario-1');
-  fs.mkdirSync(dir, { recursive: true });
-  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
-    'testsrc2=size=320x180:rate=25', '-t', '2', '-pix_fmt', 'yuv420p',
-    path.join(dir, 'scenario-1.mp4')]).status, 0);
-  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0], end: 2000 }));
+  const dir = shot(here, 2, [0]);
   fs.writeFileSync(path.join(dir, 'failed.json'),
     JSON.stringify({ step: 1, why: 'action 1 (click text=Order) failed: no element' }));
   const done = call(['film', 'frames', 'scenario-1'], { ...here.deps,
@@ -1942,7 +1902,8 @@ test('film outside a run with an empty qory.start_artifacts reads the build plan
   const done = call(['film', 'scenario-1', '--inputs', inputs], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(fs.readdirSync(path.join(here.root, '.film', 'scenario-1')).sort(),
-    ['scenario-1.mp4', 'scenario-1.vtt']);
+    [...SHOTS.slice(0, 2), 'scenario-1.mp4',
+    'scenario-1.vtt', 'shots.json']);
 });
 
 // The skill of the workflow.

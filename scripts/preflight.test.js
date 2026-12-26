@@ -2980,6 +2980,9 @@ function probe(file) {
     seconds: Number(data.format.duration) };
 }
 
+// filesOf returns the files in dir, sorted, without the frames that film keeps for film frames.
+const filesOf = (dir) => fs.readdirSync(dir).filter((one) => !/^f\d{6}\.jpg$/.test(one)).sort();
+
 test('film: two film scenarios make two films, and a pictures scenario one picture per step', { skip: NO_FILM }, async () => {
   const here = await filming([scenario('scenario-1', 'film', ...CLOCK),
     scenario('scenario-2', 'film', ...ORDERS),
@@ -2995,15 +2998,16 @@ test('film: two film scenarios make two films, and a pictures scenario one pictu
   assert.equal(pictures.status, 0, pictures.out + pictures.err);
   assert.equal(pictures.out.trim(), 'Took 2 pictures of scenario-3 in .film/scenario-3/, one ' +
     'for each step.');
-  // Each folder has only its files: no frame and no list of frames stay.
-  assert.deepEqual(fs.readdirSync(path.join(film, 'scenario-1')).sort(),
-    ['scenario-1.mp4', 'scenario-1.vtt']);
-  assert.deepEqual(fs.readdirSync(path.join(film, 'scenario-2')).sort(),
-    ['scenario-2.mp4', 'scenario-2.vtt']);
+  // Each folder has only its files: no list of frames stays, and at most two frames a step.
+  assert.deepEqual(filesOf(path.join(film, 'scenario-1')),
+    ['scenario-1.mp4', 'scenario-1.vtt', 'shots.json']);
+  assert.ok(fs.readdirSync(path.join(film, 'scenario-1')).length <= 3 + 4);
+  assert.deepEqual(filesOf(path.join(film, 'scenario-2')),
+    ['scenario-2.mp4', 'scenario-2.vtt', 'shots.json']);
   assert.deepEqual(fs.readdirSync(path.join(film, 'scenario-3')).sort(),
     ['scenario-3-step-1.png', 'scenario-3-step-2.png']);
   // A film has the frame of 1280 x 720, and runs from step 1 to the end at real speed: the
-  // page changes 1.5 s after its load, then the film holds the last frame for 1 s.
+  // page changes 1.5 s after its load, then the film holds the last frame for 3 s.
   const clock = probe(path.join(film, 'scenario-1', 'scenario-1.mp4'));
   assert.deepEqual([clock.width, clock.height], [1280, 720]);
   const vtt = fs.readFileSync(path.join(film, 'scenario-1', 'scenario-1.vtt'), 'utf8');
@@ -3012,7 +3016,7 @@ test('film: two film scenarios make two films, and a pictures scenario one pictu
   assert.equal(cues[0][1], '00:00:00.000');
   assert.equal(cues[0][2], cues[1][1]);
   const seconds = (time) => Number(time.slice(6)) + 60 * Number(time.slice(3, 5));
-  assert.ok(seconds(cues[1][2]) > 2.4, vtt);
+  assert.ok(seconds(cues[1][2]) > 6.4, vtt);
   assert.ok(Math.abs(clock.seconds - seconds(cues[1][2])) < 0.15, `${clock.seconds} s, ${vtt}`);
   assert.ok(vtt.includes('\nStep 2 of scenario-1.\n'), vtt);
   // The film shows the change of the page: its frames at 0.1 s and in its last 0.3 s differ.
@@ -3042,7 +3046,8 @@ test('film: a step that fails keeps the film up to it for the review, with the s
   assert.match(lines[1], /^ {2}action 1 \(click #nothing\) failed: /);
   assert.equal(lines.at(-1), 'Filmed scenario-1 up to step 2: it failed in step 2.');
   const kept = path.join(here.root, '.film', 'scenario-1');
-  assert.deepEqual(fs.readdirSync(kept).sort(), ['failed.json', 'scenario-1.mp4', 'scenario-1.vtt']);
+  assert.deepEqual(filesOf(kept), ['failed.json', 'scenario-1.mp4', 'scenario-1.vtt',
+    'shots.json']);
   assert.equal(JSON.parse(fs.readFileSync(path.join(kept, 'failed.json'), 'utf8')).step, 2);
 });
 
@@ -3054,8 +3059,9 @@ test('film frames: a result that the next open of the step hides is in the pictu
   const frames = call(['film', 'frames', 'scenario-1'], here.deps);
   assert.equal(frames.status, 0, frames.out + frames.err);
   const dir = path.join(here.root, '.film', 'scenario-1');
-  const [one, ...more] = JSON.parse(fs.readFileSync(path.join(dir, 'before.json'), 'utf8'));
-  assert.deepEqual([one.step, one.action, more], [1, 4, []]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'shots.json'), 'utf8'))
+    .map(({ step, name }) => [step, name]),
+  [[1, 'start.png'], [1, 'before-4.jpg'], [1, 'reached.png']]);
   // The picture has the words of the clock, and not those of the orders after it.
   const grey = (name) => childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i',
     path.join(dir, 'frames', name), '-f', 'rawvideo', '-pix_fmt', 'gray', '-']).stdout;
@@ -3118,6 +3124,45 @@ test('film steps: films the demo scripts of the inputs against the running app, 
   } finally {
     app.kill();
   }
+});
+
+test('browser: the waits of a page are the times in which the app has not answered while the player waits', { skip: NO_BROWSER }, async () => {
+  // Catches: a click, a ring or a typed text in a wait, a wait that goes on after the answer, and
+  // the loading text of a new page in the wait of the page before it.
+  await paged((req, res) => {
+    const { pathname } = new URL(req.url, 'http://x');
+    const html = (body) => { res.setHeader('Content-Type', 'text/html'); res.end(body); };
+    if (pathname === '/late') setTimeout(() => res.end('answer'), 1200);
+    else if (pathname === '/late.js') setTimeout(() => res.end('load.textContent = "ready"'), 1200);
+    else if (pathname === '/next') {
+      setTimeout(() => html('<p id="load">Loading</p><script src="/late.js"></script>'), 1200);
+    } else {
+      html(`<!doctype html><button id="ask">Ask</button><input id="name"><a href="/next">Next</a>
+        <p id="out"></p><script>ask.onclick = () => fetch('/late').then((one) => one.text())
+        .then((text) => { out.textContent = text; setTimeout(() => { out.textContent = 'spun'; },
+        1500); });</script>`);
+    }
+  }, async (page, origin) => {
+    page.showMarks('red');
+    await page.goto(`${origin}/`);
+    const since = Date.now();
+    const waits = () => page.waits().filter(([from]) => from >= since);
+    await page.type('#name', 'Lamp', 3000);
+    assert.deepEqual(waits(), []);
+    // The wait ends with the answer, 1.2 s, and not with the text that shows 1.5 s after it.
+    await page.click('#ask', 3000);
+    const clicked = Date.now();
+    await page.waitText('spun', 3000);
+    const [[from, to], ...none] = waits();
+    assert.deepEqual(none, []);
+    assert.ok(from >= clicked - 20 && to - from > 900 && to - from < 1500, `${to - from} ms`);
+    // The page before the next one, and the loading text of the next one, are two waits.
+    await page.click('text=Next', 3000);
+    await page.waitText('ready', 3000);
+    const next = waits().slice(1).filter(([one, other]) => other - one > 500);
+    assert.equal(next.length, 2, JSON.stringify(waits().map(([a, b]) => [a - since, b - since])));
+    assert.ok(next[1][0] - next[0][1] < 50);
+  });
 });
 
 test('film: the command of the step film holds the highlight in quotes, and reads back only that form', () => {
@@ -3394,7 +3439,7 @@ test('film: the encode takes the arguments of ffmpeg that make 25 frames a secon
       'tpad=stop_mode=clone:stop_duration=1.000'));
 });
 
-test('film: a frame of a narrow window keeps its shape and its time in the film, in both passes', { skip: !(FFMPEG && FFPROBE) && 'no ffmpeg and ffprobe' }, () => {
+test('film: a frame of a narrow window keeps its shape and its time in the film', { skip: !(FFMPEG && FFPROBE) && 'no ffmpeg and ffprobe' }, () => {
   // Catches: a narrow frame stretched to the film, and a filter graph that starts again when the
   // size changes, which moves the times.
   const dir = fs.mkdtempSync(path.join(tmp, 'widths-'));
@@ -3405,22 +3450,19 @@ test('film: a frame of a narrow window keeps its shape and its time in the film,
     lines.push(`file 'f${at}.jpg'`, `duration ${at === 2 ? 0 : 0.4}`);
   }
   fs.writeFileSync(path.join(dir, 'frames.txt'), `${[...lines, "file 'f2.jpg'"].join('\n')}\n`);
-  for (const [pass, width] of filmVerb.passesOf(1).map((one, at) => [one, [1280, 960][at]])) {
-    const made = childProcess.spawnSync(FFMPEG, filmVerb.ffmpegArguments('scenario-1', '0.960',
-      pass), { cwd: dir, encoding: 'utf8' });
-    assert.equal(made.status, 0, made.stderr);
-    // One grey value for each px of a row in the middle, for each frame of the film.
-    const rows = childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i', 'scenario-1.mp4.tmp', '-vf',
-      'crop=iw:2:0:ih/2,scale=iw:1,format=gray', '-f', 'rawvideo', '-'], { cwd: dir }).stdout;
-    const white = Array.from({ length: rows.length / width }, (_, at) => rows
-      .subarray(at * width, (at + 1) * width).filter((value) => value > 128).length);
-    assert.equal(white.length, 45, `${white}`);
-    const narrow = Math.round(390 * width / 1280);
-    white.forEach((count, at) => assert.ok(Math.abs(count - (at >= 10 && at < 20 ? narrow : width))
-      <= 4, `frame ${at} has ${count} px of the page`));
-    const middle = rows.subarray(15 * width, 16 * width);
-    assert.ok(Math.abs(middle.findIndex((value) => value > 128) - (width - narrow) / 2) <= 4);
-  }
+  const made = childProcess.spawnSync(FFMPEG, filmVerb.ffmpegArguments('scenario-1', '0.960'),
+    { cwd: dir, encoding: 'utf8' });
+  assert.equal(made.status, 0, made.stderr);
+  // One grey value for each px of a row in the middle, for each frame of the film.
+  const rows = childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i', 'scenario-1.mp4.tmp', '-vf',
+    'crop=iw:2:0:ih/2,scale=iw:1,format=gray', '-f', 'rawvideo', '-'], { cwd: dir }).stdout;
+  const white = Array.from({ length: rows.length / 1280 }, (_, at) => rows
+    .subarray(at * 1280, (at + 1) * 1280).filter((value) => value > 128).length);
+  assert.equal(white.length, 45, `${white}`);
+  white.forEach((count, at) => assert.ok(Math.abs(count - (at >= 10 && at < 20 ? 390 : 1280)) <= 4,
+    `frame ${at} has ${count} px of the page`));
+  const middle = rows.subarray(15 * 1280, 16 * 1280);
+  assert.ok(Math.abs(middle.findIndex((value) => value > 128) - (1280 - 390) / 2) <= 4);
 });
 
 test('film: the encode of a film of 480 s at 56 frames a second ends within the time of the call', { skip: !(FFMPEG && FFPROBE && process.env.FILM_ENCODE_TIMING) && 'set FILM_ENCODE_TIMING=1 to run this encode, which takes about 25 s' }, () => {
@@ -3812,9 +3854,10 @@ test('film: ffmpeg gets what is left of the call, from the start of the call', a
       const here = await faked('ok', FAKE_FFMPEG);
       const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
       assert.equal(done.status, 0, done.out + done.err);
-      assert.equal(limits.at(-1), expected);
-      assert.deepEqual(fs.readdirSync(path.join(here.film, 'scenario-1')).sort(),
-        ['scenario-1.mp4', 'scenario-1.vtt']);
+      // The cut before the encode takes a few ms of the same time.
+      assert.ok(limits.at(-1) <= expected && limits.at(-1) > expected - 1000, `${limits.at(-1)}`);
+      assert.deepEqual(filesOf(path.join(here.film, 'scenario-1')),
+        ['scenario-1.mp4', 'scenario-1.vtt', 'shots.json']);
     }
   } finally {
     childProcess.spawnSync = real;
@@ -3880,7 +3923,7 @@ test('film: the captions have one cue per step, from the start of the step', () 
 
 // A page of the capture tests: it records what capture asks of it.
 function fakePage() {
-  const page = { calls: [], frame: null, status: async () => 200 };
+  const page = { calls: [], frame: null, status: async () => 200, waits: () => [] };
   page.screenshot = async (format = 'png', { marks = false, whole = false } = {}) => {
     page.calls.push(`screenshot ${format}${marks ? ' marks' : ''}${whole ? ' whole' : ''}`);
     return Buffer.from(format);
@@ -3950,6 +3993,20 @@ test('capture: a step of a film or of pictures ends 1 s after its last action, a
   };
   const [film, pictures, pages] = await Promise.all(['film', 'pictures', 'pages'].map(held));
   assert.ok(film >= 995 && pictures >= 995 && pages < 500, [film, pictures, pages].join(' '));
+});
+
+test('capture: a film has the waits of the page from the start of step 1', async () => {
+  const page = fakePage();
+  const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
+  const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1' });
+  const signIn = Date.now() - 5000;
+  await taken.begin(0);
+  // The sign-in is no part of the film, and a wait that began in it starts with the film.
+  page.waits = () => [[signIn, signIn + 1000], [signIn, signIn + 5400]];
+  const { waits } = await taken.finish();
+  assert.equal(waits.length, 1);
+  assert.equal(waits[0].from, 0);
+  assert.ok(waits[0].to > 200 && waits[0].to <= 400, JSON.stringify(waits));
 });
 
 test('capture: a film shows the page before an action for 4 frames more, and says when', async () => {
