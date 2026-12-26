@@ -4277,6 +4277,25 @@ test('reportName reads harness:<name> on Claude Code and a role of the home on C
   assert.equal(reportName('code-reviewer', 'codex', 'home'), null);
 });
 
+// The path of a log call comes from a log: in single quotes, no character of it is a command.
+test('a session of fix-failed-checks writes the logs, the explorer reads them, and a path of a ' +
+  'log runs no command', () => {
+  const fix = sessionSetup(() => ({ workflow: { name: 'fix-failed-checks' } }));
+  assert.equal(fix.call(bashAs(`node ${SESSION_CHECKS} logs`)), null);
+  // The session reads the repair before it commits it.
+  assert.equal(fix.call(bashAs('git diff HEAD')), null);
+  const log = path.join(fix.runFolder, '.reports/failed-checks/1.log');
+  for (const type of [undefined, 'harness:code-explorer']) {
+    assert.equal(fix.call(claude('Read', { file_path: log }, type)), null);
+    assert.equal(fix.call(claude('Grep', { pattern: 'failed', path: log }, type)), null);
+  }
+  const targeted = (file) => bashAs(`node ${SESSION_CHECKS} run targeted ${file} --inputs ` +
+    path.join(fix.home, 'in', 'inputs.json'));
+  for (const file of ["'tests/list.test.js'", "'tests/a b.test.js'", "'tests/$(id).test.js'"]) {
+    assert.equal(fix.call(targeted(file)), null, file);
+  }
+});
+
 // The commands that the skills of a review session run from the checks script, and the verbs
 // of the artifact folder.
 test('the checks script runs each verb of a review session there', () => {

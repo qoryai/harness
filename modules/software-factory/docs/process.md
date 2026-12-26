@@ -44,7 +44,11 @@ Resolve conflicts, Analyze feedback and Fix failed checks each have one stage wi
 workflow, no loop, the gate `none` and `shared_run: true`. Resolve conflicts and Fix failed
 checks have no `then`, so they move no stage of Deliver. `fix-failed-checks` takes the
 newest `change.checks_failed` note of `<qory> work-item show`, and works on it only while
-its `event.key` is the head commit of `.` at the start of the session.
+its `event.key` is the head commit of `.` at the start of the session. When that note has
+`event.failed_checks`, `checks.cjs logs` writes the end of each failed job's log to
+`.reports/failed-checks/<n>.log` of the artifact folder. A test that a log names as failed and
+that passes in the run can depend on timing or order: the developer makes it fail on purpose
+before the repair. After a repair, the test files of the log must pass ten times.
 
 ### The start of a change request
 
@@ -117,7 +121,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:213-216`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:214-221`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
