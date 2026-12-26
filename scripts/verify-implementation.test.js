@@ -853,6 +853,10 @@ test('matrix: a row has the whole finding of a failed demo, cut after a word onl
   const long = text('hours '.repeat(333).trim());
   assert.ok(long.length <= 2000 && long.length > 1990, String(long.length));
   assert.match(long, / hours\.\.\.$/);
+  // Catches: a path of the machine that the cut at 200 characters left out, which check
+  // verification refuses, so Verify ends with no verification.
+  assert.equal(text(`${whole} See /workspace/app/src/a.ts, (/tmp/qory-artifacts/a.png) and ` +
+    '/workspace/.qory/b.log.'), `${START}${whole} See app/src/a.ts, (a.png) and b.log.`);
 });
 
 test('matrix: a failed locked check or a failed demo is not met, and the draft passes check', () => {

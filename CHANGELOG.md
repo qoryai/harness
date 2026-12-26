@@ -4977,8 +4977,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `record-demos` stops the run when a review of a demo ends `blocked` or no start of
   `demo-reviewer` is left, with the line "The review of the demo of "<title>" did not finish:
   <the cause>." in `fault.json`, and records no verdict. It stops the same way when the run
-  has no id, or when it cannot withdraw or record evidence. Evidence that it pushed stays, and
-  the next run reviews only the other scenarios. Before, the run could end with
+  has no id, or when it cannot withdraw, read or record evidence. Evidence that it pushed
+  stays, and the next run reviews only the other scenarios. Before, the run could end with
   `changes-requested`, which returned the work item to Build with nothing to repair there.
 - `demo-reviewer` gets the frames of the film also for a scenario with the evidence
   `pictures`, and judges each step from both. When a frame shows a part of a result that the
@@ -4997,8 +4997,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the scroll, the action passed, and the text stayed cut off.
 - `demo run` and `preflight` use the window of the film, 1280 x 720 px. Before, theirs was 80 px
   higher, so Build passed a demo whose text the film cut off.
-- `matrix` gives the whole finding of a failed demo, up to 2,000 characters. Before, it cut the
-  finding at 200 characters, in the middle of a sentence.
+- `matrix` gives the whole finding of a failed demo, up to 2,000 characters, and a path in it
+  without the folder of the machine, such as `/workspace/`. Before, it cut the finding at 200
+  characters, in the middle of a sentence.
 - The reviewer of a verification finds the demo evidence. `checks.cjs evidence` prints, for each
   demo scenario, the path in the pulled artifact folder of its newest evidence that counts, by
   Record demos and of the commit of the review, or that there is none. `review-verification`

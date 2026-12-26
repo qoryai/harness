@@ -1814,6 +1814,15 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   // work item. Only a setup fault, which a change to the repository repairs, records it, and
   // with the points that Build reads.
   const POINTS = '--points <folder>/points.json';
+  assert.ok(section('The order of the run').includes('When a call of the checks script exits ' +
+    'with 2, or with 3 and no other rule here, stop the run as step 3 of "The review" lists, ' +
+    'with the line of "Failures" for it.'));
+  // The report has the lines that film record reads, and the rule of not-reached is below them.
+  const reviewer = fs.readFileSync(path.join(MODULES,
+    'software-factory/agents/demo-reviewer.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(reviewer.includes('Step <N>: <passed, failed: the finding, or not-reached>'));
+  assert.ok(reviewer.includes('Only a step after the one that stopped the run is ' +
+    '`not-reached`.'));
   const setup = section('A setup fault');
   assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
   assert.ok(setup.includes('after `check points`'));

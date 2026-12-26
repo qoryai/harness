@@ -45,6 +45,9 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
    fault" or "An outside cause", or a stop of "One scenario" or "The review".
 6. Do "The end", unless one of these ended the run.
 
+When a call of the checks script exits with 2, or with 3 and no other rule here, stop the run
+as step 3 of "The review" lists, with the line of "Failures" for it.
+
 ## One scenario
 
 1. Run `<skill folder>/checks.cjs film result <id>`. It prints what the step `film`
