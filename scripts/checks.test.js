@@ -3448,8 +3448,11 @@ test('a decision that needs a new criterion goes to write-requirements and back,
   const cases = shape.split('by the first case that fits its report: ')[1];
   assert.ok(cases.startsWith('- With a line `Blocked: needs a new criterion: <the change>` of ' +
     '`record-technical-decisions`, the line is a pending item of `write-requirements`, with ' +
-    '"Write this criterion, and ask no question about it.", and one of ' +
+    '"Write this criterion, also when a person asked to change no criterion: that keeps the ' +
+    'stored ones. Ask no question about it.", and one of ' +
     '`record-technical-decisions`. Start a new pass with the two.'));
+  assert.ok(read('checking-shape').includes('A new criterion that a decision needs is no ' +
+    'finding, also when a person asked to change no criterion.'));
   // The limits on the follows end the round trip: no loop.
   assert.ok(shape.includes('Any other planner\'s fact, or a "Blocked:" line of step 3, that ' +
     'needs that start ends it with a `run_again` point'));
@@ -3462,7 +3465,8 @@ test('a decision that needs a new criterion goes to write-requirements and back,
     'and end with that line, unchanged.'));
   assert.ok(read('writing-decisions').includes('A decision that changes what the product does ' +
     'for its users rests on a criterion that covers it. With none, also when a person asked to ' +
-    'change no criterion, report `Blocked: needs a new criterion: <the change>`.'));
+    'change no criterion, report `Blocked: needs a new criterion: <the change>`. With more ' +
+    'than one such decision, list each change on that one line.'));
   assert.ok(read('checking-decisions').includes('`- Rests on: no criterion, by the answer.` ' +
     'stands only on a choice of how to build, when an answer states that the spec needs no ' +
     'rule.'));

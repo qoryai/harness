@@ -81,7 +81,8 @@ work that differ in what they cost later.
   yes, report `Blocked: needs a new criterion: <the change>`.
 - That is only for a choice of how to build. A decision that changes what the product does
   for its users rests on a criterion that covers it. With none, also when a person asked to
-  change no criterion, report `Blocked: needs a new criterion: <the change>`.
+  change no criterion, report `Blocked: needs a new criterion: <the change>`. With more than
+  one such decision, list each change on that one line.
 - Change or remove a decision that rests only on removed criteria, or no longer meets one.
 
 ## Pictures

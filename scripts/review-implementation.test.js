@@ -90,8 +90,11 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Start each member of a `Start:` line in turn');
   says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the line "Pictures ' +
     'of the changed pages: <pictures>", which each reviewer gets after it when there are ' +
-    'pictures, the lines of step 2 and those of `<skill folder>/checks.cjs left-out`, run ' +
-    'once and passed unchanged, which `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which `test-reviewer` gets after it, in that order, when they exist.');
+    'pictures, the lines of step 2, those of `<skill folder>/checks.cjs left-out`, run once ' +
+    'and passed unchanged, and, with a version of `feedback`, the line "The points of ' +
+    'feedback: <folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets ' +
+    'after it, and `<lock>` and `<criteria>`, which `test-reviewer` gets after it, in that ' +
+    'order, when they exist.');
   says(reviewers, 'Read no report, start no reviewer again, and fix no report.');
 });
 
@@ -901,15 +904,19 @@ test('a part that a step left out and a person asked for is a blocking finding',
   const checking = skill('checking-acceptance');
   // The reviewer gets the lists of the steps: the report lacks a part that its writer took as
   // built, also one that is not.
-  says(section(WORKFLOW, 'The reviewers'), 'the lines of step 2 and those of `<skill ' +
-    'folder>/checks.cjs left-out`, run once and passed unchanged, which `acceptance-reviewer` ' +
-    'gets after it');
+  says(section(WORKFLOW, 'The reviewers'), 'those of `<skill folder>/checks.cjs ' +
+    'left-out`, run once and passed unchanged');
   says(section(checking, 'What the review reads'), '- The lines under "Left out by the ' +
     'steps:" in the prompt: each part that a step left out when it ended.');
   says(section(checking, 'Review of the acceptance'), '8. For each line under "Left out by the ' +
     'steps:", check whether a criterion, a rule of the spec or the point of its step ' +
-    '`fix:p<N>`, in the newest `feedback.json` of `<start>`, asks for that part. A part that is asked for and ' +
-    'that the change does not do is a finding.');
+    '`fix:p<N>`, in the file on the line "The points of feedback:" of your prompt, asks for ' +
+    'that part. A part that is asked for and that the change does not do is a finding.');
+  // qory.start_artifacts lacks the feedback of this Build, as no gate approved it yet.
+  says(section(WORKFLOW, 'The reviewers'), 'the line "The points of feedback: ' +
+    '<folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it');
+  says(agent('acceptance-reviewer'), 'It can also have the line "The points of feedback: ' +
+    '<path>", which step 8 there reads');
   says(section(checking, 'Blocking in this area').split('- `non-blocking`')[0],
     '- `blocking`: a part of step 8, with a `failing input`');
   says(section(skill('changing-code'), 'The list of what you left out'), 'Never leave out a ' +
@@ -1901,7 +1908,7 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
     says(own, phrase);
   }
   const reviewer = agent('acceptance-reviewer');
-  says(reviewer, 'It can also have the lines of "A work item with no acceptance criteria" of ' +
+  says(reviewer, 'and the lines of "A work item with no acceptance criteria" of ' +
     '`running-a-software-workflow`; then "No acceptance criteria" of `checking-acceptance` sets ' +
     'what you check the change against');
   // A change with criteria has the person's commits too.

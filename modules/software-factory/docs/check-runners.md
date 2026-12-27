@@ -571,9 +571,10 @@ report never says that nothing is left out when nobody checked
 judges a part that the writer wrongly took as built.
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
-A line after its items that is no item makes the list unreadable, and the list of each step
-then has a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:225-241`).
+An indented line after an item belongs to that item. Another line after the items makes the
+list unreadable, and the list of each step then has a placeholder line for that row and none of
+the items of that list
+(`skills/running-a-software-workflow/lib/report-build.cjs:226-241`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the

@@ -195,8 +195,9 @@ module.exports = (lib) => {
 
   // leftOut reads each list `Left out:` of report as { items, problems }: the lines `- <item>:
   // <risk>` or `* <item>: <risk>` after the header, blank lines skipped, up to the next
-  // heading or the end. A list that it cannot read adds a problem, the cause in words. A
-  // line that reads as a header in another spelling is a problem, not an absent list.
+  // heading or the end. An indented line after an item belongs to that item. A list that it
+  // cannot read adds a problem, the cause in words. A line that reads as a header in another
+  // spelling is a problem, not an absent list.
   function leftOut(report) {
     const rows = report.replace(/\r\n?/g, '\n').split('\n');
     const items = [];
@@ -227,11 +228,10 @@ module.exports = (lib) => {
       for (; next < rows.length && !rows[next].startsWith('#'); next += 1) {
         if (rows[next].trim() === '') continue;
         if (bullet.test(rows[next])) found.push(rows[next].slice(2).trim());
-        else {
-          if (found.length) {
-            flaw = /^\s/.test(rows[next]) ? 'an item that continues on an indented line'
-              : 'a line that is not an item in the list `Left out:`';
-          }
+        else if (found.length && /^\s/.test(rows[next])) {
+          found[found.length - 1] += ` ${rows[next].trim()}`;
+        } else {
+          if (found.length) flaw = 'a line that is not an item in the list `Left out:`';
           break;
         }
       }

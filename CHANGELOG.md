@@ -5100,7 +5100,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   criterion covers it, `write-specification` follows `write-requirements` with that change, then
   the decisions again, within the limits on follows. Before, the run asked the member for the
   criterion, stopped, or recorded the decision with no criterion, and Build and its review never
-  learned of it. Alone, `record-technical-decisions` asks as before.
+  learned of it. A word of a person to change no criterion keeps the stored ones, and no longer
+  stops the new one. Alone, `record-technical-decisions` asks as before.
 - The reviews of Build and of the verification read long pictures. The new verb
   `checks.cjs pictures <folder>` cuts each picture higher than 2,000 px into parts of its full
   width, from top to bottom, and `checks.cjs evidence` lists the parts too. The stored pictures
@@ -5108,8 +5109,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   360 px wide, that it could not judge the page.
 - A step of Build no longer leaves out a part that a criterion, a point, an answer or a decision
   asks for: the developer builds it, or reports the change that the build plan needs. The
-  acceptance review reads the parts that the steps left out, and a part that a criterion, a rule
-  of the spec or a member's point asks for is a blocking finding.
+  acceptance review reads the parts that the steps left out and the points of feedback, also
+  those of this Build, and a part that a criterion, a rule of the spec or a member's point asks
+  for is a blocking finding.
+- The build report reads an item of the list `Left out:` that goes on on indented lines. Before,
+  one such item made the whole list unreadable, and the report showed none of it.
 - A point of the last run that only needs another run is planned at the start of the next one,
   beside the other work. `checks.cjs fixes` now prints the points of an `escalate` verdict too,
   but none that waits for a person and none of an escalation that a member accepted, and Shape
