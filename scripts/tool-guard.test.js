@@ -4610,6 +4610,88 @@ test('a read-only search with a quoted pattern passes, whatever text the quotes 
   }
 });
 
+// The body of a script that changes a page: a comment that starts with *, a tuple, an arrow, a
+// ternary and a comment of JSX, which the shell would read as wildcards, groups and redirects.
+const PAGE_SCRIPT = ['p = "src/app/(shop)/order/page.tsx"', 's = open(p).read()',
+  'def r(a, b, n=1):', '    global s', '    assert s.count(a)==n,(s.count(a),a)',
+  "r('''   * The opening hours of the shop.", "''','''   * The opening hours of the shop, as text", '   *',
+  '   * with each day.', "''')", "r('''{/* Order */}''', '''{open ? <b>{hours} */}''')",
+  'open(p, "w").write(s)'].join('\n');
+const FIELD_SCRIPT = ['const s=require("order-list/schema.json")',
+  'const t=n=>s.types.find(x=>x.name===n)',
+  'const ty=x=>x.kind==="LIST"?ty(x.of,1)+"!":x.kind==="ITEM"?"["+ty(x.of)+"]":x.name',
+  'for(const n of ["Order","Line"]){console.log(n,t(n).fields.map(f=>f.name+":"+ty(f.type)).join())}']
+  .join('\n');
+
+test('text in quotes or in a here-document that no shell runs passes', () => {
+  for (const command of [
+    `cd ${WORK}; cat a.html b.html | sed -e 's/<style>.*<\\/style>//' | head -c 60000`,
+    `cat ${CHECK_PATH} | sed "s/a\\/b|c/d\\/[e]/g"`,
+    'cat "src/app/[lang]/(shop)/page.tsx" src/a.ts; ls "src/app/[lang]/(shop)/"*',
+    `cd ${WORK}; grep -rnE "order-list|early-order|/order\\b" --include=* -r src *.md *.ts .github ` +
+      '2>/dev/null | grep -v "^src/order\\|order.test" | cut -c1-260',
+    `grep "a|b" ${CHECK_PATH}; echo "exit=$?"`, `grep -c 'a|b' ${CHECK_PATH} || echo "$?"`,
+    `cd ${WORK}; mkdir -p 'src/app/[lang]/(shop)/order'\ncat > src/hours.ts <<'EOF'\n/**\n` +
+      ` * The hours, open => closed (or \`null\`).\n */\nEOF\ncat > 'src/app/[lang]/(shop)/order/page.tsx' <<'EOF'\n` +
+      'export const a = (b: string) => b\n/** Each day * hour. */\nEOF',
+    `python3 - <<'EOF'\n${PAGE_SCRIPT}\nEOF`, `cd ${WORK} && python3 <<'EOF'\n${PAGE_SCRIPT}\nEOF\n`,
+    `cd ${WORK}; node - <<'E'\n${FIELD_SCRIPT}\nE`]) {
+    for (const input of [claude('Bash', { command }, 'implementer'),
+      codex('Bash', { command }, 'implementer')]) {
+      assert.equal(guard(input), null, command);
+    }
+  }
+});
+
+test('text in quotes or in a here-document that a shell or a program can run stays denied', () => {
+  const file = CHECK_PATH;
+  const star = ' * The hours.';
+  for (const command of [
+    // A shell runs the text.
+    'sh -c "rm checks/*"', 'eval "rm checks/*"', `bash <<'EOF'\n${star}\nrm checks/*\nEOF`,
+    `bash <<'EOF'\n${star}\nEOF`, `cat <<'EOF' | sh\nrm checks/*\nEOF`,
+    `cd src; cat <<'EOF' | sh\nrm ../${file}\nEOF`,
+    `cd src; cat > x.sh <<'EOF'\nrm ../${file}\nEOF\nsh x.sh`,
+    `grep "$(rm checks/*)" *.md`, 'grep "`rm checks/*`" *.md', `cat src/a "$(rm ${file})"`,
+    `echo "$? $(rm ${file})"`, `cd "$(sh x)"; cat > y <<'EOF'\nrm ${file}\nEOF`,
+    // An end word with no quotes: the shell expands the body.
+    `cd src; cat > a <<EOF\n$(rm ../${file})\nEOF`, `python3 - <<EOF\n${star}\n$(rm checks/*)\nEOF`,
+    `python3 - <<EOF\n${star}\nEOF`, `node - <<E\n${FIELD_SCRIPT}\nE`,
+    // A quoted path of a write.
+    `rm "${file}"`, `echo x > '${file}'`, 'echo x > ".qory/build/x"', "rm '.qory/build/x'",
+    `cd src; cat > "../${file}" <<'EOF'\nx\nEOF`, `cd checks; cat > ./*.ts <<'EOF'\nx\nEOF`,
+    // A redirect or a pipe outside the quotes.
+    `grep "a|b" *.md > ${file}`, `grep "a|b" *.md | tee ${file}`, `echo "$?" > ${file}`,
+    `sed 's/a\\/b/c/' a > ${file}`, `node - <<'E' > ${file}\n${star}\nE`,
+    `node - <<'E' | sh\n${star}\nE`,
+    // A sed script that writes, runs or goes on after an escaped delimiter.
+    `sed 's/a\\/b/c/w ${file}' a`, `sed 's/a\\/b/c/e' ${file}`, `sed 's/a\\/;s/x/w ${file}' a`,
+    `sed 's/[/\\/]x/y/w ${file}' a`, `sed -e 's/a\\/' -e 's/x/w ${file}' a`,
+    `sed "s/a/b/$?w ${file}" a`,
+    // The text of a program that reaches a locked file or .qory/build/, or that runs a
+    // command or matches the names of files.
+    `python3 - <<'EOF'\n${PAGE_SCRIPT}\nopen('${file}', 'w')\nEOF`,
+    `cd checks; python3 - <<'EOF'\nopen('${path.basename(file)}', 'w')\nEOF`,
+    `node - <<'E'\n${FIELD_SCRIPT}\nfs.rmSync('checks')\nE`,
+    `node - <<'E'\n${FIELD_SCRIPT}\nfs.rmSync('.qory/build')\nE`,
+    `node - <<'E'\nrun("echo y > checks/{corrected-reply,b}.check.ts")\nE`,
+    `python3 - <<'EOF'\nx('checks/*')\nEOF`, `python3 - <<'EOF'\nx("rm " "* ")\nEOF`,
+    `python3 - <<'EOF'\nx('''rm \\\n * x''')\nEOF`,
+    `python3 - <<'EOF'\nimport os\nos.system(''' * x''')\nEOF`,
+    `python3 - <<'EOF'\nimport glob\nglob.glob(''' * x''')\nEOF`,
+    `node - <<'E'\n${FIELD_SCRIPT}\nrequire("child_process")\nE`,
+    // Another command in the call, another program, or a name that the call changes.
+    `node - <<'E'\n${star}\nE\nrm checks/*`, `node - <<'E'\n${star}\nE\nsh x.sh`,
+    `node x.js - <<'E'\n${star}\nE`, `PATH=./bin; node - <<'E'\n${star}\nE`,
+    `node() { sh; }; node - <<'E'\n${star}\nE`,
+    // A wildcard at the start of a word can still name an option, but in grep.
+    `sort "a|b" * ${file}`, `sort "a|b" "-"* ${file}`, `sort "a|b" ""* ${file}`]) {
+    for (const agent of [undefined, 'implementer']) {
+      assert.equal(typeof guard(codex('Bash', { command }, agent)), 'string', command);
+    }
+  }
+});
+
 test('a command that can write stays denied beside or inside the quotes of a search', () => {
   const file = CHECK_PATH;
   const search = `grep -nE "a|b" ${file}`;

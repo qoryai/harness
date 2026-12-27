@@ -434,9 +434,10 @@ function quotedReads(command) {
 // A token of plainCalls: white space; a redirect to /dev/null or 2>&1; an operator, group 1; or
 // a word, group 2, of plain characters, wildcards and quotes. In double quotes, a $ that can
 // start an expansion and a backtick match nothing, and a backslash takes the next character.
+// Only $?, which the shell makes a number, is text there.
 const PLAIN_TOKEN = new RegExp('[ \\t]+|(?:[12]?>[ \\t]*/dev/null|2>&1)(?=[ \\t;|&]|$)|' +
   '(;|&&|\\|\\|?)|((?:[\\w./,:=@%+*?[\\]-]|\'[^\']*\'|' +
-  '"(?:[^"\\\\$`]|\\\\.|\\$(?=["|) \\\\]))*")+)', 'y');
+  '"(?:[^"\\\\$`]|\\\\.|\\$(?=["|) \\\\?]))*")+)', 'y');
 
 // Each part of a word of plainCalls that is in quotes.
 const QUOTED = /'[^']*'|"(?:[^"\\]|\\.)*"/g;
@@ -445,7 +446,7 @@ const QUOTED = /'[^']*'|"(?:[^"\\]|\\.)*"/g;
 // ; && || and | outside quotes. It returns null when it cannot tell each word that the shell
 // passes on: for any text that is no PLAIN_TOKEN, such as an expansion, an escape outside
 // quotes, a line break, another redirect, a group or a quote with no end; for an empty command;
-// and for a word that a wildcard can make an option.
+// and for a word that a wildcard can make an option, but in grep, no option of which writes.
 function plainCalls(command) {
   charge(1 + (command.length >> 8));
   if (/[\n\r\0]/.test(command)) return null;
@@ -459,8 +460,8 @@ function plainCalls(command) {
     if (word === undefined) continue;
     // The digits right before a redirect are its file descriptor, and no word of the command.
     if (/^\d+$/.test(word) && /[<>]/.test(command[PLAIN_TOKEN.lastIndex] || '')) return null;
-    if (/[*?[]/.test(word.replace(QUOTED, '')) &&
-      !/^(?:--[\w-]+=|[\w./])/.test(word)) return null;
+    if (/[*?[]/.test(word.replace(QUOTED, '')) && calls.at(-1)[0] !== 'grep' &&
+      !/^(?:--[\w-]+=|[\w./])/.test(unquote(word))) return null;
     calls.at(-1).push(word);
   }
   return calls.every((words) => words.length) ? calls : null;
@@ -1759,7 +1760,7 @@ const READERS = new Set(['cat', 'tee', 'apply_patch']);
 const DEFINES = /(?:^|[^\w$-])function(?![\w-])|\(\s*\)/;
 // The commands besides cat and tee that may run in a call whose here-document bodies the guard
 // skips: they run no file and read no input, as in `mkdir -p docs && cat > docs/a.md <<'EOF'`.
-const PLAIN = new Set(['echo', 'ls', 'mkdir', 'true']);
+const PLAIN = new Set(['cd', 'echo', 'ls', 'mkdir', 'true']);
 
 // dropBodies returns command without the body of each here-document whose end word is quoted,
 // such as <<'EOF', and whose command, after PREFIXES, is one of READERS with no pipe after
@@ -1800,6 +1801,29 @@ function dropBodies(command, loose = false) {
   if (head < pending.length || scan.open() || !dropped || scan.other()) return command;
   const rest = kept.join('\n');
   return DEFINES.test(rest) ? command : rest;
+}
+
+// The start of a call that is one program, node or python3, after at most a cd, up to the body
+// of a here-document with a quoted end word, group 1: the shell passes that body on as text.
+const SCRIPT = /^(?:cd [\w./-]+ *(?:;|&&|\n) *)?(?:node|python3)(?: -)? *<<'(\w+)'\n/;
+// The words with which the body can run a command or match the names of files.
+const RUNS = /exec|spawn|fork|system|popen|process|glob(?!al)|fnmatch|eval/i;
+
+// scriptOf returns { head, text } for a command that SCRIPT starts and that ends with the body,
+// when the body has no word of RUNS, else null. head is the command up to the body. text is the
+// command without what is shell only outside a program: each < > ( ) of the body, and each *
+// that starts a line or a text in three quotes, as in a comment. Each path of the body stays,
+// so a locked file in it counts.
+function scriptOf(command) {
+  const [head, end] = SCRIPT.exec(command) || [];
+  if (head === undefined) return null;
+  const lines = command.slice(head.length).split('\n');
+  const at = lines.indexOf(end);
+  const body = lines.slice(0, at).join('\n');
+  if (at < 0 || lines.slice(at + 1).some((line) => line !== '') || RUNS.test(body)) return null;
+  const plainBody = body.replace(/(?<!\\\n)(^|'''|""")[ \t]*\*(?=\s)/gm, '$1')
+    .replace(/[<>()]/g, ' ');
+  return { head, text: `${head}${plainBody}\n${end}` };
 }
 
 // plain reports whether text, a simple command, is one of PLAIN after PREFIXES, or has no
@@ -2743,14 +2767,17 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     const refused = scopedDeny({ call, scope: [], artifacts, walked, reads, fold });
     if (refused !== null) return refused;
   }
-  const multi = call.kind === 'shell' && quoted === null ? multiRedirect(call.command, cwd) : null;
+  const program = call.kind === 'shell' ? scriptOf(call.command) : null;
+  const multi = call.kind === 'shell' && quoted === null
+    ? multiRedirect(program ? program.head : call.command, cwd) : null;
   if (multi !== null) {
     return `${MULTI}The redirect target ${reviewShown(multi)} has a brace list of more than one ` +
       'word, and zsh writes to every word of it.';
   }
   if (call.kind === 'shell') {
-    const reason = quoted !== null ? null : readShell(call.command, { cwd, root, lockOf, nocase,
-      home, steps, spend, targeted: targetedWords(call.command, env, script) });
+    const reason = quoted !== null ? null : readShell(program ? program.text : call.command, { cwd,
+      root, lockOf, nocase, home, steps, spend,
+      targeted: targetedWords(call.command, env, script) });
     if (reason || !paths.length) return reason;
   }
   // A file tool decides by the path as written too: a link on the way, as the link of a
@@ -2782,7 +2809,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const step = own ? null : [...paths, ...call.paths.map((one) => path.resolve(joined(cwd, one)))]
     .find((full) => steps.some((dir) => inside(full, dir)));
   if (step) return `${STEPS}The call writes ${step}.`;
-  // The main session of a reviewer, which qory starts with qory.review or qory.hook_session in
+  // The main session of a reviewer, which qory starts with qory.hook_session in
   // inputs.json, writes its report outside the artifact folder.
   if (agent || reviewerSession(env)) return null;
   const outside = paths.find((full) => (!artifacts || !inside(full, artifacts)) &&
@@ -2796,8 +2823,10 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
 
 // A sed script that only prints, deletes or substitutes in its output, as in 1,20p, /x/p or
 // s/a/b/g: no w, W, e or r command and no w or e flag. An escaped delimiter, which ends no part
-// of the script, matches nothing.
+// of the script, matches only as \/ in an s/ with no [ in its pattern: BSD sed reads a delimiter
+// in [ ] as text.
 const SED_READS = new RegExp('^(?:[\\d,$]*[pdq=]?|/(?:\\\\[^/]|[^/\\\\])*/[pd]?|' +
+  's/(?:\\\\.|[^/\\\\[])*/(?:\\\\.|[^/\\\\])*/[gpI\\d]*|' +
   's([^\\\\])(?:\\\\(?!\\1).|(?!\\1)[^\\\\])*\\1(?:\\\\(?!\\1).|(?!\\1)[^\\\\])*\\1[gpI\\d]*)$');
 
 // opaque reports whether segment, a simple command, can write files that the guard does not
