@@ -5021,6 +5021,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- The tool guard no longer reads `qory.review` of `inputs.json`, which qory does not write. The
+  main agent of a hook's session writes its report by `qory.hook_session`, as before.
 - The description of a pull request says only what changed and why, on both tracks (1351 (a)).
   It no longer lists what was left out, the known limits, the checks that did not run, or the
   files of the sensitive areas. The Verify page and a comment on the pull request show the
@@ -5067,6 +5069,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In a run that only reads, the tool guard no longer pulls the acceptance lock before each
   command. The checkout is mounted read-only there, so no call can change a locked file, and
   the cache of the lock could not be written.
+- The tool guard no longer refuses a call for text that no shell runs: a pattern in quotes in a
+  `grep` over `*.md`, a quoted folder name before a `*`, `<\/` in a `sed` script, `$?` in double
+  quotes, a file that `cat` writes after a `cd`, and the program of `node -` or `python3 -` in a
+  here-document with a quoted end word. A locked file or `.qory/build/` in such a program still
+  denies the call.
 - The questions, the replies to review comments and the sorted feedback are edited in a copy of
   the newest version, made right before the first start of their writer. Before, the writer
   typed the whole file again for a few changed lines. An unchanged copy is not pushed. The
