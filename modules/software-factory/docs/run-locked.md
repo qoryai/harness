@@ -131,7 +131,7 @@ another folder of the run is the head of that folder when the checks were locked
 
 - A flaky check, or a check whose result depends on its absolute path, can give a false
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
-  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:635`),
+  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:616`),
   and a step container of qory in Verify. In Build, each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:637-642`). In Verify, when the app
   started, a check that exits with a status other than 0 runs once more in the same pass, and
@@ -157,5 +157,5 @@ is mounted read-only, the guard reads no lock: no call can change a file there.
 
 - A bare `qory artifact push` inside a program that the guard can name, such as `node`,
   resets no cache, and the guard reads the new lock within 5 minutes
-  (`modules/core/hooks/tool-guard.cjs:980-982`). `lock` and `lock --verify` refresh the
+  (`modules/core/hooks/tool-guard.cjs:982-984`). `lock` and `lock --verify` refresh the
   cache themselves.

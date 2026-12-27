@@ -41,8 +41,7 @@ const LINK_STATEMENTS = [
 
 // shown returns text as Qory Apiary shows a code block: without the invisible characters,
 // with U+FFFD for each control character except tab, line feed and carriage return, and for
-// each unpaired surrogate (lib/apiary/external_text.ex:49,114-121, called by
-// lib/apiary_web/live/artifact_live/markdown.ex:336).
+// each unpaired surrogate.
 const INVISIBLE = /[\p{Cf}\u2028\u2029\u034F\u17B4\u17B5\u180B-\u180D\u180F]/gu;
 const KEPT = new Set(['\u200C', '\u200D']);
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;

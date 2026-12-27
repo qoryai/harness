@@ -675,13 +675,12 @@ function listVersion(file, type, number, run, decision) {
   entry.versions.push(stored);
   entry.newest_version = Math.max(...entry.versions.map((one) => one.number));
   // Qory Apiary serves as approved the highest criteria version that is linked and above each
-  // version that an approval lists (artifact_change/2 of Apiary.Stages): linked to a person's
-  // note, its `decision`, or to a record of a change in the newest questions, not withdrawn,
-  // also when a member answered it, that the run of the push decided about the criteria
-  // (Apiary.Explore.Questions.linked/1). The stub does the same, with the number of a run as
-  // the digits of its id. Qory Apiary reads the link at each request, so the stub reads it
-  // again after a push of the questions too, there for the link of a record only: a test
-  // lists questions beside a version with a `decision` that it keeps unapproved.
+  // version that an approval lists: linked to a person's note, its `decision`, or to a record
+  // of a change in the newest questions, not withdrawn, also when a member answered it, that
+  // the run of the push decided about the criteria. The stub does the same, with the number of
+  // a run as the digits of its id. Qory Apiary reads the link at each request, so the stub
+  // reads it again after a push of the questions too, there for the link of a record only: a
+  // test lists questions beside a version with a `decision` that it keeps unapproved.
   const linkable = 'acceptance-criteria';
   const criteria = index.artifacts.find((one) => one.type === linkable);
   if (criteria && (type === linkable || type === 'questions')) {

@@ -56,6 +56,7 @@ When you can read no file of the target, report that under "What the files canno
    and those that step 1 leaves out. Read its top source files by name.
 
 Give Glob no bare pattern, such as `*` or `**/*.ts`, on a whole target's folder.
+In its pattern, put no braces inside braces.
 
 ## What to read
 
