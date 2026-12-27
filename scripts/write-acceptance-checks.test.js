@@ -158,13 +158,21 @@ test('the skill starts the writer, then the reviewer', () => {
   // running-a-workflow lists, and one for a person escalates.
   // The checkout keeps no file of the failed step, which qory would commit after the session.
   // The two verdict commands, each in the literal form that qory allows this session.
-  says(section(WORKFLOW, 'Failures'), 'When the starts of an agent ran out, run `git stash ' +
-    'push --include-untracked -- \':/\' \':!/[.]qory/*\'` after `step end checks failed`, and ' +
-    'record the verdict with `<qory> run verdict changes-requested --points ' +
+  says(section(WORKFLOW, 'Failures'), 'When the starts of an agent ran out, also at an end ' +
+    'of "The build ledger", run `git stash ' +
+    'push --include-untracked -- \':/\' \':!/[.]qory/*\'` after `step end checks failed`. With ' +
+    'a review finding left, or while a round is left, as "Points" of `running-a-workflow` ' +
+    'lists, record the verdict with `<qory> run verdict changes-requested --points ' +
     '<folder>/points.json`, as an end as "Back to the plan" ' +
-    'does. Any other end through "Points" records it with `<qory> run verdict escalate ' +
+    'does. Otherwise stop the run as "Failures" there lists. Any other end through "Points" records it with `<qory> run verdict escalate ' +
     '--points <folder>/points.json`.');
   assert.ok(!section(WORKFLOW, 'Failures').includes('review findings left'));
+  // A setup and an approval are the member's to fix; any other line for a member is not.
+  says(section(WORKFLOW, 'The order of the run'), 'A line that starts with "Report to a ' +
+    'member": start no writer, and end as "The criteria version that counts" of ' +
+    '`running-a-software-workflow` lists for a line about the criteria, else as "Failures" ' +
+    'lists. - A line that starts with "Fix the setup": start no writer, and end as "Points" ' +
+    'lists, with the line of "Any other case" of "Failures" of `running-a-workflow`.');
   says(section(WORKFLOW, 'The order of the run'), 'With a review finding left that gets a ' +
     'point, run `step end checks failed` instead, as "Failures" lists.');
   assert.ok(!WORKFLOW.includes('only a member opens'));

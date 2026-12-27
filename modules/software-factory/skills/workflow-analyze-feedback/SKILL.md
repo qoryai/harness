@@ -118,9 +118,9 @@ under it, unchanged, at each start; with exit 1, give none.
    `Push version <N> again with --decision <decision>`, start no writer, and run
    `<qory> artifact push acceptance-criteria
    <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision <decision>`,
-   also when nothing changed. Then stop the run as "Failures" lists, with "The new criterion
-   that the answer adds has an id that the acceptance criteria already use, so the run added
-   no criterion."
+   also when nothing changed. Then end as "Points" lists, with each `answer` point of this
+   section and one `run_again` point: "The new criterion that the answer adds has an id that
+   the acceptance criteria already use, so the run added no criterion."
 3. Start `<writer>` with the input file's path, the artifact folder, the run's number, the
    line "A change from a person's feedback:" and the group's JSON line after it, unchanged,
    and no other source or note.

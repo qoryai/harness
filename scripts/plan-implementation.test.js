@@ -221,11 +221,11 @@ test('each change of the plan is reviewed again, also after the last review', ()
   // so the next round runs it as a new pass.
   const failures = section(skill('workflow-plan-implementation'), 'Failures').replace(/\s+/g, ' ');
   assert.ok(failures.includes('The run goes round, as "Points" of `running-a-workflow` lists. ' +
-    'The end of "The build ledger" when no start of the plan reviewer is left is an end where ' +
-    'the starts of an agent ran out'));
+    'While a round is left, the end of "The build ledger" when no start of the plan reviewer ' +
+    'is left is an end where the starts of an agent ran out, and not a stop.'));
   // A plan pushed with findings left goes round no more: a finding that breaks nothing gets
   // no point, as "Findings" of running-a-workflow lists, and one for a person escalates.
-  assert.ok(failures.includes('the starts of an agent ran out. Before such an end, run `step ' +
+  assert.ok(failures.includes('and not a stop. Before such an end, run `step ' +
     'end plan failed`.'));
   assert.ok(!failures.includes('review findings left'));
   assert.ok(order.includes('When findings are left that get a point, run `step end plan ' +

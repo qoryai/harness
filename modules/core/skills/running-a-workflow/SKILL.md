@@ -161,11 +161,11 @@ Before the first push, push nothing and use one of these lines:
   asked for, in their words, such as "The review of the proposal" or `Change "<its
   title>"`. The cause is what it means for the person, in at most 15 words they know. It
   names no file, folder, lock, store, step or agent. End as "Points" lists when a review
-  finding is left, when the fix is a setting, an answer or a change to what the run works
-  on, such as for a check that stays red, or when the end goes round and a round is left.
-  Otherwise stop the run with the line: for a start that fails or is used up, for a file,
-  record or script of the run's own agents that stays wrong, and for a "Blocked:" line of a
-  form that no skill of your workflow lists.
+  finding is left, when the fix is a setting, an approval, an answer or a change to what the
+  run works on, such as for an acceptance check that stays red, or when the end goes round
+  and a round is left. Otherwise stop the run with the line: for a start that fails or is
+  used up, for a file, record or script of the run's own agents that stays wrong, and for a
+  "Blocked:" line of a form that no skill of your workflow lists.
 
 When the push of `<output>` is still refused after the third attempt, stop the run with "The
 run could not push its <output>." When a later step fails, also when you cannot take the

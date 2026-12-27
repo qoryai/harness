@@ -474,11 +474,11 @@ module.exports = (lib) => {
     const answer = answerOf(context, group, data, newestQuestions(context));
     const known = new Set(before.items.map((item) => item.id));
     // The id that the answer adds is free in the newest version, or no draft can give it: the
-    // session stops the run with the line after the first. The check reads no draft, so the
-    // session runs it before it starts the writer. A newer answer of the member to the same
-    // question is another source, with another group, so the session pushes version number
-    // again, linked to decision: that ends this group, and the next round reads only the newer
-    // answer.
+    // session ends with a run_again point whose text is the line after the first. The check
+    // reads no draft, so the session runs it before it starts the writer. A newer answer of
+    // the member to the same question is another source, with another group, so the session
+    // pushes version number again, linked to decision: that ends this group, and the next
+    // round reads only the newer answer.
     if (answer && answer.adds !== undefined && known.has(answer.adds)) {
       return { findings: [`Push version ${number} again with --decision ${decision}: it has ` +
         `${answer.adds}.\nThe new ${noun} that the answer adds has an id that the acceptance ` +

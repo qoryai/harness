@@ -2147,8 +2147,11 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
     'no writer, and run `<qory> artifact push acceptance-criteria ' +
     '<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision ' +
     '<decision>`'));
-  assert.ok(flat(WORKFLOW).includes('Then stop the run as "Failures" lists, with ' +
-    `"${point}"`));
+  assert.ok(flat(WORKFLOW).includes('end as "Points" lists, with each `answer` point of this ' +
+    `section and one \`run_again\` point: "${point}"`));
+  // The push ended the group, so the next run has no open point for the answer: a stop there
+  // would lose it without a word to the member.
+  assert.ok(!flat(WORKFLOW).includes('stop the run as "Failures" lists, with "The new'));
 });
 
 test('a newer answer to the question keeps the group of a taken id, and the link of the ' +

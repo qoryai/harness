@@ -176,30 +176,33 @@ The sequence (`process.yaml:103-130`):
    most 2 rounds, with no `when`; the loop of `plan-implementation` has
    `unless: {track: fast-track}`. On the standard track, Qory Apiary skips neither.
    `passed` leaves the loop. A run whose starts of an agent ran out, with only `run_again`
-   points, ends `changes-requested`, which runs the entry again as the loop's next round;
-   after the second round the stage ends with `round_limit`, for a member. A run with no
-   verdict runs the entry again too.
-   A review finding marked `writer` and `no break` that is left after the last review gets
-   no point (`running-a-workflow`, "Findings"), so the plan or the checks pass with it.
+   points, ends `changes-requested`, which runs the entry again as the loop's next round. In
+   the last round, it stops through `fault.json`, unless a review finding is left: the stage
+   then ends with `round_limit`, for a member. A run with no verdict runs the entry again
+   too. A review finding marked `writer` and `no break` that is left after the last review
+   gets no point (`running-a-workflow`, "Findings"), so the plan or the checks pass with it.
    `write-acceptance-checks` records the step `checks` as failed after it locked checks with
    a review finding marked `person` left, or with a locked check that still does not fail on
-   the start commit: `changes` of the next round lists each check that the
-   stored lock changed as a cause of the run, with the points as its lines "Fix first:"
+   the start commit: `changes` of the next round lists each check that the stored lock
+   changed as a cause of the run, with the points as its lines "Fix first:"
    (`skills/running-a-software-workflow/lib/rewrites.cjs`, `unfinished`). A member's accept
    of the escalation of that step ends the cause: the run reads it from the work item's
-   notes: the first escalation of the stage that a member resolved after the step ended
-   must be the accept (`accepted`).
+   notes: the first escalation of the stage that a member resolved after the step ended must
+   be the accept (`accepted`).
 3. A loop of at most 2 rounds of `implement-plan` and `review-implementation`.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
-nothing, so the loop's next round builds the step again. `implement-fast-track` still
-escalates when the starts of an agent run out: it makes one attempt, and in its loop a
-`changes-requested` would run `review-fast-track` next, not the change again. `record-demos`
-stops the run through `fault.json`, with no verdict, when no start of its reviewer is left,
-a review ends `blocked`, or it cannot withdraw, record or push evidence. Its
-`changes-requested` would return the work item to Build, which has nothing to repair.
-Evidence that the run pushed stays, and the next run on the same commit reviews only the
-other scenarios.
+nothing, so the loop's next round builds the step again. `implement-fast-track` makes one
+attempt, and in its loop a `changes-requested` would run `review-fast-track` next, not the
+change again. It escalates when the change fails its acceptance checks or the check of the
+Fast track. A red lint or build check, a scan that finds a key, or a change that a check
+made after the commit stops the run through `fault.json`, and so does a session that changed
+nothing: no person reads a lint or build result. qory pushes no commit of a stopped session,
+so the next run does its steps again. `record-demos` stops the run through `fault.json`,
+with no verdict, when no start of its reviewer is left, a review ends `blocked`, or it
+cannot withdraw, record or push evidence. Its `changes-requested` would return the work item
+to Build, which has nothing to repair. Evidence that the run pushed stays, and the next run
+on the same commit reviews only the other scenarios.
 
 ### A work item with no acceptance criteria
 
@@ -707,7 +710,7 @@ holds them.
   (`skills/workflow-plan-implementation/SKILL.md:117-126`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:161-181`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:164-184`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of

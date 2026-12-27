@@ -267,7 +267,9 @@ test('the session writes the text of the change after the last step, and not on 
     contains(submission, 'stop the run as "Failures" of `running-a-workflow` lists, with ' +
       `"The change is not ready, because ${cause}."`);
   }
-  contains(submission, 'With exit 3 and the first line `Build the change in fewer commits`');
+  contains(submission, 'With exit 3 and the first line `Build the change in fewer commits`, ' +
+    'start no agent, and stop the run with the line of "Any other case" of "Failures" and ' +
+    'that line as the cause.');
   // The last line after a failure of the writer names its cause, and no claim of what qory
   // does next.
   contains(submission, 'with "The run wrote no text of the change, because <the cause>." in ' +

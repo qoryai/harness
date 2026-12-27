@@ -51,5 +51,5 @@ These "Blocked:" lines end the run:
 - `pictures`: stop the run with "The review could not see the pictures, so the run pushed no
   mockup."
 - `no images`: one `run_again` point: "The review could not see the pictures, so the run
-  pushed no mockup." Its `fix` is "Ask an owner or admin of your organisation to choose a
-  runtime that reads pictures in Workspace settings > Model."
+  pushed no mockup." Its `fix` is "Ask an owner or admin of your organisation to choose
+  another runtime in Workspace settings > Model: this one can't read pictures."

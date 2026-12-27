@@ -142,8 +142,11 @@ reviewer and the questions writer.
    member", "Report to a member", "Push again", "Fix the setup" or "Keep acceptance-lock
    version", at most twice, then do steps 5 to 8 again. With no start of the reviewer left,
    end as "Failures" lists.
-   - A line that starts with "Report to a member" or "Fix the setup": start no writer, and
-     end as "Failures" lists.
+   - A line that starts with "Report to a member": start no writer, and end as "The criteria
+     version that counts" of `running-a-software-workflow` lists for a line about the
+     criteria, else as "Failures" lists.
+   - A line that starts with "Fix the setup": start no writer, and end as "Points" lists,
+     with the line of "Any other case" of "Failures" of `running-a-workflow`.
    - A line that starts with "Push again": start no writer, and stop the run as "Failures"
      of `running-a-workflow` lists, with "Qory lacks the newest acceptance lock, so the run
      could not lock the checks."
@@ -272,9 +275,10 @@ writer's report lists a change under "Changed:", do "A change an agent made" of
 `running-a-software-workflow` before `step end checks done`, and after a stored lock also
 before `step end checks failed`.
 
-When the starts of an agent ran out, run
-`git stash push --include-untracked -- ':/' ':!/[.]qory/*'` after `step end checks failed`, and
-record the verdict with
-`<qory> run verdict changes-requested --points <folder>/points.json`, as an end as "Back to
-the plan" does. Any other end through "Points" records it with
-`<qory> run verdict escalate --points <folder>/points.json`.
+When the starts of an agent ran out, also at an end of "The build ledger", run `git stash
+push --include-untracked -- ':/' ':!/[.]qory/*'` after `step end checks failed`. With a
+review finding left, or while a round is left, as "Points" of `running-a-workflow` lists,
+record the verdict with `<qory> run verdict changes-requested --points
+<folder>/points.json`, as an end as "Back to the plan" does. Otherwise stop the run as
+"Failures" there lists. Any other end through "Points" records it with `<qory> run verdict
+escalate --points <folder>/points.json`.

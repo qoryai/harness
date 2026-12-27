@@ -214,9 +214,9 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
    - A line that starts with "Start" and the reviewer's name: when the reviewed content did
      not change, start that reviewer again with its input, its text report and those lines,
      to write only its review file, with no `starts`, and run the call again. After two such
-     starts, run `step end <id> failed`, and end as "Failures" lists. The content changed
-     with another report path than the call before that start printed, or, for `checks`, a
-     changed file that the lock lists.
+     starts, run `step end <id> failed`, and stop the run with the line of "Any other case"
+     of "Failures". The content changed with another report path than the call before that
+     start printed, or, for `checks`, a changed file that the lock lists.
    - A line that starts with "Fix the blocking findings": push, lock and run nothing until
      the writer fixed the file and it was reviewed again.
 4. After the step, run `checks.cjs step end <id> done`, or `failed`, with `--report <file>`,
@@ -226,8 +226,8 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
    `--script-sha256 <sha256>`. When its last line is "Recorded nothing." or it exits 1:
    - With "Start check-reviewer", "Start plan-reviewer" or "Fix the blocking findings",
      redo your workflow from that reviewer, or from the writer, and run it again once. With
-     no start left, or no row recorded again, run `step end <id> failed`, and end as
-     "Failures" lists.
+     no start left, or no row recorded again, run `step end <id> failed`, and stop the run
+     with that line, unless your workflow goes round for it.
    - Else end as "Failures" lists.
 
    After `step end failed`, go on to the next step.
@@ -425,7 +425,7 @@ for `.`.
 ## The criteria version that counts
 
 A check's line that starts with "Report to a member" about the criteria ends the run as
-"Failures" lists.
+"Points" lists, with the line of "Any other case" of "Failures".
 
 ## Change mode
 

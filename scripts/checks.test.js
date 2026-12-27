@@ -13735,9 +13735,9 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   // So are the files, records, scripts and used-up starts of the run's own agents. What a
   // setting, an answer or a change to the work itself fixes stays a point.
   assert.ok(text.includes('End as "Points" lists when a review finding is left, when the ' +
-    'fix is a setting, an answer or a change to what the run works on, such as for a check ' +
-    'that stays red, or when the end goes round and a round is left. Otherwise stop the run ' +
-    'with the line: for a start that fails or is used up, for a file, record or script of ' +
+    'fix is a setting, an approval, an answer or a change to what the run works on, such as ' +
+    'for an acceptance check that stays red, or when the end goes round and a round is left. ' +
+    'Otherwise stop the run with the line: for a start that fails or is used up, for a file, record or script of ' +
     'the run\'s own agents that stays wrong, and for a "Blocked:" line of a form that no ' +
     'skill of your workflow lists.'));
   assert.ok(text.includes('A round is left while `stage.round` of `<qory> work-item show` is ' +
@@ -13819,12 +13819,21 @@ test('Failures: an end that only Qory can fix stops the run in each workflow', (
       '`no browser`: stop the run with ', '`pictures`: stop the run with ',
       '`render`: stop the run with ',
       // A runtime that reads no pictures is a setting of the workspace.
-      '`no images`: one `run_again` point: '],
+      '`no images`: one `run_again` point: "The review could not see the pictures, so the ' +
+        'run pushed no mockup." Its `fix` is "Ask an owner or admin of your organisation to ' +
+        'choose another runtime in Workspace settings > Model: this one can\'t read pictures."'],
+    // A used-up start is Qory's, also with a finding on the format of its report.
+    ['running-a-software-workflow', 'After two such starts, run `step end <id> failed`, and ' +
+      'stop the run with the line of "Any other case" of "Failures".', 'or no row recorded ' +
+      'again, run `step end <id> failed`, and stop the run with that line, unless your ' +
+      'workflow goes round for it.',
+    // An approval of the criteria is a member's.
+    'A check\'s line that starts with "Report to a member" about the criteria ends the run as ' +
+      '"Points" lists, with the line of "Any other case" of "Failures".'],
     ['workflow-analyze-request', 'When the end of the checks, or "Any other case" for no ' +
       'report, does not go round, stop the run with its line. Every other end of this section ' +
       'records `escalate`.'],
     ['workflow-analyze-feedback', `${STOP}"The run could not pick where the work starts."`,
-      `${STOP}"The new criterion that the answer adds has an id`,
       `${STOP}"The feedback could not be sorted."`,
       `${STOP}the line of "A change that the run could not write"`,
       'From step 5, end as "Points" lists'],
@@ -13845,6 +13854,11 @@ test('Failures: an end that only Qory can fix stops the run in each workflow', (
   }
   assert.ok(read('browser-screens/skills/scripting-demos').includes(
     `${STOP}"The run could not push the demo script of `));
+  const used = read('browser-screens/skills/scripting-demos').split('`step end <step> ' +
+    'failed`, and stop the run with the line of "Any other case" of "Failures".');
+  assert.equal(used.length, 3);
+  assert.match(used[0], /When a `starts` but the first exits with 1, run $/);
+  assert.match(used[1], /with that line again, run $/);
   // A demo that stays red can be a defect of the app, so a member decides.
   assert.ok(read('browser-screens/skills/scripting-demos').includes('and end as "Points" ' +
     'lists, with the line of "Any other case" of "Failures" and the cause "its demo still ' +
