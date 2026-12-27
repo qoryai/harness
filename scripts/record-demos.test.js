@@ -1732,11 +1732,14 @@ test('demo check: the developer of a finding of the class product gets the cause
     'Give the developer of f7, f8 the cause of the failed demo of scenario-2.',
     '  Cause: The reply is read from the texts of last year.', `  Evidence: ${file}`]);
   assert.equal(lines.some((one) => START_NONE.test(one)), false);
-  // Evidence with no cause gives none.
+  // A review can give no cause. The line comes all the same, with the evidence: the session
+  // takes a dispute of the developer to the author of the script only under this line.
   const { cause, ...without } = FAILED;
   assert.ok(cause);
-  assert.doesNotMatch(answering({ ...base, data: { ...without, class: 'product' } })
-    .lines.join('\n'), /Give the developer|Cause/);
+  const bare = answering({ ...base, data: { ...without, class: 'product' } });
+  assert.deepEqual(bare.lines.slice(0, 2), ['Give the developer of f7, f8 the cause of the ' +
+    'failed demo of scenario-2.', `  Evidence: ${bare.evidence}`]);
+  assert.doesNotMatch(bare.lines.join('\n'), /Cause:/);
 });
 
 // pointOf returns the run_again point that film record prints for the failed demo of FAILED.

@@ -28,7 +28,7 @@
 //                         script with no fault, it prints "Start no developer for <ids>: the
 //                         script of <scenario> was corrected.", and for the class product
 //                         "Give the developer of <ids> the cause of the failed demo of
-//                         <scenario>.", with that cause and the path. Its last line
+//                         <scenario>.", with the path, and the cause if any. Its last line
 //                         lists the scenarios that have no demo script yet, else counts the
 //                         faults. With a scenario, it checks that scenario's script alone.
 //   demo write <scenario> builds <folder>/.demo/<scenario>.json from the approved scenario and
@@ -319,8 +319,8 @@ module.exports = (lib) => {
   // answers returns the lines of demo check on the findings that open returns and that a failed
   // demo of live alone caused: that no developer starts, for a script that is newer than the one
   // of that demo and that has no fault, an id of faulty, when the script was at fault or a
-  // developer disputed the demo; and the cause, for a fault of the product. Any other finding
-  // gets no line, and a developer.
+  // developer disputed the demo; and for a fault of the product, its cause if any and the path of
+  // the evidence. Any other finding gets no line, and a developer.
   function answers(io, { root, live, faulty, ledger, open }) {
     return live.flatMap(({ id }) => {
       const failed = failedDemo(root, io, id);
@@ -332,7 +332,7 @@ module.exports = (lib) => {
         (data.class === 'script' || disputeOf(ledger, open, id, data))) {
         return [`Start no developer for ${ids}: the script of ${id} was corrected.`];
       }
-      return data.class === 'product' && data.cause
+      return data.class === 'product'
         ? [[`Give the developer of ${ids} the cause of the failed demo of ${id}.`, ...lines]
           .join('\n')] : [];
     });
