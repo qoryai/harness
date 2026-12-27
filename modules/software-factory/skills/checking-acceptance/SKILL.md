@@ -77,8 +77,8 @@ Change takes back what an earlier deliverable added.
    the diff again, and repeat it or close it as `fixed`. In the session of a hook's agent,
    neither repeat nor close an earlier finding of this step: it stays open.
 8. For each item of `## Left out`, check whether a criterion, a rule of the spec or the point
-   of its step `fix:p<N>`, in the newest `feedback.json` of `<start>`, asks for that part. A
-   part that is asked for and that the change does not do is a finding.
+   of its step `fix:p<N>`, in the file on the line "The points of feedback:" of your prompt,
+   asks for that part. A part that is asked for and that the change does not do is a finding.
 9. A change that meets every criterion and builds every deliverable, with no finding of
    step 7 or 8, gets an empty `findings` list.
 

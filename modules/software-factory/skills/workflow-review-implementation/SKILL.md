@@ -166,10 +166,12 @@ reviewer for that name.
 
 Pass each reviewer `<inputs>` and nothing else, except the line "Pictures of the changed
 pages: <pictures>", which each reviewer gets after it when there are pictures, the lines of
-step 2, which `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which
-`test-reviewer` gets after it, in that order, when they exist. For "A work item with no
-acceptance criteria" of `running-a-software-workflow`, `acceptance-reviewer` also gets its
-lines. Read no report, start no reviewer again, and fix no report.
+step 2 and, with a version of `feedback`, the line "The points of feedback:
+<folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it, and
+`<lock>` and `<criteria>`, which `test-reviewer` gets after it, in that order, when they
+exist. For "A work item with no acceptance criteria" of `running-a-software-workflow`,
+`acceptance-reviewer` also gets its lines. Read no report, start no reviewer again, and fix
+no report.
 
 ## The round
 

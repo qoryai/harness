@@ -5099,8 +5099,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   360 px wide, that it could not judge the page.
 - A step of Build no longer leaves out a part that a criterion, a point, an answer or a decision
   asks for: the developer builds it, or reports the change that the build plan needs. The
-  acceptance review reads `## Left out` of the build report, and a part that a criterion, a rule
-  of the spec or a member's point asks for is a blocking finding.
+  acceptance review reads `## Left out` of the build report and the points of feedback, also
+  those of this Build, and a part that a criterion, a rule of the spec or a member's point asks
+  for is a blocking finding.
 - A point of the last run that only needs another run is planned at the start of the next one,
   beside the other work. `checks.cjs fixes` now prints the points of an `escalate` verdict too,
   but none that waits for a person and none of an escalation that a member accepted, and Shape
