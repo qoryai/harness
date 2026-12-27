@@ -854,9 +854,9 @@ For a custom type, `process.yaml` has the same JSON Schema as
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was
-saved. A run starts under the workspace's current process version, also for a work item in
-progress, and keeps it to its end. For example, a `build-ledger` with `reply` on a row fails
-a schema without `reply`.
+saved. A run starts under the workspace's current process version, or under the trial that its
+work item is in, and keeps it to its end. This also holds for a work item in progress. For
+example, a `build-ledger` with `reply` on a row fails a schema without `reply`.
 
 After you change a schema, a workspace needs a new process version. When its harness
 follows a branch and **Keep the process at the latest** is on, its next run starts under the
