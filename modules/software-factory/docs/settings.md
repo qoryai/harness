@@ -32,7 +32,7 @@ for its report (`modules/core/skills/running-a-workflow/SKILL.md:27`).
 folder and in any folder, for the run and its agents. On Claude Code, this deny also keeps
 those files out of Grep and Glob. A rule on Read does not cover a shell `grep`, so the
 search forms keep their exclusion: `--exclude='.env*'` in
-`skills/exploring-code/SKILL.md:75-77`, `--exclude-from` with
+`skills/exploring-code/SKILL.md:76-78`, `--exclude-from` with
 `modules/core/skills/run-artifacts/secret-files.txt`, which contains `.env*`, in the `grep`
 form of `agents/acceptance-check-writer.md`, and `glob: "!.env*"` in
 `modules/core/skills/run-artifacts/SKILL.md:22`. No test in `scripts/` checks these four

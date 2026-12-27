@@ -43,8 +43,8 @@ jobs:
       # that a person starts too, and runs the steps of a workflow before its session. Its
       # questions schema lets an option propose a new entry of an output. Its middle model
       # tier is `balanced`, the tier of modules/software-factory/agents/code-explorer.md. It
-      # has the contract's primitives, verification and acceptance-criteria files, which
-      # scripts/check.sh compares byte for byte with the copies in
+      # has the contract's schema files that scripts/check.sh compares byte for byte
+      # with the copies in
       # modules/software-factory/skills/running-a-software-workflow/schemas/, and the checks
       # of stage outputs that modules/software-factory/process.yaml follows. Its
       # verification file requires failed_scenarios, and it stops a run whose workflow at
@@ -86,10 +86,10 @@ jobs:
       # Move to a release when one has them.
       QORY_COMMIT: 36258dce8fe01aa472e96559c33259e1be5092da
       # qory's commit that the tests read the contract files from, such as
-      # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
-      # primitives, verification and acceptance-criteria files with. It is the commit of
-      # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
-      # QORY_SOURCE to the folder of that commit.
+      # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares its
+      # copies of the schema files with. It is the commit of QORY_COMMIT, on
+      # qory's main branch. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of
+      # that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
       QORY_CONTRACTS_COMMIT: 36258dce8fe01aa472e96559c33259e1be5092da
     steps:

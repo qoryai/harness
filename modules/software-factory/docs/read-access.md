@@ -26,7 +26,7 @@ is in the qory repository at commit `aec3f351`.
   link: a glob, and a recursive read that follows links. The shell search forms of
   `run-artifacts` and `exploring-code` use neither
   (`modules/core/skills/run-artifacts/SKILL.md:25-29`,
-  `skills/exploring-code/SKILL.md:75-77`).
+  `skills/exploring-code/SKILL.md:76-78`).
 - In a session that only reads, the agent and its subagents can read the long tool results
   that Claude Code saved in this session. The transcripts and the results of other sessions
   stay closed. After a pause, results from before it are gone: call the tool again
