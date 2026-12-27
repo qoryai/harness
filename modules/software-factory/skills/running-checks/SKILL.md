@@ -242,13 +242,14 @@ not green and not red: a step may end on it only with those files in the report.
 In a step of Build, a comparison that did not finish, or whose run on the start commit was red,
 is not made again. The run is red, with the finding "could not be compared with the start
 commit" and the files. The step may end on it when the report gives the reason of each skip that
-the work did not add. A new skip in an old file is listed there too: the review of the change
-finds it in the diff. In a session with no step, the next call compares again, and the run stays
-red until a comparison ends.
+the work did not add. A new skip in an old file, or in any file when the result file names no
+file for the test, is listed there too: the review of the change finds it in the diff. In a
+session with no step, the next call compares again, and the run stays red until a comparison
+ends.
 
 No reason in a report excuses any other skipped test: one that the start commit does not
-skip, one in a file that the start commit does not have, or one of a locked check, of a
-probe or of a new check of the step `checks` is always red.
+skip, one in a file that the result file names and the start commit does not have, or one of a
+locked check, of a probe or of a new check of the step `checks` is always red.
 
 ### Files that a check changes
 

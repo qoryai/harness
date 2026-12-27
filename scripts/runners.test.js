@@ -1702,8 +1702,11 @@ test('run targeted: a report excuses no skip of the work, of a new check or of a
   const skills = ['software-factory', 'skills'];
   assert.ok(text(...skills, 'running-checks', 'SKILL.md').includes('No reason in a report ' +
     'excuses any other skipped test: one that the start commit does not skip, one in a file ' +
-    'that the start commit does not have, or one of a locked check, of a probe or of a new ' +
-    'check of the step `checks` is always red.'));
+    'that the result file names and the start commit does not have, or one of a locked check, ' +
+    'of a probe or of a new check of the step `checks` is always red.'));
+  assert.ok(text(...skills, 'running-checks', 'SKILL.md').includes('A new skip in an old file, ' +
+    'or in any file when the result file names no file for the test, is listed there too: the ' +
+    'review of the change finds it in the diff.'));
   assert.ok(text(...skills, 'changing-code', 'SKILL.md').includes('No reason excuses another ' +
     'skipped test.'));
   assert.ok(text(...skills, 'workflow-implement-plan', 'SKILL.md').includes('A `run targeted` ' +
