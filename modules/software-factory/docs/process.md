@@ -191,6 +191,12 @@ The sequence (`process.yaml:103-130`):
    be the accept (`accepted`).
 3. A loop of at most 2 rounds of `implement-plan` and `review-implementation`.
 
+When a file of the change matches the `paths` of a reviewer of the screens, `implement-plan`
+takes pictures of at most 3 changed pages after its last step and pushes them as `screenshot`
+`pages` (`skills/workflow-implement-plan/SKILL.md`, "Pictures"). `review-implementation` gives
+their folder to each reviewer. No failure of the pictures ends the run: the log has the page
+and the cause, and older pictures are withdrawn.
+
 `implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. `implement-fast-track` makes one
 attempt, and in its loop a `changes-requested` would run `review-fast-track` next, not the
@@ -646,7 +652,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1399-1444`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1453-1502`).
 
 ## The fast track
 
@@ -800,7 +806,7 @@ holds them.
 - qory also runs the full suite of each folder of the run that sets `commands.test` in its
   `qory.yaml`, after that of the working folder (qory `docs/run.md:5872-5883`). The review
   reads only `qory.review_session.suite_result`, of the working folder
-  (`skills/judging-findings/SKILL.md:42-44`).
+  (`skills/judging-findings/SKILL.md:43-45`).
 
 ### Limits that stay
 
