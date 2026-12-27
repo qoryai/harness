@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { PAGE_WIDTHS, PAGES_FILE } = require('./capture.cjs');
-const { PAGES_NAME, lacking, listed, pictureFile, unseenLine } = require('./page-names.cjs');
+const { PAGES_NAME, lacking, listed, pictureFile } = require('./page-names.cjs');
 const git = require('./git.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
@@ -543,12 +543,10 @@ module.exports = (lib) => {
     .filter(Boolean);
 
   // unseenLines returns the lines of the section UNSEEN for words, what unseenPages returned:
-  // one for each page, and the sentence on their layout. It leaves out each line that the check
-  // of the report refuses, with machine as the pattern of context.machine.
-  function unseenLines(words, machine) {
-    const shown = words.filter((one) => !refused(`- ${one}`, machine));
-    return shown.length ? [...shown.map((one) => `- ${one}`), '', unseenLine(shown)] : [];
-  }
+  // one for each page, without those that the check of the report refuses, with machine as the
+  // pattern of context.machine.
+  const unseenLines = (words, machine) => words.map((one) => `- ${one}`)
+    .filter((line) => !refused(line, machine));
 
   // Where a member finds the pictures of a page in Qory Apiary: the stage tab of Build lists
   // each output under the heading Outputs, a version of a named artifact as its type and name,

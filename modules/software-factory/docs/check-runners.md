@@ -565,8 +565,7 @@ items of that list
 
 When a page that `film pages --due` listed in the session lacks a picture, the report of each
 track ends with `## Changed pages with no picture`, one line for each page, such as
-`- /settings` or `- /orders at 1280 px`, and the sentence on their layout. The walkthrough
-writer reads it for `look-at.json`.
+`- /settings` or `- /orders at 1280 px`. The walkthrough writer reads it for `look-at.json`.
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
