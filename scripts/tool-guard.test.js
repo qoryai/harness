@@ -4158,18 +4158,18 @@ test('the first word is opened without blocking and read by its type on the open
   assert.deepEqual(JSON.parse(ran.stdout), [false, true, [['fifo', true], ['copy', true]], 0]);
 });
 
-// ---- The report of a reviewer ---------------------------------------------------------------
+// ---- The report of a hook's agent -----------------------------------------------------------
 
-// reviewSetup makes a harness home whose inputs.json has qory.review.report, and a folder for
-// the report outside WORK. It returns the env of the session, the report path and the folder.
+// hookSetup makes a harness home whose inputs.json has qory.hook_session.report, and a folder
+// for the report outside WORK. It returns the env of the session, the report path and the folder.
 // report overrides the member of inputs.json; a string value is written as it is.
-function reviewSetup(report) {
-  const home = next('review-home');
-  const reports = next('review-reports');
+function hookSetup(report) {
+  const home = next('hook-home');
+  const reports = next('hook-reports');
   fs.mkdirSync(home);
   fs.mkdirSync(reports);
   const file = path.join(reports, 'report.json');
-  const inputs = { qory: { review: { report: report === undefined ? file : report } } };
+  const inputs = { qory: { hook_session: { report: report === undefined ? file : report } } };
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify(inputs));
   return { env: { ...RUN, QORY_HARNESS_HOME: home }, file, reports, home };
 }
@@ -4182,32 +4182,36 @@ const patchOf = (command) => codex('apply_patch', { command });
 const add = (file, lines = ['+{}']) => ['*** Begin Patch', `*** Add File: ${file}`, ...lines,
   '*** End Patch', ''].join('\n');
 
-test('inputs.json that is no regular file, or has no qory.review, allows no write', () => {
-  const one = reviewSetup();
+test('inputs.json that is no regular file, or has no qory.hook_session, allows no write', () => {
+  const one = hookSetup();
   const real = path.join(one.home, 'real.json');
   fs.renameSync(path.join(one.home, 'inputs.json'), real);
   fs.symlinkSync(real, path.join(one.home, 'inputs.json'));
   firstLine(guard(write(one.file), one.env), 'Start an agent to change');
-  const two = reviewSetup();
+  const two = hookSetup();
   fs.writeFileSync(path.join(two.home, 'inputs.json'), JSON.stringify({ qory: { start: 1 } }));
   firstLine(guard(write(two.file), two.env), 'Start an agent to change');
   fs.writeFileSync(path.join(two.home, 'inputs.json'), 'not json');
   firstLine(guard(write(two.file), two.env), 'Start an agent to change');
+  // qory writes no member review, so one gives no right.
+  fs.writeFileSync(path.join(two.home, 'inputs.json'),
+    JSON.stringify({ qory: { review: { report: two.file } } }));
+  firstLine(guard(write(two.file), two.env), 'Start an agent to change');
   // A relative harness home is ignored, as end-gate.cjs ignores it.
-  const three = reviewSetup();
+  const three = hookSetup();
   const relative = path.relative(process.cwd(), three.home);
   firstLine(guard(write(three.file), { ...three.env, QORY_HARNESS_HOME: relative }),
     'Start an agent to change');
 });
 
 test('a report path in the harness home is allowed when the home is outside the working folder', () => {
-  // The home that reviewSetup makes lies outside WORK, so the guard of the harness home, which
+  // The home that hookSetup makes lies outside WORK, so the guard of the harness home, which
   // covers a home below the working folder only, does not apply.
-  const { env, home } = reviewSetup();
+  const { env, home } = hookSetup();
   const inside = path.join(home, 'review', 'report.json');
   fs.mkdirSync(path.dirname(inside), { recursive: true });
   fs.writeFileSync(path.join(home, 'inputs.json'),
-    JSON.stringify({ qory: { review: { report: inside } } }));
+    JSON.stringify({ qory: { hook_session: { report: inside } } }));
   assert.equal(guard(write(inside), env), null);
   assert.equal(guard(patchOf(add(inside)), env), null);
   // The same file is denied when the home lies below the working folder.
@@ -4215,14 +4219,14 @@ test('a report path in the harness home is allowed when the home is outside the 
   fs.mkdirSync(path.join(below, 'review'), { recursive: true });
   const target = path.join(below, 'review', 'report.json');
   fs.writeFileSync(path.join(below, 'inputs.json'),
-    JSON.stringify({ qory: { review: { report: target } } }));
+    JSON.stringify({ qory: { hook_session: { report: target } } }));
   const reason = guard(write(target), { ...RUN, QORY_HARNESS_HOME: below });
   assert.ok(reason.startsWith('Leave the composed harness as it is'), reason);
 });
 
 test('the report path never overrides the guard of .qory/build/, the lock or the harness home', () => {
   for (const sub of [path.join('.qory', 'build', 'x.json'), CHECK_PATH]) {
-    const bad = reviewSetup(path.join(WORK, sub));
+    const bad = hookSetup(path.join(WORK, sub));
     const reason = guard(write(path.join(WORK, sub)), bad.env);
     assert.equal(typeof reason, 'string', sub);
     assert.ok(!reason.startsWith('Start an agent to change'), reason);
@@ -4231,7 +4235,7 @@ test('the report path never overrides the guard of .qory/build/, the lock or the
   fs.mkdirSync(home, { recursive: true });
   const inside = path.join(home, 'report.json');
   fs.writeFileSync(path.join(home, 'inputs.json'),
-    JSON.stringify({ qory: { review: { report: inside } } }));
+    JSON.stringify({ qory: { hook_session: { report: inside } } }));
   const reason = guard(write(inside), { ...RUN, QORY_HARNESS_HOME: home });
   assert.ok(reason.startsWith('Leave the composed harness as it is'), reason);
 });

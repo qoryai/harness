@@ -5021,6 +5021,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- The tool guard no longer reads `qory.review` of `inputs.json`, which qory does not write. The
+  main agent of a hook's session writes its report by `qory.hook_session`, as before.
 - The description of a pull request says only what changed and why, on both tracks (1351 (a)).
   It no longer lists what was left out, the known limits, the checks that did not run, or the
   files of the sensitive areas. The Verify page and a comment on the pull request show the

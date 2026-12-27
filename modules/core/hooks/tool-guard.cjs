@@ -18,11 +18,11 @@
 //   other than a reviewer's write of its step report. The write of a script passes, as the
 //   guard cannot read it;
 // - a write from the main session, a call for which agent of the adapter returns null,
-//   outside the artifact folder. A reviewer of a change and the agent of a hook, which qory
-//   starts as the main agent of its session with qory.review or qory.hook_session in
-//   $QORY_HARNESS_HOME/inputs.json, write their report outside the artifact folder, so this
-//   rule does not apply there. The main agent of a review session also writes its lists and
-//   session/points.json in qory.review_session.reports, as sessionNote reads them.
+//   outside the artifact folder. The agent of a hook, which qory starts as the main agent of
+//   its session with qory.hook_session in $QORY_HARNESS_HOME/inputs.json, writes its report
+//   outside the artifact folder, so this rule does not apply there. The main agent of a
+//   review session also writes its lists and session/points.json in
+//   qory.review_session.reports, as sessionNote reads them.
 // An agent writes its own report file, <artifacts>/.reports/<agent>-<n>.md, with a write of
 // form file or a patch of reportPatch's form, past the writes key of its file, as ownReport
 // reads the call, and no report file of another agent. A reviewer, an agent whose name ends in
@@ -46,7 +46,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { folder, qoryInputs, HOOK_SESSION, rootOf } = require('./end-gate.cjs');
+const { folder, qoryInputs, hookSession, rootOf } = require('./end-gate.cjs');
 const reportsGuard = require('./reports-guard.cjs');
 
 const { foldCase } = reportsGuard;
@@ -2809,9 +2809,9 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const step = own ? null : [...paths, ...call.paths.map((one) => path.resolve(joined(cwd, one)))]
     .find((full) => steps.some((dir) => inside(full, dir)));
   if (step) return `${STEPS}The call writes ${step}.`;
-  // The main session of a reviewer, which qory starts with qory.hook_session in
+  // The main session of a hook's agent, which qory starts with qory.hook_session in
   // inputs.json, writes its report outside the artifact folder.
-  if (agent || reviewerSession(env)) return null;
+  if (agent || hookSession(env)) return null;
   const outside = paths.find((full) => (!artifacts || !inside(full, artifacts)) &&
     !sessionNote(full, env, fold));
   if (!outside) return null;
@@ -3542,18 +3542,6 @@ function lockedReason(file, root, what, retry) {
   return `Leave the locked file as it is: ${what} locks it.\nThe call writes ${shown}. ` +
     "A change to a locked file fails Verify's lock --verify --version <N>." +
     (retry ? `\nThe lift of a changed check failed: ${retry}` : '');
-}
-
-// reviewerSession reports whether the session is a reviewer's, as qory starts it: inputs.json, as
-// qoryInputs of end-gate.cjs reads it at $QORY_HARNESS_HOME, has the member qory.hook_session,
-// HOOK_SESSION, with any value, or qory.review as an object. A link, a file that is no JSON or
-// a file of more than 1 MiB counts as none.
-function reviewerSession(env) {
-  const qory = qoryInputs(env);
-  if (!qory) return false;
-  const review = qory.review;
-  return Object.hasOwn(qory, HOOK_SESSION) ||
-    (review !== null && typeof review === 'object' && !Array.isArray(review));
 }
 
 const CONFINED_NO_AGENT = 'Start no agent: report in your text what an agent would do.\n' +
