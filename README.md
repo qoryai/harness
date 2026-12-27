@@ -38,17 +38,23 @@ team merges the change.
 
    Replace `<runtime>` with a value from the `target.runtime` column of
    [qory's runtimes table](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#runtimes).
-   This harness needs a runtime with agents. A runtime without them needs another harness.
+   The `core` stack composes for each of them, but `amp` and `any` have no place for agents,
+   so a compose for them leaves its agents out. A run from Qory Apiary needs a runtime with
+   agents.
 
 Choose the runtime and the model each time you compose, with the
 [flags](https://github.com/qoryai/qory/blob/main/docs/harness.md#flags-of-compose) of
 `qory harness compose` or in [the qory configuration
 files](https://github.com/qoryai/qory/blob/main/docs/harness.md#the-qoryyaml-files).
 The harness sets neither. In a software-factory workspace, write `stack: software` in the
-`extends` block. To pin `ref` or add modules, read [Extend the core stack](docs/extend.md).
+`extends` block. The Build stage of that stack runs only on Claude Code. On the Standard
+track, it also needs an image that allows [nested
+Docker](https://github.com/qoryai/qory/blob/main/docs/run.md#nested-docker). To pin `ref` or
+add modules, read [Extend the core stack](docs/extend.md).
 
 The harness has hooks for Claude Code, Codex, Gemini CLI, Cursor and Copilot CLI. On all
-five, a hook checks the texts the agents wrote before a session ends.
+five, in a run from Qory Apiary, a hook checks the texts the agents wrote before a session
+ends.
 
 ## Stacks and modules
 
@@ -64,9 +70,9 @@ repository extends.
 | [`software-factory`][] | module | The stages of software work, with agents and checks. |
 | [`browser-screens`][] | module | Demo scripts and two reviewers for web app screens. |
 | [`harness-authoring`][] | module | Templates for agents and skills, and their reviewer. |
-| [`typescript`][] | module | Notes on TypeScript; commands that check types and lint. |
+| [`typescript`][] | module | Notes on TypeScript code. |
 | [`react`][] | module | Notes on React components and hooks. |
-| [`nextjs`][] | module | Notes on Next.js; a reviewer; commands to build and serve. |
+| [`nextjs`][] | module | Notes on Next.js; a reviewer; commands that serve the app. |
 | [`pnpm`][] | module | Notes on pnpm; commands that install, add and update packages. |
 | [`vitest`][] | module | Notes on Vitest tests; commands that run them. |
 | [`playwright`][] | module | Notes on Playwright tests; a command that runs them. |
@@ -102,7 +108,7 @@ module is laid out.
 The files use the format `qory.dev/v1alpha1`, which [the compose format specification][v1]
 marks as subject to change.
 
-[v1]: https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#thirteen-files
+[v1]: https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#fifteen-files
 
 ## Licence
 

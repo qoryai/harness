@@ -2794,13 +2794,13 @@ test('criteria: the length and sentences of a text are no finding', () => {
     setCriterion('ac-4', { text: 'One. Two.' })), 'acceptance-criteria'));
 });
 
-test('criteria: more than 7 is no finding, and the last line states the count', () => {
+test('criteria: 9 criteria pass, and the last line states the count', () => {
   const root = fixture(editCriteria((data) => {
-    data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+    data.criteria.push(...[5, 6, 7, 8, 9].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
   }));
   const result = push(root, 'acceptance-criteria');
   passes(result);
-  assert.match(result.lines.at(-1), /; 8 criteria that are not removed; 0 findings\.$/);
+  assert.match(result.lines.at(-1), /; 9 criteria that are not removed; 0 findings\.$/);
 });
 
 test('scenarios: an Action and What the viewer sees fit the demo script', () => {
@@ -10486,8 +10486,6 @@ test('a run recommends only an option that its draft does in full', () => {
     'only when a finding or the run asks for it.'));
   assert.ok(read('core/skills/checking-questions/SKILL.md').includes('A recommended option is ' +
     'one that "Options" of `writing-questions` lets the writer recommend.'));
-  assert.ok(read('software-factory/skills/writing-specs/SKILL.md').includes(
-    'Never recommend the split.'));
 });
 
 // checkQuestions runs the check of data as questions.json at the top of root, as a session

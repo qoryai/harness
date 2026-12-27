@@ -183,7 +183,6 @@ const AC2 = 'The reply states that the hours apply every day, on weekends and pu
 const CR2 = `AC-2, "${AC2}"`;
 const CR3 = 'AC-3, "The reply states that support is closed on 25 December"';
 const CR4 = 'AC-4, "Each customer who got the reply with the old hours receives a corrected reply that lists the new hours"';
-const ALL = [CR1, CR2, CR3, CR4].join('; ');
 
 const PLAN = `## Summary
 
@@ -2666,13 +2665,11 @@ test('build-plan: its three sections in order', () => {
     /^Give build-plan.md the sections ## Summary, ## Deliverables, ## Commands, in this order\. It has .*## Steps\.$/);
 });
 
-test('build-plan: at most 7 deliverables, each with a different id d-<N>', () => {
-  const rows = Array.from({ length: 8 }, (_, place) =>
-    `| d-${place + 1} | Change part ${place + 1}. | ${ALL} | \`a.ts\` | \`tests/a.test.ts\` |`);
-  const md = PLAN.replace(/\| d-1 .*\n\| d-2 .*\n\| d-3 .*\n/, `${rows.join('\n')}\n`);
-  fails(push(fixture(), 'build-plan', planFile(md)),
-    new RegExp('^Plan at most 7 separate changes, or ask a member whether to build all 8: ' +
-      "the plan has 8 to build, and no member's answer allows more than 7\\. "));
+test('build-plan: 12 deliverables pass, each with a different id d-<N>', () => {
+  const rows = Array.from({ length: 9 }, (_, place) =>
+    `| d-${place + 4} | Change part ${place + 4}. | ${CR4} | \`a.ts\` | \`tests/a.test.ts\` |\n`);
+  const md = PLAN.replace(/\| d-3 .*\n/, `$&${rows.join('')}`);
+  passes(push(fixture(), 'build-plan', planFile(md)), 'build-plan');
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| d-2 |', '| d-1 |'))),
     /^Give each deliverable of build-plan.md a different id\. d-1 is there twice\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| d-2 |', '| 2 |'))),
@@ -6606,7 +6603,7 @@ test('process.yaml describes Build and its approval as approved', () => {
   assert.ok(yaml.includes('\nsummary: Agents change code in your repositories. Each work item ' +
     'needs a repository.\n'));
   assert.equal(stageOf('Shape').description, 'Agents turn the ticket or the change request ' +
-    'into a spec and at most seven acceptance criteria. Where needed, they add a proposal, ' +
+    'into a spec and acceptance criteria. Where needed, they add a proposal, ' +
     'technical decisions, mockups and demo scenarios.');
   // Qory Apiary takes at most 500 characters for a stage, and 80 words for the template.
   for (const { name, description } of processesOf(processOf()).flatMap((one) => one.stages)) {

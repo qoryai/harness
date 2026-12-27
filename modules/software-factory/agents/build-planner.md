@@ -99,9 +99,6 @@ Files:
 - build-plan.md
 - acceptance-criteria.json
 
-Over the limit:
-- <d-N>: <the Change cell>; criteria: <the Criteria cell>
-
 Changed:
 - <ac-N or question id>: <what changed> Why: <why>
 
@@ -116,7 +113,5 @@ Blocked: <what you tried, why it failed, and the state it left>
 <done or blocked>
 ```
 
-List `acceptance-criteria.json` under "Files:"
-only when you changed it. Write `- none` under "Over the limit:" when the plan is within the
-limit that `planning-builds` lists. Only `blocked` has one "Blocked:" line, in one of these
-eight forms. The last line is one word.
+List `acceptance-criteria.json` under "Files:" only when you changed it. Only `blocked` has
+one "Blocked:" line, in one of these eight forms. The last line is one word.

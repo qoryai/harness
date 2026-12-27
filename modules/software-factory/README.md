@@ -37,7 +37,7 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
 | Part | What it is for |
 |---|---|
 | [`process.yaml`][] | The process template of a workspace: tracks, stages, gates. |
-| [Other skills][skills] | 36 skills to explore, plan, write, check and change code. |
+| [Other skills][skills] | 37 skills to explore, plan, write, check and change code. |
 | [Agents][agents] | 32 agents: 11 write or plan, 18 review, 3 read or change code. |
 | [Checks][checks] | Checks of 17 kinds of documents, and of the paths of a change. |
 | [`settings.json`][] | Claude Code permissions; no `.env` reads, no background tasks. |
@@ -58,10 +58,10 @@ plugin of the software factory][use] shows.
   script.
 - Permissions: [`settings.md`][], why the Claude Code settings allow and deny what they do;
   [`read-access.md`][], what a run may read and which commands a read run may not run.
-- Workflows: why the decision record has no spec version ([`decision-record.md`][]), the
-  answer to the limit of 7 deliverables ([`plan-implementation.md`][]), why
-  the skill of the demo surface is loaded by name ([`implement-plan.md`][]) and why three
-  reviewers have no `paths` key ([`reviewers.md`][]).
+- Workflows: why the decision record has no spec version ([`decision-record.md`][]), how
+  the build plan follows the members' answers ([`plan-implementation.md`][]), why the skill
+  of the demo surface is loaded by name ([`implement-plan.md`][]) and why three reviewers
+  have no `paths` key ([`reviewers.md`][]).
 
 [Analyze request]: skills/workflow-analyze-request/SKILL.md
 [Write specification]: skills/workflow-write-specification/SKILL.md

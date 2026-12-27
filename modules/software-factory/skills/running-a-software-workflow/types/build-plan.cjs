@@ -22,12 +22,10 @@ module.exports = (lib) => {
   const {
     Missing, OLD_COMMAND_COLUMNS, appAddress, brief, cells, changeDescription, checkCell,
     commandsTable, criteriaTarget, criterionList, delimiter, filesCell, folderWords, full, inOrder,
-    isObject, isPath, isRow, keptCriteria, lastingFolders, lines, liveCriteria, liveLocks,
-    markdownText, MAX_DELIVERABLES, memberLimit, oneFolder, parseJson, plural, sectionRows,
-    scenarios, sectionTable, sectionTitles, sections, short, shown, table, takenIn, withRerun,
-    wrongWords,
+    isObject, isPath, isRow, lastingFolders, lines, liveCriteria, liveLocks, markdownText,
+    oneFolder, parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections,
+    short, shown, table, takenIn, withRerun, wrongWords,
   } = lib;
-  const { headsOf } = require('../lib/start.cjs')(lib);
 
   const FILE = 'build-plan.md';
   const WORDS = 'the build plan';
@@ -75,9 +73,8 @@ module.exports = (lib) => {
   // folders and names are what runFolders returns. A name that folders lacks is a finding, but
   // for a row that the ledger lists as built: the run of a later change request may lack its
   // folder, and the row stays as it is. So a built row reads a name before its paths also in a
-  // run with one folder; the ledger is read only for a row with such a name. mode is what
-  // writer returns, for toBuild.
-  function deliverables(run, part, folders, names, mode) {
+  // run with one folder; the ledger is read only for a row with such a name.
+  function deliverables(run, part, folders, names) {
     const found = sectionTable(run, FILE, part, DELIVERABLE_COLUMNS);
     if (!found) return null;
     run.did('deliverables');
@@ -95,21 +92,6 @@ module.exports = (lib) => {
         folder: listed.paths.length ? listed.folder : cell.folder,
         cells: [id, change, criteria, files, check].map((cell) => cell.trim()) };
     });
-    const due = rows.length > MAX_DELIVERABLES ? toBuild(run, rows, mode) : [];
-    if (due.length > MAX_DELIVERABLES) {
-      // A plan with over 7 deliverables to build ends the session with escalate, unless the
-      // newest answer of a member on the work item allows its number.
-      const { limit, why } = memberLimit(run.context);
-      if (due.length > limit) {
-        // end --offline asks no question, so it reads no answer.
-        const kept = run.context.offline ? null : keptCriteria(run.context.questions());
-        run.find(`Plan at most ${limit} separate changes, or ask a member whether to build ` +
-          `all ${due.length}: the plan has ${due.length} to build, and no member's answer ` +
-          `allows more than ${limit}.\nTo build: ${due.map((row) => idOf(row.id)).join(', ')}.` +
-          `${kept ? `\nA member kept all criteria in this work item on ${kept}.` : ''}` +
-          `${why ? `\nThe notes of the work item could not be read: ${why}.` : ''}`);
-      }
-    }
     const seen = new Set();
     rows.forEach((row, place) => {
       if (!/^d-[1-9][0-9]*$/.test(row.id)) {
@@ -494,42 +476,21 @@ module.exports = (lib) => {
     return 'stop';
   }
 
-  // builtSteps returns { steps, done } of the newest build ledger: its rows, and by the id of
-  // each deliverable that it lists as built, the row of deliverable:<id> with the highest pass,
-  // whose state is done. With no ledger, both are empty.
-  function builtSteps(run) {
+  // builtIds returns the ids of the deliverables that the newest build ledger lists as built:
+  // the row of deliverable:<id> with the highest pass has the state done. With no ledger, none
+  // is built.
+  function builtIds(run) {
     const newest = run.context.history('build-ledger', 'build-ledger.json');
-    if (!newest) return { steps: [], done: new Map() };
-    const steps = parseJson(newest.text, `build-ledger version ${newest.number}`, 'steps').steps
-      .filter(isObject);
+    if (!newest) return new Set();
+    const data = parseJson(newest.text, `build-ledger version ${newest.number}`, 'steps');
     const top = new Map();
-    for (const row of steps) {
+    for (const row of data.steps.filter(isObject)) {
       const found = /^deliverable:(d-[1-9][0-9]*)$/.exec(String(row.id));
       if (found && !(top.has(found[1]) && top.get(found[1]).pass > row.pass)) {
         top.set(found[1], row);
       }
     }
-    return { steps, done: new Map([...top].filter(([, row]) => row.state === 'done')) };
-  }
-
-  // builtIds returns the ids of the deliverables that the newest build ledger lists as built.
-  const builtIds = (run) => new Set(builtSteps(run).done.keys());
-
-  // toBuild returns the rows of the draft that Build still has to make: all but each row that
-  // the ledger has as built, as the line "Built:" of resume lists it, and whose cells are those
-  // of its row in the version before, what earlier returns. A push check has no checkout, so
-  // there a built step whose commit left the branch counts as built.
-  function toBuild(run, rows, mode) {
-    const before = earlier(run, mode);
-    const { steps, done } = builtSteps(run);
-    if (!before || !done.size) return rows;
-    const { workingFolder, env, plugin } = run.context;
-    const built = lib.builtRows(steps, headsOf({ cwd: workingFolder || process.cwd(), env,
-      plugin }, 'check'));
-    return rows.filter((row) => {
-      const old = before.rows.find((one) => plainCell(one.Id) === row.id);
-      return !old || !built.includes(done.get(row.id)) || differ(old, row).length > 0;
-    });
+    return new Set([...top].filter(([, row]) => row.state === 'done').map(([id]) => id));
   }
 
   // partOf returns the lines of the section title of text, or none.
@@ -653,7 +614,7 @@ module.exports = (lib) => {
       .filter((title) => FOLDER_TITLE.test(title)))];
     if (inOrder(run, FILE, parts, [...SECTIONS, ...named])) {
       const { folders, names: inFolders } = runFolders(run);
-      const rows = deliverables(run, parts[1], folders, inFolders, mode);
+      const rows = deliverables(run, parts[1], folders, inFolders);
       if (rows) {
         // The code of a change request may meet every criterion, so its plan may have no row.
         if (described) noCriteria(run, rows);

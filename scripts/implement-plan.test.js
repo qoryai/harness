@@ -2014,8 +2014,8 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   // The planner gets the newest questions, and its line on an answer asks the question again.
   contains(change, 'and the newest `<folder>/questions/main/v<N>/questions.json`.');
   contains(change, 'A "Blocked:" line of the planner that starts with `needs a change to the ' +
-    'answer of` ends the run as "A blocked answer" there lists, and another one that starts ' +
-    'with `needs` as "Stops on the spec" lists.');
+    'answer of` ends the run as "A blocked answer" of `running-a-software-workflow` lists, and ' +
+    'another one that starts with `needs` as "Stops on the spec" lists.');
   assert.doesNotMatch(oneLine(WORKFLOW), /A stop on the build/);
   assert.doesNotMatch(oneLine(change), /second line of this section/);
   const w = work();

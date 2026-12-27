@@ -83,7 +83,7 @@ with only its head commit, a done step counts as built.
 
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
-folders (`skills/running-a-software-workflow/types/build-plan.cjs:59-69`,
+folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:494`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
