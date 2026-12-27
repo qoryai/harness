@@ -1655,7 +1655,7 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
       '1`; with 1, and for any other review, `starts <run> implement-plan-<id>-check-reviewer ' +
       '2`, such as `implement-plan-scenario-2-check-reviewer`. For the ' +
-      'review of a change after a failed `demo run`, it is only `starts <run> ' +
+      'review of a change after a failed `demo run` or review of its frames, it is only `starts <run> ' +
       'implement-plan-check-reviewer-<id>-run-<k> 7`. When a `starts` but the first exits with ' +
       '1, run `step end <step> failed`',
     'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
@@ -1678,7 +1678,15 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'With a line that starts with "Run demo run", do steps 8 to 10 again, once; with that line ' +
       'again, run `step end <step> failed`');
   inText(SCRIPTING, 'start it at most: - twice for the lines of `demo write`, `demo check` and ' +
-    'the review.', '- five times more for a failed `demo run`.');
+    'the review.', '- five times more for a failed `demo run` or review of its frames.');
+  // Catches: a script that passes with each action done, while no frame shows what a step
+  // expects.
+  inText(SCRIPTING, '8. Run `<skill folder>/checks.cjs demo run <id>',
+    'When it prints "The frames of each step are in <frames>.", do "The frames of a demo" of ' +
+      '`workflow-implement-plan`', 'With each step passed, go on with step 9.',
+    'With `Class: script`, do "Start the author again"',
+    'With `Class: product`, do steps 9 and 10, then "A defect that a demo shows"',
+    '9. Run `<skill folder>/checks.cjs step end <step> done` once more');
   // starts takes the name of those reviews seven times, one for each start of the author, and
   // an eighth is refused.
   const root = artifacts();

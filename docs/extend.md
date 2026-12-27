@@ -379,7 +379,8 @@ for nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). `browser-screens`
   fix }`, and a run of a script starts no app. With `serve` null it only looks for its tool:
   `film` asks so before it clears the folder of its film, and `preflight` with no serve
   command. A run with `capture` stores its frames or
-  pictures in `capture.dir`.
+  pictures in `capture.dir`. `demo run` passes a `capture` too: `demo-reviewer` checks the
+  frames in Build. With a program that stores none, nobody does.
 - The action words that the checks read are shared by every surface: a secret is typed only
   as `{"do": "type", "variable": "<NAME>"}`, a wait is `{"do": "wait", "timeout_ms": <ms>}`,
   and an open is `{"do": "open", "url": "<url>"}`.

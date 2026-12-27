@@ -119,6 +119,37 @@ the planner and the plan reviewer.
    - "Fix no finding left unfixed: only a demo script was at fault.": do no step `fix:<id>`
      for a `Left unfixed` finding, so that the reviewed commit stays.
 
+## The frames of a demo
+
+After a `demo run` of `<id>` that printed "The frames of each step are in <frames>.":
+
+1. Run `<skill folder>/checks.cjs notes demo-reviewer`, and count the start with
+   `<skill folder>/checks.cjs starts <run> implement-plan-<id>-demo-reviewer 9`, such as
+   `implement-plan-scenario-2-demo-reviewer`.
+2. Start ${qory:agents/demo-reviewer} with `<inputs>`, `<folder>`, `<id>`,
+   `<folder>/.demo/<id>.json`, the path of each file in `<frames>`, and the path of the notes
+   file. Read no frame yourself.
+
+When `starts` exits with 1, or the report ends `blocked`, run `step end <step> failed` for the
+open step, and end as "Failures" lists.
+
+## A defect that a demo shows
+
+The script of `<id>` is pushed, and the review of its frames has `Class: product`.
+
+1. When an open finding or a finding of Verify is about the same defect, start no agent: its
+   step `fix:<id>` repairs it.
+2. Otherwise take the deliverable whose Check cell is `<id>`, else the first with a criterion
+   of the line `Shows:` of `<id>`. Do "A step" for it once more, with the report of
+   demo-reviewer as a further file of `step begin`, and the lines of the failed steps and
+   "Cause:", quoted, as the finding to fix.
+3. After the targeted checks of this step, run `demo run <id>`, and do "The frames of a demo".
+   A `demo run` that says "it failed in", `Class: product` and `Class: setup` are red.
+4. When the report of the agent has `Reply: disputed: <why>`, run `step end` with `done` at
+   once. Then, and after a step whose last review has `Class: script`, correct the script as
+   the skill of "Demo scripts" lists, with `<why>`, or the lines of the failed steps and
+   "Cause:", as the lines to fix.
+
 ## The folder of a step
 
 A folder of the run is an entry of `qory.change_requests` whose `why` is `source` and whose

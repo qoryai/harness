@@ -214,11 +214,11 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   assert.doesNotMatch(WORKFLOW, /when the input file has no `qory\.start_artifacts`/);
 });
 
-test('the session starts only the developer, the debugger, the planner, the plan reviewer ' +
-  'and the submission writer', () => {
+test('the session starts only the developer, the debugger, the planner, the plan reviewer, ' +
+  'the demo reviewer and the submission writer', () => {
   const roles = [...new Set([...WORKFLOW.matchAll(/\$\{qory:agents\/([a-z0-9-]+)\}/g)]
     .map((one) => one[1]))].sort();
-  assert.deepEqual(roles, ['debugger', 'developer', 'plan-reviewer', 'planner',
+  assert.deepEqual(roles, ['debugger', 'demo-reviewer', 'developer', 'plan-reviewer', 'planner',
     'submission-writer']);
   // Each sentence on a verdict, so that no new one, such as a verdict command passed, comes in.
   const line = oneLine(WORKFLOW);
@@ -356,6 +356,19 @@ test('the session scripts the demos after the last deliverable and before the fi
     contains(demos, 'When the skill ends the run, end as it lists, and skip "The submission". ' +
       'Otherwise run the call of step 1 again.');
   });
+
+test('the frames of a demo run get the review of Verify, and a defect goes to the developer', () => {
+  const frames = section(WORKFLOW, 'The frames of a demo');
+  inOrder(frames, 'notes demo-reviewer', 'starts <run> implement-plan-<id>-demo-reviewer 9',
+    'Start ${qory:agents/demo-reviewer}', '`<folder>/.demo/<id>.json`, the path of each file in ' +
+    '`<frames>`');
+  // Catches: a defect of the app that waits for Verify, or whose script is changed for it.
+  const defect = section(WORKFLOW, 'A defect that a demo shows');
+  inOrder(defect, 'The script of `<id>` is pushed', 'its step `fix:<id>` repairs it',
+    'Do "A step" for it once more, with the report of demo-reviewer as a further file of `step ' +
+      'begin`', 'run `demo run <id>`, and do "The frames of a demo"',
+    '`Reply: disputed: <why>`', 'correct the script');
+});
 
 test('the session starts no developer for a finding that a corrected demo script answers', () => {
   // Catches: a developer that gets the finding of a fault of the script, which no change of the
