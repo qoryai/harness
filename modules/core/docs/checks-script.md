@@ -24,9 +24,9 @@ write-acceptance-checks, qory removes these two rules and allows only the forms 
 `TestTheSkillsCommandsAreCheckWriterCommands` of qory compares that list with harness main.
 When `versions.cjs compare` cannot run, the session pushes, and when `versions.cjs copy`
 fails, the writer copies the files, so a failure of the rule costs time, not a result. That
-list has no `copy`, so in that session the questions writer copies `questions.json`. The
-Explore session finds the folder of `versions.cjs` from the folder of its workflow skill,
-with `running-a-workflow` in place of the last name.
+list has no `copy`, so in that session `versions.cjs compare questions` makes the copy when
+`questions.json` is not there. The Explore session finds the folder of `versions.cjs` from
+the folder of its workflow skill, with `running-a-workflow` in place of the last name.
 When `versions.cjs time` fails, the session pushes nothing that needs the time, such as the
 questions of an `answer` point.
 
@@ -47,8 +47,8 @@ but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes f
 `hooks/end-gate.cjs` gives it.
 
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
-(`modules/core/skills/reading-the-work/SKILL.md:60-62`). Such a copy can differ from the
-version in a byte, such as a line end, so the run may then push a version with no change
+(`modules/core/skills/reading-the-work/SKILL.md:59-61`). Such a copy can differ from the
+version in a byte, such as a line end of a Markdown file, so the run may then push a version with no change
 that a member sees.
 
 A run cannot remove a whole artifact. The run API of Qory Apiary has calls that read and

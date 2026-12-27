@@ -40,7 +40,7 @@ before you return, also when you stop as blocked. Your agent file may say to wri
 or only other files: this report file is the one exception."
 
 Give the writer, the questions writer and the questions reviewer `stage.id`, when there is
-one, at each start.
+one, at each start, and each reviewer `run.id`.
 
 "The notes" are the `notes` with `kind` `request_changes`, `move` or `escalation`, whatever
 their `stage_id`. Pass them unchanged to the writer and the reviewer. In place of a secret
@@ -269,7 +269,8 @@ Copy `questions` and `review-comments` the same way, but only right before the f
 the agent that writes them, the questions writer or the reply writer, and only when their
 file is not at the top of the artifact folder: there, it can be a draft of this run. When a
 push of `review-comments` is refused because a comment came in, pull, copy them again over
-that file, and start the reply writer again.
+that file, and start the reply writer again. When `copy` is refused for `questions`, run
+`compare questions <N> <folder>/questions.json`: with no file there, it makes the copy.
 
 ## Points to fix first
 

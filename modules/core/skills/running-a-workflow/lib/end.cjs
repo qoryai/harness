@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { MAX_BYTES, Missing, isObject, plural } = require('./base.cjs');
+const { MAX_BYTES, Missing, isObject, plural, sameContent } = require('./base.cjs');
 const { BadQuestions, withdrawn } = require('./context.cjs');
 const { allowed, checkFiles } = require('./drafts.cjs');
 const { same } = require('./markdown.cjs');
@@ -103,7 +103,7 @@ function hooksIn(home) {
 const recordsFile = (root, session) => path.join(root, '.reports', `hooks-${session}.json`);
 
 // unchanged reports whether the files names at the top of root are the files of the newest
-// version of type in store, with the same bytes: such a copy is no draft of this run. With
+// version of type in store, as sameContent finds: such a copy is no draft of this run. With
 // base, what baseVersions returns, the version is the base, and a type with none changed.
 // Without base, a withdrawn name, as withdrawn of lib/context.cjs finds it in index.json of
 // store, is no name here: its old version folders are no newest version.
@@ -125,7 +125,7 @@ function unchanged(root, type, names, store = root, base = null) {
     const stored = fs.readdirSync(dir)
       .filter((entry) => fs.statSync(path.join(dir, entry)).isFile());
     return same([...stored].sort(), [...names].sort()) && names.every((name) =>
-      fs.readFileSync(path.join(dir, name)).equals(fs.readFileSync(path.join(root, name))));
+      sameContent(path.join(dir, name), path.join(root, name)));
   } catch {
     return false;
   }

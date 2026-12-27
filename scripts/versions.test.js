@@ -149,6 +149,50 @@ test('compare questions prints no ids for the same bytes, a draft that is no lis
   assert.match(none.err, /^Pull questions version 1 first\.\n/);
 });
 
+// Qory Apiary stores the questions on one line after a member's answer, and Read shows only
+// the start of a long line.
+test('copy gives JSON on one line line breaks, and compare still finds it the same', () => {
+  const root = setup('one-line');
+  const dir = path.join(root, 'questions', 'main', 'v3');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(root, 'questions.json');
+  const compare = () => run(root, 'compare', 'questions', '3', file).out;
+  fs.writeFileSync(path.join(dir, 'questions.json'),
+    JSON.stringify({ questions: [question('q1'), question('q2')] }));
+  assert.equal(run(root, 'copy', 'questions', '3').status, 0);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /\n {6}"id": "q2",\n/);
+  assert.equal(compare(), 'Same as questions version 3.\n');
+  fs.writeFileSync(file, text.replace('"id": "q2"', '"id": "q3"'));
+  assert.equal(compare(), 'changed: questions.json\nNew questions: q3\nChanged questions: none\n');
+  // A file with line breaks, and one that is no JSON, keep their bytes.
+  for (const kept of ['{"questions":\n []}', '{"questions": [']) {
+    fs.writeFileSync(path.join(dir, 'questions.json'), kept);
+    assert.equal(run(root, 'copy', 'questions', '3').status, 0);
+    assert.equal(fs.readFileSync(file, 'utf8'), kept);
+  }
+});
+
+// qory lets the session that writes the locked checks run compare of questions, and no copy.
+test('compare makes the copy when no file of the version is at the top yet', () => {
+  const root = setup('compare-copies');
+  const file = path.join(root, 'checkout.svg');
+  const first = run(root, 'compare', 'proposal', '2', file);
+  assert.equal(first.status, 0, first.err);
+  assert.equal(first.out, 'Copied 3 files of proposal version 2.\n');
+  assert.equal(run(root, 'compare', 'proposal', '2',
+    ...top(root, 'proposal.md', 'sources.json', 'checkout.svg')).out,
+  'Same as proposal version 2.\n');
+  // A draft that is there is compared, and never replaced.
+  fs.writeFileSync(file, '<svg>b</svg>\n');
+  assert.match(run(root, 'compare', 'proposal', '2', file).out, /^changed: checkout\.svg\n/);
+  assert.equal(fs.readFileSync(file, 'utf8'), '<svg>b</svg>\n');
+  // A name that the version lacks, or a path elsewhere, is refused.
+  for (const wrong of [path.join(root, 'other.md'), path.join(root, 'mockup-draft', 'proposal.md')]) {
+    assert.match(run(root, 'compare', 'proposal', '2', wrong).err, /^Name a file that exists\./);
+  }
+});
+
 test('a wrong type or number exits 2', () => {
   const root = setup('wrong');
   assert.equal(run(root, 'copy', '../proposal', '2').status, 2);

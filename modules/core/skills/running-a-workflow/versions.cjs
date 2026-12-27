@@ -7,11 +7,17 @@
 //   versions.cjs time <type> <N>
 //   versions.cjs time
 //
-// <file> is each file that the push would send. compare compares every file byte for byte,
-// also each page of a mockup. It prints one line per changed, added or dropped file, such as
+// copy writes a .json file that is one line with line breaks, because Read shows only the
+// start of a long line.
+//
+// <file> is each file that the push would send. compare compares every file, also each page
+// of a mockup, byte for byte, and a .json file by its value. It prints one line per changed, added or dropped file, such as
 // `changed: proposal.md`, or the one line `Same as <type> version <N>.` when every file is the
 // same. After a change of the questions, two more lines have the ids of the questions that are
 // new and that changed, for their reviewer: `New questions: q8` and `Changed questions: none`.
+// When no <file> exists yet, and each is a file of the version at the top of the artifact
+// folder, there is no draft to compare: compare copies the version there, as copy does. The
+// session that writes the locked checks may run compare of questions and not copy.
 //
 // time <type> <N> prints the `at` that index.json has for version <N> of <type>. time alone
 // prints the largest `at` of index.json, of any type, approvals included, as newestAt of
@@ -26,7 +32,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
-const { cleanLine, isObject, short } = require('./lib/base.cjs');
+const { cleanLine, isObject, sameContent, short } = require('./lib/base.cjs');
 const { moduleFolders } = require('./lib/module-folders.cjs');
 const { pluginFolder } = require('./lib/plugin.cjs');
 const { newestAt } = require('./types/questions.cjs');
@@ -77,6 +83,29 @@ function versionFiles(root, type, number) {
   return files;
 }
 
+// broken returns bytes, the content of the file name, with line breaks when it is JSON on one
+// line, else as they are.
+function broken(name, bytes) {
+  if (!name.endsWith('.json') || bytes.toString('utf8').trimEnd().includes('\n')) return bytes;
+  try {
+    return `${JSON.stringify(JSON.parse(bytes), null, 2)}\n`;
+  } catch {
+    return bytes;
+  }
+}
+
+// undrafted reports whether given, the files of a compare, are files of the version of type
+// at the top of root that do not exist yet.
+function undrafted(root, type, number, given) {
+  const files = versionFiles(root, type, number);
+  return given.every((file) => {
+    const top = path.join(root, path.basename(file));
+    return files.has(path.basename(file)) && !fs.lstatSync(top, { throwIfNoEntry: false }) &&
+      !fs.lstatSync(file, { throwIfNoEntry: false }) &&
+      fs.existsSync(path.dirname(file)) && fs.realpathSync(path.dirname(file)) === root;
+  });
+}
+
 function copy(root, type, number) {
   const files = versionFiles(root, type, number);
   for (const [name, from] of files) {
@@ -84,7 +113,7 @@ function copy(root, type, number) {
     if (fs.lstatSync(to, { throwIfNoEntry: false })?.isSymbolicLink()) {
       throw new Refusal(`Copy over no link.\n${to} is a link.`);
     }
-    fs.copyFileSync(from, to);
+    fs.writeFileSync(to, broken(name, fs.readFileSync(from)));
   }
   return `Copied ${files.size} files of ${type} version ${number}.`;
 }
@@ -155,9 +184,7 @@ function compare(root, type, number, given) {
   const lines = [];
   for (const [name, file] of draft) {
     if (!version.has(name)) lines.push(`added: ${name}`);
-    else if (!fs.readFileSync(file).equals(fs.readFileSync(version.get(name)))) {
-      lines.push(`changed: ${name}`);
-    }
+    else if (!sameContent(file, version.get(name))) lines.push(`changed: ${name}`);
   }
   for (const name of version.keys()) {
     if (!draft.has(name)) lines.push(`dropped: ${name}`);
@@ -228,7 +255,7 @@ function main(argv, deps = {
       deps.out.write(`${time(root, type, number)}\n`);
       return 0;
     }
-    if (verb === 'copy') {
+    if (verb === 'copy' || undrafted(root, type, number, files)) {
       deps.out.write(`${copy(root, type, number)}\n`);
       return 0;
     }
