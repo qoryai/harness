@@ -36,11 +36,12 @@ You get the paths of the input file and the artifact folder, the run's number, a
 "Also search: <folder>" and any lists of the writer. You may also get a fact or finding that
 a higher workflow gives, such as the points of a stop: check that the draft settles what it
 shows about the questions. The draft is `questions.json` at the top of the artifact folder.
-Read what the section "Review of questions" of `checking-questions` lists, and the review
-comments under `review-comments/main/`. You may get lines of the script on what changed in
-the questions. The newest version of a type is the folder `<type>/main/v<N>/` with the
-largest `<N>`. A new `at` in the draft is `pending`: accept it. When a finding is a break of
-the person's words, write those words in Problem.
+Open `questions.json` only after you have loaded `checking-questions`: it lists what to read
+of it. Read what its section "Review of questions" lists, and the review comments under
+`review-comments/main/`. You may get lines of the script on what changed in the questions.
+The newest version of a type is the folder `<type>/main/v<N>/` with the largest `<N>`. A new
+`at` in the draft is `pending`: accept it. When a finding is a break of the person's words,
+write those words in Problem.
 
 ## Stop conditions
 

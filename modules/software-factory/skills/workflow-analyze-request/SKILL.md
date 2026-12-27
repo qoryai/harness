@@ -126,9 +126,8 @@ file, or only other files: this report file is the one exception."
    <qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json
    ```
 
-   Take the time, as "Times" lists. When the questions changed, start
-   ${qory:agents/questions-writer} with the artifact folder, the time and the lists of its
-   newest report, then push them:
+   Take the time, as "Times" lists. When the questions changed, take it with
+   `--into <folder>/questions.json`, then push them:
 
    ```
    <qory> artifact push questions <folder>/questions.json
@@ -285,8 +284,8 @@ with `stage.round` below `stage.rounds`. When the end of the checks, or "Any oth
 no report, does not go round, stop the run with its line. Every other end of this section
 records `escalate`.
 
-For an `answer` point, push the questions before the verdict, as step 7 lists, with the
-line that `<script folder>/versions.cjs time` prints as the time. When the run has no
+For an `answer` point, push the questions before the verdict, as step 7 lists, with the time
+from `<script folder>/versions.cjs time --into <folder>/questions.json`. When the run has no
 number, `time` fails, "Added:" lists no id for the finding, or the push of the questions
 fails, write that point with `run_again` and no `question`.
 
@@ -371,7 +370,7 @@ Run `checks.cjs` in the forms that "Checks" of `running-a-workflow` lists, and
 
 ## Times
 
-Take the time only when a writer will write an `at`. After you push the proposal, run
+Take the time only when a question or a reply needs it. After you push the proposal, run
 `<qory> artifact pull proposal`, then `<script folder>/versions.cjs time proposal <N>` with
 the version that the push printed as `<N>`, and take the line that it prints, as it is.
 

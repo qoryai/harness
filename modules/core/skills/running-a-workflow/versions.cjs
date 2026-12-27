@@ -4,8 +4,8 @@
 //
 //   versions.cjs copy <type> <N>
 //   versions.cjs compare <type> <N> <file>...
-//   versions.cjs time <type> <N>
-//   versions.cjs time
+//   versions.cjs time <type> <N> [--into <file>]
+//   versions.cjs time [--into <file>]
 //
 // copy writes a .json file that is one line with line breaks, because Read shows only the
 // start of a long line.
@@ -19,11 +19,13 @@
 //
 // time <type> <N> prints the `at` that index.json has for version <N> of <type>. time alone
 // prints the largest `at` of index.json, of any type, approvals included, as newestAt of
-// types/questions.cjs finds it: the time that a run takes when it pushes no version.
+// types/questions.cjs finds it: the time that a run takes when it pushes no version. With
+// --into, time also writes the time that it prints in <file>, a JSON draft such as
+// questions.json, in place of each `at` that is `pending`, and changes no other byte.
 //
 // Exit status: 0 when copy copied, time printed a time, or compare compared, also when it
-// found a change. 1 when a path is missing, outside the artifact folder, or a link, or when
-// index.json has no such time. 2 for wrong arguments.
+// found a change. 1 when a path is missing, outside the artifact folder, or a link, when
+// index.json has no such time, or when <file> of --into is no JSON. 2 for wrong arguments.
 'use strict';
 
 const fs = require('node:fs');
@@ -38,7 +40,7 @@ const { newestAt } = require('./types/questions.cjs');
 const TYPE = /^[a-z-]+$/;
 const NUMBER = /^[0-9]+$/;
 const USAGE = 'Usage: versions.cjs copy <type> <N> | compare <type> <N> <file>... | ' +
-  'time <type> <N> | time';
+  'time [<type> <N>] [--into <file>]';
 
 class Refusal extends Error {}
 
@@ -143,6 +145,38 @@ function time(root, type, number) {
   return version.at;
 }
 
+// givenFile returns the real path of file, a file of the call under root.
+function givenFile(root, file) {
+  let real;
+  try {
+    real = fs.realpathSync(file);
+  } catch {
+    throw new Refusal(`Name a file that exists.\n${file} does not exist.`);
+  }
+  if (!inside(real, root) || !fs.statSync(real).isFile()) {
+    throw new Refusal(`Name a file under the artifact folder.\n${file} is no file under ${root}.`);
+  }
+  return real;
+}
+
+// setTime writes at in place of each `at` that is `pending` in file, a JSON draft under root.
+// In a JSON text, the quotes of a string are escaped, so no text of a question matches.
+function setTime(root, file, at) {
+  if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Refusal(`Write to no link.\n${file} is a link.`);
+  }
+  const real = givenFile(root, file);
+  const bytes = fs.readFileSync(real);
+  try {
+    JSON.parse(bytes);
+  } catch {
+    throw new Refusal(`Name a JSON file.\n${file} is no JSON.`);
+  }
+  // latin1 keeps each byte as it is.
+  fs.writeFileSync(real, bytes.toString('latin1').replace(/(?<!\\)("at"\s*:\s*)"pending"/g,
+    (_, key) => `${key}${JSON.stringify(at)}`), 'latin1');
+}
+
 // compare returns one line per file that changed, was added or was dropped, and none when
 // the draft equals the version.
 function compare(root, type, number, given) {
@@ -150,16 +184,7 @@ function compare(root, type, number, given) {
   const draft = new Map();
   const seen = new Set();
   for (const file of given) {
-    let real;
-    try {
-      real = fs.realpathSync(file);
-    } catch {
-      throw new Refusal(`Name a file that exists.\n${file} does not exist.`);
-    }
-    if (!inside(real, root) || !fs.statSync(real).isFile()) {
-      throw new Refusal('Name a file under the artifact folder.\n' +
-        `${file} is no file under ${root}.`);
-    }
+    const real = givenFile(root, file);
     const name = path.basename(real);
     if (seen.has(name)) {
       throw new Refusal(`Name each file once.\nTwo files are named ${name}.`);
@@ -209,7 +234,9 @@ function questionLines(before, now) {
 function main(argv, deps = {
   artifacts: artifactsOf(process.argv[1]), out: process.stdout, err: process.stderr,
 }) {
-  const [verb, type, number, ...files] = argv;
+  // into is the draft of --into, the last two arguments of time.
+  const into = argv[0] === 'time' && argv.at(-2) === '--into' ? argv.at(-1) : undefined;
+  const [verb, type, number, ...files] = into === undefined ? argv : argv.slice(0, -2);
   const wrong = (why) => {
     deps.err.write(`${why}\n${USAGE}\n`);
     return 2;
@@ -227,7 +254,9 @@ function main(argv, deps = {
     return wrong(`Give a version number of digits.\nThe argument is ${given(number)}.`);
   }
   if (verb === 'copy' && files.length) return wrong('Give copy only a type and a number.');
-  if (verb === 'time' && files.length) return wrong('Give time only a type and a number.');
+  if (verb === 'time' && files.length) {
+    return wrong('Give time only a type and a number, and --into with one file.');
+  }
   if (verb === 'compare' && !files.length) return wrong('Give compare each file of the push.');
   try {
     let root;
@@ -238,7 +267,9 @@ function main(argv, deps = {
         `${deps.artifacts} does not exist.`);
     }
     if (verb === 'time') {
-      deps.out.write(`${time(root, type, number)}\n`);
+      const at = time(root, type, number);
+      if (into !== undefined) setTime(root, into, at);
+      deps.out.write(`${at}\n`);
       return 0;
     }
     if (verb === 'copy') {

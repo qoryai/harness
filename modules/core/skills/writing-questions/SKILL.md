@@ -58,8 +58,7 @@ Edit `questions.json` at the top of the artifact folder, the run's copy of the n
 questions, and read no version of them beside it. Write the whole file only when there is no
 version yet, from `{"questions": []}`. A question that only your draft has may still change.
 
-Write `pending` as each new `at`. When the run gives you the time, replace each `pending`
-with it and change nothing else.
+Write `pending` as each new `at`: the run sets the time.
 
 Keep every question as it is, except for these three changes:
 
@@ -80,7 +79,7 @@ Keep every question as it is, except for these three changes:
     quotes beside its id. An open question always has a `context`.
   - `options`: 0 to 4, as "Options" lists.
   - `state`: `open`.
-  - `asked`: `{"run": <run number>, "at": <the time or pending>}`.
+  - `asked`: `{"run": <run number>, "at": "pending"}`.
   - `follows`: the ids of earlier questions it follows from, or none.
 - **Decide**: for each item of your list "Decided", add a question as for Add, with:
   - `id`: the id of the item.
@@ -89,7 +88,7 @@ Keep every question as it is, except for these three changes:
   - `follows`: the id that the item lists, or none.
   - `state`: `decided`.
   - `decision`: `option`, the chosen option's `title`; `reason`, the item's reason; `run`,
-    the run's number; and `at`, the time or `pending`.
+    the run's number; and `at`, `pending`.
 - **Withdraw** an open question that no longer matters, or a decided question that your list
   "Decided" withdraws: set its `state` to `withdrawn`.
 

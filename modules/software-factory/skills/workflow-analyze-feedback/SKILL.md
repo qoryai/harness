@@ -73,10 +73,9 @@ start of the work".
    questions writer, and any other to the triager; when the triager adds points then, start
    the reply writer again with their ids.
 7. With sources, push the feedback:
-   `<qory> artifact push feedback <folder>/feedback.json`, and take the time. With no
-   source, the time is the line that `<skill folder>/versions.cjs time` prints.
-8. When step 5 wrote questions, start the questions writer with the artifact folder, the
-   time and its newest lists, then run
+   `<qory> artifact push feedback <folder>/feedback.json`.
+8. When step 5 wrote questions, take the time with `--into <folder>/questions.json`, and
+   with no source, with no type and number. Then run
    `<qory> artifact push questions <folder>/questions.json`.
 9. Run `<qory> artifact pull`, then `<skill folder>/checks.cjs feedback points`. Keep `<k>`,
    the number of its lines that start with "Fix first:". With a JSON line, a group of

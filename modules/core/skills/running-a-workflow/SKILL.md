@@ -67,8 +67,8 @@ After "Nothing pulled", the run is alone, with no number.
   `questions` has a version, also give it at each start the lines that `compare` prints then
   for `questions.json`.
 - After the push of `<output>`, when the questions changed, take the time, as
-  `run-artifacts` or "Push only what changed" lists. Start the questions writer with the
-  artifact folder, the time and its newest lists, then run
+  `run-artifacts` or "Push only what changed" lists, with `--into <folder>/questions.json`,
+  and again after each later start of the questions writer. Then run
   `<qory> artifact push questions <folder>/questions.json`.
 - When the writer's newest report lists an open review comment, take the time, and start
   ${qory:agents/reply-writer} with the input file's path, the artifact folder, the run's
@@ -88,8 +88,9 @@ push only `<output>`.
 
 Decide from the marks, and read no draft:
 
-- `person`, and a finding of the questions reviewer on a decided question: start the writer
-  of `<output>` with it quoted, then do the first item of "Questions and replies".
+- `person`, and a finding of the questions reviewer on a decided question, unless it is
+  marked `sentence`: start the writer of `<output>` with it quoted, then do the first item
+  of "Questions and replies".
 - `writer`: start the writer of that draft with it quoted, then review that draft again.
 
 A claim under "Unverified:" starts no writer: keep it.
@@ -194,7 +195,7 @@ the artifact folder, the run's number, the writer's newest list "Decided", and i
 can settle, with the finding or the "Blocked:" line quoted as the source. Start no review
 for these items. The point's `question` is the id that its report lists under "Added:". Push
 the questions as "Questions and replies" lists, before the verdict, also when you push no
-<output>: the time is then the line that `<skill folder>/versions.cjs time` prints.
+<output>: the time is then that of `time` with no type, also with `--into`.
 When any of this fails, write the point with `run_again` and no `question`.
 
 Write `points.json` at the top of the artifact folder, in place of any that exists, and
@@ -257,8 +258,9 @@ of `<skill folder>`, with no variable, no `node` before it and nothing after it,
 ```
 
 `<type>` has only lower-case letters and hyphens, `<N>` only digits, and each `<file>` is a
-whole path under the artifact folder. When `copy` fails, tell the writer at each start that
-the copy failed, and push without `compare`.
+whole path under the artifact folder. With `--into <file>` at its end, `time` also writes
+the time in place of each `pending` in that draft. When `copy` fails, tell the writer at
+each start that the copy failed, and push without `compare`.
 
 ## Copy the newest version
 
