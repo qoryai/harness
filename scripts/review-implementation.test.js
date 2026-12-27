@@ -898,9 +898,13 @@ test('a newest row of implement-plan that failed gives the line of the open step
     'with the latest `started_at`, and of two with the same `started_at`, the later in ' +
     '`steps`.');
   says(ledger, 'The open step is the `id` of that row when its `state` is `failed`.');
-  says(ledger, 'the line "The build stopped at the step <id>, which did not finish.", such as ' +
-    '`fix:f1`.');
-  // The line has one id, so it has no count, no list and no cut of its length: the cut is
+  says(ledger, 'When the open step is not `deliverable:d-<N>` of the plan, the line for it: ' +
+    '- `fix:f<N>`: "The build stopped while it fixed a finding." ' +
+    '- `fix:p<N>`: "The build stopped while it worked on a comment." ' +
+    '- `script:<scenario>`: "The build stopped while it prepared a demo video."');
+  // A person reads the line, so it has no id of a step.
+  assert.doesNotMatch(ledger, /stopped at the step/);
+  // The line is on one step, so it has no count, no list and no cut of its length: the cut is
   // that of the planned changes and that of the points of feedback.
   assert.doesNotMatch(oneLine(ledger), /steps of the build|did not finish: /);
   assert.equal(oneLine(ledger).split('more than 500 characters').length, 2);
@@ -910,7 +914,7 @@ test('a newest row of implement-plan that failed gives the line of the open step
 });
 
 // implement-plan adds a row plan after a step that needs a change to the build plan. When
-// that change fails, the line names the step that needed it, which a person knows.
+// that change fails, the line is the one of the step that needed it.
 test('a newest failed change to the build plan gives the line of the step before it', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   inOrder(ledger, 'take the one with the latest `started_at`',
@@ -951,8 +955,7 @@ test('a newest row that is a failed deliverable of the plan gives the first line
   const ledger = section(WORKFLOW, 'The ledger check');
   inOrder(ledger, 'with the line of each case that applies, on separate lines:',
   'The line "<k> of <n> planned changes are not built: <list>."',
-  'When the open step is not `deliverable:d-<N>` of the plan: the line "The build stopped at ' +
-    'the step <id>');
+  'When the open step is not `deliverable:d-<N>` of the plan, the line for it:');
   says(section(WORKFLOW, 'Changes requested'), 'end with each line that the case lists, also ' +
     'when the command fails.');
 });
@@ -973,16 +976,14 @@ test('a point of feedback that is not built ends the run with changes requested 
   says(ledger, '`<list>` is each of them in the order of `feedback points`, as its id and its ' +
     'words in quotes, joined by ", ", such as `p1, "Add a header row"`. With one, write "1 of ' +
     '<n> points of feedback is not built".');
-  // The open step keeps its line as it was.
-  says(ledger, 'the line "The build stopped at the step <id>, which did not finish."');
 });
 
-test('the ledger check has no list of the kinds of steps', () => {
+test('the ledger check names only the steps that have a line', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   // The rule reads the workflow, the time and the state of a row, so of the ids of the
-  // ledger the text has only the two examples, and it gives no kind.
+  // ledger the text has only those with a line, and it gives no kind.
   assert.deepEqual([...new Set(ledger.match(/\b[a-z-]+:[a-z]+-?(?:<N>|\d+)/g))].sort(),
-    ['deliverable:d-<N>', 'fix:f1', 'fix:f<N>']);
+    ['deliverable:d-<N>', 'fix:f<N>', 'fix:p<N>']);
   assert.doesNotMatch(ledger, /`(?:script|plan|checks|small-change)`/);
   assert.doesNotMatch(ledger, /`kind` (?:is|of) `/);
 });

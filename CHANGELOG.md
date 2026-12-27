@@ -3053,6 +3053,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- When a build stopped outside a planned change, the review of the change says at what, in
+  place of the id of a step: "The build stopped while it fixed a finding.", "The build stopped
+  while it worked on a comment." or "The build stopped while it prepared a demo video."
 - A run of Shape has fewer waits. The review of the technical decision record starts together
   with the review of its questions, and the writer then gets the findings of both at once. A
   finding on the words of a decided question goes to the questions writer only. After a run
