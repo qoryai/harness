@@ -39,6 +39,7 @@ const HOLD_MS = 1000;
 // shows the page there.
 const BEFORE_MS = 160;
 const REFUSED = 400;
+const FRAMES_PER_SECOND = 25;
 
 const sleep = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
@@ -137,7 +138,35 @@ function capture(page, spec) {
     : startPages(page, spec.dir, spec);
 }
 
+// spansOf returns { start, end } in ms of each step of capture: from its start to
+// the start of the next, and the last to the end of the film.
+const spansOf = ({ starts, end }) => starts.map((start, at) => (
+  { start, end: at + 1 < starts.length ? starts[at + 1] : end }));
+
+// pictureTimes returns the times in ms of the two pictures of each step of cues: the start of
+// the cue, and the frame before its end, at the start when the cue is shorter than a frame.
+// The film has a frame at each multiple of FRAME_MS, and it can end on the last whole frame
+// before the end of the last cue. A time after the start of the last frame has no frame, and
+// ffmpeg then writes no picture, so the second time is the start of a frame.
+const FRAME_MS = 1000 / FRAMES_PER_SECOND;
+const pictureTimes = (cues) => cues.map((cue) => ({ start: cue.start,
+  reached: Math.max(Math.floor((cue.end - FRAME_MS) / FRAME_MS) * FRAME_MS, cue.start) }));
+
+// shotsOf returns the pictures of each step of capture, { step, name, at, file } each: the two of
+// pictureTimes, and between them one for each entry of before. file is a frame of the capture.
+// The times are those of the capture, before the cut, so no change of the film changes a picture.
+function shotsOf(capture) {
+  const { frames, before = [] } = capture;
+  return pictureTimes(spansOf(capture)).flatMap((time, at) => [
+    { step: at + 1, name: 'start.png', at: time.start },
+    ...before.filter((one) => one.step === at + 1)
+      .map((one) => ({ step: at + 1, name: `before-${one.action}.jpg`, at: one.at })),
+    { step: at + 1, name: 'reached.png', at: time.reached }])
+    .map((one) => ({ ...one, file: (frames.findLast((frame) => frame.at <= one.at) ||
+      frames[0]).file }));
+}
+
 module.exports = {
-  HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES, SCREENSHOT_MOST_FILES,
-  capture,
+  FRAME_MS, FRAMES_PER_SECOND, HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE,
+  SCREENSHOT_MOST_BYTES, SCREENSHOT_MOST_FILES, capture, pictureTimes, shotsOf, spansOf,
 };

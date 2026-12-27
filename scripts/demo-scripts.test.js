@@ -1415,6 +1415,49 @@ test('demo run on a surface whose address is none gives the replay program no ad
   assert.deepEqual([serve.command, serve.url], ['node app/server.cjs', null]);
 });
 
+// FRAMES_REPLAY is a replay program that stores the frames of a run of two steps, and a third
+// frame for a scroll in step 2.
+const FRAMES_REPLAY = `'use strict';
+const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { dir } = spec.runs[0].capture;
+const frames = [0, 1000, 2500].map((at, n) => ({ file: 'f00000' + (n + 1) + '.jpg', at }));
+for (const { file } of frames) fs.writeFileSync(dir + '/' + file, file);
+fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
+  signIns: [], runs: [{ ok: true, step: null, why: null, outside: null, capture: { kind: 'film',
+    frames, starts: [0, 1000], before: [{ step: 2, action: 3, at: 1500 }], end: 3500 } }],
+  unfinished: null }));
+`;
+
+test('demo run leaves the frames of each step, and none of an earlier run', () => {
+  const { plugin, deps } = surfaceHome((demo) => { demo.address = { kind: 'none' }; });
+  const runner = path.join(fs.mkdtempSync(path.join(tmp, 'runner-')), 'replay.cjs');
+  const root = drafted();
+  plan(root, 'http://localhost:3000');
+  const git = noneCheckout();
+  const folder = path.join(root, '.demo', 'scenario-1-frames');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, 'step-9-start.jpg'), 'old');
+  const run = (text) => {
+    fs.writeFileSync(runner, text);
+    const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { ...deps, cwd: git,
+      preflight: { runner } });
+    assert.equal(got.status, 0, got.out + got.err);
+    return got.lines;
+  };
+  const lines = run(FRAMES_REPLAY);
+  assert.equal(lines.at(-2), 'The frames of each step are in .demo/scenario-1-frames/.');
+  assert.match(lines.at(-1), /^Ran scenario-1 with video off: 2 steps passed\. The sha256 of /);
+  assert.deepEqual(Object.fromEntries(fs.readdirSync(folder).sort()
+    .map((name) => [name, fs.readFileSync(path.join(folder, name), 'utf8')])), {
+    'step-1-reached.jpg': 'f000001.jpg', 'step-1-start.jpg': 'f000001.jpg',
+    'step-2-before-3.jpg': 'f000002.jpg', 'step-2-reached.jpg': 'f000003.jpg',
+    'step-2-start.jpg': 'f000002.jpg' });
+  // A replay program that stores no frames gives no line and no folder.
+  assert.deepEqual(run(NONE_REPLAY).filter((line) => line.includes('frames')), []);
+  assert.equal(fs.existsSync(folder), false);
+});
+
 test('demo run runs no replay program outside a folder replay that the harness trusts', () => {
   const { plugin, deps } = surfaceHome((demo) => {
     demo.replay = 'browser-screens/replay/run.cjs';
