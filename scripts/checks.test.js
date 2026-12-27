@@ -10430,8 +10430,9 @@ test('Explore takes the recommendation off an option that the proposal does not 
 test('a run recommends only an option that its draft does in full', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const writing = read('core/skills/writing-questions/SKILL.md');
-  assert.ok(writing.includes('Recommend only an option that the draft already does in full and ' +
-    'that asks nothing more of a person or a run, so never a split of the work item.'));
+  assert.ok(writing.includes('When the questions rest on a draft, recommend only an option that ' +
+    'the draft already does in full and that asks nothing more of a person or a run, so never ' +
+    'a split of the work item.'));
   assert.ok(writing.includes('**Take off** the `recommended` of an open question\'s option, ' +
     'only when a finding or the run asks for it.'));
   assert.ok(read('core/skills/checking-questions/SKILL.md').includes('A recommended option is ' +

@@ -3056,10 +3056,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In Shape, a rule that follows the recommended option of an open question has its acceptance
   criterion, and so its demo scenario. Before, both came only after the answer. A rule still
   waits when its question has no recommended option.
-- A run recommends an option only when its draft already does that option in full and picking it
-  asks nothing more of a person or a run, so never a split of the work item. The questions
-  writer takes `recommended` off an open question when a finding shows otherwise. The questions
-  that Build asks with fixed options, and options with a `proposal`, stay as they are.
+- When questions rest on a draft, a run recommends an option only when the draft already does
+  that option in full and picking it asks nothing more of a person or a run, so never a split
+  of the work item. The questions writer takes `recommended` off an open question when a
+  finding shows otherwise. Questions that rest on no draft, such as those of Analyze feedback,
+  the questions that Build asks with fixed options, and options with a `proposal` stay as they
+  are.
 - The last review of Shape checks that each output does the recommended option of each open
   question in full, also an output that an earlier run wrote.
 - When Explore ends with a review finding that the proposal does not do a recommended option in

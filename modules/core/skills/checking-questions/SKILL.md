@@ -78,8 +78,8 @@ break of those is no finding. Judge the rest:
   4. Not top-down: the first sentence of the `context` is not the fact that the answer
      depends on.
 - Each question offers an option where one can be offered. One option of an open question
-  is marked `recommended: true` where what you read favours one that may be recommended. No
-  option is "other".
+  is marked `recommended: true` where what you read favours one, unless "Options" of
+  `writing-questions` rules it out. No option is "other".
 - These are findings on a decided question: a decision on a point that a person must
   answer; a reason with no source; a decision that breaks a person's answer or its limits.
   A decision inside the limits of an answer that gave the choice back, and a record of a

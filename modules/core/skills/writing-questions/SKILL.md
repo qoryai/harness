@@ -140,9 +140,10 @@ Add each item as a decided question, as **Decide** lists, with these members:
 - Mark the option you recommend with `recommended: true`, or the one that the item of your
   list recommends. Mark
   one option only, list it first, and put the reason in its `explanation`.
-- Recommend only an option that the draft already does in full and that asks nothing more of a
-  person or a run, so never a split of the work item. An option with a `proposal`, and an item
-  with "Option 1 (recommended):", stay as the workflow words them.
+- When the questions rest on a draft, recommend only an option that the draft already does in
+  full and that asks nothing more of a person or a run, so never a split of the work item. An
+  option with a `proposal`, and an item with "Option 1 (recommended):", stay as the workflow
+  words them.
 - When an item ends with "Option: <title>", offer an option with that title, word for word.
 - Offer at most 4 options, and none such as "other".
 
