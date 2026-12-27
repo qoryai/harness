@@ -106,7 +106,8 @@ end of each `step` call; after "Nothing to revert", go on with the next folder.
    <folder>/.reports/build-ledger.json`, with that file as its one file, and no skill or
    agent file.
 3. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.
-   - With exit 0, run `step end revert done`. Run no `git push`.
+   - With exit 0, run `step end revert done`, then `<qory> artifact pull build-ledger`, so
+     that the check of the plan reads the revert. Run no `git push`.
    - With exit 1, run `step end revert failed`, start no agent, push nothing, and end as
      "Points" lists, with one `run_again` point and no `fix`: "The Fast track change is
      still on the branch: the commit where the branch started was not found."

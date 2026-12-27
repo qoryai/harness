@@ -27,7 +27,8 @@ other folder of the run that a deliverable has, and no other section.
 
 ## The deliverables
 
-The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliverables.
+The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliverables to
+build.
 
 - **Id:** `d-<N>`, from 1, each once, in build order: a deliverable needs nothing from a
   later one.
@@ -88,11 +89,12 @@ needs.
 
 ## More than 7 deliverables
 
-A plan with more than 7 deliverables fails the check, unless a member answered "Which
-changes do you want to build in this work item?" with "Build all <n> changes in this work
-item." with `<n>` of 8 or more: then the newest such answer sets the limit to `<n>`. Still
-write each change in the draft, and list each one under "Over the limit:" in your report,
-with its Criteria cell.
+A plan with more than 7 deliverables to build fails the check, unless a member answered
+"Which changes do you want to build in this work item?" with "Build all <n> changes in this
+work item." with `<n>` of 8 or more: then the newest such answer sets the limit to `<n>`. A
+deliverable that the build ledger lists as built does not count while its row stays as it
+is. Still write each change in the draft, and list each one that counts under "Over the
+limit:" in your report, with its Criteria cell.
 
 ## The commands
 
