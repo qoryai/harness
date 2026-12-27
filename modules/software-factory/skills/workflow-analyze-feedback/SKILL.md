@@ -52,6 +52,8 @@ start of the work".
    Before each start, run
    `<skill folder>/checks.cjs starts <run> analyze-feedback-1-feedback-triager 2`. Right
    before the first, copy the newest `feedback`, unless its file is at the top of `<folder>`.
+   Also then, for each line "Spot of" with a `file`, run
+   `<qory> artifact pull <type> --version <N>` with the type and the version on it.
 4. With sources, run `<skill folder>/checks.cjs check feedback --inputs <input file>
    <folder>/feedback.json`. With findings, start the triager again with every line quoted,
    then check again. Before a start for a finding "Add the source <id> to feedback.json.",

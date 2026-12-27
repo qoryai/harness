@@ -3327,7 +3327,15 @@ test('review comments: on of an output comment can have one spot, and a text 400
   fails(on({ name: 'other' }), /index\.json has no proposal version 1/);
   const element = { words: 'w'.repeat(200), selector: 's'.repeat(1000) };
   for (const spot of [{ screen: 'cart' }, { screen: 'cart', element }, { criterion: 'ac-2' },
-    { quote: '\u{1F600}'.repeat(2000) }]) passes(on(spot));
+    { quote: '\u{1F600}'.repeat(2000) }, { file: '\u{1F600}'.repeat(255) }]) passes(on(spot));
+  passes(on({ name: 'demo', file: 'ac-4.png' }));
+  for (const file of ['', 'f'.repeat(256), 'a\nb', 'a\u2028b', 4, null]) {
+    fails(on({ file }), /its file is not 1 to 255 characters on one line\.$/);
+  }
+  for (const spot of [{ screen: 'cart' }, { quote: 'A total.' }, { criterion: 'ac-2' }]) {
+    fails(on({ file: 'ac-4.png', ...spot }), /it has more than one spot\.$/);
+  }
+  fails(on({ file: 'ac-4.png', element }), /it has an element and no screen\.$/);
   fails(on({ quote: 'q'.repeat(2001) }), /its quote is not 1 to 2000 characters\.$/);
   fails(on({ criterion: '' }), /its criterion is not 1 to 32 characters\.$/);
   fails(on({ screen: 'cart', quote: 'A total.' }), /it has more than one spot\.$/);
