@@ -8,6 +8,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A change with a screen file, such as `.html`, `.css`, `.tsx`, `.vue`, `.erb` or
+  `.blade.php`, starts two more reviewers in `review-implementation`: `interface-reviewer` and
+  `accessibility-reviewer` of the module `browser-screens`, with the skills
+  `checking-interfaces` and `checking-accessibility`. The first compares the built screen with
+  the approved mockup and the nearest existing screen, and looks for missing loading, empty
+  and error states. The second checks names, labels, keyboard, focus, contrast and headings by
+  WCAG 2.2 AA. A control, text or state that differs from the approved mockup is a blocking
+  finding, and so is a screen on which a person cannot do what a criterion asks. A screen in a
+  plain `.ts`, `.js`, `.py` or `.go` file starts neither. The `software` stack has both, and
+  a change with no such file starts neither. Before, no reviewer compared the built screen
+  with the mockup or checked whether a keyboard reaches it.
 - The evidence of a failed demo has a new optional field, `cause`: why the step failed, for the
   one who repairs it. The demo reviewer writes it on a line "Cause:", and a run that failed
   with no review stores its output there. `demo check` prints the whole cause, with the path

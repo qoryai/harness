@@ -311,6 +311,9 @@ A changed file that the rules map to a screen counts at four places:
    the rules only when no criterion has the check Demo or Person: a page of such a criterion
    needs no screen rule. Verify shows them as the proof of each Demo criterion.
 
+The reviewers `interface-reviewer` and `accessibility-reviewer` of `browser-screens` read no
+surface rule. They start by the file types in their `paths`, such as `**/*.css`.
+
 At the first two places, a screen file with no demo ends the run with a question to a
 member: add a `Demo:` criterion and its demo scenario, or undo the change to the screen.
 [Commands and surfaces of a module](modules.md#commands-and-surfaces-of-a-module) and

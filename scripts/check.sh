@@ -84,7 +84,7 @@ SOFTWARE_ENTRY=skills/workflow-analyze-request
 # The other entries that every compose of the core stack lists.
 CORE_ENTRIES="hooks/end-gate.cjs hooks/reports-guard.cjs hooks/tool-guard.cjs skills/run-artifacts skills/running-a-workflow skills/reading-the-work skills/artifact-text skills/writing-questions skills/checking-questions skills/replying-to-comments skills/reviewing-drafts agents/questions-writer agents/questions-reviewer agents/reply-writer"
 # The other entries that only a compose of the software stack lists.
-SOFTWARE_ENTRIES="skills/writing-proposals skills/checking-proposals skills/exploring-code agents/code-explorer agents/proposal-writer agents/proposal-reviewer skills/workflow-write-requirements skills/running-a-software-workflow skills/running-checks skills/writing-specs skills/checking-specs agents/spec-writer agents/spec-reviewer skills/managing-dependencies skills/workflow-record-technical-decisions skills/writing-decisions skills/checking-decisions agents/decision-writer agents/decision-reviewer skills/workflow-draw-mockups skills/designing-mockups skills/checking-mockups agents/designer agents/mockup-reviewer skills/workflow-write-demo-scenarios skills/writing-demo-scenarios skills/checking-demo-scenarios agents/scenario-writer agents/scenario-reviewer skills/workflow-write-specification skills/planning-shape skills/checking-shape agents/shape-planner agents/shape-reviewer skills/workflow-analyze-feedback skills/sorting-feedback agents/feedback-triager skills/workflow-plan-implementation skills/planning-builds skills/checking-build-plans skills/judging-findings agents/build-planner agents/plan-reviewer skills/workflow-write-acceptance-checks skills/writing-acceptance-checks skills/checking-acceptance-checks agents/acceptance-check-writer agents/check-reviewer skills/workflow-review-implementation skills/checking-code skills/checking-tests skills/checking-acceptance agents/code-reviewer agents/test-reviewer agents/acceptance-reviewer skills/checking-security skills/checking-data-changes skills/checking-failure-handling agents/security-reviewer agents/data-reviewer agents/failure-reviewer skills/writing-submissions agents/submission-writer skills/workflow-implement-plan skills/workflow-implement-fast-track skills/workflow-review-fast-track skills/changing-code skills/debugging-failures skills/making-small-changes agents/software-developer agents/software-debugger skills/scripting-demos agents/browser-demo-author skills/checking-tampering skills/judging-criteria agents/tamper-reviewer agents/verification-reviewer skills/workflow-verify-implementation skills/workflow-review-verification skills/checking-demos agents/demo-reviewer skills/workflow-record-demos skills/writing-walkthroughs skills/checking-walkthroughs agents/walkthrough-writer agents/walkthrough-reviewer"
+SOFTWARE_ENTRIES="skills/writing-proposals skills/checking-proposals skills/exploring-code agents/code-explorer agents/proposal-writer agents/proposal-reviewer skills/workflow-write-requirements skills/running-a-software-workflow skills/running-checks skills/writing-specs skills/checking-specs agents/spec-writer agents/spec-reviewer skills/managing-dependencies skills/workflow-record-technical-decisions skills/writing-decisions skills/checking-decisions agents/decision-writer agents/decision-reviewer skills/workflow-draw-mockups skills/designing-mockups skills/checking-mockups agents/designer agents/mockup-reviewer skills/workflow-write-demo-scenarios skills/writing-demo-scenarios skills/checking-demo-scenarios agents/scenario-writer agents/scenario-reviewer skills/workflow-write-specification skills/planning-shape skills/checking-shape agents/shape-planner agents/shape-reviewer skills/workflow-analyze-feedback skills/sorting-feedback agents/feedback-triager skills/workflow-plan-implementation skills/planning-builds skills/checking-build-plans skills/judging-findings agents/build-planner agents/plan-reviewer skills/workflow-write-acceptance-checks skills/writing-acceptance-checks skills/checking-acceptance-checks agents/acceptance-check-writer agents/check-reviewer skills/workflow-review-implementation skills/checking-code skills/checking-tests skills/checking-acceptance agents/code-reviewer agents/test-reviewer agents/acceptance-reviewer skills/checking-security skills/checking-data-changes skills/checking-failure-handling agents/security-reviewer agents/data-reviewer agents/failure-reviewer skills/writing-submissions agents/submission-writer skills/workflow-implement-plan skills/workflow-implement-fast-track skills/workflow-review-fast-track skills/changing-code skills/debugging-failures skills/making-small-changes agents/software-developer agents/software-debugger skills/scripting-demos agents/browser-demo-author skills/checking-interfaces skills/checking-accessibility agents/interface-reviewer agents/accessibility-reviewer skills/checking-tampering skills/judging-criteria agents/tamper-reviewer agents/verification-reviewer skills/workflow-verify-implementation skills/workflow-review-verification skills/checking-demos agents/demo-reviewer skills/workflow-record-demos skills/writing-walkthroughs skills/checking-walkthroughs agents/walkthrough-writer agents/walkthrough-reviewer"
 # The entries that only a compose of the authoring stack lists.
 AUTHORING_ENTRIES="skills/writing-agents skills/writing-skills agents/harness-reviewer"
 # Rule 5: PRD, matched by case, and in any case: whitelist, blacklist, graylist, greylist,
@@ -3604,17 +3604,18 @@ for runtime in codex gemini cursor copilot claude; do
 	expect "checkout extending software by path: harness compose --no-links --runtime $runtime exits 0" \
 		0 "$TMP/software" "$QORY" harness compose --no-links --runtime "$runtime"
 done
-# The group role reviewers: the compose writes each of its six members, in the order of the
-# provides list of software-factory. The three reviewers of every change have no paths, and
-# the other three have the globs of theirs.
-expect "the software stack's roles.json lists the six reviewers as the members of agents/reviewers, three with paths" \
+# The group role reviewers: the compose writes each of its eight members, in the order of the
+# provides lists of software-factory and then of browser-screens. The three reviewers of every
+# change have no paths, and the other five have the globs of theirs.
+expect "the software stack's roles.json lists the eight reviewers as the members of agents/reviewers, five with paths" \
 	0 "$TMP/software" node -e '
 const roles = JSON.parse(require("fs").readFileSync(".qory/harness/roles.json", "utf8")).roles;
 const members = roles.filter((row) => row.role === "agents/reviewers");
 const names = members.map((row) => row.agent).join(" ");
 const always = ["code-reviewer", "test-reviewer", "acceptance-reviewer"];
 const good = names === "code-reviewer test-reviewer acceptance-reviewer security-reviewer " +
-  "data-reviewer failure-reviewer" && members.every((row) => row.group === true &&
+  "data-reviewer failure-reviewer interface-reviewer accessibility-reviewer" &&
+  members.every((row) => row.group === true &&
   (always.includes(row.agent) ? !("paths" in row) :
     Array.isArray(row.paths) && row.paths.length > 0));
 if (!good) { console.error("members: " + JSON.stringify(members)); process.exit(1); }'
@@ -3635,7 +3636,8 @@ const role = "agents/" + group;
 const good = Boolean(group) && names(role) === "tamper-reviewer verification-reviewer" &&
   rows(role).every((row) => !("paths" in row)) &&
   names("agents/reviewers") === "code-reviewer test-reviewer acceptance-reviewer " +
-    "security-reviewer data-reviewer failure-reviewer";
+    "security-reviewer data-reviewer failure-reviewer interface-reviewer " +
+    "accessibility-reviewer";
 if (!good) { console.error("roles: " + JSON.stringify(roles)); process.exit(1); }' \
 	"$ROOT/scripts/review-groups.cjs" "$ROOT/stacks/software/qory-stack.yaml"
 # The agents whose description has "as an agent of the review-verification session" are the

@@ -36,8 +36,12 @@ const fresh = (name) => {
 };
 
 const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
-const skill = (name) => read(SOFTWARE, 'skills', name, 'SKILL.md');
-const agent = (name) => read(SOFTWARE, 'agents', `${name}.md`);
+// The two reviewers of the screens and their skills are in the module browser-screens.
+const SCREENS = ['interface-reviewer', 'accessibility-reviewer'];
+const moduleOf = (name) => ([...SCREENS, 'checking-interfaces', 'checking-accessibility']
+  .includes(name) ? 'browser-screens' : 'software-factory');
+const skill = (name) => read(MODULES, moduleOf(name), 'skills', name, 'SKILL.md');
+const agent = (name) => read(MODULES, moduleOf(name), 'agents', `${name}.md`);
 const WORKFLOW = skill('workflow-review-implementation');
 
 // section returns the text of the ## section of text with that title, up to the next ## heading.
@@ -69,7 +73,7 @@ const SESSION_VALUES = 'Read each value from `qory.review_session`, which qory w
   '`build_report` and `outputs`.';
 // The members of the group role reviewers with paths; REVIEWERS have none, so they start for
 // every change.
-const GROUP = ['security-reviewer', 'data-reviewer', 'failure-reviewer'];
+const GROUP = ['security-reviewer', 'data-reviewer', 'failure-reviewer', ...SCREENS];
 
 // ---- The skill, the agents and the stack ----------------------------------------------------
 
@@ -129,6 +133,8 @@ test('the stack lists review-implementation read only, with its review group and
   assert.match(manifest, /\n {2}agents:\n {4}reviewers: many\n/);
   assert.ok(manifest.includes('\n    reviewers: [code-reviewer, test-reviewer, ' +
     'acceptance-reviewer, security-reviewer,\n      data-reviewer, failure-reviewer]\n'));
+  assert.match(read(MODULES, 'browser-screens/qory-module.yaml'),
+    /\n {4}reviewers: \[interface-reviewer, accessibility-reviewer\]\n/);
   // A member with no paths key counts for every change; qory refuses paths: [].
   for (const name of REVIEWERS) assert.doesNotMatch(agent(name), /\npaths:/, name);
   for (const name of GROUP) assert.match(agent(name), /\npaths: \[\n/, name);
@@ -334,7 +340,8 @@ test('each reviewer reads qory.hook_session, or qory.review_session in a review 
 const AREAS = [['code-reviewer', 'checking-code'], ['test-reviewer', 'checking-tests'],
   ['acceptance-reviewer', 'checking-acceptance'], ['security-reviewer', 'checking-security'],
   ['data-reviewer', 'checking-data-changes'], ['failure-reviewer', 'checking-failure-handling'],
-  ['nextjs-reviewer', 'checking-nextjs']];
+  ['interface-reviewer', 'checking-interfaces'],
+  ['accessibility-reviewer', 'checking-accessibility'], ['nextjs-reviewer', 'checking-nextjs']];
 
 test('each reviewer reads every folder of the change, and a finding has the name of its folder',
   () => {
@@ -368,6 +375,26 @@ test('each reviewer reads every folder of the change, and a finding has the name
     '"Failures" lists');
   says(read(SOFTWARE, 'skills/workflow-review-fast-track/SKILL.md'),
     'the diff, the other folders of the change in `repositories`, the earlier findings');
+});
+
+test('the reviewers of the screens open pictures only of the folder in the prompt, and write ' +
+  'nothing on a layout with no picture', () => {
+  for (const [name, area] of [['interface-reviewer', 'checking-interfaces'],
+    ['accessibility-reviewer', 'checking-accessibility']]) {
+    says(agent(name), 'It can also have the line "Pictures of the changed pages: <folder>"');
+    // Missing pictures are no stop: a reviewer with no report ends the run.
+    says(section(agent(name), 'Stop conditions'), 'With no `previous_findings`, the stage has');
+    assert.doesNotMatch(section(agent(name), 'Stop conditions').split('With no ')[0], /[Pp]icture/);
+    says(section(skill(area), 'What the review reads'), 'only when your prompt has the line ' +
+      '"Pictures of the changed pages: <folder>"');
+  }
+  const steps = section(skill('checking-interfaces'), 'Review of the interface');
+  says(steps, 'with no picture of a page at a width that you can read, write nothing on its ' +
+    'layout at that width');
+  says(section(skill('checking-interfaces'), 'What the review reads'),
+    'A change with no mockup is normal: skip step 2, and write no finding for it.');
+  says(section(skill('checking-accessibility'), 'Review of accessibility'),
+    'Write nothing on the layout at a width');
 });
 
 // ---- A checkout, a store and a session -----------------------------------------------------
@@ -405,12 +432,12 @@ function git(repo, env, ...argv) {
   return ran.stdout.trim();
 }
 
-// groupRows returns the rows of roles.json for the six members of the group role reviewers,
+// groupRows returns the rows of roles.json for the eight members of the group role reviewers,
 // as qory writes them: the paths that an agent file sets, and no paths key for one with none.
 function groupRows() {
   return [...REVIEWERS, ...GROUP].map((name) => {
     const found = /\npaths: (\[[\s\S]*?\n\])\n/.exec(agent(name));
-    return { role: 'agents/reviewers', agent: name, from: 'software-factory', group: true,
+    return { role: 'agents/reviewers', agent: name, from: moduleOf(name), group: true,
       ...(found ? { paths: JSON.parse(found[1]) } : {}) };
   });
 }
@@ -612,7 +639,7 @@ function diffPaths(text) {
 }
 
 // reviewers does "The reviewers" of the skill up to the starts: the paths of the change, then
-// those of each folder in repositories of the input file, then panel with the names of the six
+// those of each folder in repositories of the input file, then panel with the names of the eight
 // members. It also writes w.folderPaths, the paths with the name of each other folder, for
 // screens. It returns the names that panel starts, in order.
 function reviewers(w, call, previous) {

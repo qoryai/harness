@@ -2,7 +2,11 @@
   "permissions": {
     "allow": [
       "Skill(harness:scripting-demos)",
-      "Agent(harness:browser-demo-author)"
+      "Skill(harness:checking-interfaces)",
+      "Skill(harness:checking-accessibility)",
+      "Agent(harness:browser-demo-author)",
+      "Agent(harness:interface-reviewer)",
+      "Agent(harness:accessibility-reviewer)"
     ]
   }
 }
