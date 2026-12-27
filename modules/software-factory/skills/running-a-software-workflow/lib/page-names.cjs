@@ -3,6 +3,8 @@
 // /, with one file <name>-<width>.png for each width.
 'use strict';
 
+const { PAGE_WIDTHS } = require('./capture.cjs');
+
 // The most characters of the name of an artifact in Qory Apiary.
 const MOST_NAME = 64;
 // The name of an artifact with pictures of pages. pages, with the files pages-<N>-<width>.png, is
@@ -32,4 +34,17 @@ function namedPages(paths) {
 const listed = (words) => (words.length < 2 ? words.join('')
   : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
-module.exports = { PAGE_PICTURE, PAGES_NAME, listed, namedPages, pictureFile };
+// lacking returns the words for what files, the names of the pictures of the page { path, name },
+// lacks: the path with no picture, such as "/orders at 1280 px" with some, or null with all.
+function lacking({ path, name }, files) {
+  const widths = PAGE_WIDTHS.filter((width) => !files.includes(pictureFile(name, width)));
+  if (!widths.length) return null;
+  return widths.length === PAGE_WIDTHS.length ? path : `${path} at ${listed(widths)} px`;
+}
+
+// unseenLine returns the sentence on words, what lacking returned for each page with no picture.
+const unseenLine = (words) => `Nobody looked at the layout of ${listed(words)}: the run has no ` +
+  `picture of ${words.length === 1 ? 'it' : 'them'}.`;
+
+module.exports = { PAGE_PICTURE, PAGES_NAME, lacking, listed, namedPages, pictureFile,
+  unseenLine };

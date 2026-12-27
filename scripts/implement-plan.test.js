@@ -4141,6 +4141,8 @@ test('film pages: the largest picture of a page over 10 MiB is left out, and the
       ['page-large-360.png', 'page-large-768.png']);
     // The page has pictures, so it is not due again.
     assert.deepEqual(duePages(w, call), [PICTURED]);
+    assert.equal(seen(w, call).at(-1), 'Nobody looked at the layout of /large at 1280 px: the run ' +
+      'has no picture of it.');
   });
 
 // seen returns the lines of the verb pictures in the review session after call.
@@ -4158,8 +4160,8 @@ function seen(w, call) {
   return got.lines;
 }
 
-test('one refused push of three withdraws nothing, and the review opens the other pages',
-  () => {
+test('one refused push of three withdraws nothing, and the review opens the other pages and ' +
+  'names this one', () => {
   const w = screenWork();
   const call = session(w);
   screenStep(w, call, VIEW, '/orders, /settings, /old');
@@ -4171,12 +4173,14 @@ test('one refused push of three withdraws nothing, and the review opens the othe
   const second = session(w, call, '3');
   assert.equal(second('resume').status, 0);
   doneStep(w, second, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
-  assert.deepEqual(seen(w, second), ['No current pictures of the changed pages.']);
+  assert.deepEqual(seen(w, second), ['No current pictures of the changed pages.',
+    'Nobody looked at the layout of /orders, /settings and /old: the run has no picture of them.']);
   fs.writeFileSync(path.join(w.bin, 'refused'), 'page-settings');
   assert.equal(duePages(w, second).at(-1), 'Pages: /orders /settings /old');
   const film = filmPages(w, second, '/orders', '/settings');
   assert.deepEqual([film.pushed, film.withdrawn], [[['page-orders', 0], ['page-settings', 4]], []]);
-  assert.deepEqual(seen(w, second), [`Pictures of the changed pages: ${folder}`]);
+  assert.deepEqual(seen(w, second), [`Pictures of the changed pages: ${folder}`,
+    'Nobody looked at the layout of /settings and /old: the run has no picture of them.']);
   // Parts from several artifacts are in one folder, with no picture of an earlier call.
   assert.deepEqual(fs.readdirSync(folder).sort(), ['page-orders-1280.png', 'page-orders-360.png',
     'page-orders-768.png']);

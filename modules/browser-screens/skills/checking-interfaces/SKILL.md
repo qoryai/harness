@@ -15,7 +15,7 @@ Load `reviewing-changes` first and `judging-findings` next.
 - The pictures, only when your prompt has the line "Pictures of the changed pages:
   <folder>": open each picture of that folder as an image, `page-<words>-<width in px>.png`.
   A long page is there in parts from top to bottom, `-part-<k>` before `.png`: a cut between
-  two parts is no defect. With no such line, judge from the code.
+  two parts is no defect.
 - The newest acceptance criteria and the approved mockup, from `<start>`: the folder in
   `qory.start_artifacts`, or when it is `""`, `/tmp/qory-artifacts` where that folder
   exists, else `.qory/artifacts`. In `<start>/index.json`, take the entry of `artifacts`

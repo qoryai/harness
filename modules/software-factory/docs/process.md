@@ -200,7 +200,8 @@ takes pictures of the changed pages after its last step and pushes each page as 
 of its own, such as `page-orders` for `/orders`
 (`skills/workflow-implement-plan/SKILL.md`, "Pictures"). A picture is current until a later
 step makes a commit. `review-implementation` gives the folder of the current pictures to each
-reviewer (`checks.cjs pictures`). No failure of the pictures ends the
+reviewer, and ends with the line "Nobody looked at the layout of <pages>: the run has no
+picture of them." for the others (`checks.cjs pictures`). No failure of the pictures ends the
 run: the log has the pages that failed and the cause. The older pictures are withdrawn only
 once each push went through. The log also has the changed screen files for which no report has
 a page.

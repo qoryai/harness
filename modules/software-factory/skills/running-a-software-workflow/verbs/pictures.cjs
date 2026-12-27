@@ -1,13 +1,15 @@
 // pictures: prints the folder with the current pictures of the changed pages, for the reviewers
 // of the change (currentPages of lib/demo-evidence.cjs). Each picture higher than 2,000 px is
 // there in parts, as lib/picture-parts.cjs cuts them, in a folder under .notes/ of the artifact
-// folder. With no such picture, it says so.
+// folder. With no such picture, it says so. Then a line "Nobody looked at the layout of <pages>:
+// the run has no picture of them." names each page of changedPages with no picture, and each
+// width that a page lacks.
 'use strict';
 
 const path = require('node:path');
 
 const { takeInputs } = require('../lib/limits.cjs');
-const { namedPages } = require('../lib/page-names.cjs');
+const { lacking, namedPages, unseenLine } = require('../lib/page-names.cjs');
 const { gathered } = require('../lib/picture-parts.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
@@ -73,12 +75,16 @@ function facts(lib) {
 }
 
 module.exports = (lib) => {
-  const { pagesLine } = facts(lib);
+  const { changedPages, pagesLine } = facts(lib);
   const options = (what, rest) => takeInputs([what, ...rest].filter((one) => one !== undefined));
 
-  function run(io) {
+  function run(io, inputs) {
     const root = lib.artifactFolder(io);
     io.out.write(pagesLine(root, new lib.Context(root, 'check', io.home)));
+    const { pages = [] } = changedPages(io, inputs, 'pictures');
+    const unseen = pages.filter((one) => !one.all).map((one) => lacking(one, one.files))
+      .filter(Boolean);
+    if (unseen.length) io.out.write(`${unseenLine(unseen)}\n`);
     return 0;
   }
 
@@ -89,7 +95,7 @@ module.exports = (lib) => {
         const given = options(what, rest);
         return given.inputs && !given.rest.length ? null : INPUTS_USAGE;
       },
-      run: (io) => run(io),
+      run: (io, what, rest) => run(io, options(what, rest).inputs),
     },
   };
 };

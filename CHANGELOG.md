@@ -31,6 +31,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `film pages` now puts back each file that the app changed or added in the checkout and that git
   does not ignore.
 - `review-implementation` and the review of Verify open only pictures of the change as it is.
+  When a changed page has no such picture, the last message of `review-implementation` has the
+  line "Nobody looked at the layout of /orders and /settings: the run has no picture of them."
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
   members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
   criterion, and on an output with a name of its own. `feedback open` prints its review comment
