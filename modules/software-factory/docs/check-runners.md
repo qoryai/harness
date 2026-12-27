@@ -375,7 +375,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:727-728`, `:1547-1548`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:727-728`, `:1549-1550`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:605-608`,
 `skills/running-a-software-workflow/lib/preflight.cjs:728-730`).
@@ -865,9 +865,9 @@ after the last step that ended before its push. The pages are those of the lines
 the developer's reports, the newest first, then those that the demo scripts open, at most 3.
 A line "No picture of <pages or files>: <reason>." has the pages past the limit, or with no
 address the changed files. A line "No page known for <files>: the report of <step> has no
-address." has the screen files that a step changed, unless a later step with an address
+address." has the screen files that a step changed, unless another step with an address
 changed them. These pictures are no proof of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1409-1452`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1411-1454`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
 `skills/running-a-software-workflow/lib/demo-evidence.cjs:322-345`).
 
@@ -901,7 +901,7 @@ the pictures that Build took. It takes such a picture as proof only for a work i
 build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads
 the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:239-320`,
-`skills/running-a-software-workflow/verbs/film.cjs:1331-1377`, `:1454-1473`,
+`skills/running-a-software-workflow/verbs/film.cjs:1331-1377`, `:1456-1475`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:412-422`,
 `skills/running-a-software-workflow/types/verification.cjs:132-145`, `:152-155`).

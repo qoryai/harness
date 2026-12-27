@@ -1390,15 +1390,17 @@ module.exports = (lib) => {
   }
 
   // unpaged returns the lines "No page known for <files>: the report of <step> has no address."
-  // of rows, built rows of the build ledger with the oldest first: one for each row whose
-  // report has no address and whose commits changed files of screens, entries of entryOf of
-  // verbs/screens.cjs, that no later row with an address changed.
+  // of rows, built rows of the build ledger: one for each row whose report has no address and
+  // whose commits changed files of screens, entries of entryOf of verbs/screens.cjs, that no
+  // other row with an address changed. It reads no row of a folder with no entry in screens,
+  // as the run can lack that folder.
   function unpaged(io, rows, screens, verb) {
-    const read = rows.map((row) => ({ id: row.id, paged: lib.reportPages([row]).length > 0,
-      files: new Set(rowEntries(io, row, verb).map(({ shown }) => shown)) }));
-    return read.flatMap(({ id, paged, files }, at) => {
+    const read = rows.filter((row) => screens.some(({ name }) => name === (row.folder || '.')))
+      .map((row) => ({ id: row.id, paged: lib.reportPages([row]).length > 0,
+        files: new Set(rowEntries(io, row, verb).map(({ shown }) => shown)) }));
+    return read.flatMap(({ id, paged, files }) => {
       const left = paged ? [] : screens.filter(({ shown }) => files.has(shown) &&
-        !read.slice(at + 1).some((later) => later.paged && later.files.has(shown)));
+        !read.some((other) => other.paged && other.files.has(shown)));
       return left.length ? [`No page known for ${names(left)}: the report of ${id} has no ` +
         'address.\n'] : [];
     });

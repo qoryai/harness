@@ -4023,8 +4023,8 @@ test('film pages --due on the standard track: a fix in the second session of one
   assert.deepEqual(duePages(w, second), [PICTURED]);
   doneStep(w, second, 'deliverable:d-1', 'src/orders.cjs', LINES,
     [['views/orders.html', '<h1>All orders</h1>\n']], []);
+  // The report of the first session has the page of the file.
   assert.deepEqual(duePages(w, second), ['Picture due: 1 changed screen file.',
-    'No page known for views/orders.html: the report of deliverable:d-1 has no address.',
     'Pages: /orders']);
 });
 
@@ -4046,12 +4046,27 @@ test('film pages --due on the standard track: a screen file that is as in the ba
 });
 
 test('film pages --due on the standard track: a line names the screen files of a report with no ' +
-  'address, unless a later report has one', () => {
+  'address, unless another report has one', () => {
   const w = screenWork();
   const call = session(w);
   screenStep(w, call, [...VIEW, ['views/help.html', '<h1>Help</h1>\n']], 'none');
   doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES,
     [['views/orders.html', '<h1>All orders</h1>\n']], [], 'Pages: /orders\n\nLeft out: none');
+  assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
+    'No page known for views/help.html: the report of deliverable:d-2 has no address.',
+    'Pages: /orders']);
+  // A built row of a folder that this run lacks changes nothing.
+  const names = fs.readdirSync(path.join(w.store, 'build-ledger/main'));
+  const newestLedger = Math.max(...names.map((name) => Number(name.slice(1))));
+  const ledger = JSON.parse(read(w.store, `build-ledger/main/v${newestLedger}`,
+    'build-ledger.json'));
+  ledger.steps.push({ ...ledger.steps[0], id: 'deliverable:d-3', folder: 'gone',
+    base: 'a'.repeat(40), commit: 'b'.repeat(40) });
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'build-ledger', newestLedger + 1, 'build-ledger.json', JSON.stringify(ledger));
+    listVersion(path.join(root, 'index.json'), 'build-ledger', newestLedger + 1, call.run,
+      path.join(root, `build-ledger/main/v${newestLedger + 1}/build-ledger.json`));
+  }
   assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
     'No page known for views/help.html: the report of deliverable:d-2 has no address.',
     'Pages: /orders']);
