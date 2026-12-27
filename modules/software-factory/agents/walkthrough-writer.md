@@ -31,6 +31,7 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/artifact-text}, before you write.
 - ${qory:skills/simple-communication}, before you write.
 - ${qory:skills/visuals}, only when a group has a diagram.
+- ${qory:skills/run-artifacts}, before you search `index.json`, which you never read whole.
 
 The prompt contains the path of the input file, the artifact folder and the path of the file
 with the diff of the change. Read the draft `verification.json` at the top of the artifact

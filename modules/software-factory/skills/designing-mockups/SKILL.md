@@ -7,8 +7,8 @@ description: Load before you write a mockup. Contains its steps, page rules, sty
 
 ## Where a mockup starts
 
-For each type, read the newest `<N>` that `<folder>/index.json` lists, or the approved one
-when that folder is missing. Then:
+For each type, read the newest `<N>` on the lines of `<folder>/index.json` that you got, or
+the approved one when that folder is missing. Then:
 
 1. Read `spec/main/v<N>/spec.md` and
    `acceptance-criteria/main/v<N>/acceptance-criteria.json`.
@@ -16,9 +16,9 @@ when that folder is missing. Then:
 2. When no part of the spec lists a `Mockup screen:`, write no page, run no command of the
    scripts, and report `- none: no part of the spec names a screen` under "Files:".
 3. Otherwise, run `render-mockups.cjs --check`.
-4. Read `decision-record/main/v<N>/` when `index.json` lists one, and follow what it
+4. Read `decision-record/main/v<N>/` when those lines list one, and follow what it
    settles.
-5. When `index.json` lists a `mockup` and `mockup/main/v<N>/screens.json` exists, run
+5. When those lines list a `mockup` and `mockup/main/v<N>/screens.json` exists, run
    `pack-mockups.cjs --unpack` on the folder `mockup/main/v<N>`. With a line that starts
    with "Write each page anew", any exit other than 0, or no such mockup, write each page
    anew. Otherwise change only the pages in `mockup-pages/` that a word or a criterion's

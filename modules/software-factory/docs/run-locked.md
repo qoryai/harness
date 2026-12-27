@@ -149,12 +149,13 @@ another folder of the run is the head of that folder when the checks were locked
 ## The cache of the lock
 
 The tool guard and the check writer's lift read the lock from a cache in the working folder,
-for up to 5 minutes (`modules/core/skills/running-a-workflow/lib/lock-cache.cjs:35-38`). A
+for up to 5 minutes (`modules/core/skills/running-a-workflow/lib/lock-cache.cjs:37-40`). A
 process that an agent starts can write that cache. The cache only saves pulls: the binding
 check of Verify reads the lock from the server, so a forged cache cannot pass Verify.
-`run locked` and `changes` pull the lock too, and write it to the cache.
+`run locked` and `changes` pull the lock too, and write it to the cache. In a checkout that
+is mounted read-only, the guard reads no lock: no call can change a file there.
 
 - A bare `qory artifact push` inside a program that the guard can name, such as `node`,
   resets no cache, and the guard reads the new lock within 5 minutes
-  (`modules/core/hooks/tool-guard.cjs:964-966`). `lock` and `lock --verify` refresh the
+  (`modules/core/hooks/tool-guard.cjs:980-982`). `lock` and `lock --verify` refresh the
   cache themselves.

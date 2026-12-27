@@ -34,7 +34,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/visuals}, only when the draft has a diagram or a wireframe.
 - ${qory:skills/writing-proposals}, only when the draft has a wireframe: its section
   "Wireframes".
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the code
 explorer's report, the lines under "Destinations:", any line "Folders:" with the module

@@ -19,6 +19,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plain `.ts`, `.js`, `.py` or `.go` file starts neither. The `software` stack has both, and
   a change with no such file starts neither. Before, no reviewer compared the built screen
   with the mockup or checked whether a keyboard reaches it.
+- A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
+  members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
+  criterion, and on an output with a name of its own. `feedback open` prints its review comment
+  and its spot, and the change of each of its points names the spot. `checks.cjs feedback
+  replies` prints each open review comment with no point left to build, and its outcome.
+  `analyze-feedback`, `implement-plan` and `implement-fast-track` write these replies at their
+  end. A refused push of the replies is tried once more, and never ends the run. Before, such a
+  comment got no reply after Shape. With a Qory Apiary that sends neither member, nothing
+  changes.
+- The check of `review-comments` takes `element`, `quote` and `criterion` in `on`, and a comment
+  of up to 4,000 characters.
+- An `answer` with a `comment`, a member's comment or reply on an output, counts as a note for a
+  step of the build ledger, unless the workflow's skill has the line "Review comments: read.",
+  as the skills of Shape have. A new comment then runs the step again.
 - The evidence of a failed demo has a new optional field, `cause`: why the step failed, for the
   one who repairs it. The demo reviewer writes it on a line "Cause:", and a run that failed
   with no review stores its output there. `demo check` prints the whole cause, with the path
@@ -3051,6 +3065,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     developer, with the cause. When the developer disputes a failed demo, `demo check` asks for
     a correction of the script, also in a later run of Build. A second return repairs again:
     the ids of the points have the number of the verdict, such as `f12003`.
+  - A check or a demo scenario that fails before the first session of Verify returns the work
+    item to Build, and no session starts. For this, `verify-implementation` has the same
+    `return` as `record-demos`, and the step `film` lists the failed scenarios in its result
+    file as `failed_scenarios`. In Build, the developer gets the step and the reason, and can
+    dispute a failed demo as before. This needs a qory that returns the work item; an older
+    one starts the sessions as before.
+  - Build repairs the open findings that have no answer since they last failed, as `answered`
+    in `open-findings.json` tells. An answered one waits for the next Verify, and `findings
+    open` only counts it. With a qory that does not write `answered`, and on the fast track, a
+    fix runs again after a return from before the first session of Verify.
   - The proof of a Demo or Person criterion has `at`, the second in the film at which the step
     that shows it starts.
   - The evidence of a criterion with the check `Tests` is one sentence of how it was checked and
@@ -5041,6 +5065,31 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The checks take a JSON draft, such as `questions.json`, `review-comments.json` or
+  `acceptance-criteria.json`, of up to 1 MiB, as Qory Apiary does. Before, a run stopped once
+  its questions passed 256 KB. A Markdown draft still has at most 256 KB.
+- A change of words on a screen no longer opens the technical decision record, and under
+  Shape the run looks only at the choices that the reason of the run or a change since the
+  record concerns. A reviewer of a later version of a document reports no problem that the
+  version from before the run already has, unless it breaks a person's words, or the reason of
+  the run, a point of a stop or a change since concerns it. The reviews of a build plan, of
+  acceptance checks and of a change stay as they were.
+- A reader searches a packed page of a mockup and does not read it whole.
+- In a run that only reads, the tool guard no longer pulls the acceptance lock before each
+  command. The checkout is mounted read-only there, so no call can change a locked file, and
+  the cache of the lock could not be written.
+- The questions, the replies to review comments and the sorted feedback are edited in a copy of
+  the newest version, made right before the first start of their writer. Before, the writer
+  typed the whole file again for a few changed lines. An unchanged copy is not pushed. The
+  criteria and the demo scenarios that a person's feedback changes are copied for each group.
+- After a member's answer or comment, the questions and the review comments are stored on one
+  line, of which an agent reads only the start. `versions.cjs copy` now writes such a file
+  with line breaks, and `compare` and the end check compare JSON files by their value.
+- No agent reads `index.json` whole. `run-artifacts` has the patterns that find its facts by
+  search. Before, a read cut a long index, and the types after the cut were missing.
+- The questions reviewer reads the new, the changed and the open questions whole, and each
+  answer by search, and no earlier version. `versions.cjs compare questions` prints the ids
+  on the lines "New questions:" and "Changed questions:".
 - A problem that only Qory can fix no longer reaches a member as a decision. When the checks
   script exits with 2 or 3, cannot run or is refused, a workflow stops the run with
   `fault.json` in place of a point. So do the ends of the workflow skills that a member can

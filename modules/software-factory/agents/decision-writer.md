@@ -33,7 +33,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/replying-to-comments}, only when an open review comment exists.
 - ${qory:skills/exploring-code}, only when you search beyond the code explorer's report.
 - ${qory:skills/visuals}, only when you add a diagram.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 any fact or finding from a higher workflow and the code explorer's report. Fetch no web

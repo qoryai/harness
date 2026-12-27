@@ -53,7 +53,7 @@
 // pull layout: index.json and the newest version of each type that the check reads. Both
 // read the newest version of a type from `<type>/main/v<N>/`, or `<type>/<name>/v<N>/` when
 // that type has one name other than main. A type with no version counts as empty. A file
-// that is a link, or a draft file above 256 KB or above the limit that its type sets, is
+// that is a link, or a draft file above 256 KB, 1 MB for JSON, or the limit of its type, is
 // refused. The check reads no byte of a file that its type marks binary, such as a film.
 // report takes a file in `<artifact folder>/.reports/`, by the agent or the session, and checks
 // none of its text. starts keeps its count per run in `<artifact folder>/.reports/starts.json`:
@@ -170,7 +170,7 @@
 // pushed counts as decided in this run, a draft with the files and bytes of the base is
 // unchanged, and any other draft, a pushed one too, is checked. Each entry with a draft
 // name is a draft, and one that is no regular file, such as a link, a folder or a FIFO, is
-// a finding. A top questions.json that is no regular file of at most 256 KB is one finding,
+// a finding. A top questions.json that is no regular file of at most 1 MB is one finding,
 // of the questions draft, also when it is unchanged; a check of another draft that reads
 // the questions stops there with no finding. It checks no text of a report. A type needs a
 // report of its reviewer when --run wrote a version of it, whether or not the copy has a

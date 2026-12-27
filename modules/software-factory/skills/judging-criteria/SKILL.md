@@ -15,7 +15,7 @@ Load `reviewing-changes` first and `judging-findings` next.
 - The `acceptance-criteria` of the version that the verification checked and the newest
   `acceptance-lock`, from `<start>`, the folder in `qory.start_artifacts`, or when it is
   `""`, `/tmp/qory-artifacts` where that folder exists, else `.qory/artifacts`. For each
-  type, read `<start>/index.json`, leave out each entry whose newest version that is not
+  type, search `<start>/index.json`, leave out each entry whose newest version that is not
   `cancelled` is `withdrawn`, and take the entry left whose `name` is `main`, missing or
   empty, else the one entry left. `<N>` is `criteria_version` of the verification for the
   criteria and `newest_version` of the entry for the lock; `<name>` is the entry's `name`,

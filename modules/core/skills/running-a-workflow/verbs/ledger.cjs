@@ -21,8 +21,9 @@
 //   the same run started and left running, which resume of this session marked failed, id,
 //   workflow and run are those of the new row, inputs is the argument --inputs, or undefined,
 //   and folder the argument --folder, or undefined;
-// - replay(io, row, steps, folder): whether a done row with the same inputs replays, where
-//   steps is the rows of the ledger and folder the argument --folder, or undefined;
+// - replay(io, row, steps, folder, { inputs, mine }): whether a done row with the same inputs
+//   replays, where steps is the rows of the ledger, folder and inputs the arguments --folder
+//   and --inputs, or undefined, and mine whether this session started the row;
 // - built(io, { steps }): at resume, the lines on the steps that count as built, which resume
 //   prints before its last line, where steps is the rows of the ledger; without it, resume
 //   prints none;
@@ -59,8 +60,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
-  CONTROL_ALL, Missing, QORY_PUSH_MS, QORY_READ_MS, REFUSED_ALL, artifactFolder, cut, inside,
-  isObject, plural, qoryOutput, qoryPath, quote, short, withLock, workItemShow,
+  CONTROL_ALL, Missing, QORY_PUSH_MS, QORY_READ_MS, REFUSED_ALL, artifactFolder, cleanNote,
+  commentKey, cut, inside, isObject, plural, qoryOutput, qoryPath, quote, short, withLock,
+  workItemShow,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
@@ -68,9 +70,12 @@ const { runId } = require('../lib/run-id.cjs');
 
 const MAX_VERSION = 999999;
 
-// The kinds of the notes of `work-item show` that a person wrote, "the notes" of the skill
-// running-a-workflow, which step begin --notes reads.
+// "The notes" of the skill running-a-workflow, which step begin --notes reads: the kinds of the
+// notes of `work-item show` that a person wrote, and the line of the skill of a workflow whose
+// writers read the review comments, for which a review comment is no note.
 const NOTE_KINDS = ['request_changes', 'move', 'escalation'];
+const READS_COMMENTS = /^Review comments: read\.$/m;
+const isComment = (note) => note.kind === 'answer' && typeof note.comment === 'string';
 
 // The most characters of a report, and the most bytes as written in the ledger's file.
 const REPORT_LENGTH = 8192;
@@ -348,12 +353,18 @@ function inputs(io, files, notes = [], harnessFiles = []) {
   return crypto.createHash('sha256').update(JSON.stringify(list)).digest('hex');
 }
 
+// rulesOf returns the files of the harness that rule the step id of workflow, or none.
+const rulesOf = (io, ledger, id, workflow) => (ledger.files
+  ? ledger.files(io, { id, workflow }) : []);
+
 // noteIds returns the id of each note of `<qory> work-item show` that a person wrote with a
-// text that is not blank: "the notes" of the skill running-a-workflow. Qory Apiary lists only
+// text that is not blank: "the notes" of the skill running-a-workflow. A review comment is one
+// unless one of files, those of rulesOf, has the line READS_COMMENTS. Qory Apiary lists only
 // the open notes, and qory prints them. It throws the lines to run when the command fails, as
-// qory does for the ledger, or when such a note has no id. It reads the work item from qory
-// each time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
-function noteIds(io) {
+// qory does for the ledger, or when such a note has no id. Qory Apiary gives a reply to a
+// review comment no id, so its id is that of commentKey. It reads the work item from qory each
+// time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
+function noteIds(io, files) {
   const program = io.qory || qoryPath();
   const { ran, item } = workItemShow(program, io.env);
   // The name of the program, not its path, so that the line keeps room for the cause.
@@ -369,12 +380,16 @@ function noteIds(io) {
     why = `${command} printed no list notes`;
   }
   if (why) throw new Missing(fit(head, /[.!?]$/.test(why) ? why : `${why}.`));
-  const written = item.notes.filter((note) => isObject(note) && NOTE_KINDS.includes(note.kind) &&
+  const reads = files.some((file) => READS_COMMENTS.test(textOf(file) || ''));
+  const written = item.notes.filter((note) => isObject(note) &&
+    (NOTE_KINDS.includes(note.kind) || (!reads && isComment(note))) &&
     typeof note.note === 'string' && note.note.trim() !== '');
-  if (written.some((note) => typeof note.id !== 'string' || note.id === '')) {
+  const ids = written.map((note) => note.id || (isComment(note) && typeof note.at === 'string'
+    ? commentKey(note.at, cleanNote(note.note)) : null));
+  if (ids.some((id) => typeof id !== 'string')) {
     throw new Missing(`${head}${command} printed a note with no id.`);
   }
-  return written.map((note) => note.id);
+  return ids;
 }
 
 // highest returns the row of id with the highest pass, or null.
@@ -392,7 +407,7 @@ function begin(io, id, workflow, files, options) {
   const ledger = hook(io);
   if (ledger.pin) ledger.pin(io, options);
   const root = artifactFolder(io);
-  const notes = options.notes ? noteIds(io) : null;
+  const notes = options.notes ? noteIds(io, rulesOf(io, ledger, id, workflow)) : null;
   return locked(io, root, ledger, 'step begin', () =>
     beginLocked(io, root, ledger,
       { id, workflow, files, notes, given: options.inputs, folder: options.folder }));
@@ -414,8 +429,7 @@ function beginLocked(io, root, ledger, { id, workflow, files, notes, given, fold
     return { status: 1, findings: [], last: `End the step ${short(rows.steps[open].id, 22)}, ` +
       `row ${open + 1}, with step end, or run checks.cjs resume after a crash.` };
   }
-  const hash = inputs(io, files, notes || [], ledger.files ? ledger.files(io, { id, workflow })
-    : []);
+  const hash = inputs(io, files, notes || [], rulesOf(io, ledger, id, workflow));
   const top = highest(rows, id);
   // shortcut: a pass made while a note was open has no row with the inputs of the files alone,
   // so after all notes close no row matches, a new pass runs, and it fails with "the run
@@ -425,7 +439,8 @@ function beginLocked(io, root, ledger, { id, workflow, files, notes, given, fold
     row.state === 'done' && row.inputs === hash) }, id) : null;
   const last = same || top;
   if (last && last.state === 'done' && last.inputs === hash &&
-      ledger.replay(io, last, rows.steps, folder)) {
+      ledger.replay(io, last, rows.steps, folder,
+        { inputs: given, mine: mark.rows.includes(key(last)) })) {
     if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last))) {
       last.replays += 1;
       push(io, root, ledger, rows, 'step begin');

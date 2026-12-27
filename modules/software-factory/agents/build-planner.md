@@ -34,7 +34,8 @@ Load each skill when its step comes, and no other:
   package.
 - ${qory:skills/exploring-code}, only when the code explorer's report lacks a file or a
   command that the plan needs.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 the code explorer's report, the line "Further repositories: yes" or "no", the line "Working

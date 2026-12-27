@@ -73,9 +73,10 @@ Load each skill when its step comes, and no other:
   lacks.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
-the line "Further repositories: yes" or "no", the path of each check, and any finding or
-line of a check to fix. When you start again, change only what the findings or lines
-are about, and repeat your newest report's lists, updated.
+the line "Further repositories: yes" or "no", the path of the approved criteria, the path of
+each check, and any finding or line of a check to fix. Never open `index.json`. When you
+start again, change only what the findings or lines are about, and repeat your newest
+report's lists, updated.
 
 ## Stop conditions
 
@@ -83,8 +84,8 @@ are about, and repeat your newest report's lists, updated.
   the input file cannot be read or is not a JSON object, report `blocked` as
   `reading-the-work` lists.
 - If the work item has no acceptance criteria, or no build plan and you got no line "Fast
-  track: the plan is the approved proposal.", or `index.json` lists no approved version of
-  the criteria, write no file, and report the "Blocked:" line of that case.
+  track: the plan is the approved proposal.", or you got no path of approved criteria, write
+  no file, and report the "Blocked:" line of that case.
 - If a test cannot check a criterion as it is written, check what it asks another way, and
   list the change under "Changed:". Only when no way exists, report the "Blocked:" line of a
   change to the criterion.

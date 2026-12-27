@@ -7,6 +7,34 @@ const {
 } = require('../lib/base.cjs');
 const { characters, links } = require('../lib/markdown.cjs');
 
+// The most characters of each text of the spot of an output comment, and of a comment's text,
+// as review-comments.schema.json of qory sets them.
+const QUOTE = 2000;
+const ITEM = 32;
+const ELEMENT = { words: 200, selector: 1000 };
+const COMMENT_TEXT = 4000;
+
+// spotOf returns what is wrong with the spot of on, the "on" of an output comment: a screen,
+// alone or with an element, a sentence, or an item of the output. The member of an item has
+// the item's id; the schema of qory lists the names of these members.
+function spotOf(on) {
+  const fits = (value, most) => typeof value === 'string' && value !== '' &&
+    [...value].length <= most;
+  const spots = Object.keys(on).filter((key) => on[key] !== undefined &&
+    !['artifact', 'name', 'version', 'element'].includes(key));
+  const wrong = spots.filter((key) => key !== 'screen').map((key) => [key,
+    key === 'quote' ? QUOTE : ITEM]).filter(([key, most]) => !fits(on[key], most))
+    .map(([key, most]) => `its ${short(key, 24)} is not 1 to ${most} characters`);
+  if (spots.length > 1) wrong.push('it has more than one spot');
+  if (on.element === undefined) return wrong;
+  if (on.screen === undefined) wrong.push('it has an element and no screen');
+  if (!isObject(on.element) || Object.entries(ELEMENT).some(([key, most]) =>
+    !fits(on.element[key], most))) {
+    wrong.push('its element has not words of 1 to 200 and a selector of 1 to 1000 characters');
+  }
+  return wrong;
+}
+
 function reviewComments(run, files) {
   const text = files.get('review-comments.json');
   run.context.requireIndex('review-comments');
@@ -20,7 +48,7 @@ function reviewComments(run, files) {
     const which = label(comment, 'comment', places.get(comment) + 1);
     // replying-to-comments (SKILL.md:37-38: "never remove a review comment or change its `id`")
     // keeps each comment and its id, so each id is there once.
-    // reading-the-work (SKILL.md:72: "A round comment is on the round of run N") describes
+    // reading-the-work (SKILL.md:74: "A round comment is on the round of run N") describes
     // both forms of "on"; no skill states that the output form names a version of index.json.
     run.did('ids and versions');
     if (seen.has(comment.id)) {
@@ -53,6 +81,7 @@ function reviewComments(run, files) {
       if (comment.on.version !== undefined && !Number.isInteger(comment.on.version)) {
         wrong.push(`its version is ${valueText(comment.on.version)}, not a whole number`);
       }
+      wrong.push(...spotOf(comment.on));
       const keep = `Keep "on" of ${short(which, 24)} as the newest review comments have it.`;
       const on = `${comment.on.artifact}/${comment.on.name || 'main'}/${comment.on.version}`;
       if (wrong.length) {
@@ -64,6 +93,10 @@ function reviewComments(run, files) {
     } else {
       run.find(`Give ${short(which, 24)} its "on" object, as the newest review comments have it.` +
         `\nThe "on" object of ${which} is missing.`);
+    }
+    if (typeof comment.text === 'string' && [...comment.text].length > COMMENT_TEXT) {
+      run.find(`Keep the text of ${short(which, 24)} as the newest review comments have it.\nThe ` +
+        `text of ${which} has more than ${COMMENT_TEXT} characters.`);
     }
     const replies = Array.isArray(comment.replies) ? comment.replies : [];
     replies.forEach((reply, place) => {

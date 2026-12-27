@@ -86,11 +86,11 @@ reviewer and the questions writer.
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.
    Start ${qory:agents/check-writer} with the input file's path, the artifact folder, the
-   run's number, the notes, the "Further repositories"
-   line, the paths of the checks, and any finding or line to fix. Once a writer's report has
-   an item "not run: Build's commits possible", give each later start of the writer the line
-   "Run no check: the checkout can have Build's commits." in place of any line that asks it
-   to run the checks.
+   run's number, the notes, the "Further repositories" line, the path of the
+   `acceptance-criteria.json` of step 2, the paths of the checks, and any finding or line to
+   fix. Once a writer's report has an item "not run: Build's commits possible", give each
+   later start of the writer the line "Run no check: the checkout can have Build's commits."
+   in place of any line that asks it to run the checks.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"

@@ -259,11 +259,12 @@ test('the session writes the text of the change after the last step, and not on 
     'When it fails, do steps 2 to 4 again, at most twice more.',
     'run `report-build --drop` as in step 3',
     'The run could not push its build report.',
-    '5. Go back to the section that started this one.');
+    '5. Do "Replies to comments" of `running-a-software-workflow`',
+    'Go back to the section that started this one.');
   // The skip list, and the two ends that "The submission" writes.
-  contains(submission, 'Skip this section where another says so, at an end as "Failures" ' +
-    'lists, and when this session ran no `step end <id> done`, unless the build plan has no ' +
-    'deliverable.');
+  contains(submission, 'Skip this section where another says so and at an end as "Failures" ' +
+    'lists. Do only step 5 when this session ran no `step end <id> done`, unless the build ' +
+    'plan has no deliverable.');
   for (const cause of ['the text of the change still breaks the rules for it',
     'the build report differs from the records of the run']) {
     contains(submission, 'stop the run as "Failures" of `running-a-workflow` lists, with ' +
@@ -286,6 +287,8 @@ test('the session writes the text of the change after the last step, and not on 
     '`running-a-workflow`');
   // Such a finding stays open, so the end line says so, also when no step ended done.
   inOrder(section(WORKFLOW, 'The end'), 'and no finding is open."',
+    'or, when the last line of `findings open` counts answered findings, "The change is ready ' +
+      'for review: each planned change was built before this run."',
     '`<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 ' +
       'of "A change to the build plan" lists.',
     'When `<f>` is 1 or more, add "<f> non-blocking findings stay open, because their fix ' +

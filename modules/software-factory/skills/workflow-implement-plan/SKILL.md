@@ -383,10 +383,10 @@ needs a change to the answer of <question id>: <what blocks it>`:
 
 ## The submission
 
-Skip this section where another says so, at an end as "Failures" lists, and when this
-session ran no `step end <id> done`, unless the build plan has no deliverable. With a
-`change-description` in `index.json`, skip step 1: the change request is the record, and
-`report-build` writes `build-report.md` alone.
+Skip this section where another says so and at an end as "Failures" lists. Do only step 5
+when this session ran no `step end <id> done`, unless the build plan has no deliverable.
+With a `change-description` in `index.json`, skip step 1: the change request is the record,
+and `report-build` writes `build-report.md` alone.
 <!-- shortcut: a session whose done steps froze no new commit still does "The submission";
 skip it by `qory.start_commits` once qory writes it. -->
 
@@ -422,7 +422,9 @@ skip it by `qory.start_commits` once qory writes it. -->
    "Failures" of `running-a-workflow` lists, with "The run could not push its build
    report." When `--drop` exits with 3, end as "Failures" lists for the checks script
    instead.
-5. Go back to the section that started this one.
+5. Do "Replies to comments" of `running-a-software-workflow`, with the lines `Reply:` of the
+   reports of the steps `fix:p<N>` as the reasons. Go back to the section that started this
+   one.
 
 ## The end
 
@@ -436,8 +438,9 @@ before the full stop, and "1 point of feedback fixed" for one. With no step of t
 and a line "Start no developer for" in step 4 of "Demo scripts", end with "The change is
 ready for review: the script of 1 demo was corrected.", or "the scripts of 2 demos were
 corrected" for 2 such lines. With neither, end with "The change is ready for review: each
-planned change was built before this run, and no finding is open.", or, with no deliverable,
-"The change already does what was asked."
+planned change was built before this run, and no finding is open.", or, when the last line of
+`findings open` counts answered findings, "The change is ready for review: each planned change
+was built before this run.", or, with no deliverable, "The change already does what was asked."
 
 `<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 of
 "A change to the build plan" lists. When `<f>` is 1 or more, add "<f> non-blocking findings

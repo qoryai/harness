@@ -16,9 +16,18 @@ Members read each `question`, `context`, option `title` and `explanation`, and e
 
 ## Review of questions
 
-A reviewer reads the input file, the newest version of each artifact and any draft that the
-questions rest on, so that it can check that nothing there settles a question. An answer's
-words are in its `option` and its `note`, and `history` has the earlier answers.
+A reviewer reads the input file, the newest version of each other artifact and any draft
+that the questions rest on, so that it can check that nothing there settles a question.
+
+Of the draft `questions.json`, read whole each question on the lines "New questions:" and
+"Changed questions:" that you got, and each open question. Find their lines, and read each
+answer, with Grep, `-o`, `output_mode: "content"` and `head_limit: 0`:
+`"(id|state|option|note)": ?("([^"\\]|\\.)*"|null)`. When Grep shows no text for a match,
+read that line of the draft with Read. An answer's words are in its `option` and its `note`,
+and `history` has the earlier answers. Read no version of the questions. After the line
+"Same as questions version <N>.", no question is new or changed. With none of these lines,
+read the draft whole.
+
 Search for the words of each new question, and read what the search finds:
 the working folder when the input file has `target` or you got the line "Working folder:
 read", and the folder of each line "Also search: <folder>" that you got, also when the input

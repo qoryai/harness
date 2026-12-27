@@ -71,7 +71,8 @@ function readLimited(full, name, size, most = MAX_BYTES, raw = false) {
 // it checked. A finding has its line, then a line Problem: cut to POINT_TEXT characters and a
 // line Proof: in full, indented, each when the finding has one, and prints whole or not at
 // all. The proof is whole because qory writes the cause of a check in it, with the paths of
-// up to 50 files.
+// up to 50 files. An open finding that is answered has no line, as it waits for the next
+// verification, and the last line counts it.
 // Only an open blocking finding needs the stages of the work item, so only then does open look
 // them up. A file that does not exist has no finding, and absent is its path. A link or a
 // folder exits 3: qory writes a regular file, and so does a file over FINDINGS_BYTES.
@@ -99,7 +100,9 @@ function open(io, file) {
   const data = parseJson(readLimited(full, name, stat.size, FINDINGS_BYTES), name);
   const read = readOpen(data, name, io.registry().finding_kinds);
   const { round } = read;
-  const findings = read.findings.filter((one) => ['open', 'accepted'].includes(one.state));
+  const listed = read.findings.filter((one) => ['open', 'accepted'].includes(one.state));
+  const findings = listed.filter((one) => one.state === 'accepted' || !one.answered);
+  const answered = listed.length - findings.length;
   const blocking = findings.filter((one) => one.state === 'open' && one.severity === 'blocking');
   let first = [];
   if (blocking.length) {
@@ -134,7 +137,9 @@ function open(io, file) {
     lines.push(`${LEFT}${left.length - shown + firstShown} more findings in ${fullQuote(full)}`);
   }
   return { lines, last: `Checked ${name}: round ${round} has ` +
-    `${plural(first.length, 'finding')} to fix first and ${left.length} left unfixed.` };
+    `${plural(first.length, 'finding')} to fix first` + (answered
+    ? `, ${left.length} left unfixed and ${answered} answered.`
+    : ` and ${left.length} left unfixed.`) };
 }
 
 // The entry of the finding of a full suite that failed or did not run, as qory names it.

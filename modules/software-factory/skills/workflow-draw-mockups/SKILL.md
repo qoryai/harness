@@ -13,6 +13,8 @@ no mockup.", after you write it as `{"reason": "<the line>", "module":
 "<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` of
 the input file when that is an absolute path.
 
+Review comments: read.
+
 Give the line "Working folder: read" at each start of every agent.
 
 ## The order of the run
@@ -21,11 +23,11 @@ Give the line "Working folder: read" at each start of every agent.
 2. Start ${qory:agents/explorer} with the artifact folder, to find the target's styles and
    the screens nearest to those of the newest spec.
 3. Start ${qory:agents/designer} with the artifact folder, the run's number, the notes, any
-   higher workflow's fact or finding, and that report. With `- none` under "Files:", skip
-   steps 5 and 6, and end "The end" with "The spec states no screen change, so the run
-   pushed no mockup.", or, when a push of questions or replies fails, with "The run stopped
-   before it pushed its questions or replies, and the spec states no screen change, so it
-   pushed no mockup."
+   higher workflow's fact or finding, that report, and what the first pattern of "Search
+   index.json" of `run-artifacts` prints. With `- none` under "Files:", skip steps 5 and 6,
+   and end "The end" with "The spec states no screen change, so the run pushed no mockup.",
+   or, when a push of questions or replies fails, with "The run stopped before it pushed its
+   questions or replies, and the spec states no screen change, so it pushed no mockup."
 4. Do the first item of "Questions and replies".
 5. Start ${qory:agents/mockup-reviewer} with the designer's inputs and lists, and
    `declines.md`.
