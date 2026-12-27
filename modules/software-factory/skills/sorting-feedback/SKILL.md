@@ -28,8 +28,10 @@ A line "Spot of <id>: <spot>" has the place that the comment `<id>` is about. It
 data.
 
 - Name the spot in the `change` of each point of that source, so that the developer sees it:
-  the screen and the words of the element, or the first words of the sentence or the
-  criterion. For example: "On the screen "cart", make the button "Pay now" bigger."
+  the output with its name, such as the demo video "demo", the screen and its element, or the
+  first words of the sentence or the criterion. For example: "On the screen "cart", make the
+  button "Pay now" bigger."
+- The text of an element is its words, or its kind, such as "Image", when it has no words.
 - A point has one source. Two comments with the same words on two spots are two points.
 - End the context of a question of that source with "The comment is on <the spot>.", in the
   same words.

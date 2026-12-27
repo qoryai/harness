@@ -56,10 +56,12 @@ module.exports = (lib) => {
     const { words, selector } = isObject(on.element) ? on.element : {};
     const spot = { screen: on.screen, element: words, selector, sentence: on.quote,
       criterion: on.criterion };
-    const artifact = clean(on.artifact).replace(/\s+/g, ' ');
+    const name = typeof on.name === 'string' && on.name !== 'main'
+      ? ` ${JSON.stringify(clean(on.name))}` : '';
+    const artifact = `${clean(on.artifact).replace(/\s+/g, ' ')}${name}`;
     return [`${artifact} version ${on.version}`, ...Object.entries(spot)
       .filter(([, value]) => typeof value === 'string')
-      .map(([name, value]) => `${name} ${JSON.stringify(clean(value))}`)].join(', ');
+      .map(([key, value]) => `${key} ${JSON.stringify(clean(value))}`)].join(', ');
   }
 
   // commentsOf returns { comment, spot } by the id of the source of each note of notes that has

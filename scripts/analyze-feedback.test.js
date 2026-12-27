@@ -3290,6 +3290,16 @@ test('feedback open prints the comment and the spot of a comment after its sourc
     assert.deepEqual(spotIn(SPOTS[kind]), [...source, `Spot of rc_1: mockup version 2${spot}`]);
   }
   assert.deepEqual(spotIn({}), [...source, 'Spot of rc_1: mockup version 2']);
+  // The name of an artifact that is not main, with and without a spot.
+  for (const [on, spot] of [
+    [{ artifact: 'demo-video', name: 'demo', version: 1 }, 'demo-video "demo" version 1'],
+    [{ ...onOf(SPOTS.screen), name: 'main' }, 'mockup version 2, screen "cart"'],
+    [{ ...onOf({ screen: 'cart', element: { words: 'Image', selector: 'img' } }), name: 'b\nc' },
+      'mockup "b\\nc" version 2, screen "cart", element "Image", selector "img"']]) {
+    assert.equal(open(store(), [{ ...sent(1, 'Make this bigger.'), on }]).lines[3],
+      `Spot of rc_1: ${spot}`);
+  }
+  assert.match(flat(SORTING), /the output with its name.+The text of an element is its words, or its kind/);
   const round = open(store(), [{ ...sent(1, 'Make this bigger.'), on: { run: 2 } }]);
   assert.equal(round.lines[3], 'Spot of rc_1: the whole round of run 2');
   // With none of the new members, the output is the one of before, byte for byte.

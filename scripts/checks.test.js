@@ -3309,6 +3309,11 @@ test('review comments: on of an output comment has artifact as text and version 
 test('review comments: on of an output comment can have one spot, and a text 4000 characters', () => {
   const first = (change) => {
     const root = fixture();
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    const proposal = index.artifacts.find((one) => one.type === 'proposal');
+    index.artifacts.push({ ...proposal, name: 'demo', approved_version: null,
+      versions: proposal.versions.map((version) => ({ ...version, id: `${version.id}d` })) });
+    write(root, 'index.json', index);
     const data = JSON.parse(fs.readFileSync(path.join(root, 'review-comments.json'), 'utf8'));
     const [one] = data.review_comments;
     change(one, one.on);
@@ -3316,6 +3321,10 @@ test('review comments: on of an output comment can have one spot, and a text 400
     return push(root, 'review-comments');
   };
   const on = (spot) => first((one) => Object.assign(one.on, spot));
+  // name is the artifact's name, beside any spot or none, and no spot of its own.
+  passes(on({ name: 'demo' }));
+  passes(on({ name: 'demo', screen: 'cart' }));
+  fails(on({ name: 'other' }), /index\.json has no proposal version 1/);
   const element = { words: 'w'.repeat(200), selector: 's'.repeat(1000) };
   for (const spot of [{ screen: 'cart' }, { screen: 'cart', element }, { criterion: 'ac-2' },
     { quote: '\u{1F600}'.repeat(2000) }]) passes(on(spot));

@@ -10,8 +10,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the
   new members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
-  criterion. `feedback open` prints its review comment and its spot, and the change of each of
-  its points names the spot. `checks.cjs feedback replies` prints each open review comment with
+  criterion, and on an output with a name of its own. `feedback open` prints its review comment
+  and its spot, and the change of each of its points names the spot. `checks.cjs feedback replies` prints each open review comment with
   no point left to build, and its outcome. `analyze-feedback`, `implement-plan` and
   `implement-fast-track` write these replies at their end. A refused push of the replies is
   tried once more, and never ends the run. Before, such a comment got no reply after Shape.
