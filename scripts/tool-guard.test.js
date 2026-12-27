@@ -4345,7 +4345,7 @@ test('the checks script runs each verb of a review session there', () => {
   const verbs = ['resume', 'matrix --version 1',
     `check verification ${folder}/verification.json`, `check questions ${folder}/questions.json`,
     'files', `check walkthrough ${folder}/walkthrough.md`, 'look-at', 'evidence',
-    `pictures ${folder}/screenshot/pages/v1`, 'notes walkthrough-writer',
+    `pictures ${folder}/screenshot/pages/v1`, 'left-out', 'notes walkthrough-writer',
     'starts run-1 verify-implementation-1-walkthrough-reviewer 3',
     `findings round ${review.reports} --reviewers tamper-reviewer,verification-reviewer`,
     'notes tamper-reviewer', 'starts run-1 verify-implementation-1-tamper-reviewer 3',

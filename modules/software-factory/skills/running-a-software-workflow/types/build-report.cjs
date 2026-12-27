@@ -8,8 +8,8 @@
 // --inputs. At push time, outside the session, and in end --offline, it checks the order alone.
 //
 // shortcut: the check runs no proof of the kind, which runs in the session as checkTrack, so
-// in a report of the fast track that went to a member, it compares only ## Not run and
-// ## Left out: the title and the results of its checks come from that proof. Replace when the
+// in a report of the fast track that went to a member, it compares only ## Not run and the
+// parts left out: the title and the results of its checks come from that proof. Replace when the
 // proof records its result.
 //
 // A report of the fast track with ## Escalation is that of a session that went to a member.
@@ -27,13 +27,16 @@ module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
 
   const FILE = 'build-report.md';
-  // The sections of the standard track (FULL), and those of the fast track (SHORT).
-  const FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts',
-    'Not run', 'Left out'];
+  // The sections of the standard track (FULL), and those of the fast track (SHORT). The report
+  // has a section of the parts left out (LEFT), and on the standard track NOT_FINISHED before
+  // it, only with an item.
+  const FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts'];
+  const NOT_FINISHED = 'Not finished';
+  const LEFT = ['Left out', 'Left out when each step ended'];
   // The heading of the first section of the fast track ends with the kind words, so a heading
   // that starts with CHECKS stands for it.
   const CHECKS = 'Checks that the change is ';
-  const SHORT = [CHECKS, 'Not run', 'Left out'];
+  const SHORT = [CHECKS, 'Not run'];
   // A fast-track session that escalated adds this section at the end.
   const ESCALATION = 'Escalation';
 
@@ -66,7 +69,7 @@ module.exports = (lib) => {
     }
     const rounds = ['Summary', 'Review rounds', 'Counts'];
     differs(run, 'report-build', renderReport(data),
-      FULL.filter((one) => inputs || !rounds.includes(one)));
+      [...FULL.filter((one) => inputs || !rounds.includes(one)), NOT_FINISHED, ...LEFT]);
   }
 
   // differs finds each section of titles whose raw text differs from that of want, the text
@@ -84,6 +87,10 @@ module.exports = (lib) => {
       // The heading is cut so that the line has at most 100 characters.
       const line = (name) => `Run ${verb} to write ## ${name} of ${FILE} again.`;
       const again = line(cut(title, 100 - line('').length));
+      if (wanted.get(title) === undefined) {
+        run.find(`${again}\nThe records give the report no section with that heading.`);
+        continue;
+      }
       if (have.get(title) === undefined) {
         run.find(`${again}\nThe report has no section with that heading.`);
         continue;
@@ -116,7 +123,7 @@ module.exports = (lib) => {
   // renderedFast finds each part of a report of the fast track that differs from the render of
   // the records (renderFast): the opening, the text before the first ## heading, and each
   // section. With sent, a report that went to a member, it compares only ## Not run and
-  // ## Left out, as the shortcut at the top lists.
+  // the parts left out, as the shortcut at the top lists.
   function renderedFast(run, sent) {
     const { context } = run;
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
@@ -138,7 +145,7 @@ module.exports = (lib) => {
     const verb = `report-build --fast${sent ? ' --escalate' : ''}`;
     const want = renderFast(data, kind, null, picturedPages(context.root));
     differs(run, verb, want, [...(sent ? [] : [`${CHECKS}${kind}`]), 'Not run',
-      'Left out'], sent);
+      ...LEFT], sent);
     const opening = (text) => text.slice(0, text.search(/^## /m));
     if (!sent && opening(run.raw.get(FILE)) !== opening(want)) {
       run.find(`Run ${verb} to write the opening of ${FILE} again.\nThe text before the ` +
@@ -166,6 +173,13 @@ module.exports = (lib) => {
     }
   }
 
+  // needed returns titles without the sections that a report has only with an item: the parts
+  // left out at the end, and before them the section optional.
+  function needed(titles, optional) {
+    const end = LEFT.includes(titles.at(-1)) ? titles.slice(0, -1) : titles;
+    return optional && end.at(-1) === optional ? end.slice(0, -1) : end;
+  }
+
   function buildReport(run, files) {
     const md = files.get(FILE);
     run.did('sections');
@@ -174,15 +188,17 @@ module.exports = (lib) => {
     const found = sections(lines(md), 2).slice(1).map((part) => part.title);
     const stands = found.map((title, at) =>
       (at === 0 && title.startsWith(CHECKS) ? CHECKS : title));
-    const fast = [SHORT, [...SHORT, ESCALATION]].some((form) => same(stands, form));
+    const sent = stands.at(-1) === ESCALATION;
+    const fast = same(needed(sent ? stands.slice(0, -1) : stands), SHORT);
     const titles = fast ? found : sectionTitles(run, FILE, md).map((part) => part.title);
-    if (!fast && !same(titles, FULL)) {
+    const full = same(needed(titles, NOT_FINISHED), FULL);
+    if (!fast && !full) {
       run.find(`Give ${FILE} the sections of the standard track or of the fast track, in order.` +
         `\nIt has ${cut(headings(titles), 120)}.`);
     }
-    if (same(titles, FULL)) rendered(run);
-    if (fast) renderedFast(run, stands.at(-1) === ESCALATION);
-    if (fast && stands.at(-1) === ESCALATION) escalated(run, md);
+    if (full) rendered(run);
+    if (fast) renderedFast(run, sent);
+    if (fast && sent) escalated(run, md);
     markdownText(run, FILE, md);
   }
 

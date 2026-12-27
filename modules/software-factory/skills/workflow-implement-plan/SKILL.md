@@ -421,14 +421,15 @@ and `report-build` writes `build-report.md` alone.
 <!-- shortcut: a session whose done steps froze no new commit still does "The submission";
 skip it by `qory.start_commits` once qory writes it. -->
 
-1. Start ${qory:agents/submission-writer} in the foreground, with the input file's path,
-   `<folder>`, the path of the build plan, and the ids of the built deliverables: those on the
-   line `Built:` and those that this session ended done. When `feedback` has a version with no
-   `cancelled` set to `true`, also pass the path of the newest such one,
-   `<folder>/feedback/main/v<F>/feedback.json`. Check its report,
-   `<folder>/.reports/submission-writer-1.md`. A failed start or a `blocked` report ends
-   the run as "Failures" lists, with "The run wrote no text of the change, because <the
-   cause>." in place of the line of its case "Any other case".
+1. Run `<skill folder>/checks.cjs left-out`. Start ${qory:agents/submission-writer} in the
+   foreground, with the input file's path, `<folder>`, the path of the build plan, the lines
+   that `left-out` printed, unchanged, or none when it failed, and the ids of the built
+   deliverables: those on the line `Built:` and those that this session ended done. When
+   `feedback` has a version with no `cancelled` set to `true`, also pass the path of the
+   newest such one, `<folder>/feedback/main/v<F>/feedback.json`. Check its report,
+   `<folder>/.reports/submission-writer-1.md`. A failed start or a `blocked` report ends the
+   run as "Failures" lists, with "The run wrote no text of the change, because <the cause>."
+   in place of the line of its case "Any other case".
 2. Run `<skill folder>/checks.cjs report-build --inputs <inputs>`.
    - With 0 and a last line that starts with "Wrote no file", start the submission writer
      again with its lines quoted, and run `report-build` again, at most twice. When its last

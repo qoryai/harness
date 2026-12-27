@@ -261,9 +261,10 @@ Do this section in place of the rest of the run in the first of these cases:
 
 Do this section after the last step of the session that ended done or replayed.
 
-1. Start ${qory:agents/submission-writer} in the foreground, with the input file's path,
-   `<folder>`, the path of the proposal, and each point of feedback of step 4 of "The order
-   of the run", as its two lines, unchanged. Check its report,
+1. Run `<skill folder>/checks.cjs left-out`. Start ${qory:agents/submission-writer} in the
+   foreground, with the input file's path, `<folder>`, the path of the proposal, the lines
+   that `left-out` printed, unchanged, or none when it failed, and each point of feedback of
+   step 4 of "The order of the run", as its two lines, unchanged. Check its report,
    `<folder>/.reports/submission-writer-1.md`, as "Check each report" lists. A start that
    fails and a report whose last word is `blocked` end the run as "Failures" of
    `running-a-workflow` lists.

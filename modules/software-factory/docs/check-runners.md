@@ -245,7 +245,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:249-252`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:250-253`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
@@ -257,7 +257,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:270-284`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:271-285`).
 
 The changes that count:
 
@@ -298,14 +298,14 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:229-248`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:230-249`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:217-219`), so its line goes out then in any round.
+    registry lists (`:220-222`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -313,7 +313,7 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:190-193`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:83-93`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:91-101`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:250-253`).
@@ -528,7 +528,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:424-499`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:474-550`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -536,10 +536,10 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:424-499`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:406-422`, `:438-471`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:456-472`, `:488-521`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
-  (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
+  (`skills/running-a-software-workflow/verbs/report-build.cjs:141-168`). qory maps each
   commit to its step and reads no other member of an entry, so it needs no change for
   `folder`. A run with one folder reads as before.
 - `## Checks`: a table with one row for each locked check. `Start` is its result on the
@@ -549,33 +549,46 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:424-499`):
   newest clean record of `run locked` on the head.
 - `## Counts`: three points, `Replayed steps`, the sum of `replays` of the ledger rows;
   `Review rounds`, as in the summary; and `Returns`, the rounds with a blocking finding.
-- `## Not run`: a line `- <step>, pass <N>: <state>` for each ledger row that is not
-  `done`, and `- <step>, pass <N>: not on the branch` for a step whose newest pass is done but
-  not built, or `Every step is done.`.
-- A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
+- `## Not finished`: a line `- <step>: <state>` for each step whose newest pass is not
+  `done`, and `- <step>: not on the branch` for one whose newest pass is done but not built.
+  With every step built, the report lacks this section.
+- `## Left out`: the parts that the steps left out and that the work still does not have, on
+  both tracks. With none, the report lacks this section. The next paragraphs explain it.
+- Another section with nothing to list has one short line, such as `No reply.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:427-433`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:477-483`).
+
+A step reports what it left out when it ends, and a later step can build that part. So
+`checks.cjs left-out` prints each part of the ledger rows as `- <step>, pass <N>, item <n>:
+<part>`, and the submission writer looks for each in the code and writes to
+`.reports/left-out.md` either `built` or one sentence for a member. `report-build` uses that
+list only when it has exactly one line for each part. Without it, such as when the writer did
+not start, the section is `## Left out when each step ended`, with the list of each step: the
+report never says that nothing is left out when nobody checked
+(`skills/running-a-software-workflow/lib/report-build.cjs:397-454`). In
+`review-implementation`, the acceptance reviewer gets the lines of `left-out`, so it also
+judges a part that the writer wrongly took as built.
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
-A line after its items that is no item makes the list unreadable, and `## Left out` then
-shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:217-233`, `:387-404`).
+A line after its items that is no item makes the list unreadable, and the list of each step
+then has a placeholder line for that row and none of the items of that list
+(`skills/running-a-software-workflow/lib/report-build.cjs:225-241`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
 approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
-report of the fast track that went to a member has only `## Not run` and `## Left out`
+report of the fast track that went to a member has only `## Not run` and the parts left out
 compared: the check runs no proof of the kind
-(`skills/running-a-software-workflow/types/build-report.cjs:46-98`, `:100-147`).
+(`skills/running-a-software-workflow/types/build-report.cjs:49-105`, `:107-154`).
 
 The text of `pull-request.json` is the text of `submission.md`, whose parts no script checks.
 The schema of the type judges the whole text
-(`skills/running-a-software-workflow/verbs/report-build.cjs:83-117`).
+(`skills/running-a-software-workflow/verbs/report-build.cjs:84-118`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:201-218`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:202-219`,
 `modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
 
 ## A check on the start commit
@@ -596,7 +609,7 @@ is red there too for the same variables, `report-build --variables <names>`, wit
 `--fast`, writes `points.json` with one `run_again` point, such as `{"text": "SITE_URL is not
 set.", "action": "run_again", "variables": ["SITE_URL"]}`, and removes an earlier output file.
 It writes no build report and checks no name: `--variables` with no value writes a point with no
-name (`skills/running-a-software-workflow/verbs/report-build.cjs:418-432`, `:444-458`). `check
+name (`skills/running-a-software-workflow/verbs/report-build.cjs:419-433`, `:445-459`). `check
 points`, and so the end check, accepts `variables` only with `run_again`: 1 to 32 different
 names, each of the pattern `VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict
 schema states (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).

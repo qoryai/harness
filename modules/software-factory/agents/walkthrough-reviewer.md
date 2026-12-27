@@ -54,7 +54,8 @@ for each, `<name>: <path>`: the path of the diff of the folder
 For `look-at.json`, read also each of these files that `<start>/index.json` lists. Here
 `<name>` and `<N>` are the `name` and `newest_version` of its entry there:
 
-- `<start>/build-report/<name>/v<N>/build-report.md`: `## Left out`.
+- `<start>/build-report/<name>/v<N>/build-report.md`: the section that starts
+  with `## Left out`, when it has one.
 - `<start>/pull-request/<name>/v<N>/pull-request.json`: `text`, the description.
 - `<start>/questions/<name>/v<N>/questions.json`: what a person answered.
 

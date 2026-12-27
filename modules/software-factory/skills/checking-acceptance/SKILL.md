@@ -12,8 +12,8 @@ Load `reviewing-changes` first and `judging-findings` next.
 - `diff`: read all of it.
 - `repositories`, when it exists: the `diff` and the copy of each other folder of the change.
 - `outputs`, when it exists: the `title` and the `text` of its `pull-request`.
-- `build_report`, when it exists: `## Left out`, the parts that a step left out when it
-  ended.
+- The lines under "Left out by the steps:" in the prompt: each part that a step left out when
+  it ended. The build report has only the parts that its writer took as not built.
 
 Also read the newest acceptance criteria, spec and build plan from `<start>`: the folder in
 `qory.start_artifacts`, or when it is `""`, `/tmp/qory-artifacts` where that folder exists,
@@ -76,9 +76,9 @@ Change takes back what an earlier deliverable added.
    check` as `dismissed`. Judge the `file` of each other earlier finding of this step from
    the diff again, and repeat it or close it as `fixed`. In the session of a hook's agent,
    neither repeat nor close an earlier finding of this step: it stays open.
-8. For each item of `## Left out`, check whether a criterion, a rule of the spec or the point
-   of its step `fix:p<N>`, in the newest `feedback.json` of `<start>`, asks for that part. A
-   part that is asked for and that the change does not do is a finding.
+8. For each line under "Left out by the steps:", check whether a criterion, a rule of the
+   spec or the point of its step `fix:p<N>`, in the newest `feedback.json` of `<start>`, asks
+   for that part. A part that is asked for and that the change does not do is a finding.
 9. A change that meets every criterion and builds every deliverable, with no finding of
    step 7 or 8, gets an empty `findings` list.
 

@@ -252,9 +252,26 @@ test('the text of the change gives a value as a member\'s comment changed it', (
     'states: the title, `## Problem` and `## Change` give each value as the point changed it. ' +
     'Of two such points on one value, use the later.');
   const writer = agent('submission-writer');
-  contains(writer, 'You state only what the build ledger, `build-plan.md` and the points of ' +
-    'feedback show.');
+  contains(writer, 'In `submission.md`, you state only what the build ledger, `build-plan.md` ' +
+    'and the points of feedback show.');
   contains(writer, 'when members commented, the path of `feedback.json`: read that file too.');
+});
+
+// Catches: a writer that takes a part as built when it is not sure, or that writes for the team.
+test('the submission writer says of each part that a step left out whether the work has it now', () => {
+  const left = section(skill('writing-submissions'), 'The parts that the steps left out');
+  inOrder(left, 'With the line "Left out by the steps:" in the prompt, also write ' +
+    '`.reports/left-out.md`', 'one line for each line under it, in the same order, and no ' +
+    'other line', 'The code has the whole part: write only `built` after the colon.',
+  'It does not, or you are not sure: write what the change does not do',
+  'Name no step, file, path or link, and write no code.');
+  contains(agent('submission-writer'), 'When you cannot write `.reports/left-out.md`, go on.');
+  for (const name of ['workflow-implement-plan', 'workflow-implement-fast-track']) {
+    inOrder(section(skill(name), 'The submission'),
+      '1. Run `<skill folder>/checks.cjs left-out`. Start ${qory:agents/submission-writer}',
+      'the lines that `left-out` printed, unchanged, or none when it failed',
+      'checks.cjs report-build ');
+  }
 });
 
 test('the session writes the text of the change after the last step, and not on a stop', () => {
@@ -3781,7 +3798,7 @@ function reported(w, call) {
 }
 
 const NO_CHECKS = '## Checks\n\nNo acceptance checks: the work item has no acceptance ' +
-  'criteria.\n\nFull suite: ';
+  'criteria.\n\n## Counts\n';
 
 test('a session on a work item with no acceptance criteria builds its steps and a fix point, ' +
   'and its report says that it has no acceptance checks', () => {
@@ -3858,7 +3875,7 @@ test('the report of a work item with criteria and no lock says None, also with a
   assert.equal(call('resume').status, 0);
   doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
   const text = reported(w, call);
-  assert.ok(text.includes('## Checks\n\nNo acceptance check.\n\nFull suite: '), text);
+  assert.ok(text.includes('## Checks\n\nNo acceptance check.\n\n## Counts\n'), text);
 });
 
 test('the skill starts no submission writer for a work item from a change request', () => {

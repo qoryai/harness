@@ -215,9 +215,9 @@ const OLD_ROWS = ['| full | `npm test` | none | `reports/junit.xml` | junit | no
 
 const section = (title) => `## ${title}\n\nNone.\n`;
 const REPORT_FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts',
-  'Not run', 'Left out'].map(section).join('\n');
+  'Not finished', 'Left out'].map(section).join('\n');
 // The fast track: an opening before the first ## heading, then three sections, the first with
-// the kind words in its heading.
+// the kind words in its heading. A report has no section Not finished or Left out with no item.
 const OPENING = '# Build report: Fast track\n\nThe change is a document, made on commit abc1234.\n';
 const CHECKS = 'Checks that the change is a document';
 const REPORT_SHORT = [OPENING, ...[CHECKS, 'Not run', 'Left out'].map(section)].join('\n');
@@ -3784,15 +3784,19 @@ test('build-report: the sections of the standard track, or of the fast track', (
   fails(form(REPORT_SHORT.replace(CHECKS, 'Proofs')), wrong);
   fails(form(REPORT_SHORT.replace('## Not run', '## Criterion\n\nNone.\n\n## Not run')), wrong);
   fails(form(REPORT_SHORT.replace('## Not run', `## ${CHECKS}\n\nNone.\n\n## Not run`)), wrong);
-  // Left out is a section of each track, and a body of `none` is valid.
+  // Left out and Not finished are there only with an item, each in its place.
   const without = (md) => md.replace('\n## Left out\n\nNone.\n', '');
   const noLeftOut = /^Give build-report.md the sections of the standard track/;
   const report = (md) => push(fixture(), 'build-report', ['build-report.md', md]);
-  fails(report(without(REPORT_FULL)), noLeftOut);
-  fails(report(without(REPORT_SHORT)), noLeftOut);
-  fails(report(`${without(REPORT_SHORT)}\n${section('Escalation')}`), noLeftOut);
-  passes(report(REPORT_FULL.replace('## Left out\n\nNone.', '## Left out\n\nnone')),
-    'build-report');
+  const finished = REPORT_FULL.replace('## Not finished\n\nNone.\n\n', '');
+  for (const md of [without(REPORT_FULL), finished, without(finished), without(REPORT_SHORT),
+    ESCALATED.replace('## Left out\n\nNone.\n\n', ''),
+    ...[REPORT_FULL, REPORT_SHORT].map((one) => one.replace('## Left out',
+      '## Left out when each step ended'))]) passes(report(md), 'build-report');
+  fails(report(REPORT_FULL.replace('## Not finished', '## Not run')), noLeftOut);
+  fails(report(REPORT_SHORT.replace('## Left out', '## Not finished\n\nNone.\n\n## Left out')),
+    noLeftOut);
+  fails(report(`${REPORT_FULL}\n${section('Not finished')}`), noLeftOut);
 });
 
 // The full test suite runs after the agent session, and the platform shows its result at the

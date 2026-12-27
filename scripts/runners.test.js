@@ -10855,10 +10855,12 @@ test('report-build: a change and two fixes write an output that lists the three 
     'The result of the last round is in the review in Qory Apiary, not in this report.', '',
     '## Replies', '', 'No reply.', '', '## Checks', '', '| Check | Start | Head |',
     '|---|---|---|', '| ac-1: tests/ac1.test.js | red | unknown |',
-    '| ac-2: tests/ac2.test.js | red | unknown |', '', 'Full suite: unknown.', '',
+    '| ac-2: tests/ac2.test.js | red | unknown |', '',
     '## Counts', '', '- **Replayed steps**: 0', '- **Review rounds**: 0', '- **Returns**: 0', '',
-    '## Not run', '', 'Every step is done.', '', ''].join('\n')), text);
-  assert.ok(text.endsWith('## Left out\n\n- deliverable:d-1: Export of dates: nobody reads them yet.\n- deliverable:d-1: Retry: the call never fails.\n'));
+    ''].join('\n')), text);
+  // With no list of the submission writer, the report has the list of each step.
+  assert.doesNotMatch(text, /Full suite|## Not |Every step/);
+  assert.ok(text.endsWith('## Left out when each step ended\n\n- deliverable:d-1: Export of dates: nobody reads them yet.\n- deliverable:d-1: Retry: the call never fails.\n'));
   // The same records give the same bytes.
   assert.equal(bcall(dir, ['report-build']).status, 0);
   assert.equal(reportOf(dir), text);
@@ -10887,10 +10889,57 @@ test('report-build: the text of a change of a sensitive area is the text of the 
   assert.equal(outboxOf(dir).text, TEXT.split('\n').slice(2).join('\n').trim());
 });
 
-test('report-build: Left out reads none when no row has an item', () => {
+// Catches: a member reads parts that a later step built, or that nothing is left out although
+// nobody checked the parts.
+test('report-build: with the list of the submission writer, the report has only the parts still not built', () => {
+  const { dir } = buildRepo('Built it.\n\nLeft out:\n- Footer: d-2 builds it.\n- Retry: see /Users/jo/app.js.\n');
+  const file = path.join(dir, '.qory/artifacts/.reports/left-out.md');
+  const report = path.join(dir, '.qory/artifacts/build-report.md');
+  const list = (text) => {
+    fs.writeFileSync(file, text);
+    assert.equal(bcall(dir, ['report-build']).status, 0);
+    const checked = call(dir, ['check', 'build-report', report]);
+    assert.equal(checked.status, 0, checked.out);
+    return reportOf(dir).split('\n## Left out')[1];
+  };
+  const of = (one, two) => `- deliverable:d-1, pass 1, item 1: ${one}\n` +
+    `- deliverable:d-1, pass 1, item 2: ${two}\n`;
+  const words = 'A failed payment is not tried again, so the buyer must pay again.';
+  assert.equal(list(of('built', words)), `\n\n- ${words}\n`);
+  assert.equal(list(of(words, 'built')), `\n\n- ${words}\n`);
+  assert.equal(list(of('built', 'built')), undefined);
+  // A list that lacks a part, has another one, one twice, more text or a refused line does not
+  // count, and the report has the parts of the steps, with "…" for a word that it cannot show.
+  const ended = ' when each step ended\n\n- deliverable:d-1: Footer: d-2 builds it.\n' +
+    '- deliverable:d-1: Retry: see …\n';
+  for (const text of ['', of('built', 'built').split('\n')[0], `${of('built', 'built')}Done.\n`,
+    of('built', 'built').replace('item 2', 'item 3'), of('built', 'built').replace('item 2', 'item 1'),
+    of('built', 'built').replace('pass 1, item 2', 'pass 2, item 2'), of('built', 'See /Users/jo/app.js.')]) {
+    assert.equal(list(text), ended, text);
+  }
+  // left-out prints each part of the ledger, also those taken as built, and removes the list of
+  // an earlier start of the writer.
+  fs.writeFileSync(file, of('built', 'built'));
+  const got = call(dir, ['left-out']);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.lines, ['Left out by the steps:',
+    '- deliverable:d-1, pass 1, item 1: Footer: d-2 builds it.',
+    '- deliverable:d-1, pass 1, item 2: Retry: see /Users/jo/app.js.']);
+  assert.ok(!fs.existsSync(file));
+  // A list that the report cannot read is one part for the writer and the reviewer.
+  setReport(dir, 'Built it.\n\nLeft out:\n  - Footer: it stays.\n');
+  assert.deepEqual(call(dir, ['left-out']).lines, ['Left out by the steps:',
+    '- deliverable:d-1, pass 1, item 1: Left out: - Footer: it stays.']);
+  assert.equal(list('- deliverable:d-1, pass 1, item 1: built\n'), undefined);
+  setReport(dir, 'Built it.\n\nLeft out: none\n');
+  assert.deepEqual(call(dir, ['left-out']).lines, ['Left out by the steps: none.']);
+  assert.equal(call(dir, ['left-out', 'x']).status, 2);
+});
+
+test('report-build: no section Left out when no row has an item', () => {
   const { dir } = buildRepo('Built it.\n\nLeft out: none\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'));
+  assert.doesNotMatch(reportOf(dir), /Left out/);
 });
 
 test('report-build: a commit outside base..HEAD gets no entry, a commit in two ranges goes to the later row, and a commit in no done range gets none', () => {
@@ -10910,7 +10959,7 @@ test('report-build: a commit outside base..HEAD gets no entry, a commit in two r
   assert.deepEqual(steps, commits.map((commit) => ({ commit, step: 'fix:f3' })));
   assert.equal(steps.some((one) => one.commit === start || one.commit === extra), false);
   assert.match(reportOf(dir), /\| fix:f4 \| 1 \| fix \| failed \| [0-9a-f]{40} \|/);
-  assert.match(reportOf(dir), /## Not run\n\n- fix:f4, pass 1: failed\n\n## Left out/);
+  assert.match(reportOf(dir), /## Not finished\n\n- fix:f4: failed\n/);
   // A done row of a fix from a member's feedback, which has no reply, is a step of the report.
   write(dir, '.qory/artifacts/.reports/build-ledger.json',
     JSON.stringify({ steps: [...ledger.steps, { ...row, id: 'fix:p1' }], escalations: [] }));
@@ -11077,7 +11126,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
     '- Shape: a member picked the Fast track in Explore, for a change that is a document.',
     '- The build plan: the checks of the kind replace it.',
     '',
-    '## Left out', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
+    '## Left out when each step ended', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
   // The output file is the one of the standard track, with the row's commit as its step.
   assert.deepEqual(outboxOf(dir).steps, [{ commit, step: 'small-change' }]);
   assert.equal('draft' in outboxOf(dir), false);
@@ -11089,7 +11138,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
   // No row with a list gives none.
   const plain = fastRepo();
   assert.equal(bcall(plain.dir, ['report-build', '--fast']).status, 0);
-  assert.ok(reportOf(plain.dir).endsWith('## Left out\n\nNothing.\n'));
+  assert.doesNotMatch(reportOf(plain.dir), /Left out/);
 });
 
 // The feedback of a fast-track run with a point outside the fast track for each [source,
@@ -11164,7 +11213,7 @@ test('report-build --fast: a criterion change that has ended is not listed as no
     'because the Fast track is only for a document.\n'), reportOf(dir));
   storeVersion(dir, 'acceptance-criteria', 'acceptance-criteria.json', '{}', 'gd_1');
   assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'), reportOf(dir));
+  assert.doesNotMatch(reportOf(dir), /Left out/);
 });
 
 // A session that made no commit, such as after a note whose only request is outside the fast
@@ -11545,7 +11594,7 @@ test('report-build: a left-out item loses hidden characters and is cut like a po
   assert.equal(bcall(dir, ['report-build']).status, 0);
   const text = reportOf(dir);
   assert.ok(!text.includes('\u202e'));
-  const items = text.split('## Left out\n\n')[1].trimEnd().split('\n');
+  const items = text.split('## Left out when each step ended\n\n')[1].trimEnd().split('\n');
   assert.equal(items.length, 2);
   assert.equal(items[0], '- deliverable:d-1: Export dates: nobody reads them.');
   assert.equal([...items[1].slice('- deliverable:d-1: '.length)].length, 500);
@@ -11602,8 +11651,10 @@ test('report-build: a refused left-out item is replaced, and the items beside it
   const left = 'Built it.\n\nLeft out:\n- Read /Users/jo/app/config.js: it stays.\n- Plain item: it stays.\n- See http://example.com/docs: it stays.\n- See https://example.com/docs: it stays.\n';
   const { dir } = buildRepo(left);
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  const replaced = "- deliverable:d-1: an item that the report cannot contain; see the row's report in the ledger";
-  assert.ok(reportOf(dir).endsWith(`## Left out\n\n${replaced}\n- deliverable:d-1: Plain item: it stays.\n${replaced}\n- deliverable:d-1: See https://example.com/docs: it stays.\n`), reportOf(dir));
+  assert.ok(reportOf(dir).endsWith('## Left out when each step ended\n\n' +
+    '- deliverable:d-1: Read … it stays.\n' +
+    '- deliverable:d-1: Plain item: it stays.\n- deliverable:d-1: See … it stays.\n' +
+    '- deliverable:d-1: See https://example.com/docs: it stays.\n'), reportOf(dir));
   assert.equal(call(dir, ['check', 'build-report', path.join(dir, '.qory/artifacts/build-report.md')]).status, 0);
 });
 
@@ -11743,24 +11794,24 @@ test('report-build: the parts of the text are not checked', () => {
 test('report-build: Left out accepts * bullets, blank lines after the header and **Left out:**', () => {
   const { dir } = buildRepo('Built it.\n\nLeft out:\n\n* Dates: nobody reads them.\n- Retry: it never fails.\n\n## Next\n\nDone.');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\n- deliverable:d-1: Dates: nobody reads them.\n- deliverable:d-1: Retry: it never fails.\n'));
+  assert.ok(reportOf(dir).endsWith('## Left out when each step ended\n\n- deliverable:d-1: Dates: nobody reads them.\n- deliverable:d-1: Retry: it never fails.\n'));
   setReport(dir, 'Built it.\n\n**Left out:**\n- Dates: nobody reads them.\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\n- deliverable:d-1: Dates: nobody reads them.\n'));
+  assert.ok(reportOf(dir).endsWith('## Left out when each step ended\n\n- deliverable:d-1: Dates: nobody reads them.\n'));
   setReport(dir, 'Built it.\n\n**Left out:** none\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'));
+  assert.doesNotMatch(reportOf(dir), /Left out/);
 });
 
 test('report-build: a row whose report has no Left out: line has no item and no finding', () => {
   const { dir } = buildRepo('Built it. Nothing else to say.');
   const got = bcall(dir, ['report-build']);
   assert.equal(got.status, 0, got.out + got.err);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'));
+  assert.doesNotMatch(reportOf(dir), /Left out/);
 });
 
 // UNREAD is the item that report-build renders for a row with a list that it cannot read.
-const UNREAD = "- deliverable:d-1: a list Left out: that the report cannot read; see the row's report in the ledger";
+const UNREAD = '- deliverable:d-1: a list that this report cannot show';
 
 // unreadable runs report-build on a row whose report has a list that it cannot read, after
 // an earlier run wrote the output file, and checks that the run goes on, renders the
@@ -11774,7 +11825,7 @@ function unreadable(report, items = []) {
   const got = bcall(dir, ['report-build']);
   assert.equal(got.status, 0, got.out + got.err);
   assert.equal(fs.existsSync(file), true);
-  const left = reportOf(dir).split('## Left out\n\n')[1];
+  const left = reportOf(dir).split('## Left out when each step ended\n\n')[1];
   assert.equal(left, `${[...items.map((item) => `- deliverable:d-1: ${item}`), UNREAD].join('\n')}\n`);
   const checked = call(dir, ['check', 'build-report', path.join(dir, '.qory/artifacts/build-report.md')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
@@ -11805,10 +11856,10 @@ test('report-build: a readable list beside an unreadable one keeps its items', (
 test('report-build: Left out skips blank lines between items and before a heading or the end', () => {
   const { dir } = buildRepo('Built it.\n\nLeft out:\n- Dates: nobody reads them.\n\n- Retry: it never fails.\n\n## Next\n\nText.\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\n- deliverable:d-1: Dates: nobody reads them.\n- deliverable:d-1: Retry: it never fails.\n'));
+  assert.ok(reportOf(dir).endsWith('## Left out when each step ended\n\n- deliverable:d-1: Dates: nobody reads them.\n- deliverable:d-1: Retry: it never fails.\n'));
   setReport(dir, 'Built it.\n\nLeft out:\n- Dates: nobody reads them.\n\n\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\n- deliverable:d-1: Dates: nobody reads them.\n'));
+  assert.ok(reportOf(dir).endsWith('## Left out when each step ended\n\n- deliverable:d-1: Dates: nobody reads them.\n'));
 });
 
 test('report-build: a line that is not an item after an item renders the placeholder line', () => {
@@ -11826,7 +11877,7 @@ test('report-build: a header in another spelling renders the placeholder line', 
 test('report-build: a sentence with the words left out is not a header', () => {
   const { dir } = buildRepo('Nothing was left out: the plan is built.\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'));
+  assert.doesNotMatch(reportOf(dir), /Left out/);
 });
 
 test('report-build: a merge commit in the range of a row has an entry, and so do the commits of its side', () => {
