@@ -30,13 +30,11 @@ function shownIn(frames, { from, to }, blank) {
 // cut returns capture without waits, and with frames, starts, before and end moved to their
 // times in the film.
 // Each wait of waits goes, except the first KEPT_MS of each part of it with a picture. blank
-// is the set of the files of the frames whose picture is blank. failed is the number of the
-// step that failed, or null: nothing goes from its start on, as the wait can be the failure.
-function cut(capture, { blank = new Set(), failed = null } = {}) {
+// is the set of the files of the frames whose picture is blank.
+function cut(capture, { blank = new Set() } = {}) {
   const { waits = [], ...rest } = capture;
   const { frames, starts, before = [], end } = rest;
-  const until = failed === null ? end : starts[failed - 1];
-  const gone = waits.map(({ from, to }) => ({ from, to: Math.min(to, until) }))
+  const gone = waits.map(({ from, to }) => ({ from, to: Math.min(to, end) }))
     .flatMap((wait) => shownIn(frames, wait, blank))
     .map((part) => ({ from: part.blank ? part.from : part.from + KEPT_MS, to: part.to }))
     .filter(({ from, to }) => from < to);

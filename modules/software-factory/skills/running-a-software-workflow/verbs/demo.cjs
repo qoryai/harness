@@ -19,8 +19,9 @@
 //                         fault too, and the fix is a correction, with the finding, the cause
 //                         and the path of that evidence. A pushed script that
 //                         differs from that script and has no draft is a fault. With no
-//                         scenario, it also reads the open-findings.json beside --inputs, for
-//                         the findings that only the failed demo of a scenario caused. For the
+//                         scenario, it also reads the open-findings.json beside --inputs and the
+//                         points of a verdict of a later stage that returned the work item, for
+//                         those that only the failed demo of a scenario caused. For the
 //                         class script and a newer script with no fault, it prints "Start no
 //                         developer for <ids>: the script of <scenario> was corrected.", and
 //                         for the class product "Give the developer of <ids> the cause of the
@@ -251,30 +252,36 @@ module.exports = (lib) => {
     ...(step && step.finding ? wrapped('Finding', step.finding) : []), ...failed.lines].join('\n');
   }
 
-  // causedBy reports whether finding, an open finding of readRound, has the failed demo of data,
-  // the demo evidence of scenario id, as its only cause: the finding of the scenario, or that of
-  // a criterion whose row has the sentence of that demo (failedText of lib/demo-evidence.cjs).
+  // causedBy reports whether finding, an open finding of readRound or a point of answers, has the
+  // failed demo of data, the demo evidence of scenario id, as its only cause: the finding of the
+  // scenario, or a point or the finding of a criterion with the sentence of that demo
+  // (failedText of lib/demo-evidence.cjs).
   // Any other finding of the criterion, such as that no run verified it, has another cause.
   function causedBy(finding, id, data) {
     const { kind, name } = finding.source;
     if (kind === 'scenario') return name === id;
     const start = failedStart(data);
-    return kind === 'criterion' && finding.problem !== null &&
+    return ['criterion', 'point'].includes(kind) && finding.problem !== null &&
       finding.problem.startsWith(start) && /^[.:]/.test(finding.problem.slice(start.length));
   }
 
-  // answers returns the lines of demo check on the open findings beside --inputs that a failed
-  // demo of live alone caused: that no developer starts, for a script that is newer than the one
-  // of that demo and that has no fault, an id of faulty; and the cause, for a fault of the
-  // product. Any other finding gets no line, and a developer.
+  // answers returns the lines of demo check on the open findings beside --inputs, and on the
+  // points of a later stage's verdict that returned the work item (returnedPoints of the core
+  // checks), that a failed demo of live alone caused: that no developer starts, for a script
+  // that is newer than the one of that demo and that has no fault, an id of faulty; and the
+  // cause, for a fault of the product. Any other finding gets no line, and a developer.
   function answers(io, given, { root, live, faulty }) {
-    const round = given.inputs === undefined ? null
-      : lib.readRound(path.resolve(io.cwd, given.inputs), io.registry().finding_kinds);
-    if (!round || !round.findings.length) return [];
-    return live.flatMap(({ id }) => {
-      const failed = failedDemo(root, io, id);
-      const ids = failed ? round.findings.filter((one) => causedBy(one, id, failed.data))
-        .map((one) => one.id).join(', ') : '';
+    if (given.inputs === undefined) return [];
+    const demos = live.map(({ id }) => ({ id, failed: failedDemo(root, io, id) }))
+      .filter((one) => one.failed);
+    if (!demos.length) return [];
+    const round = lib.readRound(path.resolve(io.cwd, given.inputs), io.registry().finding_kinds);
+    const found = [...(round ? round.findings : []),
+      ...lib.returnedPoints(io, 'demo check').map(({ id, text }) => (
+        { id, source: { kind: 'point' }, problem: text }))];
+    return demos.flatMap(({ id, failed }) => {
+      const ids = found.filter((one) => causedBy(one, id, failed.data))
+        .map((one) => one.id).join(', ');
       if (!ids) return [];
       const { data, version, lines } = failed;
       if (data.class === 'script' && !faulty.has(id) && version > data.script.version) {

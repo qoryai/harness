@@ -3020,19 +3020,16 @@ test('film: two scenarios make two films', { skip: NO_FILM }, async () => {
   assert.ok(!vtt.includes('Sign in'), vtt);
 });
 
-test('film: a step that fails keeps the film up to it for the review, with the step first', { skip: NO_FILM }, async () => {
+test('film: a step that fails keeps no film, and the first line names the step', { skip: NO_FILM }, async () => {
   const here = await filming([scenario('scenario-1', ORDERS[0],
     [{ do: 'click', target: '#nothing' }])]);
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 5, done.out + done.err);
+  assert.equal(done.status, 1, done.out + done.err);
   const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Start demo-reviewer on step 2 of scenario-1, then record it.');
+  assert.match(lines[0], /step 2/);
   assert.match(lines[1], /^ {2}action 1 \(click #nothing\) failed: /);
-  assert.equal(lines.at(-1), 'Filmed scenario-1 up to step 2: it failed in step 2.');
-  const kept = path.join(here.root, '.film', 'scenario-1');
-  assert.deepEqual(filesOf(kept), ['failed.json', 'scenario-1.mp4', 'scenario-1.vtt',
-    'shots.json']);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(kept, 'failed.json'), 'utf8')).step, 2);
+  assert.equal(lines.at(-1), 'Stored no film: it failed in step 2.');
+  assert.ok(!fs.existsSync(path.join(here.root, '.film', 'scenario-1')));
 });
 
 test('film frames: a result that the next open of the step hides is in the picture before it', { skip: NO_FILM }, async () => {
@@ -3112,10 +3109,10 @@ test('film steps: films the demo scripts of the inputs against the running app, 
 });
 
 // parted runs film steps with four scenarios of two steps each and no app: a runner stands in for
-// the replay. It gives scenario-1 and scenario-4 a film of 4 s, green and then blue, fails
-// scenario-2 in the sign-in, and fails scenario-3 in step 2 with a wait that is open. It returns
-// the checkout of filming, the scripts, the output folder and the result of the step.
-async function parted(preflightOf = {}) {
+// the replay. It gives each a film of 4 s, green and then blue, but fails those of failed, a map of
+// an id to the result of its run. It returns the checkout of filming, the scripts, the output
+// folder and the result of the step.
+async function parted({ failed = {}, ...preflightOf } = {}) {
   const colours = fs.mkdtempSync(path.join(tmp, 'colours-'));
   for (const colour of ['green', 'blue']) {
     assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
@@ -3134,11 +3131,10 @@ if (spec.serve) {
     fs.copyFileSync('${colours}/' + colour + '.jpg', dir + '/' + file);
     return { file, at: at * 2010 };
   });
-  const capture = { kind: 'film', frames: files, starts: [0, 2010], end: 4000,
-    waits: name === 'scenario-3' ? [{ from: 2010, to: 4000 }] : [] };
-  const run = name === 'scenario-2' ? { ok: false, step: 0, why: 'no field', outside: null }
-    : name === 'scenario-3' ? { ok: false, step: 2, why: 'no text', outside: null, capture }
-      : { ok: true, step: null, why: null, outside: null, capture };
+  const capture = { kind: 'film', frames: files, starts: [0, 2010], end: 4000, waits: [] };
+  const failed = (${JSON.stringify(failed)})[name];
+  const run = failed ? { ok: false, outside: null, ...failed }
+    : { ok: true, step: null, why: null, outside: null, capture };
   result = { app: { started: true, ran: false, why: null }, signIns: [], runs: [run],
     unfinished: null };
 }
@@ -3163,25 +3159,24 @@ fs.writeFileSync(spec.resultFile, JSON.stringify(result), { flag: 'wx' });
     '.qory', 'film-steps.json'), 'utf8')) };
 }
 
-test('film steps: the film of a work item has a screen and a film for each scenario that recorded one', { skip: NO_FILM }, async () => {
-  // Catches: a number that counts a scenario with no film, a failure that is cut, times that are
-  // not those of the joined film, and cues that overlap.
+test('film steps: the film of a work item has a screen and a film for each scenario', { skip: NO_FILM }, async () => {
+  // Catches: times that are not those of the joined film, and cues that overlap.
   const { output, result } = await parted();
-  assert.deepEqual(result.scenarios.map((one) => one.status), [0, 1, 5, 0]);
+  assert.deepEqual(result.scenarios.map((one) => one.status), [0, 0, 0, 0]);
   assert.equal(result.demo.status, 0, result.demo.output);
   // Each part is a screen of 4 s and a film of 4 s with 2 s more for each of its 2 steps.
   const data = JSON.parse(fs.readFileSync(path.join(output, 'demo.json'), 'utf8'));
-  assert.deepEqual(data, { length_ms: 36000,
-    scenarios: ['scenario-1', 'scenario-3', 'scenario-4'].map((id, at) => ({ scenario: id,
+  assert.deepEqual(data, { length_ms: 48000,
+    scenarios: ['scenario-1', 'scenario-2', 'scenario-3', 'scenario-4'].map((id, at) => ({ scenario: id,
       start_ms: at * 12000, steps: [{ start_ms: at * 12000 + 4000, reached_ms: at * 12000 + 7960 },
         { start_ms: at * 12000 + 8010, reached_ms: at * 12000 + 11960 }] })) });
-  assert.equal(probe(path.join(output, 'demo.mp4')).seconds, 36);
+  assert.equal(probe(path.join(output, 'demo.mp4')).seconds, 48);
   const vtt = fs.readFileSync(path.join(output, 'demo.vtt'), 'utf8');
-  assert.match(vtt, /^WEBVTT\n\n1\n00:00:00\.000 --> 00:00:04\.000\nScenario 1 of 3: Title → of scenario-1\n\n2\n00:00:04\.000 --> 00:00:08\.010\nStep 1 of scenario-1\.\n/);
-  assert.match(vtt, /\n00:00:12\.000 --> 00:00:16\.000\nScenario 2 of 3: Title → of scenario-3\n/);
+  assert.match(vtt, /^WEBVTT\n\n1\n00:00:00\.000 --> 00:00:04\.000\nScenario 1 of 4: Title → of scenario-1\n\n2\n00:00:04\.000 --> 00:00:08\.010\nStep 1 of scenario-1\.\n/);
+  assert.match(vtt, /\n00:00:12\.000 --> 00:00:16\.000\nScenario 2 of 4: Title → of scenario-2\n/);
   const cues = filmVerb.cuesOf(vtt);
-  assert.equal(cues.length, 9);
-  cues.forEach((cue, at) => assert.equal(cue.end, at + 1 < cues.length ? cues[at + 1].start : 36000));
+  assert.equal(cues.length, 12);
+  cues.forEach((cue, at) => assert.equal(cue.end, at + 1 < cues.length ? cues[at + 1].start : 48000));
   // The picture at the start of each step is that step's: ffmpeg gives one pixel of it.
   const colour = (ms) => [...childProcess.spawnSync(FFMPEG, ['-v', 'error', '-ss',
     String(ms / 1000), '-i', path.join(output, 'demo.mp4'), '-frames:v', '1', '-vf',
@@ -3210,7 +3205,7 @@ test('film record: the evidence has the times of the files that film steps wrote
   const deps = { ...here.deps, plugin: composed.runHome(path.join(tmp, `home-${++folders}`),
     { step_results: steps }) };
   assert.deepEqual(scripts.map((one) => call(['film', 'result', one.scenario], deps).status),
-    [0, 1, 5, 0]);
+    [0, 0, 0, 0]);
   const review = path.join(here.dir, 'review.md');
   const record = (id, ...lines) => {
     fs.writeFileSync(review, `${lines.join('\n')}\n`);
@@ -3219,15 +3214,33 @@ test('film record: the evidence has the times of the files that film steps wrote
       'utf8')) : done;
   };
   const passed = ['Step 1: passed', 'Step 2: passed'];
-  const failed = ['Step 1: passed', 'Step 2: failed: No text shows.', 'Class: product'];
   const times = (data) => [data.start_ms, ...data.steps.flatMap((one) =>
     one.frames.map((frame) => frame.time_ms))];
   assert.deepEqual(times(record('scenario-1', ...passed)), [0, 4000, 7960, 8010, 11960]);
-  assert.deepEqual(times(record('scenario-3', ...failed)), [12000, 16000, 19960, 20010, 23960]);
-  assert.deepEqual(times(record('scenario-4', ...passed)), [24000, 28000, 31960, 32010, 35960]);
-  // The failed step of the run comes from failed.json of the step.
-  assert.match(record('scenario-3', ...passed).out, /^Report step 2 as failed/);
-  assert.match(record('scenario-2', ...passed).out, /^Record scenario-2 with --class and --cause/);
+  assert.deepEqual(times(record('scenario-3', ...passed)), [24000, 28000, 31960, 32010, 35960]);
+});
+
+test('film steps: with a scenario that failed there is no film of the work item, and no fault of Qory', { skip: NO_FILM }, async () => {
+  // Catches: a film of the work item that shows a failure or lacks a scenario, and the film that
+  // was left out read as a fault of Qory, which ends the run in place of the return to Build.
+  const { output, result, scripts, ...here } = await parted({ failed: {
+    'scenario-2': { step: 0, why: 'no field' }, 'scenario-3': { step: 2, why: 'no text' } } });
+  assert.deepEqual(result.scenarios.map((one) => one.status), [0, 1, 1, 0]);
+  assert.equal('demo' in result, false);
+  assert.deepEqual(fs.readdirSync(output).sort(), ['scenario-1', 'scenario-4']);
+  pushed(here.root, scripts);
+  const steps = path.join(tmp, `steps-${++folders}`);
+  const step = path.join(steps, 'first', 'film');
+  fs.mkdirSync(step, { recursive: true });
+  fs.writeFileSync(path.join(step, 'result.json'), '{}');
+  fs.writeFileSync(path.join(step, 'result'), JSON.stringify(result));
+  const deps = { ...here.deps, plugin: composed.runHome(path.join(tmp, `home-${++folders}`),
+    { step_results: steps }) };
+  const shown = scripts.map((one) => call(['film', 'result', one.scenario], deps));
+  assert.deepEqual(shown.map((one) => one.status), [0, 1, 1, 0]);
+  assert.deepEqual(shown.map((one) => (/Kind: (\w+)/.exec(one.out) || [])[1]),
+    [undefined, 'setup', undefined, undefined]);
+  assert.match(shown[2].out, /\n {2}no text\.\n(.*\n)*Stored no film: it failed in step 2\.\n$/);
 });
 
 test('film steps: a film of a work item over the limit is encoded once more, and one that never fits is not stored', { skip: NO_FILM }, async () => {
@@ -3236,14 +3249,14 @@ test('film steps: a film of a work item over the limit is encoded once more, and
   assert.match(small.result.demo.output, /^End the run: the film of the work item cannot be stored\./);
   assert.ok(!fs.existsSync(path.join(small.output, 'demo.mp4')));
   // The results of the scenarios stay.
-  assert.deepEqual(small.result.scenarios.map((one) => one.status), [0, 1, 5, 0]);
+  assert.deepEqual(small.result.scenarios.map((one) => one.status), [0, 0, 0, 0]);
   const noisy = await parted({ noise: 60 });
   const size = (one) => fs.statSync(path.join(one.output, 'demo.mp4')).size;
   // The limit is the size of the film without its captions, so the join is just over it.
   const again = await parted({ noise: 60, filmLimit: filmVerb.encodedSize([size(noisy)]) });
   assert.equal(again.result.demo.status, 0, again.result.demo.output);
   assert.ok(size(again) < size(noisy), `${size(again)} and ${size(noisy)} bytes`);
-  assert.equal(probe(path.join(again.output, 'demo.mp4')).seconds, 36);
+  assert.equal(probe(path.join(again.output, 'demo.mp4')).seconds, 48);
   assert.equal(probe(path.join(again.output, 'demo.mp4')).width, 1280);
 });
 
@@ -3258,10 +3271,11 @@ test('film steps: with no film of a scenario there is no film of the work item',
   const done = call(['film', 'steps'], { ...here.deps, env: { ...here.deps.env,
     QORY_APP_ADDRESS: 'http://127.0.0.1:9/', QORY_STEP_INPUTS: inputs, QORY_STEP_OUTPUT: output } });
   assert.equal(done.status, 0, done.out + done.err);
-  const { demo } = JSON.parse(fs.readFileSync(path.join(here.dir, '.qory', 'film-steps.json'),
+  const data = JSON.parse(fs.readFileSync(path.join(here.dir, '.qory', 'film-steps.json'),
     'utf8'));
-  assert.deepEqual(demo, { status: 1,
-    output: 'Made no film of the work item: no scenario has a film.\n' });
+  assert.equal(data.scenarios.length, 1);
+  assert.notEqual(data.scenarios[0].status, 0);
+  assert.equal('demo' in data, false);
 });
 
 const { screenHtml, screenMs } = require(path.join(SKILL, 'lib/film-screens.cjs'));

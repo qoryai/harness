@@ -58,7 +58,7 @@ const http = require('node:http');
 const https = require('node:https');
 
 const { BROWSER_START_MS, Browser, findBrowser } = require('./browser.cjs');
-const { capture, diskFault } = require('./capture.cjs');
+const { capture } = require('./capture.cjs');
 const { replay, signIn } = require('./replay.cjs');
 const { runKey } = require('./secrets.cjs');
 const { commandEnv, marker } = require('./supervise.cjs');
@@ -325,12 +325,10 @@ const signIns = (spec) => inBrowser(spec, spec.setups, (page, setup, env) =>
 // runs replays each script of spec.runs, { setup, steps, names, capture }: its setup as a
 // sign-in, then the actions of each step in order, and resolves to { ok, step, why, outside,
 // capture, variable } for each. step is the number of the step that failed, 0 for the setup, or
-// null. variable is the name of a variable with no value that failed the run. capture of a run
-// that failed in a step is what the steps before it and the failed one stored, and lost, with
-// the reason, replaces it when the capture could not finish.
+// null. variable is the name of a variable with no value that failed the run.
 // With capture, { kind, dir, widths } of lib/capture.cjs, the page has the window of a
 // film, the setup is no part of what is stored, and capture of the result is what finish of
-// lib/capture.cjs returns.
+// lib/capture.cjs returns, for a run that passed.
 const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
   const options = { base: spec.serve.url, env, actionMs: spec.actionMs, openMs: spec.openMs };
   const first = await signIn(page, one.setup, { ...options, signedInMs: spec.signedInMs,
@@ -345,22 +343,9 @@ const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
       if (taken) await taken.begin(place);
       const done = await replay(page, step, { ...options, origin });
       if (done.failure) {
-        const failed = { ok: false, step: place + 1, why: done.failure.words,
+        return { ok: false, step: place + 1, why: done.failure.words,
           outside: done.failure.outside,
           ...(done.failure.variable ? { variable: done.failure.variable } : {}) };
-        // A film keeps its frames up to the failed step, for the reviewer. A capture that cannot
-        // finish leaves the failure as it is, except for a full disk.
-        if (taken) {
-          try {
-            failed.capture = await taken.finish();
-          } catch (error) {
-            // A write that failed for the disk is a cause outside the repository, which film
-            // reports from lost. Any other error leaves the failure as it is.
-            const lost = diskFault(error);
-            if (lost) failed.lost = lost;
-          }
-        }
-        return failed;
       }
       if (taken) await taken.end(place);
     }

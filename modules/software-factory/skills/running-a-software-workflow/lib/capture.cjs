@@ -18,7 +18,6 @@
 //   HTTP status is REFUSED or more gets no picture and no number <N>: finish returns it in
 //   refused, as { step, status }.
 // A capture throws for a file that cannot be written, or for a page that cannot take a picture.
-// Use diskFault to tell the first from the second.
 'use strict';
 
 const fs = require('node:fs');
@@ -138,20 +137,7 @@ function capture(page, spec) {
     : startPages(page, spec.dir, spec);
 }
 
-// The codes of a write that failed for the disk of the machine, not for the page or the script.
-const DISK_CODES = ['ENOSPC', 'EIO', 'EDQUOT', 'EROFS', 'EFBIG'];
-
-// diskFault returns the first line of the message of error when a file could not be written
-// because of the disk, such as one that is full, and null for any other error, such as a page
-// that is closed. A message that does not start with the code gets the code in front.
-function diskFault(error) {
-  if (!error || !DISK_CODES.includes(error.code)) return null;
-  const line = String(error.message || error).split('\n')[0];
-  return line.startsWith(error.code) ? line : `${error.code}: ${line}`;
-}
-
 module.exports = {
   HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES, SCREENSHOT_MOST_FILES,
   capture,
-  diskFault,
 };

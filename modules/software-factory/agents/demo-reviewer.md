@@ -38,7 +38,6 @@ Report `blocked` with no step lines when:
 - The demo script or a frame that you were given is missing, cannot be read or is no image:
   give its path.
 - The demo script has a different number of steps than the frames show: give both counts.
-  A run that failed in step N has the frames of the steps up to N: that is no mismatch.
 
 ## Expected output
 
@@ -49,7 +48,7 @@ What you read:
 - <path>
 - Could not read <path>: <why>
 
-Step <N>: <passed, failed: the finding, or not-reached>
+Step <N>: <passed, or failed: the finding>
 Class: <product, script or setup>
 Cause: <why the step failed, for the one who repairs it>
 Shows <ac-N>: step <N>
@@ -61,7 +60,6 @@ Blocked: <the path or skill, and why>
 <done or blocked>
 ```
 
-Only a step after the one that stopped the run is `not-reached`. "Class:" is the one class of
-the first failed step, and "Cause:" its cause. Leave out both when no step failed, the
-"Shows" lines when one failed, "Unverified:" when it has no item, and "Blocked:" unless you
-report `blocked`.
+"Class:" is the one class of the first failed step, and "Cause:" its cause. Leave out both
+when no step failed, the "Shows" lines when one failed, "Unverified:" when it has no item, and
+"Blocked:" unless you report `blocked`.

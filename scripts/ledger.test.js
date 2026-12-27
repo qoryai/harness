@@ -727,6 +727,35 @@ test('ledger: a row of a fix of a finding has the severity that open-findings.js
       ['fix:f3', 'blocking'], ['fix:f4', 'blocking'], ['fix:f5', 'blocking']]);
 });
 
+test('ledger: the fix of a point runs again after a second return, and replays within one', () => {
+  // Catches: the step of the first return that answers the same failure of the second one.
+  const { returnedPoints } = require('../modules/core/skills/running-a-workflow/verbs/fixes.cjs');
+  const w = work();
+  const call = resumed(w);
+  const idOf = (number) => {
+    const root = fresh('returned');
+    const dir = path.join(root, 'verdict', 'main', `v${number}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'verdict.json'), JSON.stringify({
+      verdict: 'changes-requested', points: [{ text: 'The demo "Export the orders" failed in ' +
+        'step 1.', action: 'run_again' }] }));
+    const version = { id: `av_${number}`, number };
+    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [
+      { type: 'verdict', name: 'main', versions: [{ ...version, stage_id: 'st_verify' }] }] }));
+    const [one, ...more] = returnedPoints({ cwd: w.top, env: {}, artifacts: [root],
+      walled: () => true, spawn: () => ({ status: 0, stdout: JSON.stringify({
+        stage: { id: 'st_build' }, inputs: [{ type: 'verdict', from: 'return', version }] }) }) },
+    'demo check');
+    assert.deepEqual(more, []);
+    return `fix:${one.id}`;
+  };
+  const [first, second] = [idOf(12), idOf(13)];
+  assert.deepEqual([first, second], ['fix:f12001', 'fix:f13001']);
+  deliver(call, w, first);
+  assert.match(begin(call, w, first).lines.at(-1), /^Replay fix:f12001 from pass 1/);
+  assert.doesNotMatch(begin(call, w, second).out, /Replay/);
+});
+
 test('ledger: after a failed row, the next row starts on the commit before it', () => {
   const w = work();
   const call = resumed(w);

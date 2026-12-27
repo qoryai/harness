@@ -194,8 +194,8 @@ nothing, so the loop's next round builds the step again. `implement-fast-track` 
 escalates when the starts of an agent run out: it makes one attempt, and in its loop a
 `changes-requested` would run `review-fast-track` next, not the change again. `record-demos`
 stops the run through `fault.json`, with no verdict, when no start of its reviewer is left,
-a review ends `blocked`, or it cannot withdraw, record or push evidence. Its
-`changes-requested` would return the work item to Build, which has nothing to repair.
+a review ends `blocked`, or it cannot withdraw, record or push evidence. A
+`changes-requested` would then return the work item to Build, which has nothing to repair.
 Evidence that the run pushed stays. When a scenario still needs a film, the next run films and
 reviews all of them again, as they share one film.
 
@@ -521,23 +521,36 @@ Verify has `shared_run: true` (`process.yaml:159`). Its sessions are `record-dem
 the work item has `demo-scenarios`, then `verify-implementation`, then `review-verification`
 (`process.yaml:179-185`).
 
-`record-demos` and `review-verification` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:181`, `:185`). When either
-entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
-entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:113`). Qory Apiary counts the returns of each
-entry apart, so each returns the work item at most 2 times. At the third
-`changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
+`record-demos` and `review-verification` each have the return key `{stage: st_6ns22c4pav,
+limit: 2}`, Build's id (`process.yaml:181`, `:185`). When either entry ends
+`changes-requested`, Qory Apiary returns the work item to Build, at its first entry.
+`record-demos` ends so when a scenario failed (`skills/workflow-record-demos/SKILL.md:113`): in
+its run, before any review, with one point for each scenario that failed in a step and one
+point for a setup fault, or at the first review that finds a failed step, with one point. No
+film is pushed, and no later session of Verify runs. Qory Apiary counts the returns of each
+entry apart, so each returns the work item at most 2 times. At the third `changes-requested` of
+the same entry, the stage escalates with the cause `return_limit`.
 
-After such a return, `implement-plan` runs `demo check`, which reads the newest demo evidence
-and the open findings (`skills/running-a-software-workflow/verbs/demo.cjs`, `answers`). With
-the class `script`, the demo author gets the finding, the cause and the path of the evidence,
-and corrects the script. The findings that only this demo caused then get no developer, no
-step and no reply: the next verification closes them. These are the finding of the scenario,
-and that of a criterion whose problem is the sentence of this demo. A finding with another
-cause gets a developer. So do the findings of a script that is no newer than the one of the
-failed demo, or that still has a fault. With the class `product`, the developer gets the
-finding, with the cause and the path of the evidence.
+A run knows only the step, the action and the reason of its failure. The script passed in
+Build, so the evidence has the class `product`; a script that no film can take has the class
+`script`.
+
+After such a return, `implement-plan` runs `demo check`, which reads the newest demo evidence,
+the points of the verdict and the open findings
+(`skills/running-a-software-workflow/verbs/demo.cjs`, `answers`). With the class `script`, the
+demo author gets the finding, the cause and the path of the evidence, and corrects the script.
+The points and findings that only this demo caused then get no developer, no step and no reply:
+the next verification closes the findings. These are the finding of the scenario, and a point
+or the finding of a criterion with the sentence of this demo. A finding with another cause gets
+a developer. So do the findings of a script that is no newer than the one of the failed demo,
+or that still has a fault. With the class `product`, the developer gets the point or finding,
+with the cause and the path of the evidence. When the app does what the step expects, the
+developer changes nothing and disputes it, and the demo author then corrects the script with
+that reply.
+
+A point of the verdict has the id `f<N>`, with `<N>` 1000 times the number of the verdict plus
+its place, such as `f12003`. So a second return has other steps in the build ledger, and a later
+round of Build after the same return replays the steps that are done.
 
 `verify-implementation` stores the verification, then makes the walkthrough. When the
 walkthrough fails, the stage goes on, and the last message of the run adds "The walkthrough

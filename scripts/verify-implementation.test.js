@@ -937,11 +937,11 @@ test('matrix: a lock with no observed line gives a plain line; the proof is the 
     command: 'node t.js', failed_with: 1 }] };
   const evidence = { ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], steps: [
     { step: 1, verdict: 'passed', frames: [{ at: 'reached', file: 'scenario-2-step-1.png' }] },
-    { step: 2, verdict: 'not-reached',
+    { step: 2, verdict: 'passed',
       frames: [{ at: 'reached', file: 'scenario-2-step-2.png' }] }] } };
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence, lock });
   assert.equal(matrix(wk).status, 0);
-  // The picture is of the first step that did not pass.
+  // The picture is of the last step.
   assert.deepEqual(rows(verification(wk)).slice(2), [
     ['ac-3', 'met', undefined, PICTURE_2], ['ac-4', 'met', 'Its tests pass.']]);
   // A picture whose name is not the one film gives the step in the scenario's media is none.
@@ -1042,8 +1042,8 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   // The row has the title, the step and the finding for the member, with no hidden character.
   assert.equal(doc.matrix[2].evidence,
     'The demo "Read the closed day" failed in step 2: The page shows no closed day.');
-  // The failed scenario's media shows: its proof is the picture of the step that failed.
-  assert.deepEqual(doc.matrix[2].proof, PICTURE_2);
+  // No film shows a failure, so its row has no proof.
+  assert.equal('proof' in doc.matrix[2], false);
   // The evidence of a failed check names no check, path, exit code or count.
   assert.equal(doc.matrix[3].evidence, 'Its tests failed.');
   assert.equal('proof' in doc.matrix[3], false);
@@ -1112,7 +1112,7 @@ test('matrix: with the one film, a proof is the start of the step that shows the
     steps: [first, { ...second, verdict: 'failed', finding: 'No text.' }] } } });
   assert.equal(matrix(failed).status, 0);
   assert.deepEqual(rows(verification(failed))[2], ['ac-3', 'not_met',
-    'The demo "Read the closed day" failed in step 2: No text.', filmAt(23)]);
+    'The demo "Read the closed day" failed in step 2: No text.']);
   // A Person criterion that two scenarios show has a proof of each, in the order of the film.
   const two = work({ records, served: asPerson('Shows: ac-1, ac-2, ac-3'), evidence: IN_FILM });
   assert.equal(matrix(two).status, 0);

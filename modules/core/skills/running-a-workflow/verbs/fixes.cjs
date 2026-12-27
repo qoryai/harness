@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const {
   CONTROL_ALL, Missing, NAME, REFUSED_ALL, artifactFolder, cut, isObject,
-  plainLine, plural, qoryPath, workItemShow,
+  plainLine, plural, qoryPath, walled, workItemShow,
 } = require('../lib/base.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
 const { newestVerdict, readVerdict } = require('../lib/verdicts.cjs');
@@ -116,6 +116,21 @@ function returned(io, qory, all, stage) {
   return { id, file, lines: RETURN_ACTIONS.flatMap((action) => linesOf(body.points, action)) };
 }
 
+// returnedPoints returns { id, text } of each point of each verdict of a later stage that
+// returned the work item, for verb. The id is f<N>, with <N> 1000 times the number of the verdict
+// plus the place of the point: each return has other ids, and each round of one return the same.
+// Outside the wall of a run, as walled of lib/base.cjs or io.walled reports it, it returns [].
+function returnedPoints(io, verb) {
+  if (!(io.walled || walled)()) return [];
+  const { qory, stage, returns } = lookup(io, verb,
+    `Run ${verb} again, and end as a failure when it prints this again.`);
+  return returns.filter(({ listed }) => listed.found.stage_id !== stage)
+    .flatMap(({ version: { number }, listed }) => (readVerdict(io, qory, artifactFolder(io),
+      { name: listed.name, number }, stopOf(verb)).body.points || [])
+      .map((point, at) => ({ id: `f${number * 1000 + at + 1}`,
+        text: isObject(point) && typeof point.text === 'string' ? point.text : '' })));
+}
+
 // fixes returns each point run_again of the work item's newest verdict, as newestVerdict finds
 // it, when that verdict is changes-requested and its version has the stage id of the work item,
 // as a line, and the last line; see the top of the script. After a return, the lines of the
@@ -182,6 +197,7 @@ function verdictOfStage(io, id, stage) {
 
 module.exports = {
   lookup,
+  returnedPoints,
   verbs: {
     fixes: {
       usage: ['fixes'],

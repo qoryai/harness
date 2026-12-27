@@ -436,19 +436,17 @@ random full-frame motion.
   such as an empty page, goes whole. Any other keeps its first second, and a new document
   starts a new wait. So does an `open`, a `wait` or a `scroll` that found what it names, so a
   text that a `wait` names stays for a second. A short message that no `wait` names can go while
-  another first request is open. Nothing goes from a step whose action failed, or from the time
-  after the answer. The film is made before the review, so a step that only demo-reviewer fails
-  has no waiting either (`skills/running-a-software-workflow/lib/film-cut.cjs`).
+  another first request is open. Nothing goes from the time after the answer
+  (`skills/running-a-software-workflow/lib/film-cut.cjs`).
 - **The result of each step stays 3 s.** The film holds its last picture 2 s longer than the
   recording. The pictures for demo-reviewer come from the recording, so neither the cut nor the
   longer result changes them.
 - **A screen before each scenario** shows "Scenario 2 of 4", the title and the intro of the
   demo script, for 4 to 8 s by the number of words
-  (`skills/running-a-software-workflow/lib/film-screens.cjs`). The numbers count the scenarios in
-  the film: one that recorded nothing is not in it. A scenario that failed is in it up to its
-  failure.
+  (`skills/running-a-software-workflow/lib/film-screens.cjs`). The film has all scenarios, or
+  there is none: when one fails in its run, `film steps` makes no film.
 - **`demo.json`** has the times in the film, in ms: `length_ms`, and for each scenario its
-  `start_ms`, the start of its screen, and `start_ms` and `reached_ms` of each step that began.
+  `start_ms`, the start of its screen, and `start_ms` and `reached_ms` of each step.
 
 A film over the limit of one version is encoded once more, at the rate of its length and
 1280 x 720 px. For 10 minutes of a table that scrolls half of the time, that took 99 s with
@@ -467,24 +465,26 @@ run variables that the demo scripts list in `variables`. A type action of the va
 `read_only` place.
 
 Its command, `film steps`, starts no app. It reads the newest version of each script under
-`QORY_STEP_INPUTS/demo-script/`, and films it against `QORY_APP_ADDRESS` in a temporary
-folder. `QORY_STEP_OUTPUT` gets the one film of all scenarios, `demo.mp4`, its captions
-`demo.vtt` and its times `demo.json`, as "The film of a work item" describes, and in
-`<id>/frames/` the frames of each scenario for demo-reviewer. The command writes the status and
-output of each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's
-result file (`skills/running-a-software-workflow/verbs/film.cjs:1233-1273`). In `record-demos`,
-`film result <id>` prints that output, with the criteria that the scenario shows, and exits
-with that status (`:1294-1336`). `film record` reads the times from
-`first/film/output/demo.json` of `qory.step_results`. When the scenarios have films and the
-join failed, `film result` exits 3 with the cause and "Kind: outside" for each scenario with a
-film. The run then ends with a fault of Qory, and nothing goes back to Build.
+`QORY_STEP_INPUTS/demo-script/`, and films it against `QORY_APP_ADDRESS` in a temporary folder.
+`QORY_STEP_OUTPUT` gets the one film of all scenarios, `demo.mp4`, its captions `demo.vtt` and
+its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
+of each scenario that passed, for demo-reviewer. The command writes the status and output of
+each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
+(`skills/running-a-software-workflow/verbs/film.cjs:1233-1273`). In `record-demos`, `film
+result <id>` prints that output, with the criteria that the scenario shows, and exits with that
+status (`:1294-1336`). `film record` reads the times from `first/film/output/demo.json` of
+`qory.step_results`. When each scenario passed and the join failed, `film result` exits 3 with
+the cause and "Kind: outside" for each scenario. The run then ends with a fault of Qory, and
+nothing goes back to Build.
 
-`record-demos` pushes the film once, as the version `demo` of `demo-video`, before the first
-review, and records each scenario against it, a failed one too. The demo evidence has the
-start of the scenario's screen and of each step in that film, and under `shows` the step that
-demo-reviewer named for each criterion. When one scenario needs a new film, `film todo` lists
-all of them, as the times belong to one film. Evidence with a film or pictures of one scenario,
-from before the one film, needs a new film too.
+`record-demos` pushes the film once, as the version `demo` of `demo-video`, after each review
+passed, and records each scenario against it. The demo evidence has the start of the
+scenario's screen and of each step in that film, and under `shows` the step that demo-reviewer
+named for each criterion. The evidence of a scenario that failed has no film: it
+has the step, the class and the cause. When one scenario needs a new film, such as one whose
+newest evidence failed, `film todo` lists all of them, as the times belong to one film.
+Evidence with a film or pictures of one scenario, from before the one film, needs a new film
+too.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
@@ -760,8 +760,8 @@ the app below it. It writes the same to its record
 (`skills/running-a-software-workflow/verbs/matrix.cjs:119-192`, `:426-429`, `:449-451`).
 For a criterion with a demo check, `proof` is the moment in the one film that shows it,
 `{"type": "demo-video", "file": "demo.mp4", "at": 72.4}`. `at` is the start of the step that
-`shows` of the demo evidence names, else of the scenario's screen, and for a demo that failed
-the start of the failed step. It is in seconds with at most one decimal, rounded up, so that
+`shows` of the demo evidence names, else of the scenario's screen. A demo that failed has no
+proof. It is in seconds with at most one decimal, rounded up, so that
 the link never lands on the step before
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:145-198`). `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`. The `evidence` of a demo that
@@ -775,7 +775,7 @@ A criterion with the check `Person` has the state `person`: a member judges it a
 so it blocks nothing and sends nothing back to Build. Its `proof` is the moment in the film,
 in the order of the film, for each scenario of the approved demo scenarios whose `Shows:`
 line lists it, from the scenario's newest demo evidence that Record demos pushed on the
-verified commit, passed or not. With no such file, its `evidence` is "No picture or film
+verified commit. With no such file, its `evidence` is "No picture or film
 shows it." Only demo scenarios that a member approved count: `matrix` pulls their approved version
 from the run for such a criterion. Its last line counts these rows, as "<m> met, <n> not
 met, <p> for a person to judge at <commit>.", with no person part when there are none

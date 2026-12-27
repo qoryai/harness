@@ -1878,9 +1878,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   an ffmpeg that does not finish and a full disk are outside, and a sign-in that fails with
   every variable set is setup. A full disk or an ffmpeg timeout gets one retry, then the
   session escalates.
-  A run that fails in a step keeps its film up to that step, or its pictures, for
-  `demo-reviewer`, and `film` exits 5. A rerun films only the scenarios with no `demo-evidence`
-  for the commit and the script version, or with evidence of the class `setup`, and `film todo`
+  A rerun films only the scenarios with no `demo-evidence`
+  for the commit and the script version, or with evidence that they failed, and `film todo`
   lists the `demo-evidence`, `demo-video` and `screenshot` of removed scenarios, which the
   session withdraws. The stack entry is `record-demos: {tier: light, access: write-no-push}`,
   with no `plan`: `film`, `preflight` and `demo run` read the approved `build-plan` from
@@ -3026,11 +3025,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     line `Intro:` of the demo scenarios, which their check asks for in each new or changed
     scenario. The lines `Evidence:` and "Needs film:" are gone.
   - The film leaves out the time in which the player only waited for the app: an empty page
-    whole, any other picture after its first second. A step whose action failed stays whole. The
-    result of each step stays 3 seconds, up from 1.
+    whole, any other picture after its first second. The result of each step stays 3 seconds,
+    up from 1.
   - Record demos pushes the film once, as the version `demo` of `demo-video`, and records each
     scenario against it. When one scenario needs a new film, all are filmed again. A film that
     could not be joined ends the run as a fault of Qory.
+  - The film shows only what works. When a scenario fails in its run, no film is made and no
+    review starts: the work item goes back to Build at once, with one point for each scenario
+    that failed. When a review finds a failed step, the reviews end, no film is pushed, and the
+    work item goes back with that finding. Before, Verify filmed, reviewed and recorded a
+    scenario that failed, and ran its later sessions first.
+  - In Build, `demo check` reads these points as it reads the findings of Verify, so each failed
+    scenario gets one repair: by the author of the script for the class `script`, else by the
+    developer, with the cause. When the developer disputes a failed demo, the author corrects
+    the script. A second return repairs again: the ids of the points have the number of the
+    verdict, such as `f12003`.
   - The proof of a Demo or Person criterion has `at`, the second in the film at which the step
     that shows it starts.
   - The evidence of a criterion with the check `Tests` is one sentence of how it was checked and

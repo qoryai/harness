@@ -74,15 +74,16 @@ module.exports = (lib) => {
   // failedText returns the sentence for a demo that failed, such as "The demo "Read the new
   // hours" failed in step 2: The page shows no hours, and the step expects 8:00 to 20:00." The
   // member reads it in the row of the matrix. It has the title, the step and the finding of that
-  // step, as one plain line, cut after a word only at the bound of the schema. The cause of the
-  // evidence is for Build, so the sentence leaves it out (verbs/demo.cjs prints it). Each path
-  // in the finding is without the folder of the machine, which check verification refuses.
-  function failedText(context, { data }) {
+  // step, as one plain line, cut after a word only at most characters, by default the bound of the
+  // schema. The cause of the evidence is for Build, so the sentence leaves it out (verbs/demo.cjs
+  // prints it). Each path in the finding is without the folder of the machine, which check
+  // verification refuses.
+  function failedText(context, { data }, most = 2000) {
     const step = failedStep(data);
     const finding = step && typeof step.finding === 'string'
       ? withoutMachine(context.machine, cleanLine(step.finding)).replace(/[\s.]+$/, '') : '';
     const text = `${failedStart(data)}${finding ? `: ${finding}` : ''}.`;
-    const bounded = cut(text, 2000);
+    const bounded = cut(text, most);
     return bounded === text ? text : bounded.replace(/\s+\S*\.\.\.$/, '...');
   }
 
@@ -144,16 +145,14 @@ module.exports = (lib) => {
 
   // proofOf returns the proof of one, an entry of demosOf whose media shows, as the verification
   // row has it: the film of all scenarios at the start of step number, or for evidence from
-  // before that film, the film of the scenario or the last reached picture: the picture of the
-  // first step that did not pass, else of the last step.
+  // before that film, the film of the scenario or the picture of the last step.
   function proofOf({ scenario, data }, number) {
     if (data.evidence === 'film') {
       return [data.media.name === FILM
         ? { type: MEDIA.film, file: `${FILM}.mp4`, at: momentOf(data, number) }
         : { type: MEDIA.film, file: `${scenario}.mp4` }];
     }
-    const steps = data.steps.filter(isObject);
-    const step = steps.find((one) => one.verdict !== 'passed') || steps[steps.length - 1];
+    const step = data.steps.filter(isObject).at(-1);
     const file = step && `${scenario}-step-${step.step}.png`;
     const reached = step && Array.isArray(step.frames) && step.frames.some((one) =>
       isObject(one) && one.at === 'reached' && one.file === file);
@@ -163,8 +162,8 @@ module.exports = (lib) => {
   // byDemo returns { state, text, proof } of the criterion id with the check `Demo: <title>` from
   // the demo-evidence of the scenario with that title on commit, or { reason } when that
   // evidence cannot prove it: a fault of the run, which no Build round fixes. A met state has
-  // proof, of the step that shows the criterion, and no text; a scenario that failed has the
-  // proof of its failed step when its media shows.
+  // proof, of the step that shows the criterion, and no text. A scenario that failed has no
+  // proof, as no film shows it.
   function byDemo(context, id, title, commit) {
     const found = demosOf(context).filter((one) => one.data.title === title);
     if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
@@ -178,12 +177,7 @@ module.exports = (lib) => {
         'verified one.' };
     }
     const failed = found.find((one) => one.data.verdict !== 'passed');
-    if (failed) {
-      const step = failedStep(failed.data);
-      const proof = MEDIA[failed.data.evidence] && shows(context, failed)
-        ? proofOf(failed, step && step.step) : [];
-      return { state: 'not_met', text: failedText(context, failed), proof };
-    }
+    if (failed) return { state: 'not_met', text: failedText(context, failed), proof: [] };
     const shown = found.find((one) => MEDIA[one.data.evidence]);
     if (!shown) {
       return { reason: `The demo of ${found[0].scenario} passed with no film and no pictures.` };
@@ -213,7 +207,7 @@ module.exports = (lib) => {
   // Person: the film at the step that shows it, else each reached picture, of each scenario with
   // id on its Shows: line in the version of the demo scenarios that a member approved, from its
   // newest demo-evidence that a Record demos session pushed on commit and whose media shows,
-  // passed or not, in the order of the film. With none, it returns the text UNSHOWN and no
+  // in the order of the film. With none, it returns the text UNSHOWN and no
   // proof. A member judges the criterion, so no evidence makes it a fault.
   function forPerson(context, id, commit) {
     const version = lib.approved(context, 'demo-scenarios', 'demo-scenarios.md',
@@ -322,5 +316,6 @@ module.exports = (lib) => {
   }
 
   return { DEMO_FILM: FILM, MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles,
-    failedScenarios, failedStart, failedStep, forPerson, pagesDue, personPages, stepsOf };
+    failedScenarios, failedStart, failedStep, failedText, forPerson, pagesDue, personPages,
+    stepsOf };
 };
