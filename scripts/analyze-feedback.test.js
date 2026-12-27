@@ -2147,8 +2147,8 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
     'no writer, and run `<qory> artifact push acceptance-criteria ' +
     '<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision ' +
     '<decision>`'));
-  assert.ok(flat(WORKFLOW).includes('end as "Points" lists, with each `answer` point of this ' +
-    `section and one \`run_again\` point: "${point}"`));
+  assert.ok(flat(WORKFLOW).includes('Then stop the run as "Failures" lists, with ' +
+    `"${point}"`));
 });
 
 test('a newer answer to the question keeps the group of a taken id, and the link of the ' +
@@ -3076,7 +3076,7 @@ test('the skill picks the start of a work item in no stage, and sends it with th
     '`<skill folder>/checks.cjs diff --from <commit>`', '"Pick the start:"',
     '`<qory> run verdict passed --stage <id> --stage-reason "<reason>"`',
     'End with "The work starts at <name>. <reason>"',
-    'with one `run_again` point: "The run could not pick where the work starts."']) {
+    'stop the run as "Failures" lists, with "The run could not pick where the work starts."']) {
     assert.ok(text.includes(line), line);
   }
   // No text of the skills names a stage for the start: the process does.

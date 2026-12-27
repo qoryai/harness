@@ -3440,9 +3440,10 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   assert.ok(stop.includes('at the limit, the session ends the run with the points of the ' +
     'stop.'));
   assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends it as a ' +
-    '"Stop:" line does in step 3. Any other planner\'s fact, and a line of a `check` of step ' +
-    '4, that needs that start ends it with a `run_again` point: "This run had no round left ' +
-    'for a needed change to the <output>."'));
+    '"Stop:" line does in step 3. Any other planner\'s fact that needs that start ends it ' +
+    'with a `run_again` point: "This run had no round left for a needed change to the ' +
+    '<output>." A line of a `check` of step 4 that needs that start stops the run with this ' +
+    'line, as "Failures" of `running-a-workflow` lists.'));
   // Each small workflow of Shape gives the points of a stop to the questions writer and
   // reviewer, and starts them also when the lists did not change (F1, F8): running-a-workflow,
   // which the four load, states it once.
@@ -6450,9 +6451,10 @@ test('a draft that still fails its check after two writer starts starts no revie
     'of the script. When it still has findings, start no reviewer, and end as "Check before ' +
     'each push" lists for that case.'));
   assert.ok(running.includes('Push only when `check` has no finding. Otherwise push nothing ' +
-    'more, and end as "Failures" lists for a later step, or, before the push of `<output>`, ' +
-    'with "The draft of the <output> still breaks its format rules, so the run pushed no ' +
-    '<output>."'));
+    'more. After the push of `<output>`, end as "Failures" lists for a later step. Before ' +
+    'it, the line is "The draft of the <output> still breaks its format rules, so the run ' +
+    'pushed no <output>.": end as "Points" lists when the end goes round and a round is ' +
+    'left, and otherwise stop the run with the line.'));
   const explore = read('software-factory/skills/workflow-analyze-request/SKILL.md');
   assert.ok(explore.includes('check its drafts as "Check before each review" of ' +
     '`running-a-workflow` lists') && explore.includes('When a draft still fails, end as the ' +
@@ -13730,8 +13732,16 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   // A start that fails and a Blocked: line of no known form are faults of the platform, not
   // decisions for a member: they stop the run as the checks script does, and no point tells
   // the member to reach the person who runs Qory.
-  assert.ok(text.includes('For a start that fails, or a "Blocked:" line of a form that no ' +
-    'skill of your workflow lists, stop the run with the line.'));
+  // So are the files, records, scripts and used-up starts of the run's own agents. What a
+  // change to the repository, a setting or an answer fixes stays a point.
+  assert.ok(text.includes('End as "Points" lists when a review finding is left, when the ' +
+    'repository, a setting or an answer is the fix, such as for a check that stays red, or ' +
+    'when the end goes round and a round is left. Otherwise stop the run with the line: for ' +
+    'a start that fails or is used up, for a file, record or script of the run\'s own agents ' +
+    'that stays wrong, and for a "Blocked:" line of a form that no skill of your workflow ' +
+    'lists.'));
+  assert.ok(text.includes('A round is left while `stage.round` of `<qory> work-item show` is ' +
+    'below `stage.rounds`.'));
   assert.ok(!text.includes('person who runs Qory'));
   // An input file that cannot be read, a first pull and a push that fail are Qory's too.
   for (const line of ['stop the run with "The run could not read the ticket\'s input file',
@@ -13806,7 +13816,18 @@ test('Failures: an end that only Qory can fix stops the run in each workflow', (
     `${STOP}"The run stopped at the check of the verification before its push`],
     ['workflow-write-specification', 'stop the run, with "An agent the run needs did not'],
     ['workflow-draw-mockups', 'stop the run with "The design step listed files',
-      '`no browser`: stop the run with ', '`pictures`: stop the run with '],
+      '`no browser`: stop the run with ', '`pictures`: stop the run with ',
+      '`render`: stop the run with ',
+      // A runtime that reads no pictures is a setting of the workspace.
+      '`no images`: one `run_again` point: '],
+    ['workflow-analyze-request', 'When the end of the checks, or "Any other case" for no ' +
+      'report, does not go round, stop the run with its line. Every other end of this section ' +
+      'records `escalate`.'],
+    ['workflow-analyze-feedback', `${STOP}"The run could not pick where the work starts."`,
+      `${STOP}"The new criterion that the answer adds has an id`,
+      `${STOP}"The feedback could not be sorted."`,
+      `${STOP}the line of "A change that the run could not write"`,
+      'From step 5, end as "Points" lists'],
     ['workflow-review-implementation', `${STOP}"The review of the change did not start, ` +
       'because the input file', `${STOP}"The review of the change did not start, because the ` +
       'build ledger', `${STOP}"The review didn't start: the locked checks`,
@@ -13824,6 +13845,16 @@ test('Failures: an end that only Qory can fix stops the run in each workflow', (
   }
   assert.ok(read('browser-screens/skills/scripting-demos').includes(
     `${STOP}"The run could not push the demo script of `));
+  // A demo that stays red can be a defect of the app, so a member decides.
+  assert.ok(read('browser-screens/skills/scripting-demos').includes('and end as "Points" ' +
+    'lists, with the line of "Any other case" of "Failures" and the cause "its demo still ' +
+    'fails after five fixes".'));
+  // The reviewer names the cause of each of the two lines on pictures.
+  const reviewer = fs.readFileSync(path.join(MODULES,
+    'software-factory/agents/mockup-reviewer.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(reviewer.includes('is missing in `mockup-render/`, report `blocked` with a ' +
+    '"Blocked:" line that starts with `pictures`. If your runtime returns it as anything but ' +
+    'an image, the line starts with `no images`.'));
 });
 
 test('Failures: rules or a checks script that cannot load write fault.json to the outbox',

@@ -5013,10 +5013,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A problem that only Qory can fix no longer reaches a member as a decision. When the checks
   script exits with 2 or 3, cannot run or is refused, a workflow stops the run with
   `fault.json` in place of a point. So do the ends of the workflow skills that a member can
-  do nothing about, such as a build report that differs from the records of the run. A review
-  session has no outbox folder: it writes no `points.json` and no report and sends no
-  verdict, so qory stops the run. At its third failed end check, it also removes the
-  reports of the reviewers. This needs a qory that stops the run for a missing report.
+  do nothing about, such as a build report that differs from the records of the run, or a
+  draft that still breaks its format rules in the last round. A review session has no outbox
+  folder: it writes no `points.json` and no report and sends no verdict, so qory stops the
+  run. At its third failed end check, it also removes the reports of the reviewers. This
+  needs a qory that stops the run for a missing report.
 - When the change makes the app end while the locked checks run, Verify sends the work back to
   Build with the cause, and no longer stops as a fault of the run. Each criterion with a check
   that the end of the app stopped is not met, with "The app stopped during the checks.", in

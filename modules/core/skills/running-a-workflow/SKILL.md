@@ -160,9 +160,12 @@ Before the first push, push nothing and use one of these lines:
 - Any other case: "<The work> did not finish: <the cause>." The work is what the person
   asked for, in their words, such as "The review of the proposal" or `Change "<its
   title>"`. The cause is what it means for the person, in at most 15 words they know. It
-  names no file, folder, lock, store, step or agent. For a start that fails, or a
-  "Blocked:" line of a form that no skill of your workflow lists, stop the run with the
-  line.
+  names no file, folder, lock, store, step or agent. End as "Points" lists when a review
+  finding is left, when the repository, a setting or an answer is the fix, such as for a
+  check that stays red, or when the end goes round and a round is left. Otherwise stop the
+  run with the line: for a start that fails or is used up, for a file, record or script of
+  the run's own agents that stays wrong, and for a "Blocked:" line of a form that no skill
+  of your workflow lists.
 
 When the push of `<output>` is still refused after the third attempt, stop the run with "The
 run could not push its <output>." When a later step fails, also when you cannot take the
@@ -227,6 +230,8 @@ When the run is alone, record one of these verdicts:
 - `changes-requested` also when the workflow you follow lists the end with a `go_back`
   point.
 - `escalate` in every other case.
+
+A round is left while `stage.round` of `<qory> work-item show` is below `stage.rounds`.
 
 Run `<qory> run verdict changes-requested --points <folder>/points.json` or
 `<qory> run verdict escalate --points <folder>/points.json`. End with the line that a
@@ -324,9 +329,10 @@ sends; when the prompt gives an input file, run
 After a `check` with findings, or a push that exits with 4, start the writer of the
 files as "Check before each review" lists, at most twice per push. When a step needs the
 review file of its reviewer, review the draft again after each such start. Push only when
-`check` has no finding. Otherwise push nothing more, and end as "Failures" lists for a later
-step, or, before the push of `<output>`, with "The draft of the <output> still breaks its
-format rules, so the run pushed no <output>."
+`check` has no finding. Otherwise push nothing more. After the push of `<output>`, end as
+"Failures" lists for a later step. Before it, the line is "The draft of the <output> still
+breaks its format rules, so the run pushed no <output>.": end as "Points" lists when the end
+goes round and a round is left, and otherwise stop the run with the line.
 
 ## Check each report
 

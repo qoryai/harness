@@ -111,10 +111,11 @@ not escalate.
   `stage.rounds`. These ends are a proposal that still fails its checks after the writer's
   second start, questions that still fail their check after the questions writer's second
   start, an agent that returned no report or whose finding still breaks its
-  rules, and review findings that the run could not settle. In every other case such an
-  end records `escalate` with the same points, so the member reads what blocks: with a
-  proposal version, in the last round or a later one, and when the round or its limit is
-  null (`skills/workflow-analyze-request/SKILL.md`, "Failures").
+  rules, and review findings that the run could not settle. In every other case, that is
+  with a proposal version, in the last round or a later one, and when the round or its limit
+  is null, review findings record `escalate` with the same points, so the member reads what
+  blocks, and each other of these ends stops the run
+  (`skills/workflow-analyze-request/SKILL.md`, "Failures").
 - Each round runs `checks.cjs fixes` first and passes its "Fix first:" lines to the proposal
   writer and the proposal reviewer. The end on review findings has one `run_again` point
   for each finding left, so the next round reads them.
@@ -283,9 +284,9 @@ back to Build on `changes-requested`. In Build, the session ends `passed`, and t
 workflows after it build that work: `feedback build` prints "Build: not needed" when
 `outputs.json` of the run lists `build-report` (`inBuild`). No loop runs
 `analyze-feedback`, so a run with no verdict escalates. Feedback that only a member can
-clear up, and a draft of the run that still fails its check, end with `escalate` and
-points for a member (`skills/workflow-analyze-feedback/SKILL.md:16-17`, "Feedback that
-cannot be sorted").
+clear up ends with `escalate` and points for a member, and a draft of the run that still
+fails its check stops the run (`skills/workflow-analyze-feedback/SKILL.md:16-17`, "Feedback
+that cannot be sorted").
 
 In every workflow, a third failed end check whose findings have no point for a member sends
 no verdict, and in a loop the next round runs. The end check escalates there with one point,

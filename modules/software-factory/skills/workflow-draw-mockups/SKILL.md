@@ -46,6 +46,10 @@ These "Blocked:" lines end the run:
 
 - `no browser`: stop the run with "The image of this run has no browser to render the pages
   for the review, so the run pushed no mockup."
-- `render`: "The pages failed their checks or their render, so the run pushed no mockup."
+- `render`: stop the run with "The pages failed their checks or their render, so the run
+  pushed no mockup."
 - `pictures`: stop the run with "The review could not see the pictures, so the run pushed no
   mockup."
+- `no images`: one `run_again` point: "The review could not see the pictures, so the run
+  pushed no mockup." Its `fix` is "Ask an owner or admin of your organisation to choose a
+  runtime that reads pictures in Workspace settings > Model."

@@ -402,8 +402,9 @@ skip it by `qory.start_commits` once qory writes it. -->
      change still breaks the rules for it." Print the first line of `report-build` in your
      output.
    - With 0 and any other last line, go on with step 3.
-   - With exit 3 and the first line `Build the change in fewer commits`, start no agent:
-     end as "Failures" lists, with that line as the cause.
+   - With exit 3 and the first line `Build the change in fewer commits`, start no agent: end
+     as "Points" lists, with the line of "Any other case" of "Failures" and that line as the
+     cause.
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
    <folder>/build-report.md`.

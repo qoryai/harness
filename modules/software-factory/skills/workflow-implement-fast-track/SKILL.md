@@ -181,8 +181,8 @@ Run `step end <step> failed --report <file>`, with the report of the developer a
 `--attempt <agent>,developer,thinking`. Start no agent again, skip "The submission", and run
 no call of the step again.
 
-End as "Failures" of `running-a-workflow` lists, with its line of the case "Any other case",
-where the work is "The change" and the cause is one of these clauses:
+End as "Points" of `running-a-workflow` lists, with the line of "Any other case" of its
+"Failures", where the work is "The change" and the cause is one of these clauses:
 
 - a red `prove` or `freeze` for which step 2 of "Escalation" prints the first line "No
   case.", and a red `report-build --fast` of "The submission": "the change did not pass the

@@ -280,8 +280,9 @@ of the proposal or the questions, of "Findings", or "Any other case" for no repo
 all of these hold: every point
 is `run_again`; no finding left is marked `person`; `index.json` had no `newest_version` of
 `proposal` after the pull of step 1; and `stage.round` and `stage.rounds` are whole numbers,
-with `stage.round` below `stage.rounds`. Every other end of this section records
-`escalate`.
+with `stage.round` below `stage.rounds`. When the end of the checks, or "Any other case" for
+no report, does not go round, stop the run with its line. Every other end of this section
+records `escalate`.
 
 For an `answer` point, push the questions before the verdict, as step 7 lists, with the
 line that `<script folder>/versions.cjs time` prints as the time. When the run has no
