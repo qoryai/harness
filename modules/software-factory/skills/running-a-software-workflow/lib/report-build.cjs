@@ -187,8 +187,9 @@ module.exports = (lib) => {
 
   // leftOut reads each list `Left out:` of report as { items, problems }: the lines `- <item>:
   // <risk>` or `* <item>: <risk>` after the header, blank lines skipped, up to the next
-  // heading or the end. An indented line after an item goes on with that item. A list that it cannot read adds a problem, the cause in words. A
-  // line that reads as a header in another spelling is a problem, not an absent list.
+  // heading or the end. An indented line after an item belongs to that item. A list that it
+  // cannot read adds a problem, the cause in words. A line that reads as a header in another
+  // spelling is a problem, not an absent list.
   function leftOut(report) {
     const rows = report.replace(/\r\n?/g, '\n').split('\n');
     const items = [];
