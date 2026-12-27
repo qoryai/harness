@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:1401`, `:1395-1398`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:1409`, `:1428-1431`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -56,7 +56,7 @@ In Build, `review-implementation` passes `test-reviewer` the paths of the newest
 lock that counts and of the criteria version that the lock proves, `criteria.version`. It
 pulls that version when the artifact folder lacks it, and ends the run as a failure when it
 cannot read either file (`skills/workflow-review-implementation/SKILL.md:96-108`,
-`:163-166`). The review takes each helper, fixture, setup file and config of the test runner
+`:165-168`). The review takes each helper, fixture, setup file and config of the test runner
 that the change adds, changes or deletes and that a locked check runs or reads. It judges
 whether the check still proves its criterion (`skills/checking-tests/SKILL.md:15-31`,
 `:56-62`). A dependency list or a lockfile is no test file there. The review covers every
@@ -137,7 +137,7 @@ another folder of the run is the head of that folder when the checks were locked
   started, a check that exits with a status other than 0 runs once more in the same pass, and
   that result counts (`qory docs/run.md`, "A second run of a locked check", at `e9f6c5a9`).
   A check whose state differs between `run locked` and `run locked --second-run` is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:1532-1543`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:1540-1551`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file
