@@ -250,7 +250,8 @@ module.exports = (lib) => {
   // inputs that names a criterion in its point, problem, fix or file (namedIn, with locked): the
   // criteria, and a "Fix first:" line with its id, severity, source and point, in the order
   // of the file, at most MAX_FINDING_LINES of them, and one entry with the criteria of the
-  // rest. A non-blocking finding is no cause: Build's developer may leave it. The file is
+  // rest. A non-blocking finding is no cause: Build's developer may leave it. Neither is an
+  // answered one: it waits for the next verification. The file is
   // read with readOpen of the core checks and the finding kinds of the registry of io. It
   // returns [] only when no such file exists. It throws Missing, so that the verb exits 3,
   // for a file that cannot be read or that readOpen refuses: a cause that the run cannot
@@ -272,7 +273,8 @@ module.exports = (lib) => {
     const found = lib.readOpen(data, OPEN, io.registry().finding_kinds, fix).findings
       .map((one, at) => ({ ...one, ids: namedIn([data.findings[at].point,
         data.findings[at].problem, data.findings[at].fix], data.findings[at].file, locked) }))
-      .filter((one) => one.state === 'open' && one.severity === 'blocking' && one.ids.length);
+      .filter((one) => one.state === 'open' && one.severity === 'blocking' && !one.answered &&
+        one.ids.length);
     const shown = found.slice(0, lib.MAX_FINDING_LINES).map((one) => {
       const where = one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : '';
       return { ids: one.ids, line: fixLine(`${one.id} (${one.severity}, from ${one.from}` +

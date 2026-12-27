@@ -21,8 +21,9 @@
 //   the same run started and left running, which resume of this session marked failed, id,
 //   workflow and run are those of the new row, inputs is the argument --inputs, or undefined,
 //   and folder the argument --folder, or undefined;
-// - replay(io, row, steps, folder): whether a done row with the same inputs replays, where
-//   steps is the rows of the ledger and folder the argument --folder, or undefined;
+// - replay(io, row, steps, folder, { inputs, mine }): whether a done row with the same inputs
+//   replays, where steps is the rows of the ledger, folder and inputs the arguments --folder
+//   and --inputs, or undefined, and mine whether this session started the row;
 // - built(io, { steps }): at resume, the lines on the steps that count as built, which resume
 //   prints before its last line, where steps is the rows of the ledger; without it, resume
 //   prints none;
@@ -425,7 +426,8 @@ function beginLocked(io, root, ledger, { id, workflow, files, notes, given, fold
     row.state === 'done' && row.inputs === hash) }, id) : null;
   const last = same || top;
   if (last && last.state === 'done' && last.inputs === hash &&
-      ledger.replay(io, last, rows.steps, folder)) {
+      ledger.replay(io, last, rows.steps, folder,
+        { inputs: given, mine: mark.rows.includes(key(last)) })) {
     if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last))) {
       last.replays += 1;
       push(io, root, ledger, rows, 'step begin');

@@ -118,7 +118,7 @@ const LIBRARY = Object.freeze({
   lockCache: require('./lock-cache.cjs'),
   newestVerdict: require('./verdicts.cjs').newestVerdict,
   readOpen: require('./findings.cjs').readOpen,
-  returnedPoints: require('../verbs/fixes.cjs').returnedPoints,
+  laterReturns: require('../verbs/fixes.cjs').laterReturns,
   reviewerFindings: require('../verbs/findings.cjs').reviewerFindings,
   readLimited: require('../verbs/findings.cjs').readLimited,
   outboxFolder: require('./outbox.cjs').outboxFolder,

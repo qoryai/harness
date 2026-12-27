@@ -436,8 +436,9 @@ before the full stop, and "1 point of feedback fixed" for one. With no step of t
 and a line "Start no developer for" in step 4 of "Demo scripts", end with "The change is
 ready for review: the script of 1 demo was corrected.", or "the scripts of 2 demos were
 corrected" for 2 such lines. With neither, end with "The change is ready for review: each
-planned change was built before this run, and no finding is open.", or, with no deliverable,
-"The change already does what was asked."
+planned change was built before this run, and no finding is open.", or, when the last line of
+`findings open` counts answered findings, "The change is ready for review: each planned change
+was built before this run.", or, with no deliverable, "The change already does what was asked."
 
 `<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 of
 "A change to the build plan" lists. When `<f>` is 1 or more, add "<f> non-blocking findings

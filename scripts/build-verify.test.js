@@ -1052,6 +1052,7 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
     '        - workflow: record-demos\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     '          when: {input: demo-scenarios}\n' +
     '        - workflow: verify-implementation\n' +
+    '          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     '        - workflow: review-verification\n' +
     '          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`));
@@ -2107,7 +2108,7 @@ test('Verify on a qory stub: the fast track verifies its criteria as the standar
   assert.deepEqual(verify.sequence, [
     { workflow: 'record-demos', return: { stage: 'st_6ns22c4pav', limit: 2 },
       when: { input: 'demo-scenarios' } },
-    { workflow: 'verify-implementation' },
+    { workflow: 'verify-implementation', return: { stage: 'st_6ns22c4pav', limit: 2 } },
     { workflow: 'review-verification', return: { stage: 'st_6ns22c4pav', limit: 2 } }]);
   assert.deepEqual(verify.inputs.filter((one) => one.required), [
     { type: 'pull-request', required: true },
@@ -2115,8 +2116,6 @@ test('Verify on a qory stub: the fast track verifies its criteria as the standar
     { type: 'acceptance-criteria', required: true, unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.outputs.filter((one) => one.required),
     [{ type: 'verification', required: true }]);
-  // The review, the entry after verify-implementation, has the return key, as record-demos has.
-  assert.equal(verify.sequence[1].return, undefined);
   const back = verify.sequence[2].return;
   const stage = verify;
   // verify-implementation stores the verification and records no verdict, as with judges: false.
@@ -2182,6 +2181,17 @@ test('Verify on a qory stub: the fast track verifies its criteria as the standar
     ['verify-implementation', 'escalated', 'run_stopped']);
   const third = runStage(stage, unmet, requested);
   assert.deepEqual([third.end, third.cause], ['escalated', 'return_limit']);
+  // qory sends changes-requested for the first entry when a check fails before its session. With
+  // no demo scenarios that entry is verify-implementation.
+  // Catches: a failed check that starts review-verification, which has no verification to read.
+  assert.deepEqual(verify.sequence[1].return, back);
+  const early = workItem(types, 'standard');
+  const checked = () => runStage(stage, early, () => ({ verdict: 'changes-requested', push: [] }));
+  for (let n = 0; n < 2; n += 1) {
+    assert.deepEqual(checked(), { runs: [{ workflow: 'verify-implementation', round: 0 }],
+      end: 'returned', stage: back.stage });
+  }
+  assert.deepEqual([checked().end, checked().cause], ['escalated', 'return_limit']);
   // record-demos has the same return key. A scenario that failed, its changes-requested, returns
   // the work item to Build before verify-implementation runs, and passed goes on to
   // verify-implementation.
