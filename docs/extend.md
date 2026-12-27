@@ -138,10 +138,11 @@ so its notes reach each reviewer that a change starts.
 
 A module adds role notes that the agents get for the files of their work. `nextjs` adds
 the reviewer `nextjs-reviewer`, and surface rules that mark its pages as screens, as "Mark
-the files that are screens" describes. `typescript`, `nextjs`, `vitest` and `playwright`
-offer check commands for a checkout that tracks
-`pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`. A command of your repository wins
-over a module's command for its kind. The `README.md` of each module, linked from
+the files that are screens" describes. `nextjs`, `vitest` and `playwright` offer check
+commands for a checkout that tracks `pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`. A
+command of your repository wins over a module's command for its kind. No module offers a
+command for types or lint: set them as `commands.types` and `commands.lint` in your
+`qory.yaml`. The `README.md` of each module, linked from
 [Stacks and modules](../README.md#stacks-and-modules), lists what the module ships.
 
 If the tool of a module uses a credential, such as a token of a package registry, list the
