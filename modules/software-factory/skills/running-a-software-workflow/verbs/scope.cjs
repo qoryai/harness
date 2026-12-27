@@ -239,15 +239,17 @@ module.exports = (lib) => {
   // lastFrozen returns the step whose Files, with those of each deliverable before it, judge
   // the committed paths of step, a deliverable step: the last in the build plan of step and of
   // the deliverables that the session of its running row ended done, by the build ledger of
-  // io. So a later pass of d-1 takes the commit of d-2. A forged row takes no path outside the
+  // io. So a later pass of d-1 takes the commit of d-2. After a fix, whose scope is the Files of
+  // each deliverable, it is the last one of the plan. A forged row takes no path outside the
   // build plan, whose Files are the scope of qory's push.
   function lastFrozen(io, plan, step) {
     const steps = (ledgerSteps(io) || []).filter(lib.isObject);
     const row = steps.findLast((one) => one.id === step && one.state === 'running');
     const done = new Set(steps.filter((one) => row && one.state === 'done' &&
       one.run === row.run && one.session === row.session).map((one) => one.id));
+    const fixed = [...done].some((id) => /^fix:/.test(id));
     const last = plan.deliverables.map(({ id }) => `deliverable:${id}`)
-      .findLast((id) => id === step || done.has(id));
+      .findLast((id) => fixed || id === step || done.has(id));
     return last || step;
   }
 

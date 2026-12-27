@@ -10223,8 +10223,9 @@ test('scope and freeze: a later pass of d-1 takes the commit of d-2 that its ses
     kind: 'deliverable', workflow: 'implement-plan', inputs: 'a'.repeat(64), state, base,
     ...(state === 'done' ? { commit: base, ended_at: '2026-11-15T10:00:00Z' } : {}),
     attempts: [], replays: 0, started_at: '2026-11-15T10:00:00Z' });
-  const ledger = (session) => write(dir, '.qory/artifacts/.reports/build-ledger.json',
-    JSON.stringify({ steps: [row('d-1', 1, 'done', 2), row('d-2', 1, 'done', session),
+  const ledger = (session, between = []) => write(dir,
+    '.qory/artifacts/.reports/build-ledger.json', JSON.stringify({ steps: [
+      row('d-1', 1, 'done', 2), row('d-2', 1, 'done', session), ...between,
       row('d-1', 2, 'running', 2)], escalations: [] }));
   write(dir, 'src/a.js', 'exports.add = (a, b) => a + b + 0;\n');
   // A deliverable that another session froze is no commit of this one.
@@ -10235,6 +10236,12 @@ test('scope and freeze: a later pass of d-1 takes the commit of d-2 that its ses
   const checked = call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]);
   assert.equal(checked.lines.at(-1), 'Passed: 2 changed paths in the files of d-1 (commits: d-1 ' +
     'and d-2), 2 commits with no key.');
+  // A fix has the files of every deliverable, so its commit may have a file of d-2.
+  const fix = { ...row('d-2', 1, 'done', 2), id: 'fix:f1', kind: 'fix' };
+  ledger(1, [fix]);
+  assert.deepEqual(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]).lines.at(-1),
+    checked.lines.at(-1));
+  ledger(2);
   // The pass itself still changes only the Files of d-1.
   write(dir, 'qory.yaml', 'harness: {}\n');
   assert.match(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]).lines[0],
