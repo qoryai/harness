@@ -36,7 +36,8 @@ Each start of the build planner gets the path of the newest `questions.json`, in
 `skills/workflow-implement-plan/SKILL.md:302-306`). The planner follows each answer
 (`agents/build-planner.md:42-43`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
-(`skills/checking-build-plans/SKILL.md:14-19`).
+(`skills/checking-build-plans/SKILL.md:14-20`). An answered question is settled, also where
+the approved spec still calls it open.
 
 When the planner, the check writer, the developer or the debugger cannot follow an answer as
 given, it meets its intent another way and lists the change under "Changed:". The run records

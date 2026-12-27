@@ -13,18 +13,23 @@ const QUOTE = 2000;
 const ITEM = 32;
 const ELEMENT = { words: 200, selector: 1000 };
 const COMMENT_TEXT = 4000;
+// The name of a file, with the form and the limit of proof.file of verification.schema.json.
+const FILE = /^(?:[\u200c\u200d]|[^\p{Cc}\p{Cf}\u2028\u2029]){1,255}$/u;
 
 // spotOf returns what is wrong with the spot of on, the "on" of an output comment: a screen,
-// alone or with an element, a sentence, or an item of the output. The member of an item has
-// the item's id; the schema of qory lists the names of these members.
+// alone or with an element, a sentence, a file of the version, or an item of the output. The
+// member of an item has the item's id; the schema of qory lists the names of these members.
 function spotOf(on) {
   const fits = (value, most) => typeof value === 'string' && value !== '' &&
     [...value].length <= most;
   const spots = Object.keys(on).filter((key) => on[key] !== undefined &&
     !['artifact', 'name', 'version', 'element'].includes(key));
-  const wrong = spots.filter((key) => key !== 'screen').map((key) => [key,
+  const wrong = spots.filter((key) => !['screen', 'file'].includes(key)).map((key) => [key,
     key === 'quote' ? QUOTE : ITEM]).filter(([key, most]) => !fits(on[key], most))
     .map(([key, most]) => `its ${short(key, 24)} is not 1 to ${most} characters`);
+  if (on.file !== undefined && !(typeof on.file === 'string' && FILE.test(on.file))) {
+    wrong.push('its file is not 1 to 255 characters on one line');
+  }
   if (spots.length > 1) wrong.push('it has more than one spot');
   if (on.element === undefined) return wrong;
   if (on.screen === undefined) wrong.push('it has an element and no screen');

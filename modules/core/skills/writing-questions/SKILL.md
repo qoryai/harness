@@ -52,7 +52,8 @@ questions and in your report. To change a decision, withdraw its question and de
 
 ## Write the document
 
-Change the questions only to add, decide or withdraw a question, or to record a change.
+Change the questions only to add, decide or withdraw a question, to record a change, or to
+take off a `recommended`.
 
 Edit `questions.json` at the top of the artifact folder, the run's copy of the newest
 questions, and read no version of them beside it. Write the whole file only when there is no
@@ -60,7 +61,7 @@ version yet, from `{"questions": []}`. A question that only your draft has may s
 
 Write `pending` as each new `at`: the run sets the time.
 
-Keep every question as it is, except for these three changes:
+Keep every question as it is, except for these four changes:
 
 - **Add** a question at the end of the list, with these members:
   - `id`: the id of the item, when it has one. Otherwise `q` and a number that no question
@@ -91,15 +92,17 @@ Keep every question as it is, except for these three changes:
     the run's number; and `at`, `pending`.
 - **Withdraw** an open question that no longer matters, or a decided question that your list
   "Decided" withdraws: set its `state` to `withdrawn`.
+- **Take off** the `recommended` of an open question's option, only when a finding or the run
+  asks for it.
 
 Never add or change an `answer`, and never change a `decision` that exists. Never change
 `history`, and never set an existing question to `decided`. Never remove a question or
 change the order of the newest questions, and never change the `id`, `question`, `options`,
-`recommended` included, `asked`, `follows` or `about` of a question that exists. Never
-change the state of a question that a member answered, or the `context` of a question that
-stays answered or stays decided. A new question has the run's number as `asked.run`, and as
-`decision.run` when decided; its `follows` lists only questions before it. Write each key
-once in each object.
+`recommended` included except to take it off, `asked`, `follows` or `about` of a question
+that exists. Never change the state of a question that a member answered, or the `context` of
+a question that stays answered or stays decided. A new question has the run's number as
+`asked.run`, and as `decision.run` when decided; its `follows` lists only questions before
+it. Write each key once in each object.
 
 Members read each `question`, `context`, `title` and `explanation`.
 
@@ -137,6 +140,10 @@ Add each item as a decided question, as **Decide** lists, with these members:
 - Mark the option you recommend with `recommended: true`, or the one that the item of your
   list recommends. Mark
   one option only, list it first, and put the reason in its `explanation`.
+- When the questions rest on a draft, recommend only an option that the draft already does in
+  full and that asks nothing more of a person or a run, so never a split of the work item. An
+  option with a `proposal`, and an item with "Option 1 (recommended):", stay as the workflow
+  words them.
 - When an item ends with "Option: <title>", offer an option with that title, word for word.
 - Offer at most 4 options, and none such as "other".
 

@@ -215,8 +215,9 @@ as the last, start no writer of that artifact on a finding or a claim, except as
 - A finding marked `person`, whatever its other marks, becomes an open question. Start the
   questions writer once, with the lists of the proposal writer's newest report and one more
   item in "What only a person can settle" for each such finding: "Add:" and what only a
-  person can settle, with the finding quoted as its source. Start no review for these
-  items. The questions writer lists the id of each question it added under "Added:".
+  person can settle, with the finding quoted as its source, and "recommended: none".
+  Start no review for these items. The questions writer lists the id of each question it
+  added under "Added:".
 - A finding marked `break` fails a push, so the run escalates.
 - A finding marked `writer`, `no direction`, `no break` and `sentence`: when the run does
   not escalate, start each writer whose drafts have such findings once, after the reviews
@@ -225,6 +226,12 @@ as the last, start no writer of that artifact on a finding or a claim, except as
   start. Tell each writer to change only the sentences that the findings quote, and to
   keep its lists unchanged. Then skip steps 4 and 5, and start no reviewer.
 - Any other finding, and each claim: keep it with a reason.
+
+Before step 7, when a kept or left finding says that the proposal does not do the recommended
+option of an open question in full, or that the option asks more of a person or a run, tell
+the questions writer to take `recommended` off that option: in its last start of this
+section, or in one more start. Start no review for it. The questions changed, so step 7
+pushes them.
 
 When the run escalates, push no proposal, and end with "The run could not settle its review
 findings, so it pushed no proposal.", as the section "Failures" lists. When it does not, go

@@ -3327,7 +3327,15 @@ test('review comments: on of an output comment can have one spot, and a text 400
   fails(on({ name: 'other' }), /index\.json has no proposal version 1/);
   const element = { words: 'w'.repeat(200), selector: 's'.repeat(1000) };
   for (const spot of [{ screen: 'cart' }, { screen: 'cart', element }, { criterion: 'ac-2' },
-    { quote: '\u{1F600}'.repeat(2000) }]) passes(on(spot));
+    { quote: '\u{1F600}'.repeat(2000) }, { file: '\u{1F600}'.repeat(255) }]) passes(on(spot));
+  passes(on({ name: 'demo', file: 'ac-4.png' }));
+  for (const file of ['', 'f'.repeat(256), 'a\nb', 'a\u2028b', 4, null]) {
+    fails(on({ file }), /its file is not 1 to 255 characters on one line\.$/);
+  }
+  for (const spot of [{ screen: 'cart' }, { quote: 'A total.' }, { criterion: 'ac-2' }]) {
+    fails(on({ file: 'ac-4.png', ...spot }), /it has more than one spot\.$/);
+  }
+  fails(on({ file: 'ac-4.png', element }), /it has an element and no screen\.$/);
   fails(on({ quote: 'q'.repeat(2001) }), /its quote is not 1 to 2000 characters\.$/);
   fails(on({ criterion: '' }), /its criterion is not 1 to 32 characters\.$/);
   fails(on({ screen: 'cart', quote: 'A total.' }), /it has more than one spot\.$/);
@@ -3490,10 +3498,11 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   // Each small workflow of Shape gives the points of a stop to the questions writer and
   // reviewer, and starts them also when the lists did not change (F1, F8): running-a-workflow,
   // which the four load, states it once.
-  assert.ok(running.includes('When a higher workflow gives the points of a stop, quote them to ' +
-    'the questions writer and the questions reviewer at each start. If `questions.json` is at ' +
-    'the top of the artifact folder, and `compare` does not print that it is the same as the ' +
-    'newest version, start the two also when the lists did not change, the writer first.'));
+  assert.ok(running.includes('When a higher workflow gives the points of a stop, or a finding on ' +
+    'an option of a question, quote them to the questions writer and the questions reviewer at ' +
+    'each start. With such a finding, start the two also when the lists did not change, the ' +
+    'writer first. Do the same when `questions.json` is at the top of the artifact folder and ' +
+    '`compare` does not print that it is the same as the newest version.'));
   assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
     'finding that a higher workflow gives, such as the points of a stop'));
   assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
@@ -3798,6 +3807,17 @@ test('a spec leaves internal work out of every summary, question, rule, point an
   assert.ok(checking.includes('No summary, question, rule, point or criterion is on internal ' +
     'work, such as lint, type checks, a build, passing tests or CI, also when the ticket asks ' +
     'for it.'));
+});
+
+// A member who picks the recommended option of each open question gets no new round, so the
+// outputs do that option in full before the member answers.
+test('a rule under a recommended option has its criterion', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.ok(read('skills/writing-specs/SKILL.md').includes('Each rule has a criterion, except ' +
+    'one under an open question with no recommended option.'));
+  assert.ok(read('skills/checking-specs/SKILL.md').includes('A rule with no criterion, unless ' +
+    'it is under an open question with no recommended option,'));
 });
 
 // A build plan states no internal work, such as lint or the whole suite, also when the ticket
@@ -10397,6 +10417,77 @@ test('questions: one recommended option at most, in new or changed options', () 
     'Keep recommended on one option of q7 at most.\n  Options 1, 2 of q7 are marked.');
   passes(add(marked({ recommended: true }, {})));
   passes(add(marked({}, {})));
+});
+
+// The questions writer takes a recommendation off when the outputs do not do the option in full.
+test('questions: an open question that exists may lose its recommended option', () => {
+  passes(questionsAfter((byId) => {
+    byId('q4').options.forEach((option) => { delete option.recommended; });
+  }));
+});
+
+test('Shape ends with no recommended option that an output does not do in full', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  // With `break`, the finding also counts on a version from before the run, and a run that ends
+  // with it left does not pass.
+  assert.ok(read('software-factory/skills/checking-shape/SKILL.md').includes('An output that ' +
+    'does not do it in full, and an option that asks more of a person or a run, are findings ' +
+    'marked `writer` and `break`, also in an older version.'));
+  assert.ok(read('core/skills/reviewing-drafts/SKILL.md').includes('It is a finding when it is ' +
+    'marked `break`,'));
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('A finding marked `break` ' +
+    'fails a push'));
+});
+
+// The writer of an output changes no question, so a finding on an option has to reach the
+// questions writer, or each round of Shape ends with the same finding.
+test('a finding of the last Shape review on an option reaches the questions writer', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(read('software-factory/skills/checking-shape/SKILL.md').includes('A finding on an ' +
+    'option of a question goes to the workflow that writes the output of the question\'s ' +
+    '`about`, else to `write-requirements`.'));
+  // Each small workflow does "Questions and replies", which starts the two with the finding, and
+  // pushes the questions after the push of the output, which counts as done when nothing changed.
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  assert.ok(running.includes('With such a finding, start the two also when the lists did not ' +
+    'change, the writer first.'));
+  assert.ok(running.includes('the same as the newest version. The questions changed then.'));
+  assert.ok(running.includes('After the push of `<output>`, when the questions changed, take the ' +
+    'time,'));
+  assert.ok(running.includes('the push of `<output>` is then done,'));
+  for (const name of ['write-requirements', 'draw-mockups', 'record-technical-decisions',
+    'write-demo-scenarios']) {
+    const skill = read(`software-factory/skills/workflow-${name}/SKILL.md`);
+    assert.ok(skill.includes('Do the first item of "Questions and replies".'), name);
+    assert.ok(skill.includes('Do the other items of "Questions and replies"'), name);
+  }
+});
+
+test('Explore takes the recommendation off an option that the proposal does not do in full', () => {
+  const explore = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
+    'workflow-analyze-request', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  // A question that no review read recommends nothing.
+  assert.ok(explore.includes('with the finding quoted as its source, and "recommended: none". ' +
+    'Start no review for these items.'));
+  // Any other finding left, and a claim that no review could check, takes nothing off.
+  assert.ok(explore.includes('Before step 7, when a kept or left finding says that the proposal ' +
+    'does not do the recommended option of an open question in full, or that the option asks ' +
+    'more of a person or a run, tell the questions writer to take `recommended` off that option'));
+  assert.ok(explore.includes('The questions changed, so step 7 pushes them.'));
+});
+
+test('a run recommends only an option that its draft does in full', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const writing = read('core/skills/writing-questions/SKILL.md');
+  assert.ok(writing.includes('When the questions rest on a draft, recommend only an option that ' +
+    'the draft already does in full and that asks nothing more of a person or a run, so never ' +
+    'a split of the work item.'));
+  assert.ok(writing.includes('**Take off** the `recommended` of an open question\'s option, ' +
+    'only when a finding or the run asks for it.'));
+  assert.ok(read('core/skills/checking-questions/SKILL.md').includes('A recommended option is ' +
+    'one that "Options" of `writing-questions` lets the writer recommend.'));
+  assert.ok(read('software-factory/skills/writing-specs/SKILL.md').includes(
+    'Never recommend the split.'));
 });
 
 // checkQuestions runs the check of data as questions.json at the top of root, as a session
