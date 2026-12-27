@@ -34,8 +34,6 @@ const { FOLDERS } = require('./start.cjs');
 const FIRST_FEW_BYTES = 8000;
 // The most paths of one call of git checkout.
 const CHUNK = 500;
-// The file of the folders and the changed files.
-const FOLDERS_FILE = path.join('.reports', 'check-folders.json');
 // The folders below the top folder of the run's repository that hold other repositories: the
 // further repositories, which qory fetches read-only, and the folders of change requests.
 const FURTHER = '.qory/repositories';
@@ -146,7 +144,7 @@ function stepIds(checks) {
 }
 
 module.exports = (lib) => {
-  const { Missing, artifactFolder, isObject, writeJson } = lib;
+  const { Missing, artifactFolder, isObject } = lib;
   const starts = require('./start.cjs')(lib);
 
   const short = (commit) => commit.slice(0, 12);
@@ -423,26 +421,26 @@ module.exports = (lib) => {
   }
 
   // layout returns the repositories of the lock, each { repository, folder, top, base, head,
-  // problem, checkFolders, above, places, files }, and writes FOLDERS_FILE and the review
-  // copy of each further repository, as writeReview does. A further repository with a path
-  // that differs from its HEAD, or that git does not track, has a problem. A file of
-  // isTreeConfig in a check folder or a folder above, with any status, has tree_config true:
-  // it changes how git writes the copy, so it blocks, as a binary file does, and its checks
-  // are each check folder at or below its folder.
+  // problem, checkFolders, above, places, files }, and writes the review copy of each further
+  // repository, as writeReview does. A further repository with a path that differs from its
+  // HEAD, or that git does not track, has a problem. A file of isTreeConfig in a check folder
+  // or a folder above, with any status, has tree_config true: it changes how git writes the
+  // copy, so it blocks, as a binary file does, and its checks are each check folder at or
+  // below its folder.
   // repository is null for the run's repository, whose folder is '', and the path of
   // QORY_RUN_REPOSITORIES for a further repository under .qory/repositories. Each entry of
   // files is { path, status, binary, where, put_back }, with path below the top folder of the
   // repository: where is check for a file in a check folder, and above for a file directly in
   // a folder above, by real path. status is A, M, D or T from `git diff --name-status`,
-  // untracked, or uncommitted for a tracked file that differs from HEAD. checks is the list
-  // of the check folders that have the file, which FOLDERS_FILE leaves out. kept is the set
-  // of the paths that the second run leaves as HEAD has them, each with the files below it,
-  // from the top of the run's repository, as manifestOf returns it. results maps the folder
-  // of each repository to the set of the Result files of its checks, relative to that folder,
-  // which are output, not files of the change. With topFolder, in Verify, a locked file at
-  // the top folder makes the top folder, '', a check folder, which FOLDERS_FILE shows as `.`;
-  // then an untracked entry under .qory of the run's repository is no file of the change.
-  function layout(io, { top, lock, commits, kept, results = new Map(), shown, record,
+  // untracked, or uncommitted for a tracked file that differs from HEAD. checks is the list of
+  // the check folders that have the file. kept is the set of the paths that the second run
+  // leaves as HEAD has them, each with the files below it, from the top of the run's
+  // repository, as manifestOf returns it. results maps the folder of each repository to the
+  // set of the Result files of its checks, relative to that folder, which are output, not
+  // files of the change. With topFolder, in Verify, a locked file at the top folder makes the
+  // top folder, '', a check folder; then an untracked entry under .qory of the run's
+  // repository is no file of the change.
+  function layout(io, { top, lock, commits, kept, results = new Map(), record,
     topFolder = false, locked = null }) {
     const byFolder = new Map();
     for (const file of lock.files) {
@@ -563,19 +561,6 @@ module.exports = (lib) => {
         one.checks = repo.checkFolders.filter((folder) => folder.startsWith(folderOf(one.path)));
       }
     }
-    writeJson(path.join(artifactFolder(io), FOLDERS_FILE), {
-      commit: git.head(top, io.env), lock: lock.number, record,
-      repositories: repos.map((repo) => ({
-        repository: repo.repository, folder: repo.folder,
-        checkout: shown(realOf(repo.top, '') || repo.top), base: repo.base || null,
-        ...(repo.reviewCopy ? { review_copy: shown(repo.reviewCopy) } : {}),
-        ...(repo.unread && repo.unread.length ? { unread: repo.unread.map(shown) } : {}),
-        ...(repo.problem ? { problem: repo.problem[1] } : {}),
-        check_folders: repo.checkFolders.map((one) => shown(one || '.')),
-        folders_above: repo.above.map(shown),
-        files: repo.files.map(({ checks, ...one }) => ({ ...one, path: shown(one.path) })),
-      })),
-    });
     return repos;
   }
 
@@ -918,7 +903,7 @@ module.exports = (lib) => {
     return findings.length || !reason ? { findings, entries } : { reason };
   }
 
-  return { FOLDERS_FILE, layout, dirtyOf, writeReview, clone, makeCopy, firstRun, secondRun,
-    linkedRuns, readOf, unproven, manifestOf, lockBases, sourceOf, stepIds, againOf, putBackText,
+  return { layout, dirtyOf, writeReview, clone, makeCopy, firstRun, secondRun, linkedRuns,
+    readOf, unproven, manifestOf, lockBases, sourceOf, stepIds, againOf, putBackText,
     binaryText, configText, unreadText, removeCopy, folderOf, printable, brief, fit };
 };

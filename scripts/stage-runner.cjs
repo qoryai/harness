@@ -2,8 +2,8 @@
 // modules/software-factory/process.yaml on a qory stub. processOf reads the process document
 // of the template, and stageOf a stage of one of its processes; runStage runs one stage's
 // sequence with a function in place of qory, and returns the runs and how the stage ended.
-// The rules follow lib/apiary/stages/runner.ex of Qory Apiary: an entry or a loop whose
-// condition is not met is passed over; in a loop, passed from any workflow leaves the loop,
+// The rules follow the stage runner of Qory Apiary: an entry or a loop whose condition
+// is not met is passed over; in a loop, passed from any workflow leaves the loop,
 // escalate escalates, and another verdict or none runs the next workflow; outside a loop,
 // passed and changes-requested go on, no verdict from a workflow whose stack entry has
 // judges: false goes on too, and another verdict or none escalates; at the end, a required
@@ -11,8 +11,8 @@
 // loop that was not passed over, and the gate follows.
 // Outside a loop, changes-requested from an entry with a return key to an earlier stage
 // returns the work item there, and escalates at the key's limit of returns. The limit applies
-// to the returns of that entry, not of the stage, as returns/3 of lib/apiary/stages.ex
-// counts them. In a loop, an entry may have a return key to its own stage: its run returns the
+// to the returns of that entry, not of the stage, as Qory Apiary counts them. In a
+// loop, an entry may have a return key to its own stage: its run returns the
 // work item to the first entry of the stage, as a new run, only when its verdict
 // changes-requested has a point go_back, and any other verdict goes round as before. The
 // return is not feedback, so an entry with {feedback: new} runs only when a member's note
@@ -246,8 +246,7 @@ function holds(item, entry, key) {
 }
 
 // earlierOf returns the ids of the stages before stage in its process of process.yaml, the
-// stages that a return key may name (facts.earlier of runner.ex); none for a stage that is not
-// in it.
+// stages that a return key may name; none for a stage that is not in it.
 function earlierOf(stage) {
   for (const one of processesOf(processOf())) {
     const ids = one.stages.map((each) => each.id);
@@ -258,15 +257,14 @@ function earlierOf(stage) {
 }
 
 // returnOf returns the stage of the return key of entry when that stage is earlier, else
-// null, as return_key/3 of runner.ex reads it: the condition of the entry plays no part.
+// null, as Qory Apiary reads it: the condition of the entry plays no part.
 const returnOf = (stage, entry) => (entry.return && earlierOf(stage).includes(entry.return.stage)
   ? entry.return.stage : null);
 
 // requestChanges returns the id of the stage that Request changes at the gate of stage enters,
-// as step/4 of runner.ex does with :request_changes: the stage of the first entry with a
-// return key (gate_return/2), which the work item enters at its first entry, with no return
-// counted. A stage with no such key runs its sequence again from its first loop, which this
-// file does not run, so it throws.
+// as Qory Apiary does: the stage of the first entry with a return key, which the work item
+// enters at its first entry, with no return counted. A stage with no such key runs its sequence
+// again from its first loop, which this file does not run, so it throws.
 function requestChanges(stage) {
   const entry = (stage.sequence || []).find((one) => !one.loop && returnOf(stage, one));
   if (!entry) {
