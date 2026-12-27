@@ -10401,6 +10401,19 @@ test('questions: an open question that exists may lose its recommended option', 
   }));
 });
 
+test('Shape ends with no recommended option that an output does not do in full', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  // With `break`, the finding also counts on a version from before the run, and a run that ends
+  // with it left does not pass.
+  assert.ok(read('software-factory/skills/checking-shape/SKILL.md').includes('An output that ' +
+    'does not do it in full, and an option that asks more of a person or a run, are findings ' +
+    'marked `writer` and `break`, also in an older version.'));
+  assert.ok(read('core/skills/reviewing-drafts/SKILL.md').includes('It is a finding when it is ' +
+    'marked `break`,'));
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('A finding marked `break` ' +
+    'fails a push'));
+});
+
 test('a run recommends only an option that its draft does in full', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const writing = read('core/skills/writing-questions/SKILL.md');

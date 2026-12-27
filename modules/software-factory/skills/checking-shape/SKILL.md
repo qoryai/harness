@@ -33,6 +33,10 @@ Read the newest `spec`, `acceptance-criteria`, `decision-record`, `mockup` and
    change, the finding goes to `write-requirements`, unless the word is covered as step 1
    lists.
 8. A workflow under "Not run" whose reason does not hold gets a finding.
+9. In the newest `questions`, take the recommended option of each open question, unless the
+   option has a `proposal`. An output that does not do it in full, and an option that asks
+   more of a person or a run, are findings marked `writer` and `break`, also in an older
+   version.
 
 ## Which workflow a finding goes to
 

@@ -3060,6 +3060,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   asks nothing more of a person or a run, so never a split of the work item. The questions
   writer takes `recommended` off an open question when a finding shows otherwise. The questions
   that Build asks with fixed options, and options with a `proposal`, stay as they are.
+- The last review of Shape checks that each output does the recommended option of each open
+  question in full, also an output that an earlier run wrote.
 - A run of Shape has fewer waits. The review of the technical decision record starts together
   with the review of its questions, and the writer then gets the findings of both at once. A
   finding on the words of a decided question goes to the questions writer only. After a run
