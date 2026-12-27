@@ -4212,6 +4212,32 @@ test('the name of a page has the words of its path, at most 64 characters, and i
     'page-orders-2-2', 'page-other', `page-${'a'.repeat(59)}`, `page-${'a'.repeat(57)}-2`]);
 });
 
+// addRow stores a new version of the build ledger with one more row: its first with fields.
+function addRow(w, call, fields) {
+  const names = fs.readdirSync(path.join(w.store, 'build-ledger/main'));
+  const number = Math.max(...names.map((name) => Number(name.slice(1))));
+  const ledger = JSON.parse(read(w.store, `build-ledger/main/v${number}`, 'build-ledger.json'));
+  ledger.steps.push({ ...ledger.steps[0], ...fields });
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'build-ledger', number + 1, 'build-ledger.json', JSON.stringify(ledger));
+    listVersion(path.join(root, 'index.json'), 'build-ledger', number + 1, call.run,
+      path.join(root, `build-ledger/main/v${number + 1}/build-ledger.json`));
+  }
+}
+
+test('a step that commits only in another folder makes the pictures older ones', () => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, VIEW, '/orders');
+  filmPages(w, call, '/orders');
+  const commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  const later = { id: 'fix:p1', base: commit, commit, ended_at: '2099-01-01T00:00:00Z' };
+  addRow(w, call, later);
+  assert.deepEqual(duePages(w, call), [PICTURED]);
+  addRow(w, call, { ...later, folder_bases: [{ folder: 'api', base: 'a'.repeat(40) }] });
+  assert.equal(duePages(w, call).at(-1), 'Pages: /orders');
+});
+
 test('film pages --due on the standard track: a line names the screen files of a report with no ' +
   'address, unless another report has one', () => {
   const w = screenWork();
@@ -4223,17 +4249,8 @@ test('film pages --due on the standard track: a line names the screen files of a
     'No page known for views/help.html: the report of deliverable:d-2 has no address.',
     'Pages: /orders']);
   // A built row of a folder that this run lacks changes nothing.
-  const names = fs.readdirSync(path.join(w.store, 'build-ledger/main'));
-  const newestLedger = Math.max(...names.map((name) => Number(name.slice(1))));
-  const ledger = JSON.parse(read(w.store, `build-ledger/main/v${newestLedger}`,
-    'build-ledger.json'));
-  ledger.steps.push({ ...ledger.steps[0], id: 'deliverable:d-3', folder: 'gone',
-    base: 'a'.repeat(40), commit: 'b'.repeat(40) });
-  for (const root of [w.artifacts, w.store]) {
-    version(root, 'build-ledger', newestLedger + 1, 'build-ledger.json', JSON.stringify(ledger));
-    listVersion(path.join(root, 'index.json'), 'build-ledger', newestLedger + 1, call.run,
-      path.join(root, `build-ledger/main/v${newestLedger + 1}/build-ledger.json`));
-  }
+  addRow(w, call, { id: 'deliverable:d-3', folder: 'gone', base: 'a'.repeat(40),
+    commit: 'b'.repeat(40) });
   assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
     'No page known for views/help.html: the report of deliverable:d-2 has no address.',
     'Pages: /orders']);
