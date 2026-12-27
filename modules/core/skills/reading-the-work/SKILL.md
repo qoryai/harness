@@ -42,9 +42,9 @@ newest has the largest `<N>`. When the pull fetched nothing, read no version. Ot
 the newest version of each type you need.
 
 Never read `index.json` whole: load ${qory:skills/run-artifacts}, and search it as "Search
-index.json" there lists. When a search of another file shows no text for a match, the line
-of that match is too long to print, as in a JSON file written on one line or a minified
-file: read that file with Read instead.
+index.json" there lists. When a search shows no text for a match, the line of that match is
+too long to print, as in a JSON file written on one line or a minified file: read that file
+with Read instead.
 
 ## Change only what a word concerns
 
