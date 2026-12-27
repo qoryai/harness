@@ -351,6 +351,42 @@ test('film: a run that fails in a step keeps no film, and its evidence is record
     here.deps).status, 0);
 });
 
+test('film steps: failed_scenarios has each scenario whose script failed in a step, for qory', () => {
+  // Catches: a session that starts for a demo that fails, and a return to Build for a fault of the
+  // sign-in, the workspace or ffmpeg.
+  const variable = { ok: false, step: 1, outside: null, variable: 'SHOP_KEY',
+    why: 'action 1 (type into #key) failed: the variable SHOP_KEY has no value' };
+  const runs = { 'scenario-1': { ...STEP_FAILED, step: 2 }, 'scenario-2': { ...STEP_FAILED, step: 0 },
+    'scenario-3': variable, 'scenario-4': STEP_FAILED,
+    'scenario-5': { ok: true, step: null, why: null, outside: null } };
+  const runner = next('runner.cjs');
+  fs.writeFileSync(runner, `const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { capture } = (spec.runs || [])[0] || {};
+const run = capture && (${JSON.stringify(runs)})[require('path').basename(capture.dir)];
+fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: false, why: null },
+  signIns: [], part: 'the browser', runs: run ? [run] : [], unfinished: null }), { flag: 'wx' });
+`);
+  const inputs = next('inputs');
+  for (const id of Object.keys(runs)) {
+    const file = path.join(inputs, 'demo-script', id, 'v1', `${id}.json`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(two(id)));
+  }
+  const output = next('output');
+  fs.mkdirSync(output);
+  const here = checkout([]);
+  const done = call(['film', 'steps'], { ...here.deps, env: { ...process.env,
+    QORY_APP_ADDRESS: 'http://127.0.0.1:9/', QORY_STEP_INPUTS: inputs, QORY_STEP_OUTPUT: output },
+  preflight: { ...here.deps.preflight, runner, ffmpegs: [sized(100).file] } });
+  assert.equal(done.status, 0, done.out + done.err);
+  const result = JSON.parse(fs.readFileSync(path.join(here.dir, '.qory', 'film-steps.json'), 'utf8'));
+  assert.deepEqual(result.scenarios.map((one) => one.status), [1, 1, 1, 1, 3]);
+  assert.deepEqual(result.failed_scenarios, ['scenario-1', 'scenario-4'].map((id, at) => ({
+    scenario: id, title: 'Two parcels, one date',
+    cause: `Step ${2 - at}: action 1 (click text=Order 1042) failed: no element.` })));
+});
+
 test('film: a step that fails before the runner stored a frame stores nothing and exits 1', () => {
   const here = failing(two('scenario-1'), { ...STEP_FAILED, step: 2 });
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);

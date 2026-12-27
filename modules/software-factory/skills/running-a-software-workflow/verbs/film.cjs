@@ -74,7 +74,9 @@
 //                         [{ start_ms, reached_ms }] }] }, with the times in demo.mp4 of each
 //                         screen and of each step. What each call printed and its
 //                         status go to STEP_RESULT in the working folder, as scenarios, and
-//                         those of the join as demo.
+//                         those of the join as demo. failed_scenarios there is the list of
+//                         { scenario, title, cause } of each scenario whose script failed in a
+//                         step, from which qory returns the work item to Build.
 //   film result <scenario>
 //                         prints what the step film printed for the scenario, and exits with
 //                         its status. It reads first/film/ of qory.step_results in
@@ -1175,6 +1177,16 @@ module.exports = (lib) => {
     }
   }
 
+  // failedIn returns the entry of failed_scenarios for script, of which film printed output and
+  // returned status, or [] when it did not fail in a step. A cause with a Kind line, such as the
+  // sign-in or a variable with no value, is not for the return. The second line has the reason.
+  function failedIn(script, { status, output }) {
+    const step = /: it failed in step (\d+)\.$/.exec(output.trimEnd());
+    if (status !== 1 || !step || /^\s*Kind: /m.test(output)) return [];
+    return [{ scenario: script.scenario, title: script.title,
+      cause: `Step ${step[1]}: ${output.split('\n')[1].trim()}` }];
+  }
+
   // stepsOf is film steps. Each film draws its click rings in highlight, the value of
   // --highlight, as highlightOf of lib/browser.cjs takes it.
   function stepsOf(io, highlight) {
@@ -1188,6 +1200,7 @@ module.exports = (lib) => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'qory-film-'));
     const serve = { command: null, url: address, cwd: work };
     const results = [];
+    const failed = [];
     let demo;
     try {
       for (const script of scripts) {
@@ -1207,6 +1220,7 @@ module.exports = (lib) => {
         }
         copyFilm(path.join(work, FOLDER, id), path.join(output, id));
         results.push({ scenario: id, status: got.status, output: got.output });
+        failed.push(...failedIn(script, got));
       }
       // The film shows only what works, so one scenario that failed leaves no film.
       if (results.every((one) => one.status === 0)) {
@@ -1215,7 +1229,8 @@ module.exports = (lib) => {
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
     }
-    writeJson(path.join(io.cwd, STEP_RESULT), { scenarios: results, demo }, 'the working folder');
+    writeJson(path.join(io.cwd, STEP_RESULT), { scenarios: results, failed_scenarios: failed,
+      demo }, 'the working folder');
     io.print([], `Filmed ${plural(results.length, 'demo scenario')} in ${output}.`);
     return 0;
   }
