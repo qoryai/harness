@@ -25,11 +25,16 @@
 // 2 for wrong arguments, and 3 for an input that it cannot read.
 //
 // The session changed only demo scripts when each of its rows is a done step script:<scenario>,
-// with the same bases. Then the newest review still counts, so built runs `<qory> run verdict
-// passed` and prints "Start no reviewer:", when no version of REVIEWED is newer than the
-// verdict of that review and no other folder of the review has a commit after its base. qory
-// takes that verdict only when the newest verdict of the review workflow is passed, in this
-// stage and on the commit of the working folder. When it refuses, the reviewers start.
+// with the same bases. A done step fix:<id> with no new commit counts too, when it disputed the
+// failure of a demo and a corrected script answers it: the row after it is a step script:, and
+// previous_findings, the findings of the reviewers, does not list its id. A session writes the
+// scripts before its fixes, and one after a fix only when demo check asked for it (disputeOf of
+// verbs/demo.cjs). A dispute of any other finding starts the reviewers. Then the newest review
+// still counts, so built runs `<qory> run verdict passed` and prints "Start no reviewer:",
+// when no version of REVIEWED is newer than the verdict of that review and no other folder of
+// the review has a commit after its base. qory takes that verdict only when the newest verdict
+// of the review workflow is passed, in this stage and on the commit of the working folder.
+// When it refuses, the reviewers start.
 //
 // The ledger is a copy that only the checks script writes: the guard denies agents its path.
 // A row whose base an agent forged skips the reviewers of one round only, or of a commit that
@@ -86,7 +91,8 @@ const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
 const WORKFLOW = 'implement-plan';
 const REVIEW = 'review-implementation';
 // The outputs that a review judges the change by. A newer version of one needs a new review.
-const REVIEWED = ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback'];
+const REVIEWED = ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback', 'mockup',
+  'spec'];
 // The lines of a developer or the debugger whose step needs a change that only the plan
 // makes, as the agents software-developer and software-debugger report them, and the line of
 // screens for a screen file that no demo criterion covers.
@@ -152,10 +158,12 @@ const make = (lib) => {
     return { run, session: number };
   }
 
-  // commitsOf returns { commits, alone }. commits is a Map of each folder of the review to its
-  // commit: '.' to qory.review_session.commit of the inputs, the commit of the review, and the
-  // name of each entry of qory.review_session.repositories with a name and a commit to that
-  // commit. alone reports whether no such entry has a commit after its base.
+  // commitsOf returns { commits, alone, previous }. commits is a Map of each folder of the
+  // review to its commit: '.' to qory.review_session.commit of the inputs, the commit of the
+  // review, and the name of each entry of qory.review_session.repositories with a name and a
+  // commit to that commit. alone reports whether no such entry has a commit after its base.
+  // previous is qory.review_session.previous_findings, the path of the findings of the
+  // reviewers, or undefined.
   function commitsOf(io, inputs) {
     const got = readQory(io.cwd, inputs, io.env);
     if (got.problem) throw new Missing(INPUTS_FIX, [`${got.problem}.`]);
@@ -173,7 +181,8 @@ const make = (lib) => {
       }
     }
     return { commits, alone: others.every((one) => isObject(one) &&
-      typeof one.commit === 'string' && one.commit === one.base) };
+      typeof one.commit === 'string' && one.commit === one.base),
+    previous: session.previous_findings };
   }
 
   // reviewCounts reports whether the newest review still judges the change by what counts now:
@@ -202,6 +211,25 @@ const make = (lib) => {
       if (!firsts.has(folder)) firsts.set(folder, row.base);
     }
     return [...firsts].every(([folder, base]) => commits.get(folder) === base);
+  }
+
+  // onlyScripts reports whether rows, the rows of a session, are done steps script: and disputes
+  // that the script after them answers; see the top of the script. previous is the path of the
+  // findings of the reviewers. A file that cannot be read lets no dispute count.
+  function onlyScripts(rows, previous) {
+    const script = (row) => row !== undefined && row.state === 'done' && /^script:/.test(row.id);
+    const disputes = rows.filter((row) => !script(row));
+    if (!rows.length || !disputes.every((row) => row.state === 'done' &&
+      /^fix:f[1-9][0-9]*$/.test(row.id) && isObject(row.reply) &&
+      row.reply.kind === 'disputed' && row.commit === row.base &&
+      script(rows[rows.indexOf(row) + 1]))) return false;
+    if (!disputes.length || previous === undefined) return true;
+    try {
+      const { findings } = JSON.parse(fs.readFileSync(previous, 'utf8'));
+      return !disputes.some((row) => findings.some((one) => `fix:${one.id}` === row.id));
+    } catch {
+      return false;
+    }
   }
 
   // rowsOf returns the steps of the copy of the ledger, or none when resume wrote no copy.
@@ -366,11 +394,11 @@ const make = (lib) => {
 
   function run(io, inputs) {
     const current = runOf(io);
-    const { commits, alone } = commitsOf(io, inputs);
+    const { commits, alone, previous } = commitsOf(io, inputs);
     const root = artifactFolder(io);
     const rows = lastSession(rowsOf(root), current.run, current.session);
-    if (rows.length && rows.every((row) => row.state === 'done' && /^script:/.test(row.id)) &&
-      alone && fromReview(rows, commits) && reviewCounts(root, io)) {
+    if (onlyScripts(rows, previous) && alone && fromReview(rows, commits) &&
+      reviewCounts(root, io)) {
       const sent = send(io, 'passed');
       io.out.write(sent
         ? 'The last review still counts: only demo scripts changed.\n' +
