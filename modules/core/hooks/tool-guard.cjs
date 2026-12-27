@@ -434,8 +434,8 @@ function quotedReads(command) {
 // A token of plainCalls: white space; a redirect to /dev/null or 2>&1; an operator, group 1; or
 // a word, group 2, of plain characters, wildcards and quotes. In double quotes, a $ that can
 // start an expansion and a backtick match nothing, and a backslash takes the next character.
-// Only $?, which the shell makes a number, is text there, but not before a [: zsh runs a
-// command in a subscript.
+// Only $?, which the shell makes a number, is text there, but not before a [: zsh can
+// evaluate a subscript.
 const PLAIN_TOKEN = new RegExp('[ \\t]+|(?:[12]?>[ \\t]*/dev/null|2>&1)(?=[ \\t;|&]|$)|' +
   '(;|&&|\\|\\|?)|((?:[\\w./,:=@%+*?[\\]-]|\'[^\']*\'|' +
   '"(?:[^"\\\\$`]|\\\\.|\\$(?=["|) \\\\]|\\?(?!\\[)))*")+)', 'y');
