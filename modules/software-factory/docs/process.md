@@ -601,10 +601,13 @@ check` tells the session to fix no finding left unfixed. A fix would make a new 
 voids the demo evidence of every scenario and needs a new review.
 
 The review of a session that only did steps `script:` starts no reviewer: `built` records
-`passed` (`skills/running-a-software-workflow/verbs/built.cjs`). The acceptance criteria, the
-lock, the build plan, the feedback, the mockup and the spec must have no version newer than the
-last review, and no other folder of the run may have a commit. qory takes `passed` from a review
-session only when the review of the same commit passed. When it refuses, the reviewers start.
+`passed` (`skills/running-a-software-workflow/verbs/built.cjs`). A step `fix:` with no new
+commit counts as such a step when its developer disputed the failed demo and the session then
+corrected the script. A dispute of any other finding starts the reviewers. The acceptance
+criteria, the lock, the build plan, the feedback, the mockup and the spec must have no version
+newer than the last review, and no other folder of the run may have a commit. qory takes
+`passed` from a review session only when the review of the same commit passed. When it refuses,
+the reviewers start.
 Such a session writes no new pull request and no build report, when the newest pull request has
 the commit of the checkout as its `head`: Qory Apiary counts the earlier versions of the stage.
 

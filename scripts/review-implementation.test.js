@@ -1745,9 +1745,15 @@ test('built goes on when the last session built a change or did not start at the
 // implement-plan with rows, by default one corrected demo script, after a return of Verify. The
 // review passed at 12:00, and versions are the versions of each type, by default from before it.
 // refuses has qory refuse passed, as one whose rule reads the newest verdict of the work item.
+// raised is the ids in previous_findings, the findings of the reviewers of Build.
 function scriptsOnly({ rows = [{ id: 'script:scenario-1#2', state: 'done' }], versions = {},
-  repositories, review = {}, refuses = false } = {}) {
+  repositories, review = {}, refuses = false, raised } = {}) {
   const { w, built } = builtWork(rows);
+  // A done row has a commit: with none given, the step made no new one.
+  const ledger = path.join(w.artifacts, '.reports/build-ledger.json');
+  const { steps, ...rest } = JSON.parse(read(ledger));
+  fs.writeFileSync(ledger, JSON.stringify({ steps: steps.map((row) => ({ commit: row.base,
+    ...row })), ...rest }));
   const index = JSON.parse(read(w.artifacts, 'index.json'));
   const before = '2026-11-15T11:00:00Z';
   const by = (workflow) => ({ kind: 'run', run_id: 'run_0', workflow });
@@ -1762,11 +1768,14 @@ function scriptsOnly({ rows = [{ id: 'script:scenario-1#2', state: 'done' }], ve
     versions: list.map((one, at) => ({ id: `av_${type}_${at + 1}`, number: at + 1,
       writer: by('plan-implementation'), files: [], ...one })) }));
   fs.writeFileSync(path.join(w.artifacts, 'index.json'), JSON.stringify(index));
-  if (repositories) {
-    const inputs = JSON.parse(read(w.inputs));
-    inputs.qory.review_session.repositories = repositories;
-    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  const inputs = JSON.parse(read(w.inputs));
+  if (repositories) inputs.qory.review_session.repositories = repositories;
+  if (raised) {
+    const file = path.join(path.dirname(w.inputs), 'previous-findings.json');
+    fs.writeFileSync(file, JSON.stringify({ round: 1, findings: raised.map((id) => ({ id })) }));
+    inputs.qory.review_session.previous_findings = file;
   }
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
   if (refuses) {
     fs.writeFileSync(w.qory, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${w.log}'\nexit 4\n`);
   }
@@ -1798,6 +1807,21 @@ test('built records passed when only demo scripts changed since the review that 
   const script = { id: 'script:scenario-1#2', state: 'done' };
   starts({ repositories: folder('e'.repeat(40)) }, 'a change in another folder');
   starts({ rows: [script, { id: 'fix:f3', state: 'done' }] }, 'a fix');
+  // The developer disputed the failed demo f7, and the author then corrected its script.
+  const disputed = { id: 'fix:f7', state: 'done',
+    reply: { kind: 'disputed', reason: 'The page shows the order.' } };
+  for (const more of [{}, { raised: ['f3'] }]) {
+    assert.deepEqual(scriptsOnly({ rows: [disputed, script], ...more }).verdicts,
+      ['run verdict passed']);
+  }
+  // Catches: no reviewer for a dispute that only a reviewer can judge, or for a changed commit.
+  const other = { ...disputed, id: 'fix:f3' };
+  starts({ rows: [other, script], raised: ['f3'] }, 'a disputed finding of a reviewer');
+  starts({ rows: [other, disputed, script] }, 'a dispute that no script answers');
+  starts({ rows: [script, disputed] }, 'a dispute after the last script');
+  starts({ rows: [disputed] }, 'a dispute with no script');
+  starts({ rows: [{ ...disputed, commit: 'c'.repeat(40) }, script] }, 'a fix with a new commit');
+  starts({ rows: [{ ...disputed, reply: { kind: 'fixed', reason: 'x' } }, script] }, 'a repair');
   starts({ rows: [script, { id: 'plan', state: 'done' }] }, 'a change to the plan');
   starts({ rows: [{ ...script, base: 'c'.repeat(40) }] }, 'another commit');
   starts({ rows: [] }, 'no step');

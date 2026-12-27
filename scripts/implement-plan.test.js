@@ -287,8 +287,9 @@ test('the session writes the text of the change after the last step, and not on 
   contains(submission, 'Skip this section where another says so and at an end as "Failures" ' +
     'lists. Do only step 5 when this session ran no `step end <id> done`, unless the build ' +
     'plan has no deliverable. Do only step 5 too when each step that it ended done is a step ' +
-    '`script:`, and the `head` of the newest `pull-request` in `<folder>` is the commit that ' +
-    '`git rev-parse HEAD` prints: that pull request and its build report stand.');
+    '`script:`, or a step `fix:` of a finding in a line "Start no developer for", and the ' +
+    '`head` of the newest `pull-request` in `<folder>` is the commit that `git rev-parse ' +
+    'HEAD` prints: that pull request and its build report stand.');
   for (const cause of ['the text of the change still breaks the rules for it',
     'the build report differs from the records of the run']) {
     contains(submission, 'stop the run as "Failures" of `running-a-workflow` lists, with ' +
