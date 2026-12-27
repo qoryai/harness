@@ -1206,11 +1206,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   reads only the attributes files of the repository: no `$XDG_CONFIG_HOME/git/attributes`,
   no file that `core.attributesFile` names and no system attributes file.
   `matrix` counts a met criterion as not verified with no second run of the newest first
-  run. The call writes `.reports/check-folders.json`, and `tamper-reviewer` reads each file
-  of it, whether an import links it or not: in the copy for the run's repository, and in
-  the review copy of each further repository, read-only files that the second run writes
-  from the HEAD commit of that repository below `.reports/review/<record id>/`. A file that
-  the review copy lacks, such as a submodule, is `unread` in `check-folders.json` and gets
+  run. `tamper-reviewer` reads each file that `second/put-back.json` of the step results
+  lists, whether an import links it or not: in the copy for the run's repository, and in the
+  read-only copy that qory makes of each further repository. The second run also copies
+  these files of each further repository, from its HEAD commit, to
+  `.reports/review/<record id>/`. A file that it cannot copy, such as a submodule, gets
   "Remove vendor: the second run cannot copy it for the review of locked check ac-1.", and a
   path with a `..` segment exits 3. A file of a
   further repository that differs from its HEAD, or that git does not track, also under
@@ -1323,8 +1323,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `tamper-reviewer` reads that version of the lock, not the newest one, and
   `review-implementation` reads a line "Restore the history of <repository> on its HEAD,
   then verify again." as a repository, not a locked file, as Verify does. In Verify, a
-  locked file directly in the top folder makes the top folder a check folder, `.` in
-  `check-folders.json`, as qory then puts back the whole repository.
+  locked file directly in the top folder makes the top folder a check folder, as qory then
+  puts back the whole repository.
   `lock` stops when the bytes of the build plan differ from `index.json`, and on a link to
   an absolute path or to nothing on the path of the Result file; it names a further
   repository in the step manifest as `QORY_RUN_REPOSITORIES` does. `lock --verify` fails
@@ -5028,6 +5028,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- The tool guard no longer reads `qory.review` of `inputs.json`, which qory does not write. The
+  main agent of a hook's session writes its report by `qory.hook_session`, as before.
 - The description of a pull request says only what changed and why, on both tracks (1351 (a)).
   It no longer lists what was left out, the known limits, the checks that did not run, or the
   files of the sensitive areas. The Verify page and a comment on the pull request show the
@@ -5074,10 +5076,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In a run that only reads, the tool guard no longer pulls the acceptance lock before each
   command. The checkout is mounted read-only there, so no call can change a locked file, and
   the cache of the lock could not be written.
+- The tool guard no longer refuses a call for text that no shell runs: a pattern in quotes in a
+  `grep` over `*.md`, a quoted folder name before a `*`, `<\/` in a `sed` script, `$?` in double
+  quotes, a file that `cat` writes after a `cd`, and the program of `node -` or `python3 -` in a
+  here-document with a quoted end word. A locked file or `.qory/build/` in such a program still
+  denies the call.
 - The questions, the replies to review comments and the sorted feedback are edited in a copy of
   the newest version, made right before the first start of their writer. Before, the writer
   typed the whole file again for a few changed lines. An unchanged copy is not pushed. The
   criteria and the demo scenarios that a person's feedback changes are copied for each group.
+- In a run of `write-acceptance-checks`, the run copies the newest questions with
+  `versions.cjs copy questions <N>`, which qory now allows there. Before, the questions
+  writer copied the file itself, and a long file could lose questions.
 - After a member's answer or comment, the questions and the review comments are stored on one
   line, of which an agent reads only the start. `versions.cjs copy` now writes such a file
   with line breaks, and `compare` and the end check compare JSON files by their value.

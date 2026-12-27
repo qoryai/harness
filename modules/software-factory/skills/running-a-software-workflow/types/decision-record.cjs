@@ -68,8 +68,8 @@ module.exports = (lib) => {
     `Write the fence of the Mermaid block of ${name} as ${'```'}mermaid at the line start.`;
 
   // blockFinding returns the fix for a closed Mermaid block that Qory Apiary does not draw, or
-  // null. It draws a block whose info string starts with mermaid (markdown.ex:328-339); a fence
-  // indented 1 to 3 spaces may belong to the item above it, so the fence starts its line.
+  // null. It draws a block whose info string starts with mermaid; a fence indented
+  // 1 to 3 spaces may belong to the item above it, so the fence starts its line.
   function blockFinding(id, block) {
     const open = /^( *)(`{3,}|~{3,})(.*)$/.exec(block.open);
     if (!open || open[1] !== '' || !/^[ \t]*mermaid[ \t]*$/.test(open[3])) return fenceFix(id);

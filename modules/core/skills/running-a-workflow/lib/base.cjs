@@ -526,8 +526,8 @@ function artifactFolder(deps) {
 }
 
 // sameContent reports whether the files one and two, of one name, have the same content: the
-// same bytes, or for a .json file the same value. Qory Apiary stores the questions and the
-// review comments that a member changed as JSON on one line, and copy of versions.cjs gives
+// same bytes, or for a .json file the same value. Older versions of the questions and the
+// review comments that a member changed are JSON on one line, and copy of versions.cjs gives
 // such a file line breaks.
 function sameContent(one, two) {
   const [a, b] = [fs.readFileSync(one), fs.readFileSync(two)];

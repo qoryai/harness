@@ -11,7 +11,7 @@ modules start at the repository root.
 The verb `run` runs the `targeted` rows of `playwright` and `vitest` at the top of the
 checkout. So Playwright and Vitest read no config in a subfolder, such as
 `apps/web/playwright.config.ts`. A locked check of the acceptance lock runs in the folder of
-its repository. Code, lines 474 and 1296:
+its repository. Code: `runIn` and `runChecks` of
 `modules/software-factory/skills/running-a-software-workflow/verbs/run.cjs`.
 
 ## The targeted rows
@@ -19,10 +19,10 @@ its repository. Code, lines 474 and 1296:
 The `targeted` rows run `playwright test` with the paths of the test files in place of
 `{path}` (`check-commands.json:2-4`). Their `tests` globs match no file that the `tests` of
 `vitest` match. `fill` puts the paths in the command:
-`modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:382-383`.
+`modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs`.
 
 A build plan has a `targeted` row per test tool. So a repository with both modules gets both
-rows, and `qory.yaml` needs no pick. Code, lines 7-8 and 32-34:
+rows, and `qory.yaml` needs no pick. Code: `BY_TESTS` of
 `modules/software-factory/skills/running-a-software-workflow/lib/check-commands.cjs`.
 
 The command sets the reporters and the result file, so the project needs no change to
@@ -60,15 +60,15 @@ lists no file.
   the expression in the full path of each test file, case-insensitive. So
   `e2e/orders.spec.ts` also runs `web/e2e/orders.spec.ts` when the config finds both.
 - A path with a character that a regular expression reads in another way, such as `+`,
-  matches no file: `e2e/a+b.spec.ts` finds no test, and the run is red. `fill` adds no
-  quotes, and a path may contain `+`:
-  `modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:374-380`.
+  matches no file: `e2e/a+b.spec.ts` finds no test, and the run is red. `fill` quotes
+  a path for the shell only, not for a regular expression:
+  `modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs`.
 - The JUnit XML of Playwright has no `file` attribute on a testcase. The `classname` is the
   path of the test file relative to the `testDir` of the config, such as
   `orders/list.spec.ts` for `e2e/orders/list.spec.ts` with `testDir: './e2e'`. The rows
   have no `rerun` template, so a failed test runs once more alone by its file. With no
   `file`, `run targeted` takes the file from the `classname`: the one path of the run that
   ends in it. When no path or more than one path ends in it, no failed test of the run runs
-  once more alone. Code: `modules/software-factory/result-readers/lib/junit.cjs:175-176`,
-  and lines 474-480 and 537-539 of
+  once more alone. Code: `counts` of
+  `modules/software-factory/result-readers/lib/junit.cjs`, and `targeted` of
   `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs`.
