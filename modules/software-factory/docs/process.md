@@ -197,12 +197,15 @@ attempt, and in its loop a `changes-requested` would run `review-fast-track` nex
 change again. It escalates when the change fails its acceptance checks or the check of the
 Fast track. A red lint or build check, a scan that finds a key, or a change that a check
 made after the commit stops the run through `fault.json`, and so does a session that changed
-nothing: no person reads a lint or build result. qory pushes no commit of a stopped session,
-so the next run does its steps again. `record-demos` stops the run through `fault.json`,
-with no verdict, when no start of its reviewer is left, a review ends `blocked`, or it
-cannot withdraw, record or push evidence. Its `changes-requested` would return the work item
-to Build, which has nothing to repair. Evidence that the run pushed stays, and the next run
-on the same commit reviews only the other scenarios.
+nothing: no person reads a lint or build result. qory pushes the commits of a stopped
+session and stores no output. The next run replays each step that ended done with its commit
+on the branch, and does the failed step again. When the check of qory's push finds a key,
+nothing of the session is on the branch, so each of its steps runs again. `record-demos`
+stops the run through `fault.json`, with no verdict, when no start of its reviewer is left,
+a review ends `blocked`, or it cannot withdraw, record or push evidence. Its
+`changes-requested` would return the work item to Build, which has nothing to repair.
+Evidence that the run pushed stays, and the next run on the same commit reviews only the
+other scenarios.
 
 ### A work item with no acceptance criteria
 

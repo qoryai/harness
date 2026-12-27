@@ -13825,8 +13825,8 @@ test('Failures: an end that only Qory can fix stops the run in each workflow', (
     // A used-up start is Qory's, also with a finding on the format of its report.
     ['running-a-software-workflow', 'After two such starts, run `step end <id> failed`, and ' +
       'stop the run with the line of "Any other case" of "Failures".', 'or no row recorded ' +
-      'again, run `step end <id> failed`, and stop the run with that line, unless your ' +
-      'workflow goes round for it.',
+      'again, run `step end <id> failed`, and stop the run with the line of "Any other ' +
+      'case" of "Failures", unless your workflow goes round for it.',
     // An approval of the criteria is a member's.
     'A check\'s line that starts with "Report to a member" about the criteria ends the run as ' +
       '"Points" lists, with the line of "Any other case" of "Failures".'],

@@ -227,7 +227,8 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
    - With "Start check-reviewer", "Start plan-reviewer" or "Fix the blocking findings",
      redo your workflow from that reviewer, or from the writer, and run it again once. With
      no start left, or no row recorded again, run `step end <id> failed`, and stop the run
-     with that line, unless your workflow goes round for it.
+     with the line of "Any other case" of "Failures", unless your workflow goes round for
+     it.
    - Else end as "Failures" lists.
 
    After `step end failed`, go on to the next step.
