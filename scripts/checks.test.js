@@ -15419,15 +15419,18 @@ const THIS_RUN = 'run_this1';
 const BASE = { proposal: 2, spec: 2, 'decision-record': 1, 'demo-scenarios': 1 };
 
 // storeVersion writes the files of type at the top of artifacts as version number of type in
-// store, each main file with one more line feed when changed is true, and with writer adds the
-// version, with the size and SHA-256 of each file, to the store's index.json.
+// store, and with writer adds the version, with the size and SHA-256 of each file, to the
+// store's index.json. When changed is true, a main file that is JSON has one more member, as
+// line breaks are no change of it, and any other one more line feed.
 function storeVersion(run, type, number, { changed = false, writer = null } = {}) {
   const dir = path.join(run.store, type, 'main', `v${number}`);
   fs.mkdirSync(dir, { recursive: true });
   const files = [];
   for (const file of FILES[type]) {
     const text = fs.readFileSync(path.join(run.artifacts, file), 'utf8');
-    const bytes = Buffer.from(changed && file === FILES[type][0] ? `${text}\n` : text);
+    const other = () => (file.endsWith('.json')
+      ? JSON.stringify({ ...JSON.parse(text), before: true }) : `${text}\n`);
+    const bytes = Buffer.from(changed && file === FILES[type][0] ? other() : text);
     fs.writeFileSync(path.join(dir, file), bytes);
     files.push({ filename: file, size: bytes.length,
       sha256: require('node:crypto').createHash('sha256').update(bytes).digest('hex') });
@@ -15994,6 +15997,13 @@ test('end --offline: each changed type needs the report of its reviewer, and no 
   }
   // review-comments has no reviewer: a changed draft of it needs no report.
   passes(offline(offlineRun({ reviewed: false, changed: [] })));
+  // The copy of a version on one line has line breaks, and is no draft either.
+  const run = offlineRun({ reviewed: false, changed: [] });
+  const stored = path.join(run.store, 'questions', 'main', 'v1', 'questions.json');
+  const top = path.join(run.artifacts, 'questions.json');
+  fs.writeFileSync(top, JSON.stringify(JSON.parse(fs.readFileSync(stored, 'utf8')), null, 4));
+  assert.ok(!fs.readFileSync(top).equals(fs.readFileSync(stored)));
+  passes(offline(run));
 });
 
 // pushedSpec makes a run whose spec has version 3 by writer, with no report of spec-reviewer,
