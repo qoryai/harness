@@ -52,10 +52,7 @@ applies, `removed`.
 - **Ids:** `ac-` and a number from 1 to 9999 with no leading zero, kept in every later
   version. A new criterion takes the number after the highest. A criterion that no longer
   applies keeps its fields and gets `"removed": {"reason": "<the reason>"}`.
-- **At most 7 criteria** that are not removed. With more, write them all; never drop or
-  merge one. List under "What only a person can settle" `Add: Split the work item: <the
-  sub-items, each with its criteria>. Option: Keep all <n> criteria in this work item.`, on
-  one line. Never recommend the split.
+- Never drop or merge a criterion to have fewer.
 - Each criterion rests on a rule of the spec. Each rule has a criterion, except one under an
   open question with no recommended option.
 

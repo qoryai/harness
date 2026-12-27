@@ -3603,9 +3603,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   proposal, build report, freeze and the mockup pack now check the bookkeeping rules that
   the reviewers used to check. The check and tamper reviews drop the findings that `lock`
   and `run locked` already refuse.
-  - With more than 7 criteria, the split item of the spec writer's report ends with
-    `Option: Keep all <n> criteria in this work item.`. Once a person answered that option
-    for at least that number of criteria, the report needs no split item.
   - The questions writer offers the option of an item that ends with "Option: <title>"
     with that title, word for word.
   - A point `Mockup screen:` of a spec has exactly one screen id and no other word. The
@@ -4913,10 +4910,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   lands" are gone. `writing-specs` and `checking-specs` contain these rules.
 - `write-requirements` also pushes `acceptance-criteria`, a standard type, right after the
   spec, and Shape in `process.yaml` requires it. Its one file has a summary and a table with
-  the columns "Id", "Criterion" and "Planned check": at most 7 criteria, with fixed ids such
-  as `ac-1` that are never reused, each planned as `Demo: <title>` or `Tests`. A rule
-  under an open question with no recommended option has no criterion until the answer comes.
-  Above 7, the writer drops and merges no criterion, and asks whether to split the work item.
+  the columns "Id", "Criterion" and "Planned check", with fixed ids such as `ac-1`
+  that are never reused, each planned as `Demo: <title>` or `Tests`. A rule under an open question with no recommended option has no criterion until the answer comes.
   `spec-writer` writes both files, and `spec-reviewer` reviews them together.
 - Test features become demo scenarios: the type `demo-scenarios`, the file
   `demo-scenarios.md`, the workflow `write-demo-scenarios` and its skill, the
@@ -5079,8 +5074,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of a verification, its quotes and the form of a demo's evidence; of a proposal,
   `## Sources` against `sources.json` and the destination lines; "new file" in a build
   plan; and `report --returned`. The checks of what a program reads stay.
-- The limit of 7 changes in a build plan, with its question: Build makes every change that the
-  approved criteria need. An old question on that number stays valid, answered or open.
+- The limits of 7 acceptance criteria in a spec and of 7 changes in a build plan, with their
+  questions: Shape asks no more to split a work item because of a number, and Build makes
+  every change that the approved criteria need. An old question on either number stays valid,
+  answered or open.
+- The reason `plan-limit` of an escalation in the build ledger, which nothing wrote.
 
 ### Fixed
 

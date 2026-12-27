@@ -6603,7 +6603,7 @@ test('process.yaml describes Build and its approval as approved', () => {
   assert.ok(yaml.includes('\nsummary: Agents change code in your repositories. Each work item ' +
     'needs a repository.\n'));
   assert.equal(stageOf('Shape').description, 'Agents turn the ticket or the change request ' +
-    'into a spec and at most seven acceptance criteria. Where needed, they add a proposal, ' +
+    'into a spec and acceptance criteria. Where needed, they add a proposal, ' +
     'technical decisions, mockups and demo scenarios.');
   // Qory Apiary takes at most 500 characters for a stage, and 80 words for the template.
   for (const { name, description } of processesOf(processOf()).flatMap((one) => one.stages)) {

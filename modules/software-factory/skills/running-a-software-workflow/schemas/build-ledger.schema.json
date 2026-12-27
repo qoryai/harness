@@ -284,7 +284,6 @@
         "reason": {
           "enum": [
             "short-path",
-            "plan-limit",
             "check-judged-wrong",
             "findings-open",
             "preflight",

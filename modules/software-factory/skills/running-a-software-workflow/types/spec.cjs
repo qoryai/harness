@@ -140,8 +140,7 @@ module.exports = (lib) => {
     // In a stage whose criteria are locked, a push changes only the criteria that a member
     // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
     lib.criteriaLimit(run, files.get(FILE));
-    // writing-specs (SKILL.md:55: "**At most 7 criteria** that are not removed"): the count
-    // goes on the last line and is no finding.
+    // The count goes on the last line, and no number of criteria is a finding.
     const kept = all.filter((criterion) => !criterion.removed).length;
     run.note = `${plural(kept, 'criterion', 'criteria')} that ${kept === 1 ? 'is' : 'are'} ` +
       'not removed';
