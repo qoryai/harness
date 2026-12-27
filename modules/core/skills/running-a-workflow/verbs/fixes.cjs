@@ -135,8 +135,10 @@ function laterReturns(io, verb) {
 }
 
 // fixes returns each point run_again of the work item's newest verdict, as newestVerdict finds
-// it, when that verdict is changes-requested and its version has the stage id of the work item,
-// as a line, and the last line; see the top of the script. After a return, the lines of the
+// it, when that verdict is changes-requested or escalate and its version has the stage id of the
+// work item, as a line, and the last line; see the top of the script. Of an escalate verdict, a
+// point with a fix or variables waits for a person, so it prints no line, and an escalation
+// that a member accepted has no point left. After a return, the lines of the
 // verdict that returned the work item come first, as returned lists them, then the line
 // WENT_BACK with the path of its file, and after it the lines of the newest verdict: only the
 // planning workflow of the stage takes the lines above WENT_BACK.
@@ -164,37 +166,56 @@ function fixes(io) {
       'with a verdict and a list of points.');
   }
   const name = plainLine(newest.verdict);
-  if (newest.verdict !== 'changes-requested') {
+  const escalated = newest.verdict === 'escalate';
+  if (!escalated && newest.verdict !== 'changes-requested') {
     return sum([], `${what} ${name}, so no point comes first.`);
   }
   const version = isObject(newest.version) ? newest.version.id : null;
-  if (!verdictOfStage(io, version, stage)) {
+  const listed = versionOfStage(io, version, stage);
+  if (!listed) {
     return sum([], `${what} ${name}, from no version of verdict in index.json ` +
       'with the stage of the work item, so no point comes first.');
   }
+  if (escalated && accepted(item, stage, listed.at)) {
+    return sum([], `${what} ${name}, which a member accepted, so no point comes first.`);
+  }
+  const points = escalated && newest.points
+    ? newest.points.filter((one) => isObject(one) && !one.fix && !one.variables) : newest.points;
   // The newest verdict is the one of the return when no later session recorded one.
-  const lines = back && back.id === version ? [] : linesOf(newest.points, 'run_again');
+  const lines = back && back.id === version ? [] : linesOf(points, 'run_again');
   if (!lines.length) {
-    return sum(lines, `${what} ${name} with no point run_again, so no point comes first.`);
+    return sum(lines, `${what} ${name} with no point run_again${escalated ? ' for the round'
+      : ''}, so no point comes first.`);
   }
   return sum(lines, `${what} ${name}, so the round fixes ` +
     `${plural(lines.length, 'point')} first.`);
 }
 
-// verdictOfStage reports whether index.json of the artifact folder lists the version id of
-// verdict with the stage id stage. A missing folder or index.json, or one that cannot be
-// read, lists no such version.
-function verdictOfStage(io, id, stage) {
-  if (typeof id !== 'string' || !id || typeof stage !== 'string' || !stage) return false;
+// accepted reports whether a member accepted the escalation of the verdict of stage stored at
+// at: the first note of the kind escalation of item for that stage from that time on has the
+// resolution "accepted". A work item has one open escalation at a time.
+function accepted(item, stage, at) {
+  const [first] = (Array.isArray(item.notes) ? item.notes : [])
+    .filter((one) => isObject(one) && one.kind === 'escalation' && one.stage_id === stage &&
+      Date.parse(one.at) >= Date.parse(at))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return Boolean(first) && first.resolution === 'accepted';
+}
+
+// versionOfStage returns the entry of index.json of the artifact folder of the version id of
+// verdict with the stage id stage, or null. A missing folder or index.json, or one that cannot
+// be read, lists no such version.
+function versionOfStage(io, id, stage) {
+  if (typeof id !== 'string' || !id || typeof stage !== 'string' || !stage) return null;
   try {
     const index = JSON.parse(fs.readFileSync(path.join(artifactFolder(io), 'index.json'),
       'utf8'));
     return index.artifacts
       .filter((one) => isObject(one) && one.type === 'verdict' && Array.isArray(one.versions))
       .flatMap((one) => one.versions)
-      .some((one) => isObject(one) && one.id === id && one.stage_id === stage);
+      .find((one) => isObject(one) && one.id === id && one.stage_id === stage) || null;
   } catch {
-    return false;
+    return null;
   }
 }
 

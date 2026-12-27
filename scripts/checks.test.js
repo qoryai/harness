@@ -11410,8 +11410,6 @@ test('fixes prints no point for any other verdict, and the round goes on as befo
   none(null, 'it has none, so no point comes first.');
   none({ verdict: 'passed', points: null, version: { id: 'av_1', number: 1 } },
     'passed, so no point comes first.');
-  none({ verdict: 'escalate', points: [{ text: END_FAILED, action: 'run_again' }],
-    version: { id: 'av_2', number: 2 } }, 'escalate, so no point comes first.');
   const withNone = 'changes-requested with no point run_again, so no point comes first.';
   const version = { id: 'av_3', number: 3 };
   none({ verdict: 'changes-requested', points: null, version }, withNone);
@@ -11427,6 +11425,62 @@ test('fixes prints no point for any other verdict, and the round goes on as befo
   assert.equal(result.status, 0);
   assert.deepEqual(result.lines,
     ['Checked the newest verdict of the work item: it has none, so no point comes first.']);
+});
+
+// A run that stops for a person records escalate, also with points that only need another run.
+test('fixes prints the points of an escalate verdict that wait for no person', () => {
+  const at = (hour) => `2026-11-18T${hour}:00:00Z`;
+  // escalated runs fixes after an escalate verdict of points, stored in stage at 10:00.
+  const escalated = (points, notes = [], stage = SHAPE) => {
+    const root = pulled([['av_1', stage]]);
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts[1].versions[0].at = at(10);
+    fs.writeFileSync(file, JSON.stringify(index));
+    const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE }, notes,
+      verdict: { verdict: 'escalate', points, version: { id: 'av_1', number: 1 } } });
+    const got = call({ cwd: tmp, env: qory.env, artifacts: [root], spawn: shSpawn(tmp) },
+      ['fixes']);
+    assert.equal(got.status, 0, got.out);
+    return got.lines;
+  };
+  const what = 'Checked the newest verdict of the work item: escalate';
+  const left = { text: END_FAILED, action: 'run_again' };
+  const first = [`Fix first: ${END_FAILED}`, `${what}, so the round fixes 1 point first.`];
+  const waits = [{ ...left, fix: 'Set the test command.' },
+    { ...left, variables: [{ name: 'SITE_URL' }] },
+    { text: 'Who may cancel a booking?', action: 'answer', question: 'q4' }];
+  assert.deepEqual(escalated([left, ...waits]), first);
+  const none = [`${what} with no point run_again for the round, so no point comes first.`];
+  assert.deepEqual(escalated(waits), none);
+  assert.deepEqual(escalated(null), none);
+  assert.match(escalated([left], [], EXPLORE)[0], /from no version of verdict in index\.json/);
+  // The first escalation of the stage that a member resolved after the verdict is the one of it.
+  const note = (hour, resolution, stage = SHAPE) => ({ kind: 'escalation', stage_id: stage,
+    at: at(hour), resolution });
+  assert.deepEqual(escalated([left], [note(12, 'rerun'), note(11, 'accepted')]),
+    [`${what}, which a member accepted, so no point comes first.`]);
+  for (const notes of [[note(11, 'rerun'), note(12, 'accepted')], [note('09', 'accepted')],
+    [note(11, 'accepted', EXPLORE)]]) {
+    assert.deepEqual(escalated([left], notes), first);
+  }
+});
+
+test('a point that the last run left: Shape plans it at the start, and Verify takes none', () => {
+  const read = (...file) => fs.readFileSync(path.join(MODULES, 'software-factory', ...file),
+    'utf8').replace(/\s+/g, ' ');
+  const shape = read('skills', 'workflow-write-specification', 'SKILL.md');
+  assert.ok(shape.includes('Then run `<skill folder>/checks.cjs fixes`, once.'));
+  assert.ok(shape.includes('the notes, each "Fix first:" line that `fixes` printed, quoted, ' +
+    'and the log:'));
+  assert.ok(read('agents', 'shape-planner.md').includes('the "Fix first:" lines of the last run'));
+  const planning = read('skills', 'planning-shape', 'SKILL.md');
+  assert.ok(planning.includes('- Each workflow: when "A point of the last run" lists it.'));
+  assert.ok(planning.includes('List the workflow that writes the output that the line ' +
+    'concerns, with the line as its fact, unless a later version of that output, a follow of ' +
+    'the workflow in the log or a person\'s later word settled it.'));
+  assert.ok(read('skills', 'workflow-verify-implementation', 'SKILL.md').includes('Run no ' +
+    '`step begin`, no `step end` and no `checks.cjs fixes`.'));
 });
 
 test('fixes exits 3 when it cannot read the work item, and 2 with an argument', () => {

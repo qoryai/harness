@@ -28,7 +28,7 @@ Load each skill when its step comes, and no other:
   or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's id, the newest
-verdict, the notes and the log. With the line "Moved build report: <path>", read it
+verdict, the notes, the "Fix first:" lines of the last run and the log. With the line "Moved build report: <path>", read it
 as a note. Read no file of the target.
 
 ## Stop conditions

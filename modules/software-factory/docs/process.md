@@ -118,7 +118,11 @@ not escalate.
   (`skills/workflow-analyze-request/SKILL.md`, "Failures").
 - Each round runs `checks.cjs fixes` first and passes its "Fix first:" lines to the proposal
   writer and the proposal reviewer. The end on review findings has one `run_again` point
-  for each finding left, so the next round reads them.
+  for each finding left, so the next round reads them, also after `escalate`. `fixes` leaves
+  out a point that waits for a person: one with a `fix` or `variables`, and each point of an
+  escalation that a member accepted. A run of Shape gives the lines to its planner, which
+  lists the workflow of each beside the other work. Verify runs no `fixes`: it does all its
+  work again.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
