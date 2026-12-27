@@ -5047,9 +5047,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   commit needed a review of the whole change and new demo evidence for every scenario.
 - `review-implementation` starts no reviewer when Build only corrected demo scripts since the
   review that passed: `built` records `passed`. The commit, the acceptance criteria, the lock,
-  the build plan and the feedback must be those of that review. Before, a wrong demo script
-  started every reviewer over the whole change again. With a qory that refuses the verdict,
-  the reviewers start as before.
+  the build plan, the feedback, the mockup and the spec must be those of that review. Before, a
+  wrong demo script started every reviewer over the whole change again. With a qory that refuses
+  the verdict, the reviewers start as before.
 
 ### Removed
 

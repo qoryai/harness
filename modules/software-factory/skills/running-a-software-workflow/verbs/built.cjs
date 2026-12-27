@@ -86,7 +86,8 @@ const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
 const WORKFLOW = 'implement-plan';
 const REVIEW = 'review-implementation';
 // The outputs that a review judges the change by. A newer version of one needs a new review.
-const REVIEWED = ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback'];
+const REVIEWED = ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback', 'mockup',
+  'spec'];
 // The lines of a developer or the debugger whose step needs a change that only the plan
 // makes, as the agents software-developer and software-debugger report them, and the line of
 // screens for a screen file that no demo criterion covers.

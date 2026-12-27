@@ -1801,9 +1801,11 @@ test('built records passed when only demo scripts changed since the review that 
   starts({ rows: [script, { id: 'plan', state: 'done' }] }, 'a change to the plan');
   starts({ rows: [{ ...script, base: 'c'.repeat(40) }] }, 'another commit');
   starts({ rows: [] }, 'no step');
-  // qory checks the commit, not what the reviewers read beside it.
+  // qory checks the commit, not what the reviewers read beside it. Catches: a spec or a mockup
+  // that changed with no criterion, which no reviewer compares with the change.
   const [before, after] = ['2026-11-15T11:00:00Z', '2026-11-15T14:00:00Z'];
-  for (const type of ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback']) {
+  for (const type of ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback',
+    'mockup', 'spec']) {
     starts({ versions: { [type]: [{ at: before }, { at: after }] } }, `a newer ${type}`);
     starts({ versions: { [type]: [{ at: before }, { at: before, cancelled: true }] } },
       `a cancelled ${type}`);
