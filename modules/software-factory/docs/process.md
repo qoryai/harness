@@ -578,7 +578,10 @@ the same entry, the stage escalates with the cause `return_limit`.
 
 A run knows only the step, the action and the reason of its failure. The script passed in
 Build, so the evidence has the class `product`; a script that no film can take has the class
-`script`.
+`script`. The demo reviewer picks `product` before `script` when a failure fits both
+(`skills/checking-demos/SKILL.md`): a defect of the product with the class `script` would get
+its script changed until the film passes, which hides the defect. A developer who finds the app
+right disputes the finding, and the script is corrected then.
 
 After such a return, `implement-plan` runs `demo check`, which reads the newest demo evidence,
 the points of the verdict and the open findings

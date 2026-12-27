@@ -2370,7 +2370,11 @@ test('the skill: a scenario that failed ends changes-requested with points, and 
   assert.ok(checking.includes('what the frame shows, in its words, and what the step expects, ' +
     'and nothing of the script or its actions.'));
   assert.ok(checking.includes('Write the cause of the first `failed` step for the one who ' +
-    'repairs it: what in the script, the app or its state makes the step fail.'));
+    'repairs it: what in the script, the app or its state makes the step fail. Name the action ' +
+    'and the frames that show it.'));
+  // Catches: a defect of the product whose script is changed until the film passes.
+  assert.ok(checking.includes('When a failure fits two classes, pick `setup` before `product`, ' +
+    '`product` before `script`.'));
   assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/agents/demo-reviewer.md'),
     'utf8'), /\nClass: <[^\n]+>\nCause: <why the step failed, for the one who repairs it>\n/);
   // The page at the start can still show the state of the step before.

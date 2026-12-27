@@ -5038,6 +5038,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs` with one rule, and `scripts/checks.test.js` breaks each rule in a copy of the
   testdata and watches the check fail. `8c3df7a` is the first qory commit that reads
   `push_checks`.
+- The demo reviewer gives a failed step that fits the classes `product` and `script` the class
+  `product`, and its cause names the action and the frames. Before, it gave `script`, so a
+  defect of the product could get its demo script changed until the film passed.
 
 ### Removed
 
