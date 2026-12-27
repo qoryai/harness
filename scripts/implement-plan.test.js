@@ -283,8 +283,8 @@ test('the session writes the text of the change after the last step, and not on 
   contains(section(WORKFLOW, 'The order of the run'), 'A step that ends otherwise than done ' +
     'ends the steps, unless it fixes a `non-blocking` finding and needs a change to the build ' +
     'plan.');
-  contains(section(WORKFLOW, 'The end'), 'Do "The submission", then "The end" of ' +
-    '`running-a-workflow`');
+  contains(section(WORKFLOW, 'The end'), 'Do "Pictures", then "The submission", then "The end" ' +
+    'of `running-a-workflow`');
   // Such a finding stays open, so the end line says so, also when no step ended done.
   inOrder(section(WORKFLOW, 'The end'), 'and no finding is open."',
     'or, when the last line of `findings open` counts answered findings, "The change is ready ' +
@@ -652,6 +652,17 @@ case "$1 $2" in
     echo "Withdrew $3 $5 as version $n."
     exit 0
   fi
+  if [ "$3 $4" = 'screenshot --name' ]; then
+    name=$5
+    shift 5
+    out=$('${process.execPath}' '${PUSH}' push screenshot "$@" 2>&1) ||
+      { printf '%s\\n' "$out" >&2; exit 4; }
+    n=$(( $(ls -d "screenshot/$name"/v* 2>/dev/null | wc -l) + 1 ))
+    mkdir -p "screenshot/$name/v$n" && cp "$@" "screenshot/$name/v$n/"
+    ${index_js} screenshot "$n" "$QORY_RUN_ID" "$1" "$name"
+    echo "Pushed screenshot $name version $n."
+    exit 0
+  fi
   case "$3" in
   build-ledger|acceptance-lock|build-report|build-plan) program='${PUSH}';;
   *) exit 9;;
@@ -755,6 +766,11 @@ function session(w, earlier, number) {
   fs.copyFileSync(w.inputs, path.join(home, 'inputs.json'));
   fs.copyFileSync(path.join(path.dirname(w.inputs), 'outputs.json'),
     path.join(home, 'outputs.json'));
+  // film pages starts the app only from a skill whose home it finds: the plugin is a copy there.
+  if (w.roles) {
+    fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify(w.roles));
+    fs.cpSync(PLUGIN, path.join(home, 'claude', 'plugin'), { recursive: true });
+  }
   env.QORY_HARNESS_HOME = DECOY;
   const call = (...argv) => {
     let out = '';
@@ -762,7 +778,7 @@ function session(w, earlier, number) {
     const first = watch();
     const status = main(argv, {
       cwd: w.repo, artifacts: [w.artifacts], env, plugin: composed.pluginAt(home, PLUGIN),
-      qory: w.qory, spawn: viaSh,
+      qory: w.qory, spawn: viaSh, ...(w.preflight ? { preflight: w.preflight } : {}),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -3844,4 +3860,204 @@ test('the session gives the writers the change description of a work item with n
   contains(section(skill('changing-code'), 'The step'), 'With `none` in Criteria, the ' +
     'outcome is what the description and the `fix` points ask; keep the rest of the change ' +
     'request\'s code.');
+});
+
+// ---- The pictures of the changed pages ------------------------------------------------------
+
+test('the skill takes the pictures before the submission, and no exit of a call ends the run', () => {
+  const pictures = section(WORKFLOW, 'Pictures');
+  inOrder(pictures, 'No exit of a call of this section ends the run.',
+    'Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`.',
+    'With 0 and no line that starts with "Picture due:", end this section.',
+    'write its line that starts with "No picture of", if any, in your output.',
+    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of ' +
+      'that last line',
+    'write "No picture of <the paths>: " and its first line in your output, and go on with step 4.',
+    '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
+    'Run `<qory> artifact push screenshot --name pages --withdraw` once');
+  contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
+    '"Pictures", end the run');
+  // The developer lists the pages in each step, not only on the fast track.
+  contains(agent('software-developer'), 'In every step whose change shows on a screen, list its ' +
+    'pages in the line "Pages:" of your report');
+});
+
+// The runner of film pages: it starts no app and no browser, and writes a small file for each
+// picture. As an app may do, it writes a new dev.log and changes README.md. With the file
+// down beside it, the app does not start.
+const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
+const DOWN = path.join(tmp, 'down');
+fs.writeFileSync(PAGES_RUNNER, `const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+const save = (result) => fs.writeFileSync(spec.resultFile, JSON.stringify({ signIns: [],
+  ...result }), { flag: 'wx' });
+if (!spec.serve) {
+  save({ app: { started: false, ran: false, why: null }, part: 'the browser' });
+} else {
+  fs.writeFileSync(spec.serve.cwd + '/dev.log', 'started');
+  fs.appendFileSync(spec.serve.cwd + '/README.md', 'Served.');
+  if (fs.existsSync('${DOWN}')) {
+    save({ app: { started: false, ran: true, why: 'it ended with code 1' }, runs: [],
+      part: 'the app' });
+  } else {
+    const { capture, steps } = spec.runs[0];
+    const files = steps.flatMap((step, at) => capture.widths.map((width) =>
+      'pages-' + (at + 1) + '-' + width + '.png'));
+    for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
+    save({ app: { started: true, ran: true, why: null }, unfinished: null,
+      runs: [{ ok: true, step: null, why: null, outside: null,
+        capture: { kind: 'pages', files, refused: [] } }] });
+  }
+}
+`);
+
+// screenWork returns a work item whose build plan has views/ in the Files of d-2, whose demo script of scenario-1 opens each page of opens, and whose
+// harness home has the roles.json of the two screen reviewers, with their paths, and of a
+// reviewer of another module.
+function screenWork(opens = []) {
+  const w = work();
+  const plan = PLAN.replace('`tests/header.test.cjs` | `', '`tests/header.test.cjs`, `views/` | `');
+  const script = JSON.stringify({ scenario: 'scenario-1', title: 'Export the orders',
+    evidence: 'pictures', source: { version: 2 }, setup: [], steps: [{ step: 1,
+      title: 'Export the orders.', expected: 'The export has one line per order.',
+      actions: [{ do: 'click', target: 'text=Export' },
+        ...opens.map((url) => ({ do: 'open', url }))] }] });
+  const start = JSON.parse(read(w.inputs)).qory.start_artifacts;
+  for (const root of [w.artifacts, w.store, start]) {
+    version(root, 'build-plan', 1, 'build-plan.md', plan);
+    version(root, 'demo-script', 1, 'scenario-1.json', script, 'scenario-1');
+    const index = JSON.parse(read(root, 'index.json'));
+    index.artifacts = index.artifacts.filter((one) => one.name !== 'scenario-2');
+    index.artifacts.find((one) => one.type === 'build-plan').versions[0].files = [{
+      filename: 'build-plan.md', sha256: crypto.createHash('sha256').update(plan).digest('hex') }];
+    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  }
+  const row = (name, from, paths) => ({ role: 'agents/reviewers', agent: name, from, group: true,
+    paths });
+  w.roles = { roles: [row('data-reviewer', 'provides software-factory', ['**/*.cjs']),
+    ...['interface-reviewer', 'accessibility-reviewer'].map((name) =>
+      row(name, 'provides browser-screens', JSON.parse(/\npaths: (\[[\s\S]*?\])\n/
+        .exec(read(MODULES, 'browser-screens/agents', `${name}.md`))[1].replace(/,\s*\]$/, ']'))))] };
+  w.preflight = { runner: PAGES_RUNNER, browsers: [process.execPath] };
+  return w;
+}
+
+// screenStep builds d-2 of w with the files of more, whose report has pages in its line Pages:.
+// Then the build plan gets a serve row and an App address: with them, run targeted would start
+// an app.
+function screenStep(w, call, more, pages) {
+  assert.equal(call('resume').status, 0);
+  doneStep(w, call, 'deliverable:d-2', 'src/orders.cjs', HEADER,
+    [['tests/header.test.cjs', HEADER_TEST], ...more], TARGETED_2,
+    `Pages: ${pages}\n\nLeft out: none`);
+  const file = path.join(JSON.parse(read(w.inputs)).qory.start_artifacts,
+    'build-plan/main/v1/build-plan.md');
+  fs.writeFileSync(file, read(file)
+    .replace('in two changes.\n', 'in two changes.\n\nApp address: `http://127.0.0.1:41111/`\n')
+    .replace('| full |', '| serve | `node app.cjs` | none | none | none | none | found: ' +
+      '`app.cjs:1` |\n| full |'));
+}
+
+const VIEW = [['views/orders.html', '<h1>Orders</h1>\n']];
+const duePages = (w, call) => {
+  const got = call('film', 'pages', '--due', '--inputs', w.inputs);
+  assert.equal(got.status, 0, got.out + got.err);
+  return got.lines;
+};
+const pushPages = (w, call) => {
+  const folder = path.join(w.artifacts, '.film', 'pages');
+  return qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages',
+    ...fs.readdirSync(folder).sort().map((one) => path.join(folder, one)));
+};
+const NO_SCREEN = 'Pages: none: no screen file among the changed files.';
+const PICTURED = 'Pages: none: the stage has the pictures of the change.';
+
+test('film pages --due on the standard track: a change to a screen gets its pictures once', () => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, VIEW, '/orders');
+  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.', 'Pages: /orders']);
+  // What the app writes in the checkout is put back, a new file too: "The end" commits all.
+  const film = call('film', 'pages', '/orders', '--inputs', w.inputs);
+  assert.equal(film.status, 0, film.out + film.err);
+  assert.deepEqual(film.lines.slice(-2), ['Restored 2 paths that the app changed: "README.md", ' +
+    '"dev.log".', 'Took 3 pictures of 1 page in .film/pages/ at 360, 768, 1280 px: ' +
+    'pages-<N>-<width>.png is the Nth path.']);
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
+  assert.equal(pushPages(w, call).status, 0);
+  assert.deepEqual(duePages(w, call), [PICTURED]);
+  // A later run, which starts at the pushed commit and changes no screen file, starts no app
+  // again.
+  const data = JSON.parse(read(w.inputs));
+  composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, start_commits: [{
+    path: w.repo, commit: git(w.repo, w.env, 'rev-parse', 'HEAD') }] } });
+  const later = session(w);
+  assert.equal(later('resume').status, 0);
+  doneStep(w, later, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
+  assert.deepEqual(duePages(w, later), [PICTURED]);
+  // One that changes a screen file does, also with a change that no commit has.
+  writeFile(w, 'views/orders.html', '<h1>All orders</h1>\n');
+  assert.equal(duePages(w, later).at(-1), 'Pages: /orders');
+  // With the pictures withdrawn, the stage has none.
+  git(w.repo, w.env, 'checkout', '--', 'views/orders.html');
+  assert.equal(qory(w, later, 'artifact', 'push', 'screenshot', '--name', 'pages', '--withdraw')
+    .status, 0);
+  assert.equal(duePages(w, later).at(-1), 'Pages: /orders');
+});
+
+test('film pages --due on the standard track: a change with no screen file gets no picture', () => {
+  const w = screenWork(['/orders']);
+  const call = session(w);
+  screenStep(w, call, [], 'none');
+  assert.deepEqual(duePages(w, call), [NO_SCREEN]);
+  // Neither does a screen file that a merge of the base brought.
+  writeFile(w, 'views/orders.html', '<h1>Orders</h1>\n');
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Merge the base');
+  assert.equal(duePages(w, call).at(-1), 'Pages: /orders');
+  const data = JSON.parse(read(w.inputs));
+  composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, branch_base: {
+    commit: git(w.repo, w.env, 'rev-parse', 'HEAD'),
+    tree: git(w.repo, w.env, 'rev-parse', 'HEAD^{tree}') } } });
+  assert.deepEqual(duePages(w, call), [NO_SCREEN]);
+  // A harness whose module of the demo surface has no reviewer takes none.
+  w.roles.roles = w.roles.roles.slice(0, 1);
+  assert.deepEqual(duePages(w, session(w)), ['Pages: none: no reviewer of the harness reads ' +
+    'pictures of pages.']);
+});
+
+test('film pages --due on the standard track: the pages of the report come first, at most 3', () => {
+  // The address outside the app would fail the whole film.
+  const w = screenWork(['/', '/orders', '/help', '//example.com/x']);
+  const call = session(w);
+  screenStep(w, call, VIEW, '/orders, /settings');
+  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.',
+    'No picture of /help: the limit is 3 pages.', 'Pages: /orders /settings /']);
+});
+
+test('film pages --due on the standard track: with no address, a line has the changed screens', () => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, [...VIEW, ['views/orders.css', 'h1 { color: red; }\n']], 'none');
+  assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
+    'No picture of views/orders.css, views/orders.html: no report and no demo script has the ' +
+      'address of a page.', 'Pages: none: no page has an address.']);
+});
+
+test('an app that does not start leaves no picture and no file, and ends nothing', (t) => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, VIEW, '/orders');
+  fs.writeFileSync(DOWN, '');
+  t.after(() => fs.rmSync(DOWN, { force: true }));
+  const film = call('film', 'pages', '/orders', '--inputs', w.inputs);
+  assert.equal(film.status, 3, film.out + film.err);
+  assert.equal(film.lines[0], 'Make "node app.cjs" start the app in the dev container, then run ' +
+    'film pages again.');
+  assert.equal(fs.existsSync(path.join(w.artifacts, '.film', 'pages')), false);
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
+  // The withdrawal of step 4 exits 4 with no older pictures, and the submission goes on.
+  assert.equal(qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages', '--withdraw')
+    .status, 4);
+  submit(w, call);
 });

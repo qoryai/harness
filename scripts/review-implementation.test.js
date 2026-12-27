@@ -88,8 +88,9 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Take the path of each file from the header lines',
     'Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`',
     'Start each member of a `Start:` line in turn');
-  says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the lines of step ' +
-    '2, which `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which ' +
+  says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the line "Pictures ' +
+    'of the changed pages: <pictures>", which each reviewer gets after it when there are ' +
+    'pictures, the lines of step 2, which `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which ' +
     '`test-reviewer` gets after it, in that order, when they exist.');
   says(reviewers, 'Read no report, start no reviewer again, and fix no report.');
 });
@@ -197,8 +198,8 @@ test('the session runs screens and passes the line of the files that the script 
     'finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');
   says(judging, 'Read no value of the review from your prompt, except the lines and paths that ' +
-    '`checking-acceptance` and `checking-tests` list, and the lines of "No acceptance ' +
-    'criteria".');
+    '`checking-acceptance` and `checking-tests` list, the lines of "No acceptance criteria", ' +
+    'and the line "Pictures of the changed pages: <folder>".');
   assert.doesNotMatch(judging, /The one exception is the `failing check` of step 7/);
   says(blocking, 'The proof is a `failing input`: the path');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
@@ -239,8 +240,8 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-(lock|criteria)/);
   // judging-findings names the two more values of the prompt.
   says(skill('judging-findings'), 'Read no value of the review from your prompt, except the ' +
-    'lines and paths that `checking-acceptance` and `checking-tests` list, and the lines of ' +
-    '"No acceptance criteria".');
+    'lines and paths that `checking-acceptance` and `checking-tests` list, the lines of "No ' +
+    'acceptance criteria", and the line "Pictures of the changed pages: <folder>".');
   // The reviewer reads both files from its prompt, never the criteria of the launch snapshot;
   // a file that it cannot read is no report, so a blocking finding of the round.
   const checking = skill('checking-tests');
@@ -308,6 +309,30 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   assert.doesNotMatch(doc, /only `test-reviewer` in Build/);
   assert.equal(doc.match(/only Build's review and the tamper review read/g).length, 2);
 });
+
+test('each reviewer gets the folder of the pictures, and only the screen reviewers open them',
+  () => {
+    const reviewers = section(WORKFLOW, 'The reviewers');
+    inOrder(reviewers, 'search `<folder>/index.json` for the versions of `screenshot` with the ' +
+      '`name` `pages`, and take the one with the largest `number` and no `cancelled` set to ' +
+      '`true`. There are no pictures with no such version, or when it has `withdrawn` set to `true`.',
+    'Otherwise `<pictures>` is `<folder>/screenshot/pages/v<number>`.',
+    'the line "Pictures of the changed pages: <pictures>", which each reviewer gets after it ' +
+      'when there are pictures');
+    says(skill('judging-findings'), 'Open those pictures only when the skill of your area ' +
+      'lists them.');
+    // The two reviewers of the screens, in the order of the area skills.
+    for (const name of ['checking-interfaces', 'checking-accessibility']) {
+      says(skill(name), 'The pictures, only when your prompt has ' +
+        'the line "Pictures of the changed pages: <folder>": open each picture of that folder');
+    }
+    const others = fs.readdirSync(path.join(SOFTWARE, 'skills'))
+      .filter((name) => name.startsWith('checking-'));
+    assert.ok(others.length > 5);
+    for (const name of others) {
+      assert.doesNotMatch(skill(name), /Pictures of the changed pages/, name);
+    }
+  });
 
 test('each reviewer reads qory.hook_session, or qory.review_session in a review session', () => {
   const judging = skill('judging-findings');
@@ -1856,5 +1881,6 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
   says(section(skill('checking-acceptance'), 'From a change request'), 'With acceptance ' +
     'criteria and a `change-description` in `<start>/index.json`, report in step 4 only ' +
     'work that a rule or a point of `## Not in this work item` rules out, whoever wrote it.');
-  says(skill('judging-findings'), 'and the lines of "No acceptance criteria".');
+  says(skill('judging-findings'), 'the lines of "No acceptance criteria", and the ' +
+    'line "Pictures of the changed pages: <folder>".');
 });

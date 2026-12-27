@@ -63,8 +63,10 @@ of feedback in place of the change: a line `Fix first: p<N>: <change>`: meet it,
 it changes the exact change of that line or needs another file of the same kind, and change
 nothing that it does not state. When the code already meets the point, change no file. Fix
 the true findings that you also get in the same files. Run only `run lint --inputs <path>`
-and `run build --inputs <path>`. When the change shows on a screen, list its pages
-in the line "Pages:" of your report, so that the session runs `film pages` for them.
+and `run build --inputs <path>`.
+
+In every step whose change shows on a screen, list its pages in the line "Pages:" of your
+report, so that the session runs `film pages` for them.
 
 ## Stop conditions
 
