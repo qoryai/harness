@@ -165,7 +165,9 @@ deliverables", in place of its steps 3 and 4:
    (<short names>) as a new work item.
    ```
 
-   With `<j>` 1, write "the other 1 change (<short name>)".
+   With `<j>` 1, write "the other 1 change (<short name>)". When the finding has the line
+   "A member kept all criteria in this work item on <day>.", then swap the two options as
+   step 3 there lists.
 
 3. Push the questions, and write `points.json` with one point, as step 4 of "More than 7
    deliverables" lists, with this text: "After the feedback of <date>, the build plan has

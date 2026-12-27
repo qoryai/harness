@@ -431,6 +431,10 @@ test('the skills have the option that keeps all criteria, and what follows from 
     '<day>')}", then swap the two options: "${allowance.MEMBER_OPTIONS.all}" is "Option 1 ` +
     '(recommended)", with "On <day>, a member kept all criteria in this work item." after its ' +
     'explanation, and the other one is "Option 2".'));
+  // The question over an allowed number runs in place of that step, so it swaps them too.
+  assert.ok(skill.slice(skill.indexOf('## More than a member allowed'),
+    skill.indexOf('## Checks per type')).includes(`When the finding has the line "${KEPT.replace(
+    '2026-11-15', '<day>')}", then swap the two options as step 3 there lists.`));
 });
 
 // ---- Notes that cannot be read ---------------------------------------------------------
