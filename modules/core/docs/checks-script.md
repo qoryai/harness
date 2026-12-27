@@ -24,9 +24,9 @@ write-acceptance-checks, qory removes these two rules and allows only the forms 
 `TestTheSkillsCommandsAreCheckWriterCommands` of qory compares that list with harness main.
 When `versions.cjs compare` cannot run, the session pushes, and when `versions.cjs copy`
 fails, the writer copies the files, so a failure of the rule costs time, not a result. That
-list has no `copy`, so in that session the questions writer copies `questions.json`. The
-Explore session finds the folder of `versions.cjs` from the folder of its workflow skill,
-with `running-a-workflow` in place of the last name.
+list has `copy` for `questions` only, as `versions.cjs copy questions <N>`, with nothing
+after the number. The Explore session finds the folder of `versions.cjs` from the folder of
+its workflow skill, with `running-a-workflow` in place of the last name.
 When `versions.cjs time` fails, the session pushes nothing that needs the time, such as the
 questions of an `answer` point.
 

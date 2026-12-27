@@ -5071,6 +5071,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the newest version, made right before the first start of their writer. Before, the writer
   typed the whole file again for a few changed lines. An unchanged copy is not pushed. The
   criteria and the demo scenarios that a person's feedback changes are copied for each group.
+- In a run of `write-acceptance-checks`, the run copies the newest questions with
+  `versions.cjs copy questions <N>`, which qory now allows there. Before, the questions
+  writer copied the file itself, and a long file could lose questions.
 - After a member's answer or comment, the questions and the review comments are stored on one
   line, of which an agent reads only the start. `versions.cjs copy` now writes such a file
   with line breaks, and `compare` and the end check compare JSON files by their value.
