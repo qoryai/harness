@@ -107,7 +107,7 @@ step `checks`, a changed path that no report of the writer lists is a finding in
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
 (`skills/running-a-software-workflow/lib/ledger.cjs:205-281`). `built` reads the rows of
-each folder (`skills/running-a-software-workflow/verbs/built.cjs:154-161`). `revert-attempt
+each folder (`skills/running-a-software-workflow/verbs/built.cjs:205-214`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
 source, goes back to the `base` of the attempt's first row in that folder, the rows of
@@ -377,7 +377,7 @@ the verb:
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:727-728`, `:1549-1550`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:605-608`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:617-620`,
 `skills/running-a-software-workflow/lib/preflight.cjs:728-730`).
 
 The credential list keeps its variables only from the environment of the serve command

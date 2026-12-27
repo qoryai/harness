@@ -24,9 +24,21 @@
 // reason of another report. It exits 0, also with the verdict, 1 when qory run verdict failed,
 // 2 for wrong arguments, and 3 for an input that it cannot read.
 //
+// The session changed only demo scripts when each of its rows is a done step script:<scenario>,
+// with the same bases. A done step fix:<id> with no new commit counts too, when it disputed the
+// failure of a demo and a corrected script answers it: the row after it is a step script:, and
+// previous_findings, the findings of the reviewers, does not list its id. A session writes the
+// scripts before its fixes, and one after a fix only when demo check asked for it (disputeOf of
+// verbs/demo.cjs). A dispute of any other finding starts the reviewers. Then the newest review
+// still counts, so built runs `<qory> run verdict passed` and prints "Start no reviewer:",
+// when no version of REVIEWED is newer than the verdict of that review and no other folder of
+// the review has a commit after its base. qory takes that verdict only when the newest verdict
+// of the review workflow is passed, in this stage and on the commit of the working folder.
+// When it refuses, the reviewers start.
+//
 // The ledger is a copy that only the checks script writes: the guard denies agents its path.
-// A row whose base an agent forged skips the reviewers of one round only, and built never
-// records passed: Verify and the gate still run. The reason of the point is text of an agent,
+// A row whose base an agent forged skips the reviewers of one round only, or of a commit that
+// passed its review: Verify and the gate still run. The reason of the point is text of an agent,
 // which a member reads, cut and with no control character; it starts no action of qory or
 // Qory Apiary. built skips a text with a key and takes the next, which has fewer words of the
 // report and the plan.
@@ -77,6 +89,10 @@ const LEDGER = path.join('.reports', 'build-ledger.json');
 const POINTS = path.join('.reports', 'nothing-built.json');
 const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
 const WORKFLOW = 'implement-plan';
+const REVIEW = 'review-implementation';
+// The outputs that a review judges the change by. A newer version of one needs a new review.
+const REVIEWED = ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback', 'mockup',
+  'spec'];
 // The lines of a developer or the debugger whose step needs a change that only the plan
 // makes, as the agents software-developer and software-debugger report them, and the line of
 // screens for a screen file that no demo criterion covers.
@@ -142,9 +158,12 @@ const make = (lib) => {
     return { run, session: number };
   }
 
-  // commitsOf returns a Map of each folder of the review to its commit: '.' to
-  // qory.review_session.commit of the inputs, the commit of the review, and the name of each
-  // entry of qory.review_session.repositories with a name and a commit to that commit.
+  // commitsOf returns { commits, alone, previous }. commits is a Map of each folder of the
+  // review to its commit: '.' to qory.review_session.commit of the inputs, the commit of the
+  // review, and the name of each entry of qory.review_session.repositories with a name and a
+  // commit to that commit. alone reports whether no such entry has a commit after its base.
+  // previous is qory.review_session.previous_findings, the path of the findings of the
+  // reviewers, or undefined.
   function commitsOf(io, inputs) {
     const got = readQory(io.cwd, inputs, io.env);
     if (got.problem) throw new Missing(INPUTS_FIX, [`${got.problem}.`]);
@@ -154,13 +173,33 @@ const make = (lib) => {
       throw new Missing(INPUTS_FIX, [`${inputs} has no qory.review_session.commit.`]);
     }
     const commits = new Map([['.', commit]]);
-    for (const one of Array.isArray(session.repositories) ? session.repositories : []) {
+    const others = Array.isArray(session.repositories) ? session.repositories : [];
+    for (const one of others) {
       if (isObject(one) && typeof one.name === 'string' && one.name !== '.' &&
         typeof one.commit === 'string' && one.commit && !commits.has(one.name)) {
         commits.set(one.name, one.commit);
       }
     }
-    return commits;
+    return { commits, alone: others.every((one) => isObject(one) &&
+      typeof one.commit === 'string' && one.commit === one.base),
+    previous: session.previous_findings };
+  }
+
+  // reviewCounts reports whether the newest review still judges the change by what counts now:
+  // of each type of REVIEWED, the newest version counts and is older than the verdict of that
+  // review. A version of the same second counts as newer.
+  function reviewCounts(root, io) {
+    const { index } = new Context(root, 'check', io.home);
+    const versions = (type) => (index ? index.artifacts : [])
+      .filter((one) => one.type === type).map((one) => one.versions);
+    const live = (one) => one.cancelled !== true && one.withdrawn !== true;
+    const newest = (list) => list.reduce((top, one) => (!top || one.number > top.number ? one
+      : top), null);
+    const review = newest(versions('verdict').flat().filter((one) => live(one) &&
+      isObject(one.writer) && one.writer.workflow === REVIEW));
+    return review !== null && REVIEWED.every((type) => versions(type).every((list) =>
+      !list.length || (live(newest(list)) &&
+        list.every((one) => Date.parse(one.at) < Date.parse(review.at)))));
   }
 
   // fromReview reports whether rows, the rows of a session, start at the commits of the review:
@@ -172,6 +211,25 @@ const make = (lib) => {
       if (!firsts.has(folder)) firsts.set(folder, row.base);
     }
     return [...firsts].every(([folder, base]) => commits.get(folder) === base);
+  }
+
+  // onlyScripts reports whether rows, the rows of a session, are done steps script: and disputes
+  // that the script after them answers; see the top of the script. previous is the path of the
+  // findings of the reviewers. A file that cannot be read lets no dispute count.
+  function onlyScripts(rows, previous) {
+    const script = (row) => row !== undefined && row.state === 'done' && /^script:/.test(row.id);
+    const disputes = rows.filter((row) => !script(row));
+    if (!rows.length || !disputes.every((row) => row.state === 'done' &&
+      /^fix:f[1-9][0-9]*$/.test(row.id) && isObject(row.reply) &&
+      row.reply.kind === 'disputed' && row.commit === row.base &&
+      script(rows[rows.indexOf(row) + 1]))) return false;
+    if (!disputes.length || previous === undefined) return true;
+    try {
+      const { findings } = JSON.parse(fs.readFileSync(previous, 'utf8'));
+      return !disputes.some((row) => findings.some((one) => `fix:${one.id}` === row.id));
+    } catch {
+      return false;
+    }
   }
 
   // rowsOf returns the steps of the copy of the ledger, or none when resume wrote no copy.
@@ -310,25 +368,24 @@ const make = (lib) => {
     return run.findings.length === 0 ? null : run.findings[0];
   }
 
-  // verdict runs `<qory> run verdict changes-requested --points <file>`, and returns whether it
-  // exited 0.
+  // send runs `<qory> run verdict` with args, and returns whether it exited 0.
+  function send(io, ...args) {
+    const ran = childProcess.spawnSync(io.qory || qoryPath(), ['run', 'verdict', ...args],
+      { cwd: io.cwd, env: io.env, encoding: 'utf8', timeout: 100000 });
+    return !ran.error && ran.status === 0;
+  }
+
   // verdict runs `<qory> run verdict changes-requested --points <file>`, and once more with no
   // points when that fails, and returns the last line of the verb: a session that records no
   // verdict here ends as qory decides, which may be passed, so a verdict that qory refuses with
   // the points still makes the loop go round. count is the number of the points.
   // verdict returns { line, sent }: the line of the verdict, and whether qory recorded one.
   function verdict(io, file, count) {
-    const send = (more) => {
-      const ran = childProcess.spawnSync(io.qory || qoryPath(),
-        ['run', 'verdict', 'changes-requested', ...more],
-        { cwd: io.cwd, env: io.env, encoding: 'utf8', timeout: 100000 });
-      return !ran.error && ran.status === 0;
-    };
-    if (send(['--points', file])) {
+    if (send(io, 'changes-requested', '--points', file)) {
       return { sent: true, line: `Start no reviewer: the run recorded changes-requested with ${
         count === 1 ? 'that point' : 'those points'}.` };
     }
-    return send([])
+    return send(io, 'changes-requested')
       ? { sent: true, line: 'Start no reviewer: qory refused the points, so the run recorded ' +
         'changes-requested with no point.' }
       : { sent: false,
@@ -337,9 +394,18 @@ const make = (lib) => {
 
   function run(io, inputs) {
     const current = runOf(io);
-    const commits = commitsOf(io, inputs);
+    const { commits, alone, previous } = commitsOf(io, inputs);
     const root = artifactFolder(io);
     const rows = lastSession(rowsOf(root), current.run, current.session);
+    if (onlyScripts(rows, previous) && alone && fromReview(rows, commits) &&
+      reviewCounts(root, io)) {
+      const sent = send(io, 'passed');
+      io.out.write(sent
+        ? 'The last review still counts: only demo scripts changed.\n' +
+          'Start no reviewer: the run recorded passed.\n'
+        : 'Review the change: qory refused the verdict passed.\n');
+      return 0;
+    }
     const steps = rows.filter((row) => row.id !== 'plan' && !deferred(row));
     const failed = steps.filter((row) => row.state === 'failed');
     const done = steps.filter((row) => row.state === 'done');

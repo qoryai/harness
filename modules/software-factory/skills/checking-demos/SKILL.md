@@ -32,7 +32,8 @@ You compare what the frames show with what each step of the demo script expects.
    frames: what the frame shows, in its words, and what the step expects, and nothing of the
    script or its actions. Quote no secret.
 5. Write the cause of the first `failed` step for the one who repairs it: what in the script,
-   the app or its state makes the step fail. Quote no secret.
+   the app or its state makes the step fail. Name the action and the frames that show it.
+   Quote no secret.
 
 Judge nothing that the `expected` result does not list.
 
@@ -46,7 +47,9 @@ Give the first failed step one class:
 - `setup`: the app was not in the state the scenario starts from, such as a sign-in page, an
   unreachable app or missing data.
 
-When a failure fits two classes, pick `setup` before `script`, `script` before `product`.
+When a failure fits two classes, pick `setup` before `product`, `product` before `script`. A
+defect of the product with the class `script` gets its script changed until the film passes,
+which hides the defect.
 
 ## Name the step of each criterion
 

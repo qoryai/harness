@@ -5038,6 +5038,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs` with one rule, and `scripts/checks.test.js` breaks each rule in a copy of the
   testdata and watches the check fail. `8c3df7a` is the first qory commit that reads
   `push_checks`.
+- The demo reviewer gives a failed step that fits the classes `product` and `script` the class
+  `product`, and its cause names the action and the frames. Before, it gave `script`, so a
+  defect of the product could get its demo script changed until the film passed.
+- After a return of Verify for which only demo scripts were at fault, Build corrects the scripts
+  and leaves the open non-blocking findings. `demo check` prints "Fix no finding left unfixed:
+  only a demo script was at fault." Before, the session could fix such a finding, and the new
+  commit needed a review of the whole change and new demo evidence for every scenario.
+- `review-implementation` starts no reviewer when Build only corrected demo scripts since the
+  review that passed: `built` records `passed`. The commit, the acceptance criteria, the lock,
+  the build plan, the feedback, the mockup and the spec must be those of that review. A
+  developer may have disputed the failed demo that the corrected script answers. Before, a
+  wrong demo script started every reviewer over the whole change again. With a qory that refuses
+  the verdict, the reviewers start as before.
+- `implement-plan` writes no new pull request and no build report when it only corrected demo
+  scripts and the newest pull request has the same head commit. Before, it wrote both again for
+  a change that was the same.
 
 ### Removed
 
