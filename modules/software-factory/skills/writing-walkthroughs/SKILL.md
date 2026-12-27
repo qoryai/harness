@@ -99,7 +99,9 @@ and the removal is the write after the findings of round 2.
   false words from the claim. A changed file keeps its line and its group. Write no note
   under a false claim, and keep no false claim with a note.
 - Move a claim that cannot be checked to `## Not checked`.
-- At the removal, only remove sentences of `look-at.json`: what the check script finds, and
-  each sentence that a finding shows to be false, unchecked or of no help to the person.
+- At the removal, replace a sentence of `look-at.json` with its Fix, word for word, when
+  each finding on it has the mark `sentence`. Otherwise only remove: what the check script
+  finds, and each sentence that a finding shows to be false, unchecked or of no help to the
+  person.
 - If `check walkthrough` is still red after the removal, the session pushes no walkthrough,
   and the run ends as it would have ended without the walkthrough.

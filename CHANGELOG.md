@@ -5102,6 +5102,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The last write of what to look at before a person accepts the work repairs a true sentence
+  that is hard to read. The reviewer writes the whole new sentence, the writer puts it in place
+  word for word, and `checks.cjs look-at <report>` checks that it is there. When it is not, the
+  run stores no sentences, and still stores the walkthrough. Before, the last write could only
+  remove sentences, so the hard one stayed.
 - Shape gets the criterion that a technical decision needs, with no question to the member and
   no stop. When `record-technical-decisions` decides what the product does for its users and no
   criterion covers it, `write-specification` follows `write-requirements` with that change, then

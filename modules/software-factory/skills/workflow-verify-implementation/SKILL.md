@@ -157,10 +157,12 @@ fails, go on.
      as in step 2, with the findings quoted and these words: "Remove the false words of each
      claim that the reviewer disproved, and keep the line and the group of each changed
      file. List under ## Not checked what you could not check. Write no note under a false
-     claim. In look-at.json, only remove sentences, as your skill lists."
-     Then run the two commands of step 3 once. With no finding of `check`, go to 7. With
-     findings of `check`, or another status of either, keep the reason "the check still
-     failed after the removal".
+     claim. In look-at.json, replace a sentence with its Fix, word for word, when each
+     finding on it has the mark `sentence`. Otherwise only remove, as your skill lists."
+     Then run the two commands of step 3 once, `look-at` with the path of the reviewer's
+     report of round 2, if any. With no finding of `check`, go to 7. With findings of
+     `check`, or another status of either, keep the reason "the check still failed after the
+     removal".
 7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`. When the push is
    still refused after the third attempt, keep the reason "the push was refused 3 times".
 
