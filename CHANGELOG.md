@@ -5030,6 +5030,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A change of words on a screen no longer opens the technical decision record, and under
+  Shape the run looks only at the choices that the reason of the run or a change since the
+  record concerns. A reviewer of a later version of a document reports no problem that the
+  version from before the run already has, unless it breaks a person's words, or the reason of
+  the run, a point of a stop or a change since concerns it. The reviews of a build plan, of
+  acceptance checks and of a change stay as they were.
+- A reader searches a packed page of a mockup and does not read it whole.
+- In a run that only reads, the tool guard no longer pulls the acceptance lock before each
+  command. The checkout is mounted read-only there, so no call can change a locked file, and
+  the cache of the lock could not be written.
+- The questions, the replies to review comments and the sorted feedback are edited in a copy of
+  the newest version, made right before the first start of their writer. Before, the writer
+  typed the whole file again for a few changed lines. An unchanged copy is not pushed. The
+  criteria and the demo scenarios that a person's feedback changes are copied for each group.
+- After a member's answer or comment, the questions and the review comments are stored on one
+  line, of which an agent reads only the start. `versions.cjs copy` now writes such a file
+  with line breaks, and `compare` and the end check compare JSON files by their value.
+- No agent reads `index.json` whole. `run-artifacts` has the patterns that find its facts by
+  search. Before, a read cut a long index, and the types after the cut were missing.
+- The questions reviewer reads the new, the changed and the open questions whole, and each
+  answer by search, and no earlier version. `versions.cjs compare questions` prints the ids
+  on the lines "New questions:" and "Changed questions:".
 - A problem that only Qory can fix no longer reaches a member as a decision. When the checks
   script exits with 2 or 3, cannot run or is refused, a workflow stops the run with
   `fault.json` in place of a point. So do the ends of the workflow skills that a member can

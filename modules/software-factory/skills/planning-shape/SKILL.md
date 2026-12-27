@@ -12,10 +12,12 @@ and no asterisks. An open question stops no workflow.
 
 ## What you read
 
-The input file, the notes, `index.json`, the newest answers, decisions, review comments and
-version of each type, and of the newest mockup only `screens.json`. With a line "From a
-change request:", read its file too. The passed run is the `writer.run_id` of the newest
-verdict `passed`, unless that is `run.id`.
+The input file, the notes, `index.json` by search, the newest answers, decisions, review
+comments and version of each type, and of the newest mockup only `screens.json`. With a line
+"From a change request:", read its file too. The passed run is the `writer.run_id` of the
+newest verdict `passed`, unless that is `run.id`. When the newest verdict is not `passed`,
+first list under "Pull:" every older version of `verdict` that you lack, all at once, with
+`Run:` set to `- none`.
 
 ## When each workflow runs
 
@@ -25,7 +27,8 @@ when a word concerns its output, when "A stop in the log" routes a stop to it, a
 - `write-requirements`: when no spec exists, and for a word on a screen (rule 2 of "Which
   workflow a person's word concerns").
 - `record-technical-decisions`: when the newest record leaves a choice of how to build open,
-  or a criterion on a "Rests on:" line changed.
+  or a criterion on a "Rests on:" line changed in what must be built, not only in the words
+  that a screen shows.
 - `draw-mockups`: when the work changes a screen that the newest mockup lacks, or a
   criterion that a screen lists changed.
 - `write-demo-scenarios`: when a check "Demo: <title>" has no scenario of that title, a live

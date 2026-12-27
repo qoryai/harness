@@ -11,11 +11,12 @@ Sort each note of a person into points, one per request. Never decide against a 
 
 ## The file
 
-Write `feedback.json` at the top of the artifact folder, with `sources`, each JSON line you
-got, as it is, in order, and `points`, with the ids `p1`, `p2` and so on. Never write a
-source yourself. Keep the sources and points of the newest `feedback`, and add the new ones
-after them, from the ids on the line "The next ids are". The text of an answer is the title
-of the picked option, else the member's note.
+`feedback.json` at the top of the artifact folder has `sources`, each JSON line you got, as
+it is, in order, and `points`, with the ids `p1`, `p2` and so on. Never write a source
+yourself. Edit the run's copy of the newest `feedback`: keep its sources and points, and add
+the new ones after them, from the ids on the line "The next ids are". Write the whole file
+only when there is no version yet. The text of an answer is the title of the picked option,
+else the member's note.
 
 A point has only these members: `id`; `source`, the `id` of its source; `quote`, the words
 of the source that the point is about; `sort`; `output` and `item`, only as "The sort"

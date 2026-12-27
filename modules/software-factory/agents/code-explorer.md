@@ -26,7 +26,8 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reading-the-work}, first: the input.
 - ${qory:skills/exploring-code}, next: the search.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, and the question to settle, and
 any lines under "Destinations:". When you got a line "Working folder:", follow it on what to

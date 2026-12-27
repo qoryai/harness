@@ -22,7 +22,8 @@ stop and report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reviewing-drafts}, first: the review.
+- ${qory:skills/reviewing-drafts}, first: the review. Under "What is no finding", skip the
+  point on a version from before this run.
 - ${qory:skills/checking-build-plans}, next: the check list.
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
   package.
@@ -30,7 +31,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/simple-communication}, before you work through the check lists.
 - ${qory:skills/exploring-code}, only when you check a file or a command that the code
   explorer's report does not cover.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the line "Working folder:", the
 code explorer's report and the path of the review file: write it as the section "The review
