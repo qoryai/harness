@@ -2006,14 +2006,15 @@ expect_entry "a stack with browser-screens: $SCREENS lists skills/workflow-imple
 	skills/workflow-implement-plan
 
 # A compose for Codex writes the modules' Codex settings into config.toml of the Codex home: the
-# Stop hook of core that runs the end check, the PreToolUse and PreModelRequest hooks of core that
-# run the tool guard. No module sets web_search: qory writes
+# most open agents of core, its Stop hook that runs the end check, and its PreToolUse and
+# PreModelRequest hooks that run the tool guard. No module sets web_search: qory writes
 # web_search = "disabled" into every config.toml it composes, so both stacks have it.
 CODEX_CONFIG="$TMP/software/.qory/harness/codex/config.toml"
 expect "checkout extending software by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/software" "$QORY" harness compose --runtime codex
-for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs' \
-	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
+for line in 'web_search = "disabled"' '[agents]' 'max_threads = 10' '[[hooks.Stop]]' \
+	'hooks/end-gate-codex.cjs' '[[hooks.PreToolUse]]' \
+	'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	if grep -Fq -- "$line" "$CODEX_CONFIG" 2>/dev/null; then
 		pass "harness compose --runtime codex writes $line into config.toml"

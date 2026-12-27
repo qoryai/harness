@@ -12,6 +12,8 @@ Load `reviewing-changes` first and `judging-findings` next.
 - `diff`: read all of it.
 - `repositories`, when it exists: the `diff` and the copy of each other folder of the change.
 - `outputs`, when it exists: the `title` and the `text` of its `pull-request`.
+- `build_report`, when it exists: `## Left out`, the parts that a step left out when it
+  ended.
 
 Also read the newest acceptance criteria, spec and build plan from `<start>`: the folder in
 `qory.start_artifacts`, or when it is `""`, `/tmp/qory-artifacts` where that folder exists,
@@ -39,10 +41,10 @@ earlier finding that "What the tools check" lists as no finding.
 ## What the tools check
 
 No finding for a deliverable that is not `done` in the build ledger, a changed path that no
-Files cell lists, or the build report. A tool checks that a deliverable changes its Files
-only when it freezes its step: a later `fix:` step that undoes the change is a finding of
-step 3. So is a deliverable whose Files the diff does not change, unless its Change takes
-back what an earlier deliverable added.
+Files cell lists, or the form of the build report. A tool checks that a deliverable changes
+its Files only when it freezes its step: a later `fix:` step that undoes the change is a
+finding of step 3. So is a deliverable whose Files the diff does not change, unless its
+Change takes back what an earlier deliverable added.
 
 ## Review of the acceptance
 
@@ -74,8 +76,11 @@ back what an earlier deliverable added.
    check` as `dismissed`. Judge the `file` of each other earlier finding of this step from
    the diff again, and repeat it or close it as `fixed`. In the session of a hook's agent,
    neither repeat nor close an earlier finding of this step: it stays open.
-8. A change that meets every criterion and builds every deliverable, with no finding of
-   step 7, gets an empty `findings` list.
+8. For each item of `## Left out`, check whether a criterion, a rule of the spec or the point
+   of its step `fix:p<N>`, in the file on the line "The points of feedback:" of your prompt,
+   asks for that part. A part that is asked for and that the change does not do is a finding.
+9. A change that meets every criterion and builds every deliverable, with no finding of
+   step 7 or 8, gets an empty `findings` list.
 
 ## No acceptance criteria
 
@@ -100,6 +105,8 @@ it.
   red locked check needs no finding: qory writes it. Also a deliverable of step 3 that the
   change does not build as its Change cell states, when a criterion of its Criteria cell is
   not met.
+- `blocking`: a part of step 8, with a `failing input` that shows what the change does not
+  do. The `quote` is the criterion, the rule or the point that asks for it.
 - `blocking`: a screen file of step 7, one finding per file, with its path as `file`, in
   the form that `judging-findings` lists. The `point` is "The change alters a screen that
   the acceptance criteria plan no demo for: <path>." The `fix` is "Either a member adds a

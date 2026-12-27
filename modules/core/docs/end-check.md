@@ -88,7 +88,7 @@ Only Claude Code and Codex were checked in a real session:
   going.
 - On Codex 0.167.2, a `Stop` hook in `$CODEX_HOME/config.toml` that exits 2 keeps a
   `codex exec` turn going, and `QORY_HARNESS_HOME` reaches the hook. Such a hook runs only
-  when its hash is trusted, as `settings/codex/config.toml:5-11` explains.
+  when its hash is trusted, as `settings/codex/config.toml:10-16` explains.
 
 The entry files of Gemini CLI, Cursor and Copilot CLI follow the documentation of each
 runtime:

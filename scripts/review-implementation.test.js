@@ -90,8 +90,9 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Start each member of a `Start:` line in turn');
   says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the line "Pictures ' +
     'of the changed pages: <pictures>", which each reviewer gets after it when there are ' +
-    'pictures, the lines of step 2, which `acceptance-reviewer` gets after it, and `<lock>` ' +
-    'and `<criteria>`, which `test-reviewer` gets after it, in that order, when they exist.');
+    'pictures, the lines of step 2 and, with a version of `feedback`, the line "The points of ' +
+    'feedback: <folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets ' +
+    'after it, and `<lock>` and `<criteria>`, which `test-reviewer` gets after it, in that order, when they exist.');
   says(reviewers, 'Read no report, start no reviewer again, and fix no report.');
 });
 
@@ -175,8 +176,8 @@ test('the session runs screens and passes the line of the files that the script 
     'the path of the input file.',
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
-    '8. A change that meets every criterion and builds every deliverable, with no finding of ' +
-    'step 7, gets an empty `findings` list.');
+    '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
+    'step 7 or 8, gets an empty `findings` list.');
   // The reviewer gets no line of a screen file that the script found, so nothing of the
   // skill tells it to write a finding for one.
   assert.doesNotMatch(checking, /needs a demo criterion for a screen change: ` of your prompt/);
@@ -316,7 +317,9 @@ test('each reviewer gets the folder of the pictures, and only the screen reviewe
     inOrder(reviewers, 'search `<folder>/index.json` for the versions of `screenshot` with the ' +
       '`name` `pages`, and take the one with the largest `number` and no `cancelled` set to ' +
       '`true`. There are no pictures with no such version, or when it has `withdrawn` set to `true`.',
-    'Otherwise `<pictures>` is `<folder>/screenshot/pages/v<number>`.',
+    'Otherwise run `<skill folder>/checks.cjs pictures <folder>/screenshot/pages/v<number>`, ' +
+      'once: `<pictures>` is the folder that it prints, or with another exit than 0 the folder ' +
+      'that you gave it.',
     'the line "Pictures of the changed pages: <pictures>", which each reviewer gets after it ' +
       'when there are pictures');
     says(skill('judging-findings'), 'Open those pictures only when the skill of your area ' +
@@ -324,7 +327,9 @@ test('each reviewer gets the folder of the pictures, and only the screen reviewe
     // The two reviewers of the screens, in the order of the area skills.
     for (const name of ['checking-interfaces', 'checking-accessibility']) {
       says(skill(name), 'The pictures, only when your prompt has ' +
-        'the line "Pictures of the changed pages: <folder>": open each picture of that folder');
+        'the line "Pictures of the changed pages: <folder>": open each picture of that folder ' +
+        'as an image, `pages-<n>-<width in px>.png`. A long page is there in parts from top to ' +
+        'bottom, `-part-<k>` before `.png`: a cut between two parts is no defect.');
     }
     const others = fs.readdirSync(path.join(SOFTWARE, 'skills'))
       .filter((name) => name.startsWith('checking-'));
@@ -879,7 +884,7 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   // not change, in a case where freeze does not check it (verbs/scope.cjs notBuilt).
   const tools = oneLine(section(skill('checking-acceptance'), 'What the tools check'));
   says(tools, 'No finding for a deliverable that is not `done` in the build ledger, a changed ' +
-    'path that no Files cell lists, or the build report.');
+    'path that no Files cell lists, or the form of the build report.');
   // The tool checks a deliverable at its freeze only, so a later fix: step can undo it.
   says(tools, 'A tool checks that a deliverable changes its Files only when it freezes its ' +
     'step: a later `fix:` step that undoes the change is a finding of step 3.');
@@ -890,6 +895,28 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
   says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
     'earlier finding that "What the tools check" lists as no finding.');
+});
+
+// Catches: a step leaves out a part that a person asked for, and the review passes the change.
+test('a part that a step left out and a person asked for is a blocking finding', () => {
+  const checking = skill('checking-acceptance');
+  says(section(checking, 'What the review reads'), '- `build_report`, when it exists: ' +
+    '`## Left out`, the parts that a step left out when it ended.');
+  says(section(checking, 'Review of the acceptance'), '8. For each item of `## Left out`, ' +
+    'check whether a criterion, a rule of the spec or the point of its step `fix:p<N>`, in the ' +
+    'file on the line "The points of feedback:" of your prompt, asks for that part. A part ' +
+    'that is asked for and that the change does not do is a finding.');
+  // qory.start_artifacts lacks the feedback of this Build, as no gate approved it yet.
+  says(section(WORKFLOW, 'The reviewers'), 'the line "The points of feedback: ' +
+    '<folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it');
+  says(agent('acceptance-reviewer'), 'It can also have the line "The points of feedback: ' +
+    '<path>", which step 8 there reads');
+  says(section(checking, 'Blocking in this area').split('- `non-blocking`')[0],
+    '- `blocking`: a part of step 8, with a `failing input`');
+  says(section(skill('changing-code'), 'The list of what you left out'), 'Never leave out a ' +
+    'part of the step that a criterion, a point, an answer or a decision asks for: build it, ' +
+    'or report the change that the build plan needs. List no part that another row of the ' +
+    'build plan builds.');
 });
 
 test('a newest row of implement-plan that failed gives the line of the open step', () => {
@@ -1972,7 +1999,7 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
     says(own, phrase);
   }
   const reviewer = agent('acceptance-reviewer');
-  says(reviewer, 'It can also have the lines of "A work item with no acceptance criteria" of ' +
+  says(reviewer, 'and the lines of "A work item with no acceptance criteria" of ' +
     '`running-a-software-workflow`; then "No acceptance criteria" of `checking-acceptance` sets ' +
     'what you check the change against');
   // A change with criteria has the person's commits too.

@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const zlib = require('node:zlib');
 
 const MODULES = path.join(__dirname, '../modules');
 const FACTORY = path.join(MODULES, 'software-factory');
@@ -2545,7 +2546,8 @@ test('the reviewers of a verification go on with no lock only with the line of t
   assert.ok(judging.includes('Words that a passed step of another scenario shows count too, ' +
     'when that scenario has a path in the prompt.'));
   // The pictures of Build are in the snapshot of the launch, as the matrix names them.
-  assert.ok(judging.includes('open it at `<start>/screenshot/pages/v<N>/<file>`'));
+  assert.ok(judging.includes('open it in the folder on the line "Pictures of the changed ' +
+    'pages:" of the prompt'));
 });
 
 test('matrix --no-lock: criteria with no check Tests get their state with no lock', () => {
@@ -3020,10 +3022,124 @@ test('evidence: no picture but those of the run whose verification is reviewed',
   }
 });
 
+// png returns a PNG of rows, each a list of the bytes of its pixels, with the filter of each
+// row by filters, and channels 3 for RGB or 4 for RGBA. Its filters are the five of the PNG
+// specification, which a browser mixes in one picture.
+function png(rows, channels, filters = [0, 1, 2, 3, 4], depth = 8) {
+  const chunk = (type, data) => {
+    const out = Buffer.alloc(data.length + 12);
+    out.writeUInt32BE(data.length);
+    out.write(type, 4, 'latin1');
+    data.copy(out, 8);
+    out.writeUInt32BE(zlib.crc32(out.subarray(4, data.length + 8)), data.length + 8);
+    return out;
+  };
+  const raw = rows.map((row, y) => {
+    const filter = filters[y % filters.length];
+    return Buffer.from([filter, ...row.map((value, x) => {
+      const left = x >= channels ? row[x - channels] : 0;
+      const up = y ? rows[y - 1][x] : 0;
+      const corner = y && x >= channels ? rows[y - 1][x - channels] : 0;
+      const guess = left + up - corner;
+      const near = [left, up, corner].reduce((best, one) =>
+        (Math.abs(guess - one) < Math.abs(guess - best) ? one : best));
+      return (value - [0, left, up, (left + up) >> 1, near][filter]) & 255;
+    })]);
+  });
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(rows[0].length / channels, 0);
+  header.writeUInt32BE(rows.length, 4);
+  header.set([depth, channels === 3 ? 2 : 6, 0, 0, 0], 8);
+  const body = zlib.deflateSync(Buffer.concat(raw));
+  // A browser writes more than one IDAT chunk.
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
+    chunk('IDAT', body.subarray(0, 10)), chunk('IDAT', body.subarray(10)),
+    chunk('IEND', Buffer.alloc(0))]);
+}
+// rowsOf returns the rows of a part, which has the filter 0 in each row.
+function rowsOf(file, channels) {
+  const data = fs.readFileSync(file);
+  const width = data.readUInt32BE(16) * channels;
+  const raw = zlib.inflateSync(data.subarray(41, 41 + data.readUInt32BE(33)));
+  return Array.from({ length: data.readUInt32BE(20) }, (_, y) =>
+    [...raw.subarray(y * (width + 1) + 1, (y + 1) * (width + 1))]);
+}
+const pictureRows = (height, channels) => Array.from({ length: height }, (_, y) =>
+  Array.from({ length: 5 * channels }, (__, x) => (y * 7 + x * x * 31 + (y >> 3)) & 255));
+
+test('pictures: a long picture in parts of its full width, and a short one as it is', () => {
+  // Catches: a page of 11,000 px that arrives 64 px wide, and a part with wrong pixels.
+  const wk = reviewing();
+  const source = path.join(wk.store, 'screenshot', 'pages', 'v3');
+  fs.mkdirSync(source, { recursive: true });
+  const long = { 'pages-1-360': [pictureRows(4000, 3), 3],
+    'pages-1-768': [pictureRows(2001, 4), 4] };
+  for (const [name, [rows, channels]] of Object.entries(long)) {
+    fs.writeFileSync(path.join(source, `${name}.png`), png(rows, channels));
+  }
+  const short = png(pictureRows(2000, 3), 3);
+  fs.writeFileSync(path.join(source, 'pages-2-360.png'), short);
+  // A form that no browser writes stays whole.
+  const deep = png(pictureRows(2002, 4), 4, [0], 16);
+  fs.writeFileSync(path.join(source, 'pages-2-768.png'), deep);
+  const got = call(wk, ['pictures', source]);
+  assert.equal(got.status, 0, got.out + got.err);
+  const folder = path.join(wk.store, '.notes', 'pictures-pages-v3');
+  assert.deepEqual(got.lines, [folder]);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['pages-1-360-part-1.png',
+    'pages-1-360-part-2.png', 'pages-1-360-part-3.png', 'pages-1-768-part-1.png',
+    'pages-1-768-part-2.png', 'pages-2-360.png', 'pages-2-768.png']);
+  // The parts share 100 rows, so a line of text at a cut is whole in one of them.
+  for (const [name, part, from, to] of [['pages-1-360', 1, 0, 2000], ['pages-1-360', 2, 1900, 3900],
+    ['pages-1-360', 3, 3800, 4000], ['pages-1-768', 1, 0, 2000], ['pages-1-768', 2, 1900, 2001]]) {
+    const [rows, channels] = long[name];
+    assert.deepEqual(rowsOf(path.join(folder, `${name}-part-${part}.png`), channels),
+      rows.slice(from, to), `${name} ${part}`);
+  }
+  assert.deepEqual(fs.readFileSync(path.join(folder, 'pages-2-360.png')), short);
+  assert.deepEqual(fs.readFileSync(path.join(folder, 'pages-2-768.png')), deep);
+});
+
+test('pictures: a folder with no long picture is printed as it is, and gets no copy', () => {
+  const wk = reviewing();
+  const source = path.join(wk.store, 'screenshot', 'pages', 'v1');
+  fs.mkdirSync(source, { recursive: true });
+  fs.writeFileSync(path.join(source, 'pages-1-360.png'), png(pictureRows(20, 3), 3));
+  fs.writeFileSync(path.join(source, 'pages-1-768.png'), 'no picture');
+  for (const folder of [source, path.join(wk.store, 'screenshot', 'pages', 'v9')]) {
+    const got = call(wk, ['pictures', folder]);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.deepEqual(got.lines, [folder]);
+  }
+  assert.ok(!fs.existsSync(path.join(wk.store, '.notes')));
+  assert.equal(call(wk, ['pictures']).status, 2);
+});
+
+test('evidence: a long picture of a check in parts, and the folder of the pages of Build', () => {
+  const wk = reviewing({ evidence: {}, forge: pictured() });
+  const checks = path.join(wk.store, 'screenshot', 'checks', 'v2');
+  fs.mkdirSync(checks, { recursive: true });
+  fs.writeFileSync(path.join(checks, 'ac-4-2.png'), png(pictureRows(2100, 3), 3));
+  const inputs = JSON.parse(fs.readFileSync(path.join(wk.home, 'inputs.json'), 'utf8'));
+  const start = inputs.qory.start_artifacts;
+  const file = path.join(start, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.artifacts.push(listing('screenshot', 'pages', [stored('av_p', 2, {})]));
+  write(file, index);
+  const pages = path.join(start, 'screenshot', 'pages', 'v2');
+  fs.mkdirSync(pages, { recursive: true });
+  fs.writeFileSync(path.join(pages, 'pages-1-360.png'), png(pictureRows(2100, 3), 3));
+  const cut = path.join(wk.store, '.notes', 'pictures-checks-v2');
+  assert.deepEqual(evidenceOf(wk), [HEAD, `- ac-4: ${path.join(cut, 'ac-4-2-part-1.png')}`,
+    `- ac-4: ${path.join(cut, 'ac-4-2-part-2.png')}`, ...pictureLines(wk).slice(1),
+    `Pictures of the changed pages: ${path.join(wk.store, '.notes', 'pictures-pages-v2')}`]);
+});
+
 test('judging-criteria: the reviewer opens the pictures of the checks and judges them', () => {
   const skill = oneLine(read('skills', 'judging-criteria', 'SKILL.md'));
   assert.ok(skill.includes('A file `ac-<N>-<n>.png` is a picture that a check of the criterion ' +
-    'took: open it at its path under that line in the prompt.'));
+    'took: open it at its path under "Evidence of this commit:". A long picture is there in ' +
+    'parts from top to bottom, `<name>-part-<k>.png`: open each.'));
   assert.ok(skill.includes('When the row has `proof`, open each picture: the pictures and the ' +
     'result in `evidence` show the criterion\'s words.'));
   // A picture of a check is no demo evidence.

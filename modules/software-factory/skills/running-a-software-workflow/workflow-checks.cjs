@@ -58,7 +58,8 @@
 // The verb look-at puts the sentences on what a person looks at before they accept the work
 // into the draft verification.json (verbs/look-at.cjs). The verb evidence prints the paths of
 // the demo evidence and of the pictures of the checks for the verification reviewer
-// (verbs/evidence.cjs).
+// (verbs/evidence.cjs). The verb pictures cuts long pictures into parts that an agent can read
+// (verbs/pictures.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
@@ -188,6 +189,7 @@ function workflowChecks(core) {
     ...require('./verbs/stage-ids.cjs')(lib), ...require('./verbs/shape-proposal.cjs')(lib),
     ...require('./verbs/paths.cjs')(lib), ...require('./verbs/look-at.cjs')(lib),
     ...require('./verbs/logs.cjs')(lib), ...require('./verbs/evidence.cjs')(lib),
+    ...require('./verbs/pictures.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
   const trackedFiles = require('./lib/tracked-files.cjs')(lib);

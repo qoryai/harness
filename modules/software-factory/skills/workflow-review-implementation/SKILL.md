@@ -156,7 +156,9 @@ ${qory:agents/acceptance-reviewer}.
 The pictures of the changed pages: search `<folder>/index.json` for the versions of
 `screenshot` with the `name` `pages`, and take the one with the largest `number` and no
 `cancelled` set to `true`. There are no pictures with no such version, or when it has
-`withdrawn` set to `true`. Otherwise `<pictures>` is `<folder>/screenshot/pages/v<number>`.
+`withdrawn` set to `true`. Otherwise run
+`<skill folder>/checks.cjs pictures <folder>/screenshot/pages/v<number>`, once: `<pictures>`
+is the folder that it prints, or with another exit than 0 the folder that you gave it.
 
 Before each start, run `notes <agent> --files <paths>` and count the start with
 `review-implementation-1-<agent>` as `<name>`. When `starts` exits with 1, start no
@@ -164,10 +166,12 @@ reviewer for that name.
 
 Pass each reviewer `<inputs>` and nothing else, except the line "Pictures of the changed
 pages: <pictures>", which each reviewer gets after it when there are pictures, the lines of
-step 2, which `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which
-`test-reviewer` gets after it, in that order, when they exist. For "A work item with no
-acceptance criteria" of `running-a-software-workflow`, `acceptance-reviewer` also gets its
-lines. Read no report, start no reviewer again, and fix no report.
+step 2 and, with a version of `feedback`, the line "The points of feedback:
+<folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it, and
+`<lock>` and `<criteria>`, which `test-reviewer` gets after it, in that order, when they
+exist. For "A work item with no acceptance criteria" of `running-a-software-workflow`,
+`acceptance-reviewer` also gets its lines. Read no report, start no reviewer again, and fix
+no report.
 
 ## The round
 

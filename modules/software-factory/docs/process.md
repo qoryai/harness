@@ -126,7 +126,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:214-221`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:216-223`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once when a member can repair it: a copy of a destination
@@ -652,7 +652,16 @@ approved, and demo evidence is approved at Verify's own gate. A row whose scenar
 path stops the review. After the scenarios, the lines have each picture that a locked check
 took, with its criterion, from the screenshot `checks` of the run that pushed the reviewed
 verification (`skills/running-a-software-workflow/lib/measured.cjs`). Pictures of another run
-have the same names and show another commit, so they get no line.
+have the same names and show another commit, so they get no line. The last line has the
+folder of the pictures of the pages that Build took.
+
+An agent gets a high picture made smaller, so a page of 11,000 px arrives too narrow to read.
+`checks.cjs pictures <folder>` cuts each picture higher than 2,000 px into parts of its full
+width, from top to bottom, in a folder under `.notes/` of the artifact folder, and prints that
+folder; two parts share 100 px
+(`skills/running-a-software-workflow/lib/picture-parts.cjs`). `review-implementation` gives
+that folder to its reviewers, and `checks.cjs evidence` cuts the pictures that it lists the
+same way. The stored pictures, which a member sees, stay whole.
 
 ### Request changes at Verify's gate
 

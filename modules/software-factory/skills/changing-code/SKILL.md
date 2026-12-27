@@ -88,5 +88,9 @@ When a check stays red after 5 runs and you find no cause, report its last line.
 End your report with `Left out:`: one line `- <item>: <risk>` for each part you did not
 build and each `shortcut:` comment, with its path and line.
 
+Never leave out a part of the step that a criterion, a point, an answer or a decision asks
+for: build it, or report the change that the build plan needs. List no part that another row
+of the build plan builds.
+
 - With no item: the one line `Left out: none`.
 - With items: the line `Left out:`, one line per item, then the line `# End`.
