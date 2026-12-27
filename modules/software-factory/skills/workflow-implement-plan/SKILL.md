@@ -501,9 +501,9 @@ skip it by `qory.start_commits` once qory writes it. -->
 
 Do "Pictures", then "The submission", then "The end" of `running-a-workflow`, and end with
 "The change is ready for review: <k> planned changes built, <m> findings fixed, <d>
-disputed." `<k>` counts the steps `deliverable:` that this session ended done, and `<m>` and
-`<d>` the steps `fix:` that it ended done whose report has the line `Reply: fixed:` or
-`Reply: disputed:`. Write "1 planned change" and "1 finding" for one. A step `fix:p<N>`
+disputed." `<k>` counts the deliverables with a step that this session ended done, each
+once, and `<m>` and `<d>` the steps `fix:` that it ended done whose report has the line
+`Reply: fixed:` or `Reply: disputed:`. Write "1 planned change" and "1 finding" for one. A step `fix:p<N>`
 counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ", and <p>
 points of feedback fixed" before the full stop, and "1 point of feedback fixed" for one. With
 no step of these kinds, and a line "Start no developer for" in step 4 of "Demo scripts", end

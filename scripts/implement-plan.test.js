@@ -1893,13 +1893,16 @@ test('the session passes the replies of a finding and counts the fixed and dispu
     '`Problem:` and `Proof:` lines, or its text, the `replies` and `disputed` of an open ' +
     'finding, the path of its file');
   contains(section(WORKFLOW, 'The end'), 'end with "The change is ready for review: <k> planned ' +
-    'changes built, <m> findings fixed, <d> disputed." `<k>` counts the steps `deliverable:` ' +
-    'that this session ended done, and `<m>` and `<d>` the steps `fix:` that it ended done ' +
+    'changes built, <m> findings fixed, <d> disputed." `<k>` counts the deliverables ' +
+    'with a step that this session ended done, each once, and `<m>` and `<d>` the steps `fix:` that it ended done ' +
     'whose report has the line `Reply: fixed:` or `Reply: disputed:`.');
   for (const agent of AGENT_FILES) {
     const text = oneLine(fs.readFileSync(agent, 'utf8'));
     contains(text, 'Reply: <fixed or disputed>: <what changed, or why the finding is not true>');
     contains(text, 'Only a fix of a finding has "Reply:"');
+    // Catches: a developer who finds the app right and never says so for a finding of a demo.
+    contains(text, 'A step `deliverable:` that you get with the finding of a demo has the line ' +
+      'too.');
     // A fix of a point of feedback has the reply fixed, which the build report lists.
     contains(text, 'A fix of a point of feedback, a step `fix:p<N>`, has the line ' +
       '`Reply: fixed: <what changed>` too. A person\'s point has no dispute: when you ' +
