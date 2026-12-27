@@ -1,19 +1,14 @@
-// The check of the standard type screenshot, one artifact per demo scenario: one picture
-// scenario-<N>-step-<S>.png per step of the newest demo script of a scenario whose evidence is
-// pictures. The artifact pages of the fast track has the pictures that film pages takes:
-// pages-<N>-<width>.png for the Nth page, at each width of PAGE_WIDTHS of lib/capture.cjs, for
-// at most MOST_PAGES pages, so that the version fits the file limit of the type. The artifact
-// checks has the pictures that the locked checks took in Verify, ac-<N>-<n>.png for the nth
-// picture of the criterion ac-<N> (lib/measured.cjs).
+// The check of the standard type screenshot. The artifact pages of the fast track has the
+// pictures that film pages takes: pages-<N>-<width>.png for the Nth page, at each width of
+// PAGE_WIDTHS of lib/capture.cjs, for at most MOST_PAGES pages, so that the version fits the
+// file limit of the type. The artifact checks has the pictures that the locked checks took in
+// Verify, ac-<N>-<n>.png for the nth picture of the criterion ac-<N> (lib/measured.cjs).
 'use strict';
 
 const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require('../lib/capture.cjs');
 const { PICTURE } = require('../lib/measured.cjs');
 
-module.exports = (lib) => {
-  const { newestNamed, parseJson, plural } = lib;
-
-  const FILE = /^(scenario-[1-9][0-9]?)-step-([1-8])\.png$/;
+module.exports = () => {
   const PAGE = /^pages-([1-9][0-9]?)-([1-9][0-9]{1,3})\.png$/;
 
   // pages finds, in a version of the pictures of pages, a width that film pages does not take,
@@ -57,59 +52,21 @@ module.exports = (lib) => {
       }
       return;
     }
-    if (names.some((name) => PAGE.test(name) || PICTURE.test(name))) {
-      run.find('Give the screenshot version the pictures of one scenario, or those of pages ' +
-        'or of checks alone.\nIt has pictures of more than one kind.');
-      return;
-    }
-    const ids = new Set(names.map((name) => FILE.exec(name)[1]));
     run.did('files');
-    if (ids.size > 1) {
-      run.find('Give the screenshot version the pictures of one scenario.\nIt has those of ' +
-        `${[...ids].sort().join(', ')}.`);
-      return;
-    }
-    if (ids.size === 0) {
-      if (!run.findings.length) run.find('Add scenario-<N>-step-<S>.png for each step.');
-      return;
-    }
-    const [scenario] = ids;
-    run.did('demo script');
-    const newest = newestNamed(run.context, 'demo-script', scenario, `${scenario}.json`);
-    if (!newest) {
-      run.find(`Push the demo script of ${scenario} before its pictures.\nThe artifacts have ` +
-        `no demo-script version named ${scenario}.`);
-      return;
-    }
-    const script = parseJson(newest.text, `demo-script ${scenario} version ${newest.number}`,
-      'steps');
-    if (script.evidence === 'film') {
-      run.find(`Remove the pictures of ${scenario}.\nIts demo script has the evidence film, ` +
-        'which never becomes pictures.');
-      return;
-    }
-    const count = script.steps.length;
-    if (names.length !== count) {
-      run.find(`Give the screenshot version of ${scenario} one picture per step of its demo ` +
-        `script.\nThat is ${plural(count, 'picture')}. The version has ${names.length}.`);
-    }
-    for (let step = 1; step <= count; step += 1) {
-      if (!files.has(`${scenario}-step-${step}.png`)) {
-        run.find(`Add ${scenario}-step-${step}.png, the picture of step ${step}.`);
-      }
-    }
+    run.find(names.length ? 'Give the screenshot version the pictures of pages or of checks ' +
+      'alone.\nIt has pictures of both.' : 'Add the pictures of pages or of checks.');
   }
 
   return {
     type: 'screenshot',
-    main: 'scenario-<N>-step-<S>.png',
+    main: 'pages-<N>-<width>.png',
     words: 'screenshots',
     reviewer: null,
     mainOptional: true,
-    allowed: (name) => FILE.test(name) || PAGE.test(name) || PICTURE.test(name),
+    allowed: (name) => PAGE.test(name) || PICTURE.test(name),
     binary: () => true,
-    // The pictures of several scenarios at the top of the artifact folder are several
-    // artifacts, so end takes none of them as a draft of this type.
+    // The pictures of pages and those of checks are two artifacts, so end takes none of them at
+    // the top of the artifact folder as a draft of this type.
     draft: () => false,
     check: screenshot,
   };

@@ -1878,11 +1878,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   an ffmpeg that does not finish and a full disk are outside, and a sign-in that fails with
   every variable set is setup. A full disk or an ffmpeg timeout gets one retry, then the
   session escalates.
-  A run that fails in a step keeps its film up to that step, or its pictures, for
-  `demo-reviewer`, and `film` exits 5. A rerun films only the scenarios with no `demo-evidence`
-  for the commit and the script version, or with evidence of the class `setup`, and `film todo`
-  lists the `demo-evidence`, `demo-video` and `screenshot` of removed scenarios, which the
-  session withdraws. The stack entry is `record-demos: {tier: light, access: write-no-push}`,
+  A rerun films all scenarios again when one has no `demo-evidence` for the commit and the
+  script version, or evidence that it failed, and `film todo` lists the `demo-evidence`,
+  `demo-video` and `screenshot` of removed scenarios, which the session withdraws. The stack
+  entry is `record-demos: {tier: light, access: write-no-push}`,
   with no `plan`: `film`, `preflight` and `demo run` read the approved `build-plan` from
   `qory.start_artifacts` only in a run, whose `inputs.json` in the harness home has
   `qory.run_id`. They exit 3 without `--inputs`, or with an `--artifacts` that is another
@@ -1895,14 +1894,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no agent.
 - One `demo-video` fits one qory version. `film` encodes with `-crf 28` and a bitrate cap
   `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))` kbit/s, 300 for a film of 535 s.
-  A film that is still over 32 MiB as qory counts it (base64 of the files and 16 KiB) exits 4
-  and keeps its frames, and `film recode <scenario>` encodes them again at `-crf 32`, half the
-  cap and 960 x 540 px. A film that is over the limit after both encodes exits 1 with "Shorten
-  the waits of <scenario> or split it in Shape.", and the session records the scenario as
-  failed with the class `script`. The text of a film of random full-frame motion can be
-  unreadable at the cap. Pass 1 took 29 s for 28,000 frames with 18 CPUs and 61 s with 2 in a
-  `debian:trixie-slim` container; a pass 1 that runs out of time keeps the frames and exits 4
-  too. `film frames <scenario>` takes two pictures of each step for the
+  The text of a film of random full-frame motion can be unreadable at the cap. The encode took
+  29 s for 28,000 frames with 18 CPUs and 61 s with 2 in a `debian:trixie-slim` container.
+  `film frames <scenario>` takes two pictures of each step for the
   reviewer, `film todo` lists what to film and withdraw, and `film record <scenario>` writes
   the `demo-evidence` file.
 - The push check of `demo-script` reads the newest `build-ledger`. It fails a script that
@@ -3026,6 +3020,32 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A work item has one demo film, `demo.mp4`, in place of a film or pictures for each scenario.
+  - A screen before each scenario shows its number, its title and its intro. The intro is a new
+    line `Intro:` of the demo scenarios, which their check asks for in each new or changed
+    scenario. The lines `Evidence:` and "Needs film:" are gone.
+  - The film leaves out the time in which the player only waited for the app: an empty page
+    whole, any other picture after its first second. The result of each step stays 3 seconds,
+    up from 1.
+  - Record demos pushes the film once, as the version `demo` of `demo-video`, and records each
+    scenario against it. When one scenario needs a new film, all are filmed again. A film that
+    could not be joined ends the run as a fault of Qory.
+  - The film shows only what works. When a scenario fails in its run, no film is made and no
+    review starts: the work item goes back to Build at once, with one point for each scenario
+    that failed. When a review finds a failed step, the reviews end, no film is pushed, and the
+    work item goes back with that finding. Before, Verify filmed, reviewed and recorded a
+    scenario that failed, and ran its later sessions first.
+  - In Build, `demo check` reads these points as it reads the findings of Verify, so each failed
+    scenario gets one repair: by the author of the script for the class `script`, else by the
+    developer, with the cause. When the developer disputes a failed demo, `demo check` asks for
+    a correction of the script, also in a later run of Build. A second return repairs again:
+    the ids of the points have the number of the verdict, such as `f12003`.
+  - The proof of a Demo or Person criterion has `at`, the second in the film at which the step
+    that shows it starts.
+  - The evidence of a criterion with the check `Tests` is one sentence of how it was checked and
+    what came out, such as "Sent the form twice; one order was stored."
+  - `film recode` and `film --film` are gone. Evidence, scripts and scenarios of the old form
+    stay valid.
 - The description of the stage Verify says "Agents change no code in this stage." Before, it
   said that the stage changes no code, and qory now merges the base into the branch before
   Verify's first session.

@@ -192,18 +192,16 @@ that starts with `Cause:` contains the cause, in the words of the line that stop
 
 ## Film
 
-Before the session of `record-demos`, the step `film` of the acceptance lock films each
-scenario against the app that qory started. `<skill folder>/checks.cjs film result <id>`
-prints what the step printed for one scenario, and exits with its status. The files are in
-`<film>`, the folder `first/film/output/<id>` of `qory.step_results`: `<id>.mp4`, `<id>.vtt`
-and `frames/` for each scenario, and `<id>-step-<N>.png` for pictures. On exit 5, a step failed:
-push no file of it. A finding that ends with "Kind: outside" has a cause that no change to
-the repository repairs, and "Kind: setup" one that a change repairs. Push the files of the
-scenario once, with the type that fits its evidence:
+Before the session of `record-demos`, the step `film` of the acceptance lock films the
+scenarios against the app that qory started, and makes one film when each scenario passed.
+`<skill folder>/checks.cjs film result <id>` prints what the step printed for one scenario,
+and exits with its status. The files are in `<films>`, the folder `first/film/output` of
+`qory.step_results`: `demo.mp4`, `demo.vtt`, and `<id>/frames/` for each scenario that passed.
+A finding that ends with "Kind: outside" has a cause that no change to the repository repairs,
+and "Kind: setup" one that a change repairs. Push the film once, after each review passed:
 
 ```
-<qory> artifact push demo-video --name <id> <film>/<id>.mp4 <film>/<id>.vtt
-<qory> artifact push screenshot --name <id> <film>/<id>-step-*.png
+<qory> artifact push demo-video --name demo <films>/demo.mp4 <films>/demo.vtt
 ```
 
 ## Red and green

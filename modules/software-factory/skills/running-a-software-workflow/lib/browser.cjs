@@ -36,6 +36,13 @@ const STOP_MS = 2000;
 const HALT_MS = 1000;
 const RETRY_MS = 500;
 const POLL_MS = 100;
+// Two waits of the player with less than SAME_WAIT_MS and no action between them are one wait,
+// such as the search for a target and the wait for a quiet page after it. An open, a wait and a
+// scroll that found what they name end their wait, so the next one is another. Two times in which
+// the clock stood with at most SAME_LOAD_MS between them are one, as a page that loads modules
+// asks for the next one only once it ran the last.
+const SAME_WAIT_MS = 20;
+const SAME_LOAD_MS = 100;
 // The most time for a page of film pages to open: its server answers, and the page loads. A
 // dev server that builds a page on its first request takes a minute and more to answer it.
 const OPEN_MS = 120000;
@@ -649,6 +656,14 @@ class Page {
     this.stoodMs = 0;
     this.standsSince = null;
     this.changedAt = 0;
+    // For waits: the times [from, to] in which the clock stood, those in which the player only
+    // waited, in an open, a wait or the search for a target, whether the next of these is a new
+    // wait, as the player acted or found what the action names, and the times at which the tab
+    // got a new document.
+    this.opened = [];
+    this.stands = [];
+    this.idles = [];
+    this.acted = false;
     this.loadMs = LOAD_MS;
     this.callMs = CALL_MS;
     // The addresses of the fetches that kept the page from being quiet for callMs.
@@ -706,6 +721,7 @@ class Page {
       this.requests.set(id, { since: Date.now(), ...this.requests.get(id), address, loaderId,
         whole, held: !this.unanswered.has(address) });
     } else if (method === 'Page.frameNavigated' && !params.frame.parentId) {
+      this.opened.push(Date.now());
       // The browser may report no end for a request of the document before.
       this.asked.clear();
       for (const [key, one] of this.requests) {
@@ -725,7 +741,10 @@ class Page {
     this.changedAt = Date.now();
     const held = [...this.requests.values()].some((one) => one.held);
     if (held === (this.standsSince !== null)) return;
-    if (!held) this.stoodMs += this.changedAt - this.standsSince;
+    if (!held) {
+      this.stoodMs += this.changedAt - this.standsSince;
+      this.stands.push([this.standsSince, this.changedAt]);
+    }
     this.standsSince = held ? this.changedAt : null;
   }
 
@@ -733,6 +752,39 @@ class Page {
   // answered.
   loading() {
     return this.stoodMs + (this.standsSince === null ? 0 : Date.now() - this.standsSince);
+  }
+
+  // idle returns what work returns, and keeps its time as one in which the player only waited.
+  async idle(work) {
+    const from = Date.now();
+    try {
+      return await work();
+    } finally {
+      const last = this.idles.at(-1);
+      if (last && !this.acted && from - last[1] < SAME_WAIT_MS) last[1] = Date.now();
+      else this.idles.push([from, Date.now()]);
+      this.acted = false;
+    }
+  }
+
+  // waits returns the times [from, to] in ms of Date.now, in order, in which the app had not
+  // answered while the player only waited. A new document starts a new time: until then the
+  // window shows the page before, and from then on the loading state of the new one.
+  waits() {
+    const stands = [];
+    for (const [from, to] of [...this.stands, ...(this.standsSince === null ? []
+      : [[this.standsSince, Date.now()]])]) {
+      const last = stands.at(-1);
+      if (last && from - last[1] <= SAME_LOAD_MS) last[1] = to;
+      else stands.push([from, to]);
+    }
+    return this.idles.flatMap(([from, to]) => stands
+      .map(([since, until]) => [Math.max(from, since), Math.min(to, until)])
+      .filter(([one, other]) => one < other))
+      .flatMap(([from, to]) => {
+        const ends = [...this.opened.filter((one) => from < one && one < to), to];
+        return ends.map((end, at) => [at ? ends[at - 1] : from, end]);
+      });
   }
 
   // clock returns a function that returns what is left of ms. The clock stands while the app
@@ -871,6 +923,11 @@ class Page {
 
   // goto opens url, and resolves once the page has loaded, or rejects after ms.
   async goto(url, ms = OPEN_MS) {
+    await this.idle(() => this.load(url, ms));
+    this.acted = true;
+  }
+
+  async load(url, ms) {
     const until = Date.now() + ms;
     const seconds = Math.ceil(ms / 1000);
     const before = this.loads;
@@ -902,7 +959,11 @@ class Page {
   // poll calls check until it returns a value other than null and undefined, and returns
   // that value, or null after ms on the clock of the page. A call that rejects, as during a
   // load, or that runs past ms, counts as none.
-  async poll(check, ms) {
+  poll(check, ms) {
+    return this.idle(() => this.ask(check, ms));
+  }
+
+  async ask(check, ms) {
     const left = this.clock(ms);
     for (;;) {
       let value = null;
@@ -938,6 +999,8 @@ class Page {
         : `${why ? `the element of the target ${why}` : 'no element of the target showed'} within`;
       throw new Error(`${what} ${ms / 1000} s${this.open()}`);
     }
+    // The scroll moved the page. The target of a click needs no such mark: the ring shows it.
+    if (stay) this.acted = true;
     return found;
   }
 
@@ -973,12 +1036,16 @@ class Page {
     if (quiet) await this.quiet(ms);
     let { x, y } = await this.locate(target, ms, false, true);
     if (this.marks) {
+      const { length } = this.idles;
       await this.mark({ x, y }, true);
       // The element can move while the ring spreads, so the click takes its place again.
       const again = await this.locate(target, ms, false, true);
+      // The ring shows, so this search is a part of the click and no wait.
+      this.idles.length = length;
       if (again.x !== x || again.y !== y) await this.mark(again, false);
       ({ x, y } = again);
     }
+    this.acted = true;
     await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
     await this.send('Input.dispatchMouseEvent',
       { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
@@ -1008,6 +1075,7 @@ class Page {
   async press(given) {
     const key = keyOf(given);
     if (!key) throw new Error('the key is none that press takes');
+    this.acted = true;
     await this.here(false);
     const event = { key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode,
       nativeVirtualKeyCode: key.keyCode, modifiers: key.modifiers };
@@ -1024,10 +1092,13 @@ class Page {
     if (!found) {
       throw new Error(`the page showed no such text within ${ms / 1000} s${this.open()}`);
     }
+    // The page can take the text away during the next wait, which keeps its own first second.
+    this.acted = true;
   }
 
   // resize sets the width of the window of the page, in px, and keeps its height.
   resize(width) {
+    this.acted = true;
     return this.send('Emulation.setDeviceMetricsOverride',
       { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
   }

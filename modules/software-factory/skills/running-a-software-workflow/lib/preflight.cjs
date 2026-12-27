@@ -719,7 +719,7 @@ module.exports = (lib) => {
   // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no variable's value in it, or
   // null when the runner returned none. The pictures of pages share IMAGES_MS for their images
   // to load, and each of their pages has OPEN_MS to open, so that three fit in a call.
-  // With capture, { kind, dir, name, widths } of lib/capture.cjs, the runner stores what that
+  // With capture, { kind, dir, widths } of lib/capture.cjs, the runner stores what that
   // file lists in dir, and run has capture, what it returns, besides. A script that types a
   // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
   // A call without keyFix is a fault of the code, and throws an Error. A film puts no file

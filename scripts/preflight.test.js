@@ -694,6 +694,19 @@ test('preflight: a sign-in opens only the address of the app, and types nothing 
     'type #password', 'press Enter', 'goto http://127.0.0.1:4100/orders']);
 });
 
+test('replay: a picture that the disk does not take ends the run, and is no failure of the action', async () => {
+  // Catches: a full disk that Verify returns to Build as a fault of the app.
+  const failing = (error) => ({ outside: null, locate: async () => {}, quiet: async () => true,
+    click: async () => {}, before: async () => { throw error; } });
+  const clicks = [{ do: 'click', target: 'text=A' }, { do: 'click', target: 'text=B' }];
+  const run = (error) => replay.replay(failing(error), clicks, { base: 'http://127.0.0.1:4100/' });
+  for (const code of ['ENOSPC', 'EIO', 'EDQUOT', 'EROFS', 'EFBIG']) {
+    await assert.rejects(run(Object.assign(new Error(`${code}: write`), { code })), { code });
+  }
+  const { failure } = await run(new Error('Target closed'));
+  assert.equal(failure.words, 'action 2 (click text=B) failed: Target closed');
+});
+
 // signIn runs the preflight on the app with the setup of the demo scripts, with the value of
 // DEMO_PASSWORD, or none when value is undefined, and the variables of more. The other origin
 // of the app listens on the port other, and its log of requests is the file otherLog.
@@ -2946,9 +2959,8 @@ function pushed(root, scripts) {
     .map((one) => entry(one.scenario, [[1]])) }));
 }
 
-// scenario returns a demo script that signs in, with the evidence and the steps of the
-// actions in lists.
-const scenario = (id, evidence, ...lists) => ({ ...script(id, SIGN_IN), evidence,
+// scenario returns a demo script that signs in, with the steps of the actions in lists.
+const scenario = (id, ...lists) => ({ ...script(id, SIGN_IN),
   steps: lists.map((actions, at) => ({ step: at + 1, title: `Step ${at + 1} of ${id}.`,
     expected: 'Seen.', actions })) });
 
@@ -2980,10 +2992,12 @@ function probe(file) {
     seconds: Number(data.format.duration) };
 }
 
-test('film: two film scenarios make two films, and a pictures scenario one picture per step', { skip: NO_FILM }, async () => {
-  const here = await filming([scenario('scenario-1', 'film', ...CLOCK),
-    scenario('scenario-2', 'film', ...ORDERS),
-    scenario('scenario-3', 'pictures', ...ORDERS, [{ do: 'wait', text: 'Order 1042' }])]);
+// filesOf returns the files in dir, sorted, without the frames that film keeps for film frames.
+const filesOf = (dir) => fs.readdirSync(dir).filter((one) => !/^f\d{6}\.jpg$/.test(one)).sort();
+
+test('film: two scenarios make two films', { skip: NO_FILM }, async () => {
+  const here = await filming([scenario('scenario-1', ...CLOCK),
+    scenario('scenario-2', ...ORDERS)]);
   const film = path.join(here.root, '.film');
   const one = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
   assert.equal(one.status, 0, one.out + one.err);
@@ -2991,19 +3005,14 @@ test('film: two film scenarios make two films, and a pictures scenario one pictu
     'with the captions scenario-1.vtt.');
   const two = call(['film', 'scenario-2', '--artifacts', here.plan], here.deps);
   assert.equal(two.status, 0, two.out + two.err);
-  const pictures = call(['film', 'scenario-3', '--artifacts', here.plan], here.deps);
-  assert.equal(pictures.status, 0, pictures.out + pictures.err);
-  assert.equal(pictures.out.trim(), 'Took 2 pictures of scenario-3 in .film/scenario-3/, one ' +
-    'for each step.');
-  // Each folder has only its files: no frame and no list of frames stay.
-  assert.deepEqual(fs.readdirSync(path.join(film, 'scenario-1')).sort(),
-    ['scenario-1.mp4', 'scenario-1.vtt']);
-  assert.deepEqual(fs.readdirSync(path.join(film, 'scenario-2')).sort(),
-    ['scenario-2.mp4', 'scenario-2.vtt']);
-  assert.deepEqual(fs.readdirSync(path.join(film, 'scenario-3')).sort(),
-    ['scenario-3-step-1.png', 'scenario-3-step-2.png']);
+  // Each folder has only its files: no list of frames stays, and at most two frames a step.
+  assert.deepEqual(filesOf(path.join(film, 'scenario-1')),
+    ['scenario-1.mp4', 'scenario-1.vtt', 'shots.json']);
+  assert.ok(fs.readdirSync(path.join(film, 'scenario-1')).length <= 3 + 4);
+  assert.deepEqual(filesOf(path.join(film, 'scenario-2')),
+    ['scenario-2.mp4', 'scenario-2.vtt', 'shots.json']);
   // A film has the frame of 1280 x 720, and runs from step 1 to the end at real speed: the
-  // page changes 1.5 s after its load, then the film holds the last frame for 1 s.
+  // page changes 1.5 s after its load, then the film holds the last frame for 3 s.
   const clock = probe(path.join(film, 'scenario-1', 'scenario-1.mp4'));
   assert.deepEqual([clock.width, clock.height], [1280, 720]);
   const vtt = fs.readFileSync(path.join(film, 'scenario-1', 'scenario-1.vtt'), 'utf8');
@@ -3012,7 +3021,7 @@ test('film: two film scenarios make two films, and a pictures scenario one pictu
   assert.equal(cues[0][1], '00:00:00.000');
   assert.equal(cues[0][2], cues[1][1]);
   const seconds = (time) => Number(time.slice(6)) + 60 * Number(time.slice(3, 5));
-  assert.ok(seconds(cues[1][2]) > 2.4, vtt);
+  assert.ok(seconds(cues[1][2]) > 6.4, vtt);
   assert.ok(Math.abs(clock.seconds - seconds(cues[1][2])) < 0.15, `${clock.seconds} s, ${vtt}`);
   assert.ok(vtt.includes('\nStep 2 of scenario-1.\n'), vtt);
   // The film shows the change of the page: its frames at 0.1 s and in its last 0.3 s differ.
@@ -3020,42 +3029,33 @@ test('film: two film scenarios make two films, and a pictures scenario one pictu
     path.join(film, 'scenario-1', 'scenario-1.mp4'), '-frames:v', '1', '-f', 'image2pipe',
     '-vcodec', 'png', '-'], { maxBuffer: 10 * 1024 * 1024 }).stdout;
   assert.notDeepEqual(frame('-ss', '0.1'), frame('-sseof', '-0.3'));
-  // The checks of demo-video and screenshot pass on the files.
-  const check = (type, ...files) => call(['check', type, ...files], { ...here.deps, cwd: tmp });
-  const base = (id) => path.join(film, id, id);
-  const video = check('demo-video', `${base('scenario-1')}.mp4`, `${base('scenario-1')}.vtt`);
-  assert.equal(video.status, 0, video.out + video.err);
-  const shots = check('screenshot', `${base('scenario-3')}-step-1.png`,
-    `${base('scenario-3')}-step-2.png`);
-  assert.equal(shots.status, 0, shots.out + shots.err);
   // A film opens on step 1: the sign-in is no part of it, and neither is a password.
   assert.ok(!vtt.includes('Sign in'), vtt);
 });
 
-test('film: a step that fails keeps the film up to it for the review, with the step first', { skip: NO_FILM }, async () => {
-  const here = await filming([scenario('scenario-1', 'film', ORDERS[0],
+test('film: a step that fails keeps no film, and the first line names the step', { skip: NO_FILM }, async () => {
+  const here = await filming([scenario('scenario-1', ORDERS[0],
     [{ do: 'click', target: '#nothing' }])]);
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 5, done.out + done.err);
+  assert.equal(done.status, 1, done.out + done.err);
   const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Start demo-reviewer on step 2 of scenario-1, then record it.');
+  assert.match(lines[0], /step 2/);
   assert.match(lines[1], /^ {2}action 1 \(click #nothing\) failed: /);
-  assert.equal(lines.at(-1), 'Filmed scenario-1 up to step 2: it failed in step 2.');
-  const kept = path.join(here.root, '.film', 'scenario-1');
-  assert.deepEqual(fs.readdirSync(kept).sort(), ['failed.json', 'scenario-1.mp4', 'scenario-1.vtt']);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(kept, 'failed.json'), 'utf8')).step, 2);
+  assert.equal(lines.at(-1), 'Stored no film: it failed in step 2.');
+  assert.ok(!fs.existsSync(path.join(here.root, '.film', 'scenario-1')));
 });
 
 test('film frames: a result that the next open of the step hides is in the picture before it', { skip: NO_FILM }, async () => {
-  const here = await filming([scenario('scenario-1', 'film', [...CLOCK[0], ...CLOCK[1],
+  const here = await filming([scenario('scenario-1', [...CLOCK[0], ...CLOCK[1],
     ...ORDERS[0]])]);
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   const frames = call(['film', 'frames', 'scenario-1'], here.deps);
   assert.equal(frames.status, 0, frames.out + frames.err);
   const dir = path.join(here.root, '.film', 'scenario-1');
-  const [one, ...more] = JSON.parse(fs.readFileSync(path.join(dir, 'before.json'), 'utf8'));
-  assert.deepEqual([one.step, one.action, more], [1, 4, []]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'shots.json'), 'utf8'))
+    .map(({ step, name }) => [step, name]),
+  [[1, 'start.png'], [1, 'before-4.jpg'], [1, 'reached.png']]);
   // The picture has the words of the clock, and not those of the orders after it.
   const grey = (name) => childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i',
     path.join(dir, 'frames', name), '-f', 'rawvideo', '-pix_fmt', 'gray', '-']).stdout;
@@ -3082,10 +3082,8 @@ test('film steps: films the demo scripts of the inputs against the running app, 
       await new Promise((resolve) => { setTimeout(resolve, 100); });
     }
     const inputs = path.join(tmp, `inputs-${++folders}`);
-    // A scenario with the evidence pictures gets a film too, for a step that a picture
-    // cannot show.
-    for (const one of [scenario('scenario-1', 'film', ...CLOCK),
-      scenario('scenario-2', 'pictures', ...ORDERS)]) {
+    for (const one of [scenario('scenario-1', ...CLOCK),
+      scenario('scenario-2', ...ORDERS)]) {
       const file = path.join(inputs, 'demo-script', one.scenario, 'v1', `${one.scenario}.json`);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(one));
@@ -3106,18 +3104,334 @@ test('film steps: films the demo scripts of the inputs against the running app, 
     assert.deepEqual(result.scenarios.map((one) => [one.scenario, one.status]),
       [['scenario-1', 0], ['scenario-2', 0]], done.out);
     assert.match(result.scenarios[0].output, /^Filmed scenario-1: 2 steps in .*\.vtt\.\n/);
-    assert.match(result.scenarios[1].output, /, and a picture after each step\.\n/);
+    // The output has the one film and the frames of each scenario, and no film of a scenario.
     const film = path.join(output, 'scenario-1');
-    assert.deepEqual(fs.readdirSync(film).sort(), ['frames', 'scenario-1.mp4', 'scenario-1.vtt']);
+    assert.deepEqual(fs.readdirSync(film), ['frames']);
     assert.deepEqual(fs.readdirSync(path.join(film, 'frames')).sort(), ['step-1-reached.png',
       'step-1-start.png', 'step-2-reached.png', 'step-2-start.png']);
-    const pictures = path.join(output, 'scenario-2');
-    assert.deepEqual(fs.readdirSync(pictures).sort(), ['frames', 'scenario-2-step-1.png',
-      'scenario-2.mp4', 'scenario-2.vtt']);
-    assert.ok(probe(path.join(pictures, 'scenario-2.mp4')).seconds > 0);
+    assert.deepEqual(fs.readdirSync(path.join(output, 'scenario-2')), ['frames']);
+    assert.equal(result.demo.status, 0, result.demo.output);
+    assert.match(result.demo.output, /^Made demo\.mp4 of 2 demo scenarios: \d+ s, 0\.\d MiB encoded\.\n$/);
+    assert.deepEqual(fs.readdirSync(output).sort(),
+      ['demo.json', 'demo.mp4', 'demo.vtt', 'scenario-1', 'scenario-2']);
+    const { length_ms: length } = JSON.parse(fs.readFileSync(path.join(output, 'demo.json')));
+    assert.ok(Math.abs(probe(path.join(output, 'demo.mp4')).seconds - length / 1000) < 0.04);
   } finally {
     app.kill();
   }
+});
+
+// parted runs film steps with four scenarios of two steps each and no app: a runner stands in for
+// the replay. It gives each a film of 4 s, green and then blue, but fails those of failed, a map of
+// an id to the result of its run. It returns the checkout of filming, the scripts, the output
+// folder and the result of the step.
+async function parted({ failed = {}, ...preflightOf } = {}) {
+  const colours = fs.mkdtempSync(path.join(tmp, 'colours-'));
+  for (const colour of ['green', 'blue']) {
+    assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
+      `color=${colour}:s=1280x720,noise=alls=${preflightOf.noise || 0}`, '-frames:v', '1',
+      path.join(colours, `${colour}.jpg`)]).status, 0);
+  }
+  const runner = path.join(colours, 'runner.cjs');
+  fs.writeFileSync(runner, `const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+let result = { app: { started: false, ran: false, why: null }, signIns: [], part: 'the browser' };
+if (spec.serve) {
+  const { dir } = spec.runs[0].capture;
+  const name = require('path').basename(dir);
+  const files = ['green', 'blue'].map((colour, at) => {
+    const file = 'f00000' + (at + 1) + '.jpg';
+    fs.copyFileSync('${colours}/' + colour + '.jpg', dir + '/' + file);
+    return { file, at: at * 2010 };
+  });
+  const capture = { kind: 'film', frames: files, starts: [0, 2010], end: 4000, waits: [] };
+  const failed = (${JSON.stringify(failed)})[name];
+  const run = failed ? { ok: false, outside: null, ...failed }
+    : { ok: true, step: null, why: null, outside: null, capture };
+  result = { app: { started: true, ran: false, why: null }, signIns: [], runs: [run],
+    unfinished: null };
+}
+fs.writeFileSync(spec.resultFile, JSON.stringify(result), { flag: 'wx' });
+`);
+  const here = await filming([]);
+  const inputs = path.join(tmp, `inputs-${++folders}`);
+  const scripts = ['scenario-1', 'scenario-2', 'scenario-3', 'scenario-4'].map((id) => (
+    { ...scenario(id, ...ORDERS, ...ORDERS), title: `Title --> of ${id}` }));
+  for (const one of scripts) {
+    const file = path.join(inputs, 'demo-script', one.scenario, 'v1', `${one.scenario}.json`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(one));
+  }
+  const output = path.join(tmp, `output-${++folders}`);
+  fs.mkdirSync(output);
+  const done = call(['film', 'steps'], { ...here.deps, env: { ...here.deps.env,
+    QORY_APP_ADDRESS: 'http://127.0.0.1:9/', QORY_STEP_INPUTS: inputs, QORY_STEP_OUTPUT: output },
+  preflight: { ...here.deps.preflight, runner, ...preflightOf } });
+  assert.equal(done.status, 0, done.out + done.err);
+  return { ...here, scripts, output, result: JSON.parse(fs.readFileSync(path.join(here.dir,
+    '.qory', 'film-steps.json'), 'utf8')) };
+}
+
+test('film steps: the film of a work item has a screen and a film for each scenario', { skip: NO_FILM }, async () => {
+  // Catches: times that are not those of the joined film, and cues that overlap.
+  const { output, result } = await parted();
+  assert.deepEqual(result.scenarios.map((one) => one.status), [0, 0, 0, 0]);
+  assert.equal(result.demo.status, 0, result.demo.output);
+  // Each part is a screen of 4 s and a film of 4 s with 2 s more for each of its 2 steps.
+  const data = JSON.parse(fs.readFileSync(path.join(output, 'demo.json'), 'utf8'));
+  assert.deepEqual(data, { length_ms: 48000,
+    scenarios: ['scenario-1', 'scenario-2', 'scenario-3', 'scenario-4'].map((id, at) => ({ scenario: id,
+      start_ms: at * 12000, steps: [{ start_ms: at * 12000 + 4000, reached_ms: at * 12000 + 7960 },
+        { start_ms: at * 12000 + 8010, reached_ms: at * 12000 + 11960 }] })) });
+  assert.equal(probe(path.join(output, 'demo.mp4')).seconds, 48);
+  const vtt = fs.readFileSync(path.join(output, 'demo.vtt'), 'utf8');
+  assert.match(vtt, /^WEBVTT\n\n1\n00:00:00\.000 --> 00:00:04\.000\nScenario 1 of 4: Title → of scenario-1\n\n2\n00:00:04\.000 --> 00:00:08\.010\nStep 1 of scenario-1\.\n/);
+  assert.match(vtt, /\n00:00:12\.000 --> 00:00:16\.000\nScenario 2 of 4: Title → of scenario-2\n/);
+  const cues = filmVerb.cuesOf(vtt);
+  assert.equal(cues.length, 12);
+  cues.forEach((cue, at) => assert.equal(cue.end, at + 1 < cues.length ? cues[at + 1].start : 48000));
+  // The picture at the start of each step is that step's: ffmpeg gives one pixel of it.
+  const colour = (ms) => [...childProcess.spawnSync(FFMPEG, ['-v', 'error', '-ss',
+    String(ms / 1000), '-i', path.join(output, 'demo.mp4'), '-frames:v', '1', '-vf',
+    'crop=2:2:40:40,scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']).stdout];
+  for (const one of data.scenarios) {
+    const [screen, green, blue] = [one.start_ms, one.steps[0].start_ms, one.steps[1].reached_ms]
+      .map(colour);
+    assert.ok(Math.max(...screen) < 60, `${screen}`);
+    assert.ok(green[1] > 100 && green[2] < 40, `${green}`);
+    assert.ok(blue[2] > 200 && blue[1] < 40, `${blue}`);
+  }
+});
+
+test('film record: the evidence has the times of the files that film steps wrote', { skip: NO_FILM }, async () => {
+  // Catches: a form of the step's files that the session cannot read, or reads as other times.
+  const { output, result, scripts, ...here } = await parted();
+  pushed(here.root, scripts);
+  assert.equal(childProcess.spawnSync('git', ['-C', here.dir, '-c', 'user.name=T', '-c',
+    'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'one']).status, 0);
+  const steps = path.join(tmp, `steps-${++folders}`);
+  const step = path.join(steps, 'first', 'film');
+  fs.mkdirSync(step, { recursive: true });
+  fs.renameSync(output, path.join(step, 'output'));
+  fs.writeFileSync(path.join(step, 'result.json'), '{}');
+  fs.writeFileSync(path.join(step, 'result'), JSON.stringify(result));
+  const deps = { ...here.deps, plugin: composed.runHome(path.join(tmp, `home-${++folders}`),
+    { step_results: steps }) };
+  assert.deepEqual(scripts.map((one) => call(['film', 'result', one.scenario], deps).status),
+    [0, 0, 0, 0]);
+  const review = path.join(here.dir, 'review.md');
+  const record = (id, ...lines) => {
+    fs.writeFileSync(review, `${lines.join('\n')}\n`);
+    const done = call(['film', 'record', id, '--review', review, '--media', '1'], deps);
+    return done.status === 0 ? JSON.parse(fs.readFileSync(path.join(here.root, `${id}.json`),
+      'utf8')) : done;
+  };
+  const passed = ['Step 1: passed', 'Step 2: passed'];
+  const times = (data) => [data.start_ms, ...data.steps.flatMap((one) =>
+    one.frames.map((frame) => frame.time_ms))];
+  assert.deepEqual(times(record('scenario-1', ...passed)), [0, 4000, 7960, 8010, 11960]);
+  assert.deepEqual(times(record('scenario-3', ...passed)), [24000, 28000, 31960, 32010, 35960]);
+});
+
+test('film steps: with a scenario that failed there is no film of the work item, and no fault of Qory', { skip: NO_FILM }, async () => {
+  // Catches: a film of the work item that shows a failure or lacks a scenario, and the film that
+  // was left out read as a fault of Qory, which ends the run in place of the return to Build.
+  const { output, result, scripts, ...here } = await parted({ failed: {
+    'scenario-2': { step: 0, why: 'no field' }, 'scenario-3': { step: 2, why: 'no text' } } });
+  assert.deepEqual(result.scenarios.map((one) => one.status), [0, 1, 1, 0]);
+  assert.equal('demo' in result, false);
+  assert.deepEqual(fs.readdirSync(output).sort(), ['scenario-1', 'scenario-4']);
+  pushed(here.root, scripts);
+  const steps = path.join(tmp, `steps-${++folders}`);
+  const step = path.join(steps, 'first', 'film');
+  fs.mkdirSync(step, { recursive: true });
+  fs.writeFileSync(path.join(step, 'result.json'), '{}');
+  fs.writeFileSync(path.join(step, 'result'), JSON.stringify(result));
+  const deps = { ...here.deps, plugin: composed.runHome(path.join(tmp, `home-${++folders}`),
+    { step_results: steps }) };
+  const shown = scripts.map((one) => call(['film', 'result', one.scenario], deps));
+  assert.deepEqual(shown.map((one) => one.status), [0, 1, 1, 0]);
+  assert.deepEqual(shown.map((one) => (/Kind: (\w+)/.exec(one.out) || [])[1]),
+    [undefined, 'setup', undefined, undefined]);
+  assert.match(shown[2].out, /\n {2}no text\.\n(.*\n)*Stored no film: it failed in step 2\.\n$/);
+});
+
+test('film steps: a film of a work item over the limit is encoded once more, and one that never fits is not stored', { skip: NO_FILM }, async () => {
+  const small = await parted({ filmLimit: 1000 });
+  assert.equal(small.result.demo.status, 3);
+  assert.match(small.result.demo.output, /^End the run: the film of the work item cannot be stored\./);
+  assert.ok(!fs.existsSync(path.join(small.output, 'demo.mp4')));
+  // The results of the scenarios stay.
+  assert.deepEqual(small.result.scenarios.map((one) => one.status), [0, 0, 0, 0]);
+  const noisy = await parted({ noise: 60 });
+  const size = (one) => fs.statSync(path.join(one.output, 'demo.mp4')).size;
+  // The limit is the size of the film without its captions, so the join is just over it.
+  const again = await parted({ noise: 60, filmLimit: filmVerb.encodedSize([size(noisy)]) });
+  assert.equal(again.result.demo.status, 0, again.result.demo.output);
+  assert.ok(size(again) < size(noisy), `${size(again)} and ${size(noisy)} bytes`);
+  assert.equal(probe(path.join(again.output, 'demo.mp4')).seconds, 48);
+  assert.equal(probe(path.join(again.output, 'demo.mp4')).width, 1280);
+});
+
+test('film steps: with no film of a scenario there is no film of the work item', async () => {
+  const here = await faked('ok', FAILING_FFMPEG);
+  const inputs = path.join(tmp, `inputs-${++folders}`);
+  const file = path.join(inputs, 'demo-script', 'scenario-1', 'v1', 'scenario-1.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(scenario('scenario-1', ...ORDERS)));
+  const output = path.join(tmp, `output-${++folders}`);
+  fs.mkdirSync(output);
+  const done = call(['film', 'steps'], { ...here.deps, env: { ...here.deps.env,
+    QORY_APP_ADDRESS: 'http://127.0.0.1:9/', QORY_STEP_INPUTS: inputs, QORY_STEP_OUTPUT: output } });
+  assert.equal(done.status, 0, done.out + done.err);
+  const data = JSON.parse(fs.readFileSync(path.join(here.dir, '.qory', 'film-steps.json'),
+    'utf8'));
+  assert.equal(data.scenarios.length, 1);
+  assert.notEqual(data.scenarios[0].status, 0);
+  assert.equal('demo' in data, false);
+});
+
+const { screenHtml, screenMs } = require(path.join(SKILL, 'lib/film-screens.cjs'));
+
+test('film screens: a title and an intro are text, and the screen stays 4 to 8 s by its words', () => {
+  const html = screenHtml({ place: 2, count: 4, title: '<img src=x onerror=alert(1)> & "it\'s"',
+    intro: '</p><script>1</script>' });
+  assert.ok(html.includes('Scenario 2 of 4'));
+  assert.ok(html.includes('&#60;img src=x onerror=alert(1)&#62; &#38; &#34;it&#39;s&#34;'), html);
+  assert.ok(!html.includes('<img') && !html.includes('<script'), html);
+  assert.ok(!screenHtml({ place: 1, count: 1, title: 'One' }).includes('<p>'));
+  assert.equal(screenMs('Open it'), 4000);
+  assert.equal(screenMs('Change a quantity in the cart', 'A customer has two lamps in the cart ' +
+    'and changes the number.'), 5500);
+  assert.equal(screenMs('word '.repeat(200)), 8000);
+});
+
+test('film screens: a long title and two long sentences fit in the window', { skip: NO_BROWSER }, async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'screens-'));
+  const words = 'A customer changes the number of lamps in the cart, and the total changes ';
+  const file = path.join(dir, 'long.jpg');
+  const done = childProcess.spawnSync(process.execPath, [path.join(SKILL, 'lib/film-screens.cjs')],
+    { encoding: 'utf8', input: JSON.stringify({ browser: BROWSER, browserMs: BROWSER_MS,
+      screens: [{ file, html: screenHtml({ place: 1, count: 1, title: words.repeat(6),
+        intro: `${words.repeat(8)}${'x'.repeat(300)}` }) }] }) });
+  assert.equal(done.status, 0, done.stderr);
+  // The edges of the picture are the background: no text reaches them.
+  const rows = childProcess.spawnSync(FFMPEG || 'ffmpeg', ['-v', 'error', '-i', file, '-f',
+    'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 4 * 1024 * 1024 }).stdout;
+  if (!FFMPEG) return;
+  assert.equal(rows.length, 1280 * 720);
+  const light = (from, to) => rows.subarray(from * 1280, to * 1280).some((value) => value > 80);
+  assert.ok(!light(0, 20) && !light(700, 720) && light(60, 660));
+  assert.ok(!Array.from({ length: 720 }, (_, y) => rows.subarray(y * 1280 + 1150, (y + 1) * 1280))
+    .some((row) => row.some((value) => value > 80)));
+});
+
+test('browser: the waits of a page are the times in which the app has not answered while the player waits', { skip: NO_BROWSER }, async () => {
+  // Catches: a click, a ring or a typed text in a wait, a wait that goes on after the answer, the
+  // loading text of a new page in the wait of the page before it, and a text that a wait found in
+  // the wait after it, which would cut it from the film.
+  await paged((req, res) => {
+    const { pathname } = new URL(req.url, 'http://x');
+    const html = (body) => { res.setHeader('Content-Type', 'text/html'); res.end(body); };
+    if (pathname === '/late') setTimeout(() => res.end('answer'), 1200);
+    else if (pathname === '/slow.js') setTimeout(() => res.end(''), 1200);
+    else if (pathname === '/save') setTimeout(() => res.end('Order saved'), 600);
+    else if (pathname === '/order') setTimeout(() => res.end('Order 5 details'), 2500);
+    else if (pathname === '/orders') {
+      html(`<!doctype html><button id="save">Save</button><p id="out">Orders</p>
+        <p id="far" style="margin-top:2000px" hidden>End</p><script>
+        const get = (url) => fetch(url).then((one) => one.text());
+        const show = (text) => { out.textContent = text; };
+        const order = () => get('/order').then(show);
+        save.onclick = () => get('/save').then((text) => { show(text); order();
+          far.hidden = false; setTimeout(() => show('Wait'), 1500); });
+        if (location.search) onload = order;</script>
+        ${req.url.includes('?') ? '<script src="/slow.js"></script>' : ''}`);
+    } else if (pathname === '/late.js') setTimeout(() => res.end('load.textContent = "ready"'), 1200);
+    else if (pathname === '/next') {
+      setTimeout(() => html('<p id="load">Loading</p><script src="/late.js"></script>'), 1200);
+    } else {
+      html(`<!doctype html><button id="ask">Ask</button><input id="name"><a href="/next">Next</a>
+        <p id="out"></p><script>ask.onclick = () => fetch('/late').then((one) => one.text())
+        .then((text) => { out.textContent = text; setTimeout(() => { out.textContent = 'spun'; },
+        1500); });</script>`);
+    }
+  }, async (page, origin) => {
+    page.showMarks('red');
+    await page.goto(`${origin}/`);
+    const since = Date.now();
+    const waits = () => page.waits().filter(([from]) => from >= since);
+    await page.type('#name', 'Lamp', 3000);
+    assert.deepEqual(waits(), []);
+    // The wait ends with the answer, 1.2 s, and not with the text that shows 1.5 s after it.
+    await page.click('#ask', 3000);
+    const clicked = Date.now();
+    await page.waitText('spun', 3000);
+    const [[from, to], ...none] = waits();
+    assert.deepEqual(none, []);
+    assert.ok(from >= clicked - 20 && to - from > 900 && to - from < 1500, `${to - from} ms`);
+    // The page before the next one, and the loading text of the next one, are two waits.
+    await page.click('text=Next', 3000);
+    await page.waitText('ready', 3000);
+    const next = waits().slice(1).filter(([one, other]) => other - one > 500);
+    assert.equal(next.length, 2, JSON.stringify(waits().map(([a, b]) => [a - since, b - since])));
+    assert.ok(next[1][0] - next[0][1] < 50);
+    // What an open, a wait or a scroll found stays: the wait after it is another one, which
+    // starts there and keeps its own first second.
+    const found = async (find) => {
+      await find();
+      const at = Date.now();
+      await page.waitText('Order 5 details', 5000);
+      const [after] = page.waits().filter(([, to]) => to > at + 100);
+      assert.ok(Math.abs(after[0] - at) < 150, `${after[0] - at} ms after ${find}`);
+    };
+    const scroll = () => page.locate('#far', 3000, false, false, true);
+    await found(() => page.goto(`${origin}/orders?open`));
+    await page.goto(`${origin}/orders`);
+    await page.click('#save', 3000);
+    await found(() => page.waitText('Order saved', 3000));
+    await page.goto(`${origin}/orders`);
+    await page.click('#save', 3000);
+    await found(scroll);
+  });
+});
+
+test('film: the picture of a wait is blank only with one colour, on a dark page too', { skip: NO_FILM }, async () => {
+  // Catches: a wait on a plain page with a spinner or a line of text that goes whole, and a blank
+  // page that stays. The runner gives a film whose first picture stays for a wait of 5 s.
+  const dir = fs.mkdtempSync(path.join(tmp, 'blank-'));
+  const bodies = { dark: '<body style="background:#14161a">', white: '<body>',
+    text: '<body>Loading', spinner: '<body style="background:#14161a"><div style="width:24px;' +
+      'height:24px;border:2px solid #333;border-radius:50%">' };
+  const drawn = childProcess.spawnSync(process.execPath, [path.join(SKILL, 'lib/film-screens.cjs')],
+    { encoding: 'utf8', input: JSON.stringify({ browser: BROWSER, browserMs: BROWSER_MS,
+      screens: Object.entries(bodies).map(([name, body]) => ({ file: path.join(dir, `${name}.jpg`),
+        html: `<!doctype html>${body}<i class="m"></i>` })) }) });
+  assert.equal(drawn.status, 0, drawn.stderr);
+  const lengths = {};
+  for (const name of Object.keys(bodies)) {
+    const runner = path.join(dir, `${name}.cjs`);
+    fs.writeFileSync(runner, `const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+let result = { app: { started: false, ran: false, why: null }, signIns: [], part: 'the browser' };
+if (spec.serve) {
+  const { dir } = spec.runs[0].capture;
+  fs.copyFileSync('${dir}/${name}.jpg', dir + '/f000001.jpg');
+  fs.copyFileSync('${dir}/text.jpg', dir + '/f000002.jpg');
+  result = { app: { started: true, ran: true, why: null }, signIns: [], unfinished: null,
+    runs: [{ ok: true, step: null, why: null, outside: null, capture: { kind: 'film',
+      frames: [{ file: 'f000001.jpg', at: 0 }, { file: 'f000002.jpg', at: 5000 }], starts: [0],
+      waits: [{ from: 0, to: 5000 }], end: 6000 } }] };
+}
+fs.writeFileSync(spec.resultFile, JSON.stringify(result), { flag: 'wx' });
+`);
+    const here = await filming([scenario('scenario-1', ...ORDERS)]);
+    const done = call(['film', 'scenario-1', '--artifacts', here.plan], { ...here.deps,
+      preflight: { ...here.deps.preflight, runner } });
+    assert.equal(done.status, 0, done.out + done.err);
+    lengths[name] = probe(path.join(here.root, '.film', 'scenario-1', 'scenario-1.mp4')).seconds;
+  }
+  assert.deepEqual(lengths, { dark: 3, white: 3, text: 4, spinner: 4 });
 });
 
 test('film: the command of the step film holds the highlight in quotes, and reads back only that form', () => {
@@ -3144,7 +3458,7 @@ test('film: the command of the step film holds the highlight in quotes, and read
 });
 
 test('film pages: a picture of each page at each width, after the sign-in of the first script', { skip: NO_BROWSER }, async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/orders', '/clock', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   assert.equal(done.out.trim(), 'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, 1280 ' +
@@ -3160,7 +3474,7 @@ test('film pages: a picture of each page at each width, after the sign-in of the
 });
 
 test('film pages: a picture shows the text below the window, and a page with an error status gets none', { skip: NO_BROWSER }, async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/gone', '/long-Old', '/long-New', '--artifacts',
     here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
@@ -3226,7 +3540,7 @@ function shownAt(here, number, width) {
 }
 
 test('film pages: a picture shows the images far down the page, which load late or slowly', { skip: NO_BROWSER }, async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/images-lazy', '/images-script', '/images-slow',
     '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
@@ -3240,7 +3554,7 @@ test('film pages: a picture shows the images far down the page, which load late 
 });
 
 test('film pages: a picture shows each image of a page that images with no size make longer', { skip: NO_BROWSER }, async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/images-bare', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   for (const width of [360, 768, 1280]) {
@@ -3251,7 +3565,7 @@ test('film pages: a picture shows each image of a page that images with no size 
 });
 
 test('film pages: a page that is busy for over 1 s as it scrolls still shows its images and header', { skip: NO_BROWSER }, async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/images-busy', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   for (const width of [360, 768, 1280]) {
@@ -3261,7 +3575,7 @@ test('film pages: a page that is busy for over 1 s as it scrolls still shows its
 });
 
 test('film pages: an image that never answers and a page that grows as it scrolls hold up no picture', { skip: NO_BROWSER }, async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const never = call(['film', 'pages', '/images-never', '--artifacts', here.plan],
     { ...here.deps, preflight: { ...here.deps.preflight, imagesMs: 9000 } });
   assert.equal(never.status, 0, never.out + never.err);
@@ -3281,14 +3595,14 @@ test('film pages: an image that never answers and a page that grows as it scroll
 });
 
 test('film pages: a page whose first answer takes 12 s gets its picture', { skip: NO_BROWSER }, async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/slow', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   assert.match(done.out, /^Took 3 pictures of 1 page in \.film\/pages\/ /);
 });
 
 test('film pages: a page that never answers, or pages past the limit of the call, end with their cause', { skip: NO_BROWSER }, async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const pages = (more, ...paths) => call(['film', 'pages', ...paths, '--artifacts', here.plan],
     { ...here.deps, preflight: { ...here.deps.preflight, ...more } });
   const never = pages({ openMs: 2000 }, '/orders', '/never');
@@ -3305,7 +3619,7 @@ test('film pages: a page that never answers, or pages past the limit of the call
 });
 
 test('film pages: a path outside the App address is refused before any run', async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const plan = pinnedPlan(['App address: `http://127.0.0.1:41111/app`'], 'node app/server.cjs');
   const done = call(['film', 'pages', '/app/x', '/admin', '--artifacts', plan], here.deps);
   assert.equal(done.status, 1, done.out + done.err);
@@ -3318,10 +3632,13 @@ test('film pages: a path outside the App address is refused before any run', asy
 });
 
 test('film: a link in place of .film is refused before the browser starts', async () => {
-  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const outside = fs.mkdtempSync(path.join(tmp, 'outside-'));
   fs.symlinkSync(outside, path.join(here.root, '.film'));
-  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
+  // The refusal comes before ffmpeg runs, so any program stands in where none is installed.
+  const deps = { ...here.deps,
+    preflight: { ...here.deps.preflight, ffmpegs: [process.execPath] } };
+  const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(done.status, 3, done.out + done.err);
   assert.equal(done.out.split('\n')[0], 'Make the artifact folder writable, and remove .film if ' +
     'it is a link.');
@@ -3329,7 +3646,7 @@ test('film: a link in place of .film is refused before the browser starts', asyn
 });
 
 test('film: a film scenario with no ffmpeg exits 3 with the fix, a missing script exits 3, bad arguments exit 2', async () => {
-  const here = await filming([scenario('scenario-1', 'film', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const deps = { ...here.deps,
     preflight: { ...here.deps.preflight, ffmpegs: [path.join(tmp, 'x')] } };
   const none = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
@@ -3364,7 +3681,7 @@ test('film: the longest script that demo check accepts is not stopped by the run
   const budget = require(path.join(SKILL, 'lib/budget.cjs'));
   const demoScript = require(path.join(SKILL, 'lib/demo-script.cjs'))({ ...LIBRARY,
     stepRows: () => [] });
-  const waits = (...list) => scenario('scenario-1', 'film', ...list.map((ms) => [
+  const waits = (...list) => scenario('scenario-1', ...list.map((ms) => [
     { do: 'wait', text: 'Done', timeout_ms: ms }]));
   const shortened = (data) => demoScript.scriptFindings({ title: data.title, lines: [] }, data,
     'scenario-1.json').filter((one) => one.startsWith('Shorten the waits'));
@@ -3394,7 +3711,7 @@ test('film: the encode takes the arguments of ffmpeg that make 25 frames a secon
       'tpad=stop_mode=clone:stop_duration=1.000'));
 });
 
-test('film: a frame of a narrow window keeps its shape and its time in the film, in both passes', { skip: !(FFMPEG && FFPROBE) && 'no ffmpeg and ffprobe' }, () => {
+test('film: a frame of a narrow window keeps its shape and its time in the film', { skip: !(FFMPEG && FFPROBE) && 'no ffmpeg and ffprobe' }, () => {
   // Catches: a narrow frame stretched to the film, and a filter graph that starts again when the
   // size changes, which moves the times.
   const dir = fs.mkdtempSync(path.join(tmp, 'widths-'));
@@ -3405,22 +3722,19 @@ test('film: a frame of a narrow window keeps its shape and its time in the film,
     lines.push(`file 'f${at}.jpg'`, `duration ${at === 2 ? 0 : 0.4}`);
   }
   fs.writeFileSync(path.join(dir, 'frames.txt'), `${[...lines, "file 'f2.jpg'"].join('\n')}\n`);
-  for (const [pass, width] of filmVerb.passesOf(1).map((one, at) => [one, [1280, 960][at]])) {
-    const made = childProcess.spawnSync(FFMPEG, filmVerb.ffmpegArguments('scenario-1', '0.960',
-      pass), { cwd: dir, encoding: 'utf8' });
-    assert.equal(made.status, 0, made.stderr);
-    // One grey value for each px of a row in the middle, for each frame of the film.
-    const rows = childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i', 'scenario-1.mp4.tmp', '-vf',
-      'crop=iw:2:0:ih/2,scale=iw:1,format=gray', '-f', 'rawvideo', '-'], { cwd: dir }).stdout;
-    const white = Array.from({ length: rows.length / width }, (_, at) => rows
-      .subarray(at * width, (at + 1) * width).filter((value) => value > 128).length);
-    assert.equal(white.length, 45, `${white}`);
-    const narrow = Math.round(390 * width / 1280);
-    white.forEach((count, at) => assert.ok(Math.abs(count - (at >= 10 && at < 20 ? narrow : width))
-      <= 4, `frame ${at} has ${count} px of the page`));
-    const middle = rows.subarray(15 * width, 16 * width);
-    assert.ok(Math.abs(middle.findIndex((value) => value > 128) - (width - narrow) / 2) <= 4);
-  }
+  const made = childProcess.spawnSync(FFMPEG, filmVerb.ffmpegArguments('scenario-1', '0.960'),
+    { cwd: dir, encoding: 'utf8' });
+  assert.equal(made.status, 0, made.stderr);
+  // One grey value for each px of a row in the middle, for each frame of the film.
+  const rows = childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i', 'scenario-1.mp4.tmp', '-vf',
+    'crop=iw:2:0:ih/2,scale=iw:1,format=gray', '-f', 'rawvideo', '-'], { cwd: dir }).stdout;
+  const white = Array.from({ length: rows.length / 1280 }, (_, at) => rows
+    .subarray(at * 1280, (at + 1) * 1280).filter((value) => value > 128).length);
+  assert.equal(white.length, 45, `${white}`);
+  white.forEach((count, at) => assert.ok(Math.abs(count - (at >= 10 && at < 20 ? 390 : 1280)) <= 4,
+    `frame ${at} has ${count} px of the page`));
+  const middle = rows.subarray(15 * 1280, 16 * 1280);
+  assert.ok(Math.abs(middle.findIndex((value) => value > 128) - (1280 - 390) / 2) <= 4);
 });
 
 test('film: the encode of a film of 480 s at 56 frames a second ends within the time of the call', { skip: !(FFMPEG && FFPROBE && process.env.FILM_ENCODE_TIMING) && 'set FILM_ENCODE_TIMING=1 to run this encode, which takes about 25 s' }, () => {
@@ -3467,10 +3781,7 @@ if (process.env.FILM_SPEC) {
   fs.writeFileSync(process.env.FILM_SPEC, JSON.stringify(spec.runs[0].capture));
 }
 let capture = null;
-if (mode === 'pictures') {
-  fs.writeFileSync(dir + '/scenario-1-step-1.png', 'png');
-  capture = { kind: 'pictures', files: ['scenario-1-step-1.png'] };
-} else if (mode !== 'late' && mode !== 'loading' && mode !== 'start' && mode !== 'signin') {
+if (mode !== 'late' && mode !== 'loading' && mode !== 'start' && mode !== 'signin') {
   const files = mode === 'bad' ? ['../outside.jpg'] : ['f000001.jpg', 'f000002.jpg'];
   for (const file of files) if (mode !== 'bad') fs.writeFileSync(dir + '/' + file, 'x');
   capture = { kind: 'film', frames: files.map((file, at) => ({ file, at: at * 40 })),
@@ -3493,7 +3804,7 @@ fs.writeFileSync(FAILING_FFMPEG, '#!/bin/sh\necho boom >&2\nexit 1\n', { mode: 0
 // faked returns the checkout of a scenario that films with the fake runner and ffmpeg, and the
 // dependencies of call with FILM_FAKE in the environment and ffmpeg as the ffmpeg.
 async function faked(fake, ffmpeg, browsers = [process.execPath]) {
-  const here = await filming([scenario('scenario-1', 'film', ...ORDERS)]);
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const deps = { ...here.deps, env: { ...here.deps.env, FILM_FAKE: fake },
     preflight: { ...here.deps.preflight, browsers, runner: FAKE_RUNNER,
       ffmpegs: [ffmpeg] } };
@@ -3539,7 +3850,7 @@ test('film steps: each film has the highlight of --highlight, and else the harne
   // so no later call of ffmpeg writes in the folder of the test.
   const here = await faked('ok', FAILING_FFMPEG);
   const inputs = path.join(tmp, `inputs-${++folders}`);
-  const one = scenario('scenario-1', 'film', ...ORDERS);
+  const one = scenario('scenario-1', ...ORDERS);
   const file = path.join(inputs, 'demo-script', 'scenario-1', 'v1', 'scenario-1.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(one));
@@ -3558,10 +3869,10 @@ test('film steps: each film has the highlight of --highlight, and else the harne
   assert.equal(highlightOfCall(['--highlight', 'red;}body{display:none']), HIGHLIGHT);
 });
 
-// stopText returns the first lines of a film call that the limit of the runner stopped, for a
-// scenario with the evidence in kind, run with the dependencies of faked.
-async function stopText(kind, fake = 'late', count = 2) {
-  const here = await filming([scenario('scenario-1', kind, ...ORDERS)]);
+// stopText returns the first lines of a film call that the limit of the runner stopped,
+// run with the dependencies of faked.
+async function stopText(fake = 'late', count = 2) {
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const deps = { ...here.deps, env: { ...here.deps.env, FILM_FAKE: fake },
     preflight: { ...here.deps.preflight, browsers: [process.execPath], runner: FAKE_RUNNER,
       ffmpegs: [FAKE_FFMPEG] } };
@@ -3571,47 +3882,29 @@ async function stopText(kind, fake = 'late', count = 2) {
 }
 
 test('film: a run that the limit stops prints the film text, not the text of preflight', async () => {
-  assert.deepEqual(await stopText('film'), ['Shorten the waits or the steps of ' +
+  assert.deepEqual(await stopText(), ['Shorten the waits or the steps of ' +
     'scenario-1.json, then film it again.', '  The film ran past its limit of 535 s.']);
-  assert.deepEqual(await stopText('pictures'), ['Shorten the waits or the steps of ' +
-    'scenario-1.json, then run it again.', '  The run ran past its limit of 535 s.']);
   // The app was loading for most of the time, so the script is not at fault.
-  assert.deepEqual(await stopText('film', 'loading', 3), ['Make the app load faster.',
+  assert.deepEqual(await stopText('loading', 3), ['Make the app load faster.',
     '  The film ran past its limit of 535 s, and the app was loading for 400 s of it.',
     '  Kind: setup']);
-  assert.deepEqual(await stopText('pictures', 'loading', 3), ['Make the app load faster, then ' +
-    'run it again.', '  The run ran past its limit of 535 s, and the app was loading for 400 s ' +
-    'of it.', 'Checked nothing: the film could not read its input.']);
 });
 
 test('film: a start deadline that ran out before the browser started prints the fix first', async () => {
-  const film = await stopText('film', 'start');
+  const film = await stopText('start');
   assert.deepEqual(film, ['Shorten the sign-in steps of scenario-1.json, or make the app ' +
     'start faster, then film it again.', '  The 120 s for the app start, the sign-in and the ' +
     'browser ran out before the browser started.']);
-  const pictures = await stopText('pictures', 'start');
-  assert.equal(pictures[0], 'Shorten the sign-in steps of scenario-1.json, or make the ' +
-    'app start faster, then run it again.');
   // A sign-in that fails after the deadline prints the same lines, not "Check the sign-in".
-  const signin = await stopText('film', 'signin');
+  const signin = await stopText('signin');
   assert.deepEqual(signin, film);
 });
 
-test('film: the pictures have the names that screenshot reads, and running-checks lists the two pushes', async () => {
-  const again = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
-  const deps = { ...again.deps, env: { ...again.deps.env, FILM_FAKE: 'pictures' },
-    preflight: { ...again.deps.preflight, browsers: [process.execPath], runner: FAKE_RUNNER } };
-  const done = call(['film', 'scenario-1', '--artifacts', again.plan], deps);
-  assert.equal(done.status, 0, done.out + done.err);
-  const file = path.join(again.root, '.film', 'scenario-1', 'scenario-1-step-1.png');
-  const check = call(['check', 'screenshot', file], { ...again.deps, cwd: tmp });
-  assert.equal(check.status, 0, check.out + check.err);
+test('running-checks lists the push of the one film', () => {
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/running-checks/SKILL.md'), 'utf8');
-  assert.ok(skill.includes('<qory> artifact push screenshot --name <id> ' +
-    '<film>/<id>-step-*.png'), 'the push of the pictures');
-  assert.ok(skill.includes('<qory> artifact push demo-video --name <id> ' +
-    '<film>/<id>.mp4 <film>/<id>.vtt'), 'the push of the film');
+  assert.ok(skill.includes('<qory> artifact push demo-video --name demo <films>/demo.mp4 ' +
+    '<films>/demo.vtt'));
 });
 
 test('replay: an open of a step outside the App address fails, and an open under it passes', async () => {
@@ -3812,9 +4105,10 @@ test('film: ffmpeg gets what is left of the call, from the start of the call', a
       const here = await faked('ok', FAKE_FFMPEG);
       const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
       assert.equal(done.status, 0, done.out + done.err);
-      assert.equal(limits.at(-1), expected);
-      assert.deepEqual(fs.readdirSync(path.join(here.film, 'scenario-1')).sort(),
-        ['scenario-1.mp4', 'scenario-1.vtt']);
+      // The cut before the encode takes a few ms of the same time.
+      assert.ok(limits.at(-1) <= expected && limits.at(-1) > expected - 1000, `${limits.at(-1)}`);
+      assert.deepEqual(filesOf(path.join(here.film, 'scenario-1')),
+        ['scenario-1.mp4', 'scenario-1.vtt', 'shots.json']);
     }
   } finally {
     childProcess.spawnSync = real;
@@ -3826,7 +4120,7 @@ test('film: ffmpeg gets what is left of the call, from the start of the call', a
 test('film: a step title is the text of its cue, and a title with an arrow is refused before the film', async () => {
   const text = filmVerb.captions({ steps: [{ title: 'Save A & B' }] }, { starts: [0], end: 1000 });
   assert.ok(text.includes('\nSave A & B\n'), text);
-  const one = scenario('scenario-1', 'film', ORDERS[0], ORDERS[0]);
+  const one = scenario('scenario-1', ORDERS[0], ORDERS[0]);
   one.steps[1].title = 'Save --> done.';
   const here = await filming([one]);
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
@@ -3880,7 +4174,7 @@ test('film: the captions have one cue per step, from the start of the step', () 
 
 // A page of the capture tests: it records what capture asks of it.
 function fakePage() {
-  const page = { calls: [], frame: null, status: async () => 200 };
+  const page = { calls: [], frame: null, status: async () => 200, waits: () => [] };
   page.screenshot = async (format = 'png', { marks = false, whole = false } = {}) => {
     page.calls.push(`screenshot ${format}${marks ? ' marks' : ''}${whole ? ' whole' : ''}`);
     return Buffer.from(format);
@@ -3900,17 +4194,15 @@ function fakePage() {
 test('capture: a film keeps the frame of each change from the start of step 1, and stops its screencast', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const page = fakePage();
-  const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1', pictures: true,
-    highlight: '#1d4ed8' });
+  const taken = await capture(page, { kind: 'film', dir, highlight: '#1d4ed8' });
   await taken.begin(0);
   page.frame(Buffer.from('a'));
   await taken.end(0);
   await taken.begin(1);
   const done = await taken.finish();
-  // The frames of the film have the marks in the highlight, and the picture of a step has none.
-  assert.deepEqual(page.calls, ['marks #1d4ed8', 'screenshot jpeg marks', 'screencast',
-    'screenshot png', 'stop', 'screenshot jpeg marks']);
-  assert.deepEqual(done.files, ['scenario-1-step-1.png']);
+  // The frames of the film have the marks in the highlight.
+  assert.deepEqual(page.calls, ['marks #1d4ed8', 'screenshot jpeg marks', 'screencast', 'stop',
+    'screenshot jpeg marks']);
   assert.equal(done.kind, 'film');
   assert.deepEqual(done.frames.map((one) => one.file), ['f000001.jpg', 'f000002.jpg',
     'f000003.jpg']);
@@ -3939,23 +4231,37 @@ test('replay: a film gets each click, scroll and open after the first action of 
     'locate #b false stay']);
 });
 
-test('capture: a step of a film or of pictures ends 1 s after its last action, and a page at once', async () => {
+test('capture: a step of a film ends 1 s after its last action, and a page at once', async () => {
   const held = async (kind) => {
-    const taken = await capture(fakePage(), { kind, widths: [360], imagesMs: 1, name: 'scenario-1',
+    const taken = await capture(fakePage(), { kind, widths: [360], imagesMs: 1,
       dir: fs.mkdtempSync(path.join(tmp, 'capture-')) });
     await taken.begin(0);
     const began = Date.now();
     await taken.end(0);
     return Date.now() - began;
   };
-  const [film, pictures, pages] = await Promise.all(['film', 'pictures', 'pages'].map(held));
-  assert.ok(film >= 995 && pictures >= 995 && pages < 500, [film, pictures, pages].join(' '));
+  const [film, pages] = await Promise.all(['film', 'pages'].map(held));
+  assert.ok(film >= 995 && pages < 500, [film, pages].join(' '));
+});
+
+test('capture: a film has the waits of the page from the start of step 1', async () => {
+  const page = fakePage();
+  const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
+  const taken = await capture(page, { kind: 'film', dir });
+  const signIn = Date.now() - 5000;
+  await taken.begin(0);
+  // The sign-in is no part of the film, and a wait that began in it starts with the film.
+  page.waits = () => [[signIn, signIn + 1000], [signIn, signIn + 5400]];
+  const { waits } = await taken.finish();
+  assert.equal(waits.length, 1);
+  assert.equal(waits[0].from, 0);
+  assert.ok(waits[0].to > 200 && waits[0].to <= 400, JSON.stringify(waits));
 });
 
 test('capture: a film shows the page before an action for 4 frames more, and says when', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const page = fakePage();
-  const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1' });
+  const taken = await capture(page, { kind: 'film', dir });
   await taken.begin(0);
   await taken.begin(1);
   await page.before(3);
@@ -3973,7 +4279,7 @@ test('capture: a film of 8 steps that run past 151 s keeps every frame of a page
   Date.now = () => now;
   global.setTimeout = (done) => setImmediate(done);
   try {
-    const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1' });
+    const taken = await capture(page, { kind: 'film', dir });
     // Steps of 58 s each: they start at 0, 58, 116, 174 ... 406 s, and the last ends at 464 s.
     const starts = Array.from({ length: 8 }, (_, at) => 58000 * at);
     const origin = now;
@@ -4010,17 +4316,10 @@ test('capture: a film of 8 steps that run past 151 s keeps every frame of a page
   }
 });
 
-test('capture: pictures take the page after each step, and pages at each width', async () => {
-  const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
-  const page = fakePage();
-  const pictures = await capture(page, { kind: 'pictures', dir, name: 'scenario-4' });
-  await pictures.end(0);
-  await pictures.end(1);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['scenario-4-step-1.png', 'scenario-4-step-2.png']);
-  assert.deepEqual(page.calls, ['screenshot png', 'screenshot png']);
+test('capture: pages take the page after each step at each width', async () => {
   const other = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const wide = fakePage();
-  const pages = await capture(wide, { kind: 'pages', dir: other, name: 'pages',
+  const pages = await capture(wide, { kind: 'pages', dir: other,
     widths: [360, 1280], imagesMs: 8000 });
   await pages.begin(0);
   await pages.end(0);

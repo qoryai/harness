@@ -4,11 +4,11 @@
 // whatever its criteria, and uses it only when it is a full, clean run with results; a
 // criterion with a locked check is met when each of its checks is green, and not met when one
 // is red or timed out, or the app of the checks did not start, or ended before the check had a
-// result. Its evidence is the result that its checks wrote in the first run, after the cause
-// when it is not met, and on the next line the observed lines of lock version N, how it was
-// checked; with no result, the observed lines of a met criterion, or the cause. Its proof is
-// the pictures that its checks took in the first run, copied to .reports/checks/ for the
-// screenshot checks (lib/measured.cjs). The newest record of the second run of that record,
+// result. Its evidence is the result that its checks wrote in the first run, how the criterion
+// was checked and what came out, after the cause when it is not met; with no result, the
+// observed lines of lock version N, how it was checked, for a met criterion, or the cause. Its
+// proof is the pictures that its checks took in the first run, copied to .reports/checks/ for
+// the screenshot checks (lib/measured.cjs). The newest record of the second run of that record,
 // `run locked --second-run`, judges a met criterion again the same way, and a check
 // whose result differs between the two runs, or a binary file beside it, makes its criterion
 // not met (lib/second-run.cjs). matrix prints the cause of each criterion with the check
@@ -26,10 +26,10 @@
 // results cannot be proved. A record of a second run is never a first record. A criterion with a
 // demo check reads the newest demo-evidence of the scenario with that title, which counts only when
 // a Record demos session pushed it and, for a film or pictures, its media version
-// (lib/demo-evidence.cjs); its proof is that film, or the last reached picture. A criterion
-// with the check Person has the state person, which a member judges: its proof is the film, else
-// each reached picture, of each scenario of the approved demo scenarios that shows it, and with
-// none the line "No picture or film shows it." (forPerson of lib/demo-evidence.cjs).
+// (lib/demo-evidence.cjs); its proof is that film at the step that shows the criterion, and a
+// demo that failed has none. A criterion with the check Person has the state person, which a member
+// judges: its proof is the film at each scenario of the approved demo scenarios that shows it,
+// and with none the line "No picture or film shows it." (forPerson of lib/demo-evidence.cjs).
 // failed_scenarios has each scenario whose newest demo-evidence that counts on that commit did
 // not pass, with the cause, also one that no criterion rests on. The rows
 // are judged against the version of the acceptance criteria that the lock that qory ran locks,
@@ -197,14 +197,10 @@ module.exports = (lib) => {
     .map((check) => check.observed))].join(' ');
 
   // withResult returns the evidence of a criterion with the check Tests: with result, what its
-  // checks wrote in the first run, the result, after text, the cause, when it is not met, then
-  // method, how it was checked; with no result, text. A long result is cut, not method.
-  const withResult = ({ state, text }, result, method) => {
-    if (!result) return cut(text, MAX_EVIDENCE);
-    const line = cut(state === 'met' ? result : `${text} ${result}`,
-      MAX_EVIDENCE - method.length - 1);
-    return cut([line, method].filter(Boolean).join('\n'), MAX_EVIDENCE);
-  };
+  // checks wrote in the first run, the result, after text, the cause, when it is not met; with
+  // no result, text.
+  const withResult = ({ state, text }, result) => cut(!result ? text
+    : state === 'met' ? result : `${text} ${result}`, MAX_EVIDENCE);
 
   // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
   // results of the locked checks that qory ran before the session, or { reason } when the run
@@ -424,7 +420,7 @@ module.exports = (lib) => {
       if (person && ledger) got = personPages(evidence(), ledger, commit);
       else if (person) got = forPerson(evidence(), criterion.id, commit);
       else if (demo && ledger) got = byPages(evidence(), ledger, commit);
-      else if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
+      else if (demo) got = byDemo(evidence(), criterion.id, demo[1].trim(), commit);
       else if (first) got = { state: 'not_met', text: TEXT.app, causes: [first] };
       else if (record) {
         got = withSecond(byTests(record.checks, criterion.id, locked, ended('first')), runs,
@@ -447,7 +443,7 @@ module.exports = (lib) => {
       if (!demo && !person && record) {
         const { text, pictures } = measured(io, context, steps.folder, record.checks,
           criterion.id);
-        got.text = withResult(got, text, observedOf(locked, criterion.id));
+        got.text = withResult(got, text);
         taken.set(criterion.id, pictures);
       }
       matrix.push({ criterion: criterion.id, state: got.state,

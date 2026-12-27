@@ -122,7 +122,7 @@ module.exports = (lib) => {
   // demoRows finds, in a push, each met row of a criterion of live with the check
   // `Demo: <title>` whose demo evidence in the push store does not show it met on
   // target_version with the row's proof, as byDemo of lib/demo-evidence.cjs judges it for
-  // matrix; a not met row of such a criterion with proof other than its failed demo's; a row
+  // matrix; a not met row of such a criterion with a proof that its demo does not have; a row
   // of a criterion with the check Person with other proof or evidence than forPerson returns;
   // and proof on a row of a criterion of live with the check Tests that is no picture of its
   // checks, as picturesShow reads it. The record of matrix is in the
@@ -140,7 +140,7 @@ module.exports = (lib) => {
       /^pages-/.test(one.file));
     const judge = (row, demo) => (pages(row)
       ? byPages(run.context, run.context, data.target_version)
-      : byDemo(run.context, demo[1].trim(), data.target_version));
+      : byDemo(run.context, row.criterion, demo[1].trim(), data.target_version));
     const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
     const wrong = (row) => `Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not ` +
       'the film or picture of its demo.';

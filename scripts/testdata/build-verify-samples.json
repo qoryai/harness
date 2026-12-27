@@ -3940,6 +3940,55 @@
       }
      ]
     }
+   },
+   {
+    "why": "an intro, and no evidence",
+    "doc": {
+     "scenario": "scenario-1",
+     "title": "Two parcels, one date",
+     "intro": "An order arrives in two parcels. The order page shows one date.",
+     "source": {
+      "version": 3
+     },
+     "setup": [
+      {
+       "do": "open",
+       "url": "/sign-in"
+      },
+      {
+       "do": "type",
+       "target": "#email",
+       "text": "ana@example.com"
+      },
+      {
+       "do": "type",
+       "target": "#password",
+       "variable": "DEMO_PASSWORD"
+      },
+      {
+       "do": "press",
+       "key": "Enter"
+      }
+     ],
+     "steps": [
+      {
+       "step": 1,
+       "title": "Open the order from the order list.",
+       "expected": "The order shows the delivery date 5 June.",
+       "actions": [
+        {
+         "do": "click",
+         "target": "text=Order 1042"
+        },
+        {
+         "do": "wait",
+         "text": "5 June",
+         "timeout_ms": 5000
+        }
+       ]
+      }
+     ]
+    }
    }
   ],
   "invalid": [
@@ -4372,6 +4421,56 @@
       }
      ]
     }
+   },
+   {
+    "why": "a failed step in the one film",
+    "doc": {
+     "scenario": "scenario-1",
+     "title": "Two parcels, one date",
+     "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+     "evidence": "film",
+     "verdict": "failed",
+     "class": "product",
+     "script": {
+      "type": "demo-script",
+      "name": "scenario-1",
+      "version": 1
+     },
+     "media": {
+      "type": "demo-video",
+      "name": "demo",
+      "version": 2
+     },
+     "steps": [
+      {
+       "step": 1,
+       "title": "Open the order from the order list.",
+       "expected": "The order shows the delivery date 5 June.",
+       "verdict": "failed",
+       "frames": [
+        {
+         "at": "start",
+         "time_ms": 0
+        },
+        {
+         "at": "reached",
+         "time_ms": 2400
+        }
+       ],
+       "finding": "The order shows 3 June, the earlier parcel's date."
+      }
+     ],
+     "start_ms": 8000,
+     "shows": [
+      {
+       "criterion": "ac-1",
+       "step": 1
+      },
+      {
+       "criterion": "ac-2"
+      }
+     ]
+    }
    }
   ],
   "invalid": [
@@ -4537,6 +4636,52 @@
         }
        ],
        "finding": "The order shows 3 June, the earlier parcel's date."
+      }
+     ]
+    }
+   },
+   {
+    "why": "a criterion that is no ac-N",
+    "doc": {
+     "scenario": "scenario-1",
+     "title": "Two parcels, one date",
+     "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+     "evidence": "film",
+     "verdict": "failed",
+     "class": "product",
+     "script": {
+      "type": "demo-script",
+      "name": "scenario-1",
+      "version": 1
+     },
+     "media": {
+      "type": "demo-video",
+      "name": "demo",
+      "version": 2
+     },
+     "steps": [
+      {
+       "step": 1,
+       "title": "Open the order from the order list.",
+       "expected": "The order shows the delivery date 5 June.",
+       "verdict": "failed",
+       "frames": [
+        {
+         "at": "start",
+         "time_ms": 0
+        },
+        {
+         "at": "reached",
+         "time_ms": 2400
+        }
+       ],
+       "finding": "The order shows 3 June, the earlier parcel's date."
+      }
+     ],
+     "start_ms": 8000,
+     "shows": [
+      {
+       "criterion": "one"
       }
      ]
     }

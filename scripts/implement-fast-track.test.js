@@ -2074,7 +2074,7 @@ test('film pages restores each path apart, and a path that it cannot restore kee
     /^Could not restore the files that the app changed: /);
 });
 
-test('the type screenshot accepts the pictures of pages, and still checks those of a scenario', () => {
+test('the type screenshot accepts the pictures of pages or of checks, and none of a scenario', () => {
   const w = work();
   const call = session(w);
   const folder = path.join(w.artifacts, 'shots');
@@ -2096,9 +2096,9 @@ test('the type screenshot accepts the pictures of pages, and still checks those 
   const wide = check('pages-1-360.png', 'pages-1-768.png', 'pages-1-1024.png');
   assert.equal(wide.status, 0, wide.out);
   assert.match(wide.out, /Remove pages-1-1024\.png: film pages takes pictures 360, 768, 1280 px wide\./);
-  const mixed = check('pages-1-360.png', 'scenario-1-step-1.png');
+  const mixed = check('pages-1-360.png', 'ac-2-1.png');
   assert.equal(mixed.status, 0, mixed.out);
-  assert.match(mixed.out, /Give the screenshot version the pictures of one scenario, or those of pages or of checks alone\./);
+  assert.match(mixed.out, /Give the screenshot version the pictures of pages or of checks alone\./);
   // One version has the pictures of at most MOST_PAGES pages, which fit the file limit.
   const most = Array.from({ length: MOST_PAGES + 1 }, (unused, at) => PAGE_WIDTHS.map((width) =>
     `pages-${at + 1}-${width}.png`)).flat();
@@ -2115,11 +2115,10 @@ test('the type screenshot accepts the pictures of pages, and still checks those 
   assert.match(check(...taken(SCREENSHOT_MOST_FILES)).err, /; 0 findings\./);
   assert.match(check(...taken(SCREENSHOT_MOST_FILES + 1)).out,
     /Give the screenshot version at most 10 pictures of checks\.\s+The version has 11\./);
-  assert.match(check('ac-2-1.png', 'scenario-1-step-1.png').out, /those of pages or of checks alone/);
-  // The pictures of a scenario still need its demo script, and a name of no form is refused.
+  // The one film shows a scenario, so its pictures and a name of no form are refused.
   const scenario = check('scenario-1-step-1.png');
   assert.equal(scenario.status, 0, scenario.out);
-  assert.match(scenario.out, /Push the demo script of scenario-1 before its pictures\./);
+  assert.match(scenario.out, /Remove scenario-1-step-1\.png from the files\./);
   assert.equal(check('pages-1.png').status, 0);
 });
 

@@ -202,8 +202,10 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   contains(WORKFLOW, 'A fix of a finding from `criterion <ac-N>`, as `findings open` prints ' +
     'its source: first `run locked <ac-N> --inputs <inputs>`');
   assert.doesNotMatch(oneLine(WORKFLOW), /is not met/);
-  contains(facts, 'Number them `f<N>` on from the highest id in `open-findings.json`. Each ' +
-    'counts as `blocking`.');
+  // Catches: a number that starts again at each return or moves with a finding of a later round,
+  // so that the step of one return replays for another, or one point is repaired twice.
+  contains(facts, 'Its id is `f<N>`, with `<N>` 1000 times `<number>` plus its place in ' +
+    '`points`, such as `f12003` for the third point of version 12. Each counts as `blocking`.');
   // The lock that counts is the newest that no cancelled run wrote, as run locked reads it.
   contains(facts, 'where `<L>` is the newest version with no `cancelled` set to `true`');
   // The build plan comes from the start of the run only.
@@ -345,6 +347,13 @@ test('the session starts no developer for a finding that a corrected demo script
     'no step `fix:<id>` for these findings. The next verification closes them.');
   contains(demos, '"Give the developer of <ids> the cause of the failed demo of <scenario>.": ' +
     'in the step `fix:<id>` of each, give `<agent>` the lines under it too, quoted.');
+  // Catches: a developer who finds the app right, after which nobody repairs the script.
+  contains(demos, 'When that step ends done with the line `Reply: disputed: <why>`, start no ' +
+    'other developer for these ids, and do steps 1 to 4 again: `demo check` then asks for a ' +
+    'correction of the script.');
+  contains(read(MODULES, 'software-factory/skills/changing-code/SKILL.md'), 'A failed demo is ' +
+    'not true when the app does what the step expects: the reason is what its script must do ' +
+    'instead.');
   // The author of a script takes none of these lines for a fault of the script.
   contains(read(MODULES, 'browser-screens/skills/scripting-demos/SKILL.md'), 'starts with none ' +
     'of "Start check-reviewer", "Start no developer", "Give the developer" and "Load the ' +

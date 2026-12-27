@@ -284,17 +284,17 @@ test('checking-tampering sorts it.only as blocking, and judging-criteria reads d
   assert.match(flat('skills', 'checking-tampering', 'SKILL.md'),
     /`it\.only` is no skip mark, but it skips every other test of its file, so it is blocking/);
   const skill = flat('skills', 'judging-criteria', 'SKILL.md');
-  assert.ok(skill.includes('- For each row with `proof`, the `demo-evidence` of the scenario of ' +
-    'its file, such as `scenario-2` for `scenario-2.mp4` or `scenario-2-step-3.png`, at the ' +
-    'path of that scenario under the line "Evidence of this commit:" in the prompt.'));
+  assert.ok(skill.includes('- For each row whose `proof` is the film `demo.mp4`, each ' +
+    '`demo-evidence` whose `shows` lists its criterion, at the paths under the line "Evidence ' +
+    'of this commit:" in the prompt.'));
   // Catches: a reviewer that looks for the evidence in the snapshot of the launch, which has
   // only approved versions, and evidence is approved at the gate of Verify itself.
   assert.doesNotMatch(skill, /<start>\/demo-evidence/);
-  const stop = 'the `demo-evidence` of a scenario that a row names cannot be read, or that ' +
-    'scenario has no path ';
-  assert.ok(skill.includes(`${stop}in the prompt, stop and write no file.`));
-  assert.ok(flat('agents', 'verification-reviewer.md')
-    .includes(`${stop}under "Evidence of this commit:"`));
+  assert.ok(skill.includes('or a `demo-evidence` of the prompt cannot be read, or none lists ' +
+    'the criterion of a row whose `proof` is the film, stop and write no file.'));
+  assert.ok(flat('agents', 'verification-reviewer.md').includes('or a `demo-evidence` under ' +
+    '"Evidence of this commit:" cannot be read, or none there lists the criterion of a row ' +
+    'whose `proof` is the film,'));
   assert.match(flat('agents', 'verification-reviewer.md'),
     /and the lines "Evidence of this commit:"\./);
 });
@@ -600,7 +600,10 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
         frames: [{ at: 'reached', file: `${scenario}-step-${step}.png` }] })),
       ...(type ? { media: { type, name: scenario, version: 1 } } : {}), ...doc });
     index.artifacts.push(listing('demo-evidence', scenario, [stored(`av_de_${scenario}`, 1)]));
-    if (type) index.artifacts.push(listing(type, scenario, [stored(`av_m_${scenario}`, 1)]));
+    const name = doc.media ? doc.media.name : scenario;
+    if (type && !index.artifacts.some((one) => one.type === type && one.name === name)) {
+      index.artifacts.push(listing(type, name, [stored(`av_m_${name}`, 1)]));
+    }
   }
   write(path.join(store, 'index.json'), index);
   // The harness home is the home of the plugin folder, which the checks find from it.
@@ -772,11 +775,11 @@ const output = (wk, step, files, pass = 'first') => {
   for (const [name, data] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), data);
   return folder;
 };
-const RESULT = 'The reply took 12 seconds. The limit is 30 seconds.';
+const RESULT = 'Asked for a reply; it took 12 seconds, and the limit is 30 seconds.';
 const shots = (...names) => names.map((file) => ({ type: 'screenshot', file }));
 const row4 = (wk) => rows(verification(wk))[3].slice(1);
 
-test('matrix: a criterion shows the result that its check measured, how, and its picture', () => {
+test('matrix: a criterion shows the result that its check wrote, and its picture', () => {
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   output(wk, 'ac-4-1', { 'ac-4.txt': `${RESULT}\n`, 'ac-4-1.png': PNG });
   // Catches: a result of the second run, whose copy has other files beside the check.
@@ -785,7 +788,7 @@ test('matrix: a criterion shows the result that its check measured, how, and its
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(got.lines, ['Push the pictures of the checks before the verification.',
     `4 met, 0 not met at ${wk.commit.slice(0, 8)}.`]);
-  assert.deepEqual(row4(wk), ['met', `${RESULT}\n${OBSERVED}`, shots('ac-4-1.png')]);
+  assert.deepEqual(row4(wk), ['met', RESULT, shots('ac-4-1.png')]);
   assert.deepEqual(recordOf(wk).matrix, verification(wk).matrix);
   assert.deepEqual(fs.readFileSync(path.join(wk.store, '.reports', 'checks', 'ac-4-1.png')), PNG);
   const file = path.join(wk.store, 'verification.json');
@@ -845,7 +848,7 @@ test('matrix: a criterion that is not met shows its result after the cause', () 
   // The lines for Build stay the cause alone.
   assert.deepEqual(got.lines.slice(0, 2), ['Fix ac-4 in Build: Its tests failed.',
     '  Locked check `tests/ac-4.test.js`.']);
-  assert.deepEqual(row4(failed), ['not_met', `Its tests failed. ${RESULT}\n${OBSERVED}`,
+  assert.deepEqual(row4(failed), ['not_met', `Its tests failed. ${RESULT}`,
     shots('ac-4-1.png')]);
   // With nothing written, the cause stands alone.
   const slow = red({ timed_out: true });
@@ -877,9 +880,9 @@ test('matrix: a fault in a result or a picture changes no state, and shows nothi
     'ac-4-01.png': PNG, 'ac-4.png': PNG, 'ac-4-1.png': 'no picture' }), plain);
   // A result on several lines is one line, and a long one is cut to the limit of the format.
   assert.deepEqual(shown({ 'ac-4.txt': 'The reply took\r\n12\u0007 seconds.\u200b\n' }),
-    ['met', `The reply took 12 seconds.\n${OBSERVED}`]);
+    ['met', 'The reply took 12 seconds.']);
   const [, long] = shown({ 'ac-4.txt': 'x'.repeat(5000) });
-  assert.equal(long, `${'x'.repeat(2000 - OBSERVED.length - 4)}...\n${OBSERVED}`);
+  assert.equal(long, `${'x'.repeat(1997)}...`);
 });
 
 test('matrix: two checks of one criterion give both results and the pictures of both', () => {
@@ -892,12 +895,12 @@ test('matrix: two checks of one criterion give both results and the pictures of 
   output(wk, 'ac-4-1', { 'ac-4.txt': 'One.', 'ac-4-10.png': PNG, 'ac-4-2.png': Buffer.concat([PNG, PNG]) });
   output(wk, 'ac-4-2', { 'ac-4.txt': 'Two.', 'ac-4-1.png': PNG });
   assert.equal(matrix(wk).status, 0);
-  assert.deepEqual(row4(wk), ['met', `One. Two.\n${OBSERVED}`,
+  assert.deepEqual(row4(wk), ['met', 'One. Two.',
     shots('ac-4-1.png', 'ac-4-2.png', 'ac-4-3.png')]);
   // The same text of both checks shows once.
   output(wk, 'ac-4-2', { 'ac-4.txt': 'One.' });
   assert.equal(matrix(wk).status, 0);
-  assert.equal(row4(wk)[1], `One.\n${OBSERVED}`);
+  assert.equal(row4(wk)[1], 'One.');
   // Picture 2 comes before picture 10, and matrix again replaces what the first one copied.
   const folder = path.join(wk.store, '.reports', 'checks');
   assert.equal(fs.readFileSync(path.join(folder, 'ac-4-1.png')).length, 20);
@@ -934,11 +937,11 @@ test('matrix: a lock with no observed line gives a plain line; the proof is the 
     command: 'node t.js', failed_with: 1 }] };
   const evidence = { ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], steps: [
     { step: 1, verdict: 'passed', frames: [{ at: 'reached', file: 'scenario-2-step-1.png' }] },
-    { step: 2, verdict: 'not-reached',
+    { step: 2, verdict: 'passed',
       frames: [{ at: 'reached', file: 'scenario-2-step-2.png' }] }] } };
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence, lock });
   assert.equal(matrix(wk).status, 0);
-  // The picture is of the first step that did not pass.
+  // The picture is of the last step.
   assert.deepEqual(rows(verification(wk)).slice(2), [
     ['ac-3', 'met', undefined, PICTURE_2], ['ac-4', 'met', 'Its tests pass.']]);
   // A picture whose name is not the one film gives the step in the scenario's media is none.
@@ -1039,8 +1042,8 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   // The row has the title, the step and the finding for the member, with no hidden character.
   assert.equal(doc.matrix[2].evidence,
     'The demo "Read the closed day" failed in step 2: The page shows no closed day.');
-  // The failed scenario's media shows: its proof is the picture of the step that failed.
-  assert.deepEqual(doc.matrix[2].proof, PICTURE_2);
+  // No film shows a failure, so its row has no proof.
+  assert.equal('proof' in doc.matrix[2], false);
   // The evidence of a failed check names no check, path, exit code or count.
   assert.equal(doc.matrix[3].evidence, 'Its tests failed.');
   assert.equal('proof' in doc.matrix[3], false);
@@ -1074,6 +1077,48 @@ const asPerson = (shows = 'Shows: ac-1, ac-2') => (store) => {
 };
 const PICTURES_2 = [1, 2].map((step) => ({ type: 'screenshot',
   file: `scenario-2-step-${step}.png` }));
+
+// IN_FILM is evidence of the two scenarios in the one film: scenario-1 has its screen at 0.48 s
+// and its steps at 5.48 s and 9.48 s, and scenario-2 its screen at 14 s and its steps after it.
+const inFilm = (title, start, shows) => ({ title, start_ms: start, shows,
+  media: { type: 'demo-video', name: 'demo', version: 1 },
+  steps: [1, 2].map((step) => ({ step, verdict: 'passed', frames: [
+    { at: 'start', time_ms: start + 1000 + step * 4000 },
+    { at: 'reached', time_ms: start + 4960 + step * 4000 }] })) });
+const IN_FILM = {
+  'scenario-1': inFilm('Read the new hours', 480, [{ criterion: 'ac-1', step: 2 },
+    { criterion: 'ac-2' }]),
+  'scenario-2': inFilm('Read the closed day', 14000, [{ criterion: 'ac-3', step: 1 }]),
+};
+const filmAt = (...times) => times.map((at) => ({ type: 'demo-video', file: 'demo.mp4', at }));
+
+test('matrix: with the one film, a proof is the start of the step that shows the criterion', () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  const wk = work({ records, evidence: IN_FILM });
+  assert.equal(matrix(wk).status, 0);
+  // Rounded up to one decimal: 9.4 s is still the step before. With no step named, the start of
+  // the scenario's screen.
+  assert.deepEqual(rows(verification(wk)).slice(0, 3), [['ac-1', 'met', undefined, filmAt(9.5)],
+    ['ac-2', 'met', undefined, filmAt(0.5)], ['ac-3', 'met', undefined, filmAt(19)]]);
+  const file = path.join(wk.store, 'verification.json');
+  assert.match(call(wk, ['check', 'verification', file]).err, /; 0 findings\./);
+  const pushed = call({ ...wk, dir: wk.server }, ['push', 'verification', '--inputs',
+    path.join(wk.home, 'inputs.json'), file]);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+  // A demo that failed has the start of the step that failed.
+  const [first, second] = IN_FILM['scenario-2'].steps;
+  const failed = work({ records, evidence: { ...IN_FILM, 'scenario-2': {
+    ...IN_FILM['scenario-2'], verdict: 'failed', class: 'product',
+    steps: [first, { ...second, verdict: 'failed', finding: 'No text.' }] } } });
+  assert.equal(matrix(failed).status, 0);
+  assert.deepEqual(rows(verification(failed))[2], ['ac-3', 'not_met',
+    'The demo "Read the closed day" failed in step 2: No text.']);
+  // A Person criterion that two scenarios show has a proof of each, in the order of the film.
+  const two = work({ records, served: asPerson('Shows: ac-1, ac-2, ac-3'), evidence: IN_FILM });
+  assert.equal(matrix(two).status, 0);
+  assert.deepEqual(rows(verification(two))[2], ['ac-3', 'person', undefined,
+    filmAt(0.5, 19)]);
+});
 
 test('matrix: a criterion with the check Person has the state person, with the film or each ' +
   'picture of the scenarios that show it', () => {
@@ -2983,7 +3028,7 @@ test('judging-criteria: the reviewer opens the pictures of the checks and judges
     'result in `evidence` show the criterion\'s words.'));
   // A picture of a check is no demo evidence.
   assert.ok(skill.includes('When the row of a criterion with another `check` has `proof`, its ' +
-    'scenario\'s `demo-evidence` has the `verdict` `passed`'));
+    '`demo-evidence` has the `verdict` `passed`'));
 });
 
 test('evidence: with no commit of a review session it exits 3', () => {
