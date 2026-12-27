@@ -80,12 +80,13 @@
 //                         its status. It reads first/film/ of qory.step_results in
 //                         $QORY_HARNESS_HOME/inputs.json. An app that did not start, or that
 //                         ended before the scenario had a result, exits 3 with qory's line and
-//                         "Kind: setup". With no step film, it exits 3 with the line of a build
-//                         plan with no serve command. When each scenario passed and the join
-//                         made no film, it exits 3 with the cause and
-//                         "Kind: outside", as no change to the work repairs it. For a scenario
-//                         that passed, it also prints the lines
-//                         "What the scenario shows:", with each criterion and its words.
+//                         "Kind: setup". For an app that ended, a scenario that failed also has
+//                         qory's line, after its cause. With no step film, it exits 3 with the
+//                         line of a build plan with no serve command. When each scenario passed
+//                         and the join made no film, it exits 3 with the cause and "Kind:
+//                         outside", as no change to the work repairs it. For a scenario that
+//                         passed, it also prints the lines "What the scenario shows:", with each
+//                         criterion and its words.
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
 //                         takes pictures of the pages that the paths open, each from its top
 //                         to its end, for the two screen reviewers and for the build report of
@@ -1248,6 +1249,7 @@ module.exports = (lib) => {
     }
     // An app that did not start is a setup fault, as for film <scenario>.
     const steps = path.dirname(path.dirname(folder));
+    const ended = appEnd(steps, 'first');
     const app = appStart(steps, 'first');
     if (app) {
       throw caused('setup', app, 'The app did not start, so nothing was filmed.');
@@ -1267,7 +1269,6 @@ module.exports = (lib) => {
     const one = isObject(data) && Array.isArray(data.scenarios)
       ? data.scenarios.find((each) => isObject(each) && each.scenario === id) : null;
     if (!one || !Number.isInteger(one.status) || typeof one.output !== 'string') {
-      const ended = appEnd(steps, 'first');
       if (ended) {
         throw caused('setup', ended, `The app stopped during the checks, so ${id} has no film.`);
       }
@@ -1284,7 +1285,13 @@ module.exports = (lib) => {
         'End the run: the step film made no film of the work item.').split('\n');
       throw caused('outside', first, why.trim());
     }
-    io.out.write(one.output);
+    // The second line of a scenario that failed is its cause for Build. A step can fail only
+    // because the app ended, so that line gets the cause of the app too, after its own.
+    const lines = one.output.split('\n');
+    if (ended && one.status !== 0 && !/^\s*Kind: outside$/m.test(one.output)) {
+      lines[1] = `${lines[1]} ${ended}`;
+    }
+    io.out.write(lines.join('\n'));
     if (one.status === 0) io.out.write(showsLines(io, id));
     return one.status;
   }

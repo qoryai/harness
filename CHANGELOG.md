@@ -5042,9 +5042,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - When the change makes the app end while the locked checks run, Verify sends the work back to
   Build with the cause, and no longer stops as a fault of the run. Each criterion with a check
   that the end of the app stopped is not met, with "The app stopped during the checks.", in
-  the first and the second run. A check that passed before keeps its result. `film result` of
-  a scenario that the end of the app left with no result is a setup fault. This needs a qory
-  that writes `ended` to `start.json`; with another, nothing changes.
+  the first and the second run. A check that passed before keeps its result. `film result`
+  of a scenario that the end of the app left with no result is a setup fault. A scenario
+  that failed while the app ended keeps its step and its reason, and its cause for Build
+  also names the end of the app. This needs a qory that writes `ended` to `start.json`; with
+  another, nothing changes.
 - An agent can call `checks.cjs` by a variable of one letter that the same command sets, as in
   `S=<folder>; $S/checks.cjs report ...; echo "exit=$?"`. Before, the guard denied the call when
   it named `.reports/`, and told the agent to use `cat` or `jq`. The deny of a `checks.cjs`
