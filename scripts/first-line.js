@@ -22,13 +22,12 @@ const VERBS = new Set(['Add', 'Ask', 'Build', 'Check', 'Choose', 'Cite', 'Change
 // refusal of qory, which lock prints as it is. The result of the scan for keys of scope, the
 // place of the record of run and probe, the row of run --row, and the line of prove for a change
 // that an earlier run committed are lines of information among the findings, with no fix. The
-// first line of the push check of build-plan over its limit, "Plan at most <m> separate changes,
-// ...", and of the check of acceptance-criteria for a criterion that no member ticked, "Leave
-// ac-2 as version 3 has it, or ask a question about each: ...", have an approved text of more
+// first line of the check of acceptance-criteria for a criterion that no member ticked, "Leave
+// ac-2 as version 3 has it, or ask a question about each: ...", has an approved text of more
 // than 100 characters.
 const PASSED = ['Fix first: ', 'Left unfixed: ', '\u{1F41D} ', '\u2717 ', 'Scanned ',
   'Row ', 'The output and the record are in ', 'The branch already has the change.',
-  'Plan at most ', 'Leave ac-'];
+  'Leave ac-'];
 
 // MAX is the most characters of a first line.
 const MAX = 100;

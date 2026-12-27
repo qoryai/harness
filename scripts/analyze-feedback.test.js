@@ -759,6 +759,27 @@ test('notes.json of a push check, with the bytes that qory got, has the click', 
   fails(push(request(one, null), { notes: raw('null') }), TO_ASK);
 });
 
+test('notes that cannot be read give the reason, in a session and in a push check', () => {
+  const { workItemNotes } = require(path.join(SKILL, 'lib/work-item-notes.cjs'))(
+    { ...base, lockCache: require(path.join(CORE, 'lib/lock-cache.cjs')) });
+  const shown = (ran) => workItemNotes({ mode: 'check', plugin: fresh('home'),
+    spawn: () => ({ status: 0, signal: null, stdout: '', ...ran }) }).why;
+  assert.match(shown({ status: 1 }), /work-item show exited with 1$/);
+  assert.match(shown({ status: null, signal: 'SIGTERM' }), /work-item show stopped with SIGTERM$/);
+  assert.match(shown({ stdout: 'not JSON' }), /printed no JSON object$/);
+  assert.match(shown({ stdout: '{"notes": {}}' }), /printed no list notes$/);
+  const pushed = (text) => {
+    const cwd = fresh('cwd');
+    if (text !== undefined) write(path.join(cwd, 'notes.json'), text);
+    return workItemNotes({ mode: 'push', workingFolder: cwd });
+  };
+  assert.equal(pushed().why, 'notes.json is missing');
+  assert.equal(pushed('not JSON').why, 'notes.json is no JSON');
+  assert.equal(pushed('{"notes": []}').why, 'notes.json is no list');
+  assert.deepEqual(pushed('[]'), { notes: [] });
+  assert.equal(workItemNotes({ mode: 'check', offline: true }).why, 'end --offline reads no notes');
+});
+
 test('a comment that a member clicks after it was sorted stays sorted, and its question waits',
   () => {
     const [one] = REQUESTS;

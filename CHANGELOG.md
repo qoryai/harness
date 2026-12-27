@@ -1723,8 +1723,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A Source of the form `plan: d-<N>` in `## Commands` of a build plan is valid when `d-<N>` is
   a deliverable of the same plan. Otherwise the finding is "Write a step d-<N> in the plan, or
   cite another source for <kind>." A proposal has no such form. With no full test suite,
-  `planning-builds` and `build-planner` make `d-1` create it, which counts in the 7
-  deliverables, and the rows `full` and `targeted` have `plan: d-1` as Source.
+  `planning-builds` and `build-planner` make `d-1` create it, and the rows `full`
+  and `targeted` have `plan: d-1` as Source.
   `checking-build-plans` makes a `full` row of `none`, and a row that cites a step that does
   not add the suite, findings for `plan-reviewer`. `writing-proposals` says to write the track
   Standard with no full test suite, `proposal-writer` never writes `none` in `full`, and
@@ -2306,17 +2306,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `AC-<N>, "<the criterion's first sentence>"`. Each Check path of a test file is also in
   the Files of its row, so the push step of qory, which runs `checks.cjs scope --plan`
   before the first push, lets the locked checks in. A plan with a
-  `serve` row has the line `App address: <url>` in its Summary. A plan of more than 7 deliverables
-  is not pushed: the run asks one question about the criteria of the first 7 changes and of the
-  others, with an option to build the first 7 and take in the rest as a new work item, and ends with
-  `qory run verdict escalate`. When every criterion of the later changes is also in the first 7,
-  option 1 builds the first 7 changes and takes in the other changes as a new work item, which it
-  lists by their Change cells. A list in the question that passes 200 characters in the title of
-  option 1 or 120 words in the context loses items from its end and ends with "and <m> more".
-  Nothing records the member's answer in the build report yet, although the second option says so,
-  and the planner of the next round does not read the answer: a later change reads it.
-  The ledger records the step as `failed`, with no escalation reason: nothing records the
-  reason `plan-limit` yet.
+  `serve` row has the line `App address: <url>` in its Summary.
 - Role notes in the start of an agent. Before each start of an agent, the session runs
   `checks.cjs notes <agent> [--files <file> [--ranked]]`. The verb reads `role-notes.json`
   of the harness home, which qory writes, and picks the role notes whose roles include a
@@ -3022,15 +3012,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   organisation to choose a runtime that starts agents in Workspace settings > Model, then
   run another round." On a runtime whose end hook runs, the end check records the verdict
   through `points.json`, as for every end through "Points".
-- A member's answer can allow more than 7 changes in a build plan. The check of
-  `build-plan` accepts up to `<n>` deliverables when the newest answer "Build all <n>
-  changes in this work item." to "Which changes do you want to build in this work item?"
-  has `<n>` of 8 or more. Option 1 keeps the limit: 7 for the first question, and the
-  number a member allowed for a later one. The check reads `notes[]` of `qory work-item
-  show` in a session and `notes.json` in the working folder of the push check. Over the
-  limit, the finding is "Plan at most <m> separate changes, or ask a member whether to
-  build all <n>: the plan has <n>, and no member's answer allows more than <m>.", and when
-  the notes cannot be read, a later line says why and the limit stays 7.
 - Surface rules: a module can ship `surface-rules.json`, rows that map a glob to a surface
   such as `browser-screens`. `checks.cjs surfaces --files <file>` prints each surface that
   the files of a change reach, with the module of its rule, and each file that no rule
@@ -3696,9 +3677,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   cache.
 - A process that an agent starts can write that cache. These reads take what it keeps: the
   lock that the tool guard checks writes against, the check writer's lift, the work item of
-  `fixes`, of the criteria limit and of the allowance of deliverables, and the folder of each
-  criteria version that `changes` pulled, which counts only while its file has the SHA-256
-  that `index.json` lists. The binding check of Verify reads the lock from the server.
+  `fixes` and of the criteria limit, and the folder of each criteria version that `changes`
+  pulled, which counts only while its file has the SHA-256 that `index.json` lists. The binding check of Verify reads the lock from the server.
 - The end of `running-a-workflow` limits the session's last text, the result on the Run
   page: the lines of the case, only facts that the commands and reports show, no internal
   word, and no claim about what people or a later round will do.
@@ -3909,13 +3889,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `non-blocking`, from the `open-findings.json` beside the input file. `built` and the
   ledger check of `review-implementation` leave out a failed non-blocking fix whose report
   needs a change to the build plan.
-- The sections "More than 7 deliverables" and "More than a member allowed" move from
-  `workflow-plan-implementation` to `running-a-software-workflow`, which `implement-plan`
-  loads too. The text stays the same, except that each start of `questions-writer` is
-  written with no `${qory:...}`: with one, a compose writes the skill as a folder of links,
-  and the run refuses the checks of such a folder. `planning-builds` has the section "A
-  change to the build plan", and `checking-build-plans` reads a plan change against the
-  writer's report.
+- `planning-builds` has the section "A change to the build plan", and `checking-build-plans`
+  reads a plan change against the writer's report.
 - `write-acceptance-checks` runs no check while the checkout can have Build's commits. In a
   later round, the checkout of the workflow can start on Build's commits, so a check that
   ran there ran code of the change before the lock existed. The rule reads only
@@ -5104,6 +5079,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of a verification, its quotes and the form of a demo's evidence; of a proposal,
   `## Sources` against `sources.json` and the destination lines; "new file" in a build
   plan; and `report --returned`. The checks of what a program reads stay.
+- The limit of 7 changes in a build plan, with its question: Build makes every change that the
+  approved criteria need. An old question on that number stays valid, answered or open.
 
 ### Fixed
 
@@ -5127,19 +5104,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a record from before the check's last change no longer counts. Before, the first record
   covered each later change. A later lock that keeps the check needs no record, so no change
   is told twice.
-- The limit of 7 deliverables of a build plan counts only those that Build still has to make.
-  A deliverable that the build ledger has as built and whose row did not change no longer
-  counts, neither in `check build-plan` nor in the numbers and lists of the question, nor for
-  the number that a member allowed. Before, a work item with built deliverables asked a member
-  about a build that was within the limit.
-- The answer "Build all <n> changes in this work item." sets the limit of a build plan also
-  when the stored option has no full stop at its end. Before, that answer counted for nothing,
-  so the next run asked the same question again.
-- When a member has kept all criteria of a spec in the work item, the question of a build plan
-  over the limit recommends "Build all <n> changes in this work item." and names the day of
-  that answer. Before, it recommended to move criteria to a new work item, against the answer.
-- The option "Build all <n> changes in this work item." no longer says that the build report
-  records the answer and its date. No code writes them there.
 - The checks take a JSON draft, such as `questions.json`, `review-comments.json` or
   `acceptance-criteria.json`, of up to 1 MiB, as Qory Apiary does. Before, a run stopped once
   its questions passed 256 KB. A Markdown draft still has at most 256 KB.

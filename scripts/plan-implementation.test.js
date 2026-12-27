@@ -1,8 +1,8 @@
 // Tests of the workflow plan-implementation: the order of its agents, the form of the build plan
-// that its writer skill states, the limit of 7 deliverables, the question of a plan over 7, and the
-// Files rule for check files. scripts/check.sh runs them. A session is a script of the calls
-// that the skill lists, on a checkout with a qory stub: a push runs the push check of its type
-// and stores the version in a store folder, and a verdict is a line in a log.
+// that its writer skill states, plans of any number of deliverables, and the Files rule for check
+// files. scripts/check.sh runs them. A session is a script of the calls that the skill lists, on
+// a checkout with a qory stub: a push runs the push check of its type and stores the version in
+// a store folder, and a verdict is a line in a log.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -488,19 +488,10 @@ test('plan-implementation has code-explorer, build-planner and plan-reviewer rea
     return fs.existsSync(file) && read(file).includes('${qory:skills/exploring-code}');
   };
   const starts = [...workflow.matchAll(/start \$\{qory:agents\/([a-z-]+)\}([^.]*)/gi)]
-    .filter((match) => explores(match[1]))
-    // "More than 7 deliverables" of running-a-software-workflow starts the planner once more.
-    .concat([...skill('running-a-software-workflow')
-      .matchAll(/start the planner once more([^.]*)/gi)]
-      .map((match) => [match[0], 'planner', match[1]]));
+    .filter((match) => explores(match[1]));
   assert.deepEqual(starts.map((match) => match[1]).sort(),
-    ['explorer', 'plan-reviewer', 'planner', 'planner']);
+    ['explorer', 'plan-reviewer', 'planner']);
   // The workflow gives the line at each start in one sentence, checked above.
-  for (const [start, , rest] of starts) {
-    if (/^start the planner once more/i.test(start)) {
-      assert.ok(rest.includes('the line "Working folder: read"'), start);
-    }
-  }
   // reading-the-work, which these agents load before exploring-code, makes the same exception.
   assert.ok(flat(read(CORE, 'skills/reading-the-work/SKILL.md')).includes('read nothing in ' +
     'the working folder, unless your start gives the line "Working folder: read".'));
@@ -533,11 +524,10 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   assert.match(text, /each Check path of a test file is also in the Files of the same row/);
   assert.match(text, /line `App address: <address>`/);
   assert.match(text, /The Commands table keeps\s+its seven columns/);
-  assert.match(text, /at most 7 deliverables/);
   // The checks script finds an App address line with no serve command, and the reverse.
   assert.ok(skill('checking-build-plans').replace(/\s+/g, ' ').includes('the line `App ' +
     'address:` with a `serve` command, and only with one'));
-  // The reviewer's skill states the same Files rule and the same limit.
+  // The reviewer's skill states the same Files rule.
   assert.match(skill('checking-build-plans'), /The Files rule: each Check path of a test file is also in the Files/);
   // Catches: a helper folder above a file cell, such as tests/ with tests/mocks/orders.ts,
   // which the scope check of the step checks refuses to the check writer (lib/plan.cjs
@@ -594,8 +584,7 @@ const quoted = (id) => {
   return `${id.toUpperCase()}, "${text.replace(/\.$/, '')}"`;
 };
 
-// The deliverables of a plan with 8 changes: AC-4 is in the last one only. The plan with 7 has
-// the first 7.
+// The deliverables of a plan with 12 changes. A plan with fewer has the first ones.
 const CHANGES = [
   ['Add the export service', ['ac-1']],
   ['Write one row per order', ['ac-2']],
@@ -605,6 +594,10 @@ const CHANGES = [
   ['Add the column headers', ['ac-2']],
   ['Cache the order query', ['ac-1']],
   ['Show a message on a timeout', ['ac-4']],
+  ['Quote a name with a comma', ['ac-2']],
+  ['Write the dates in one form', ['ac-2']],
+  ['Show the progress of the export', ['ac-4']],
+  ['Add the export to the help page', ['ac-3']],
 ];
 
 const COMMANDS = `## Commands
@@ -865,11 +858,8 @@ function stepFiles() {
 const EXPLORER = 'What you searched:\n- export in src\n\nFacts:\n- src/orders.ts:4: the order list\n' +
   '- package.json:7: the test script\n\ndone\n';
 
-const overTheLimit = (count) => (count <= 7 ? '- none' : CHANGES.slice(0, count).map(([change, ids], at) =>
-  `- d-${at + 1}: ${change}; criteria: ${ids.map(quoted).join('; ')}`).join('\n'));
-
-const plannerReport = (count) => `What you read:\n- /tmp/qory-artifacts/in/inputs.json\n\nFiles:\n` +
-  `- build-plan.md\n\nOver the limit:\n${overTheLimit(count)}\n\ndone\n`;
+const PLANNER = 'What you read:\n- /tmp/qory-artifacts/in/inputs.json\n\nFiles:\n- build-plan.md\n\n' +
+  'done\n';
 
 // inputsOf writes the inputs file of a session of w, and returns its path.
 function inputsOf(w) {
@@ -1060,7 +1050,7 @@ test('the planner rewords a criterion: the record first, then the criteria, and 
   // The planner's report lists the criteria file and the change, in the shape of its agent.
   const told = call('report', 'build-planner', report(w, 'build-planner-1',
     'What you read:\n- /tmp/qory-artifacts/in/inputs.json\n\nFiles:\n- build-plan.md\n' +
-    '- acceptance-criteria.json\n\nOver the limit:\n- none\n\nChanged:\n- ac-2: AC-2 now ' +
+    '- acceptance-criteria.json\n\nChanged:\n- ac-2: AC-2 now ' +
     'says "per order line", not "per order". Why: An order with two products has two lines ' +
     'in the export.\n\ndone\n'));
   assert.equal(told.status, 0, told.out);
@@ -2194,23 +2184,23 @@ test('a kept change and an undo with no reworded version open no push of analyze
   assert.equal(inCode.approved(), 'av_ac1');
 });
 
-// ---- A session of 7 deliverables, and one of 8 ---------------------------------------------
+// ---- A session of a plan -----------------------------------------------------------------
 
-// planned runs a session that stores build-plan version 1 and ends passed, and returns its
-// work.
-function planned() {
+// planned runs a session that stores a plan of count deliverables as build-plan version 1 and
+// ends passed, and returns its work.
+function planned(count = 7) {
   const w = work();
   const call = session(w);
   begin(w, call);
   assert.equal(call('report', 'code-explorer', report(w, 'code-explorer-1', EXPLORER)).status, 0);
-  const planner = report(w, 'build-planner-1', plannerReport(7));
+  const planner = report(w, 'build-planner-1', PLANNER);
   const reported = call('report', 'build-planner', planner);
   assert.equal(reported.status, 0, reported.out);
   const file = path.join(w.artifacts, 'build-plan.md');
-  fs.writeFileSync(file, planOf(7));
+  fs.writeFileSync(file, planOf(count));
   const checked = call('check', 'build-plan', file);
   assert.equal(checked.status, 0, checked.out);
-  assert.match(checked.err, /; 7 deliverables; 0 findings\.\n$/);
+  assert.ok(checked.err.endsWith(`; ${count} deliverables; 0 findings.\n`), checked.err);
   assert.equal(call('report', 'plan-reviewer',
     report(w, 'plan-reviewer-1', 'What you read:\n- build-plan.md\n\nclean\n')).status, 0);
   const named = call('step', 'end', 'plan', 'done');
@@ -2241,6 +2231,13 @@ function planned() {
 test('a session on a test work item stores build-plan and ends passed', () => {
   planned();
 });
+
+test('a session with a plan of 12 deliverables asks nothing: it stores the plan and ends passed',
+  () => {
+    const log = logOf(planned(12));
+    assert.ok(log.some((line) => line.startsWith('artifact push build-plan')), log.join('\n'));
+    assert.ok(!log.some((line) => line.startsWith('artifact push questions')), log.join('\n'));
+  });
 
 // changesOf runs `checks.cjs changes` in the checkout of w, outside a run, so that it reads the
 // artifact folder as it is, and returns what it printed.
@@ -2549,305 +2546,46 @@ test('in change mode, a withdrawn acceptance-lock leaves the lock of the record 
   assert.match(result.out, /Restore d-1 of build-plan.md as the newest version has it\./);
 });
 
-// allFenced returns the text of each code block of text, without the indent of its lines.
-function allFenced(text) {
-  return [...text.matchAll(/^( *)```[a-z]*\n([\s\S]*?)\n *```/gm)].map((match) =>
-    match[2].split('\n').map((line) => line.slice(match[1].length)).join('\n'));
-}
-
-const words = (text) => text.split(/\s+/).filter(Boolean).length;
-// The sections "More than 7 deliverables" and "More than a member allowed" are in
-// running-a-software-workflow, which implement-plan loads too.
-const MORE = skill('running-a-software-workflow');
-
-test('the two sections on more than 7 deliverables are in running-a-software-workflow, ' +
-  'unchanged', () => {
-  const text = MORE.slice(MORE.indexOf('## More than 7 deliverables\n'),
-    MORE.indexOf('## Checks per type\n'));
-  // The SHA-256 of the two sections.
-  assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
-    '8f1b0567c112ab25d47a49b854cbd3218be4d730a683958f555b47548605c0eb');
-  // The skill has no ${qory:...}: a compose writes a skill with one as a folder of links to
-  // its files, and the checks script refuses the checks of a folder with a link.
-  assert.doesNotMatch(MORE, /\$\{qory:/);
-  const plan = skill('workflow-plan-implementation');
-  assert.doesNotMatch(plan, /^## More than/m);
-  assert.ok(plan.replace(/\s+/g, ' ').includes('do "More than 7 deliverables" of ' +
-    '`running-a-software-workflow`, and stop here.'));
+test('running-a-software-workflow has no ${qory:...}', () => {
+  // A compose writes a skill with one as a folder of links to its files, and the checks script
+  // refuses the checks of a folder with a link.
+  assert.doesNotMatch(skill('running-a-software-workflow'), /\$\{qory:/);
 });
 
-// questionOf fills the item that the skill gives the questions writer, by the rules that the
-// skill states, and reads it as the questions writer does: the question, the context and the
-// two options. It takes each number, text and limit from the skill, so a change to the skill
-// changes the result. count is the number of deliverables, rows the changes with their
-// criterion ids, and texts the criterion text of each id. The helper fills the template
-// itself: the tests show that the template, filled by its rules, passes the questions check,
-// not that the questions writer fills it so.
-function questionOf(count, rows = CHANGES.slice(0, count), texts = Object.fromEntries(CRITERIA)) {
-  const text = section(MORE, 'More than 7 deliverables');
-  const [main, variant] = allFenced(text);
-  assert.ok(variant, 'the skill has no text for option 1 when no criterion belongs only to the later changes');
-  const k = Number(/`<k>` is (\d+), and `<j>` is `<n>` minus 7/.exec(text)?.[1]);
-  assert.ok(k, 'the skill gives no <k>');
-  const limits = /the title of option 1 has more than\s+(\d+) characters or the context has more than\s+(\d+) words/.exec(text);
-  assert.ok(limits, 'the skill gives no limits');
-  const [maxTitle, maxContext] = [Number(limits[1]), Number(limits[2])];
-  const singular = /With `<j>` 1, write "(the other 1 is for)"/.exec(text)?.[1];
-  const found = /With `<j>` 1, write "([^"]+)" and\s+"([^"]+)"/.exec(text);
-  assert.ok(singular && found, 'the skill has no text for one later change');
-  const single = found.map((part) => part.replace(/\s+/g, ' '));
-  const quote = (value, short) => {
-    const cut = value.split(' ');
-    return `"${short && cut.length > 5 ? `${cut.slice(0, 5).join(' ')}...` : value}"`;
-  };
-  const ids = (list) => [...new Set(list.flatMap(([, onlyLater]) => onlyLater))];
-  const first = ids(rows.slice(0, k));
-  const later = ids(rows.slice(k));
-  const only = later.filter((id) => !first.includes(id));
-  const shared = only.length === 0;
-  const base = {
-    criteria: first.map((id) => texts[id].replace(/\.$/, '')),
-    other: (shared ? later : only).map((id) => texts[id].replace(/\.$/, '')),
-    names: rows.slice(k).map(([change]) => change),
-  };
-  const order = ['criteria', 'other', 'names'];
-  const cuts = { criteria: 0, other: 0, names: 0 };
-  let short = false;
-  const render = () => {
-    const list = (name) => {
-      const items = base[name].slice(0, base[name].length - cuts[name]).map((item) => quote(item, short));
-      if (cuts[name]) items.push(`and ${cuts[name]} more`);
-      return items.join(', ');
-    };
-    const j = count - k;
-    let item = (shared ? main.replace(/Option 1 \(recommended\):[\s\S]*?(?=\nOption 2:)/, variant) : main)
-      .trim().replace(/\n/g, ' ').replace(/ {2,}/g, ' ');
-    item = item.replace(/<n>/g, String(count)).replace(/<k>/g, String(k)).replace(/<j>/g, String(j));
-    if (j === 1) {
-      item = item.replace('the other 1 are for', singular)
-        .replace('the other 1 changes (<short names>)', single[1])
-        .replace('The new work item has the changes <short names>.', single[2]);
-      item = item.replace('<short name>', list('names')).replace('<short name>', list('names'));
+// ---- An old question on the number of changes or criteria -----------------------------------
+
+// The options of the questions that runs asked before, each with its question.
+const OLD_ANSWERS = [
+  ['Which changes do you want to build in this work item?', [
+    'Build all 9 changes in this work item.',
+    'Build the changes for "The export is a file" here; take in "The button is off" as a new ' +
+      'work item.',
+    'Build the first 7 changes here; take in the other 2 changes ("Quote a name", "Write the ' +
+      'dates") as a new work item.']],
+  ['Split the work item?', ['Keep all 9 criteria in this work item.',
+    'Split the work item into the export and the import']],
+];
+
+test('an old question on the number of changes changes nothing in the check, answered or open', () => {
+  for (const [question, titles] of OLD_ANSWERS) {
+    for (const picked of [null, ...titles]) {
+      const w = work();
+      const call = session(w);
+      version(w.artifacts, 'questions', 1, 'questions.json', JSON.stringify({ questions: [{
+        id: 'q1', question, about: { work_item: true }, context: 'The plan has 9 changes.',
+        options: titles.map((title) => ({ title, explanation: 'It is one way.' })),
+        state: picked ? 'answered' : 'open', asked: { run: 1, at: T },
+        ...(picked ? { answer: { option: picked, by: { name: 'Sam Example' }, at: T } } : {}) }] }));
+      listVersion(path.join(w.artifacts, 'index.json'), 'questions', 1, 'run-0');
+      const file = path.join(w.artifacts, 'build-plan.md');
+      fs.writeFileSync(file, planOf(12));
+      const checked = call('check', 'build-plan', file);
+      assert.equal(checked.status, 0, checked.out);
+      assert.ok(checked.err.endsWith('; 12 deliverables; 0 findings.\n'), checked.err);
+      const pushed = qory(w, call, 'artifact', 'push', 'build-plan', file);
+      assert.equal(pushed.status, 0, pushed.err);
     }
-    item = item.replace(/<short names>/g, list('names')).replace(/<other criteria>/g, list('other'))
-      .replace(/<criteria>/g, list('criteria'));
-    const match = /^Add: (.*?) Context: (.*?) Option 1 \(recommended\): (.*?) Explanation: (.*?) Option 2: (.*?) Explanation: (.*?) Source: (.*)$/.exec(item);
-    assert.ok(match, `the item of the skill has another form: ${item}`);
-    return { question: match[1], context: match[2], options: [
-      { title: match[3], explanation: match[4], recommended: true },
-      { title: match[5], explanation: match[6] }] };
-  };
-  const itemText = shared ? main.replace(/Option 1 \(recommended\):[\s\S]*?(?=\nOption 2:)/, variant) : main;
-  let result = render();
-  while (result.options[0].title.length > maxTitle || words(result.context) > maxContext) {
-    const used = { criteria: '<criteria>', other: '<other criteria>', names: '<short names>' };
-    const left = order.filter((name) => itemText.includes(used[name]) && base[name].length - cuts[name] > 1);
-    if (left.length) {
-      const most = left.reduce((best, name) => (base[name].length - cuts[name] >
-        base[best].length - cuts[best] ? name : best));
-      cuts[most] += 1;
-    } else if (!short) {
-      short = true;
-    } else {
-      break;
-    }
-    result = render();
   }
-  return { ...result, lists: base, cuts, shared };
-}
-
-// The question asks which changes the work item builds, so its about is the work item.
-const questionsOf = (question, at = 1) => JSON.stringify({ questions: [{
-  id: `q${at}`, about: { work_item: true }, ...question, state: 'open',
-  asked: { run: 1, at: T } }] });
-
-test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and a point are', () => {
-  const w = work();
-  const call = session(w);
-  begin(w, call);
-  assert.equal(call('report', 'code-explorer', report(w, 'code-explorer-1', EXPLORER)).status, 0);
-  const planner = report(w, 'build-planner-1', plannerReport(8));
-  assert.equal(call('report', 'build-planner', planner).status, 0);
-  // The check refuses the plan, with the line that the skill tells the session to look for.
-  const file = path.join(w.artifacts, 'build-plan.md');
-  fs.writeFileSync(file, planOf(8));
-  const checked = call('check', 'build-plan', file);
-  assert.equal(checked.status, 0, checked.out);
-  assert.equal(checked.lines[0], 'Plan at most 7 separate changes, or ask a member whether to ' +
-    "build all 8: the plan has 8 to build, and no member's answer allows more than 7.");
-  assert.equal(checked.lines[1], '  To build: d-1, d-2, d-3, d-4, d-5, d-6, d-7, d-8.');
-  assert.match(checked.lines[2], /^ {2}The notes of the work item could not be read: /);
-  assert.ok(checked.lines[0].startsWith('Plan at most'));
-  assert.ok(skill('workflow-plan-implementation').includes('"Plan at most"'));
-  // The session ends the step as failed, asks one question and pushes no plan.
-  const step = /Run `step end (\S+) (\S+)`/.exec(section(MORE, 'More than 7 deliverables'));
-  assert.ok(step, 'the section "More than 7 deliverables" has no step end');
-  const failed = call('step', 'end', step[1], step[2], '--report', planner);
-  assert.equal(failed.status, 0, failed.out);
-  const question = questionOf(8);
-  fs.writeFileSync(path.join(w.artifacts, 'questions.json'), questionsOf(question));
-  const asked = call('check', 'questions', path.join(w.artifacts, 'questions.json'));
-  assert.equal(asked.status, 0, asked.out);
-  const stored = qory(w, call, 'artifact', 'push', 'questions', path.join(w.artifacts, 'questions.json'));
-  assert.equal(stored.status, 0, stored.err);
-  const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{
-    text: 'The build plan has 8 separate changes to build, and one build has at most 7.',
-    action: 'answer', question: 'q1' }]));
-  const point = call('check', 'points', points);
-  assert.equal(point.status, 0, point.out);
-  // The section ends as "Points" lists, and "Points" lists the verdict that this call runs.
-  assert.match(section(MORE, 'More than 7 deliverables'), /Then end as "Points" lists\./);
-  assert.match(read(CORE, 'skills/running-a-workflow/SKILL.md'),
-    /`<qory> run verdict escalate --points <folder>\/points\.json`/);
-  assert.equal(qory(w, call, 'run', 'verdict', 'escalate', '--points', points).status, 0);
-  const log = logOf(w);
-  assert.equal(log.at(-1), `run verdict escalate --points ${points}`);
-  assert.ok(!log.some((line) => line.startsWith('artifact push build-plan')), log.join('\n'));
-  // The point of the skill is the text of this point.
-  assert.ok(MORE.replace(/\s+/g, ' ').includes(
-    '"The build plan has <n> separate changes to build, and one build has at most 7."'));
-  const ledger = latestLedger(w);
-  assert.deepEqual(ledger.steps.map((row) => [row.id, row.state]), [['plan', 'failed']]);
-});
-
-test('a plan of 7 deliverables passes the check and a plan of 8 does not', () => {
-  const w = work();
-  const call = session(w);
-  const file = path.join(w.artifacts, 'build-plan.md');
-  for (const [count, found] of [[1, 0], [7, 0], [8, 1]]) {
-    fs.writeFileSync(file, planOf(count));
-    const got = call('check', 'build-plan', file);
-    assert.equal(got.status, 0, `${count} deliverables`);
-    assert.equal(/[1-9]\d* findings?\.$/.test(got.err.trim()), found === 1, got.err);
-  }
-});
-
-// ---- The question of a plan over 7 ---------------------------------------------------------
-
-test('the question gives the approved texts, lists each criterion, and states what each option does with the others', () => {
-  const question = questionOf(8);
-  assert.equal(question.question, 'Which changes do you want to build in this work item?');
-  assert.equal(question.context, 'The build plan has 8 separate changes to build, and one build has at most 7. ' +
-    '7 changes are for "Export saves a CSV file", "The file has one row per order", ' +
-    '"The button is off for an empty list", and the other 1 is for ' +
-    '"An export that times out shows a message". Build waits until you pick.');
-  assert.doesNotMatch(question.context, /\bd-\d|\bAC-\d|\bac-\d/i);
-  // Option 1 builds the first 7 changes and takes in the criterion that only d-8 lists.
-  const [one, two] = question.options;
-  assert.equal(one.title, 'Build the changes for "Export saves a CSV file", "The file has one row per order", ' +
-    '"The button is off for an empty list" here; take in "An export that times out shows a message" as a new work item.');
-  assert.equal(one.explanation, 'This build stays within the limit of 7 changes. Qory Apiary has no action ' +
-    'that splits a work item, so you take in the other criteria.');
-  assert.equal(two.title, 'Build all 8 changes in this work item.');
-  assert.equal(two.explanation, 'One build makes all 8 changes, over the limit of 7.');
-});
-
-// A plan whose later changes list only criteria of the first 7 changes: no criterion belongs only
-// to the later changes. The rows have the first 6 changes of CHANGES, and then one change for
-// AC-4, so that d-1 to d-7 list all four criteria.
-const SHARED = [...CHANGES.slice(0, 6), ['Show a message on a timeout', ['ac-4']]];
-const SHARED_CONTEXT = 'The build plan has %n separate changes to build, and one build has at most 7. ' +
-  '7 changes are for "Export saves a CSV file", "The file has one row per order", ' +
-  '"The button is off for an empty list", "An export that times out shows a message", ' +
-  'and the other %j %v for "Export saves a CSV file", "The file has one row per order". Build waits until you pick.';
-
-test('one later change that shares its criteria: option 1 builds the first 7 and takes in the other change', () => {
-  const question = questionOf(8, [...SHARED, ['Name the file by the date', ['ac-1', 'ac-2']]]);
-  assert.ok(question.shared);
-  assert.equal(question.context, SHARED_CONTEXT.replace('%n', '8').replace('%j', '1').replace('%v', 'is'));
-  assert.equal(question.options[0].title,
-    'Build the first 7 changes here; take in the other 1 change ("Name the file by the date") as a new work item.');
-  assert.equal(question.options[0].explanation,
-    'Both work items check the same criteria. The new work item has the change "Name the file by the date".');
-  assert.equal(question.options[1].title, 'Build all 8 changes in this work item.');
-});
-
-test('two later changes that share their criteria: option 1 takes in the other 2 changes', () => {
-  const question = questionOf(9, [...SHARED, ['Name the file by the date', ['ac-1']],
-    ['Add the column headers', ['ac-2']]]);
-  assert.ok(question.shared);
-  assert.equal(question.context, SHARED_CONTEXT.replace('%n', '9').replace('%j', '2').replace('%v', 'are'));
-  assert.equal(question.options[0].title, 'Build the first 7 changes here; take in the other 2 changes ' +
-    '("Name the file by the date", "Add the column headers") as a new work item.');
-  assert.equal(question.options[0].explanation, 'Both work items check the same criteria. The new work ' +
-    'item has the changes "Name the file by the date", "Add the column headers".');
-  assert.equal(question.options[1].title, 'Build all 9 changes in this work item.');
-});
-
-test('the question of a plan whose later changes have criteria that no earlier change has keeps the criteria form of option 1', () => {
-  assert.equal(questionOf(8).shared, false);
-  assert.match(questionOf(8).options[0].title, /^Build the changes for .* here; take in .* as a new work item\.$/);
-});
-
-test('each question of a plan over 7 passes the questions check', () => {
-  const w = work();
-  const call = session(w);
-  const file = path.join(w.artifacts, 'questions.json');
-  for (const question of [questionOf(8), questionOf(8, [...SHARED, ['Name the file by the date', ['ac-1']]]),
-    questionOf(9, [...SHARED, ['Name the file by the date', ['ac-1']], ['Add the column headers', ['ac-2']]])]) {
-    fs.writeFileSync(file, questionsOf(question));
-    const result = call('check', 'questions', file);
-    assert.equal(result.status, 0, result.out);
-  }
-});
-
-test('check questions passes the question, also with no context', () => {
-  const w = work();
-  const call = session(w);
-  const file = path.join(w.artifacts, 'questions.json');
-  const question = questionOf(8);
-  fs.writeFileSync(file, questionsOf(question));
-  assert.equal(call('check', 'questions', file).status, 0);
-  const missing = { ...question };
-  delete missing.context;
-  fs.writeFileSync(file, questionsOf(missing));
-  const result = call('check', 'questions', file);
-  assert.equal(result.status, 0, result.out);
-});
-
-// LONG has criterion texts and changes that are too long for the limits of the question.
-const LONG = Object.fromEntries(Array.from({ length: 8 }, (unused, at) =>
-  [`ac-${at + 1}`, `Criterion number ${at + 1} says that a member can export the order list in a format that is long`]));
-const LONG_CHANGE = (at) => `Change number ${at} makes the export of the order list in a long format`;
-
-test('a list that does not fit is cut to the limits, and ends with ", and <m> more", with <m> the items cut', () => {
-  const ids = Object.keys(LONG);
-  const rows = (shared) => Array.from({ length: 9 }, (unused, at) => [LONG_CHANGE(at + 1),
-    at < 7 ? [ids[at]] : (shared ? [ids[0]] : [ids[7]])]);
-  for (const shared of [false, true]) {
-    const question = questionOf(9, rows(shared), LONG);
-    assert.equal(question.shared, shared);
-    assert.ok(question.options[0].title.length <= 200, question.options[0].title);
-    assert.ok(words(question.context) <= 120, question.context);
-    let cut = 0;
-    for (const name of ['criteria', 'other', 'names']) {
-      const total = question.lists[name].length;
-      const left = total - question.cuts[name];
-      assert.ok(left >= 1, `${name} keeps one item`);
-      if (question.cuts[name]) {
-        cut += 1;
-        assert.ok((question.context + question.options[0].title).includes(`, and ${question.cuts[name]} more`), name);
-      }
-    }
-    assert.ok(cut >= 1, 'a list was cut');
-    const w = work();
-    const call = session(w);
-    const file = path.join(w.artifacts, 'questions.json');
-    fs.writeFileSync(file, questionsOf(question));
-    assert.equal(call('check', 'questions', file).status, 0, call('check', 'questions', file).out);
-  }
-});
-
-test('the question of 8 changes fits the limits, and the skill states the rule for a longer list', () => {
-  const question = questionOf(8);
-  assert.ok(words(question.context) <= 120, 'the context has more than 120 words');
-  assert.ok(question.options[0].title.length <= 200, 'the title of option 1 has more than 200 characters');
-  assert.deepEqual(question.cuts, { criteria: 0, other: 0, names: 0 });
-  const text = section(MORE, 'More than 7 deliverables');
-  assert.match(text, /remove the last item of the list\s+with the most items/);
-  assert.match(text, /with ", and <m> more", where `<m>` counts the items removed from that list/);
-  assert.match(text, /A list keeps\s+at least one item/);
 });
 
 // ---- The Files rule ------------------------------------------------------------------------
@@ -4037,7 +3775,7 @@ test('a session on a work item with no acceptance criteria stores its plan', () 
     path.join(w.artifacts, 'change-description/main/v1/change-description.md'),
     path.join(w.artifacts, 'feedback/main/v1/feedback.json'));
   assert.equal(begun.status, 0, begun.out);
-  const planner = report(w, 'build-planner-1', plannerReport(1));
+  const planner = report(w, 'build-planner-1', PLANNER);
   assert.equal(call('report', 'build-planner', planner).status, 0);
   const file = path.join(w.artifacts, 'build-plan.md');
   fs.writeFileSync(file, plainPlan());
@@ -4087,7 +3825,7 @@ test('screens: with no acceptance criteria, no screen file needs a demo criterio
 test('the texts of Build plan a work item with no acceptance criteria from its description',
   () => {
   const line = 'Full run: the work item has no acceptance criteria';
-  const own = flatText(section(MORE, 'A work item with no acceptance criteria'));
+  const own = flatText(section(skill('running-a-software-workflow'), 'A work item with no acceptance criteria'));
   for (const phrase of [
     'It is one when `index.json` lists a `change-description` of `writer.kind` `apiary`, not ' +
       'cancelled or withdrawn, and no `acceptance-criteria` that counts: one not cancelled, ' +

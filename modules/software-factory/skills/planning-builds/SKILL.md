@@ -27,13 +27,12 @@ other folder of the run that a deliverable has, and no other section.
 
 ## The deliverables
 
-The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliverables to
-build.
+The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`.
 
 - **Id:** `d-<N>`, from 1, each once, in build order: a deliverable needs nothing from a
   later one.
 - **Change:** in plain words, with no id and no path, on one change that one agent makes and
-  one reviewer reads. Never join unrelated changes to stay within 7.
+  one reviewer reads. Never join unrelated changes.
 - **Criteria:** `AC-<N>, "<the criterion's first sentence>"` without its full stop,
   with `; ` between two criteria, and never write an id alone, such as `AC-1` or `ac-1`.
   Each criterion that is not removed is in a row; one planned as `Person` is in the row
@@ -86,15 +85,6 @@ change>`, read the files that the report of the developer or the debugger lists,
 add a path to the Files of a row that the build ledger does not list as built, or add a row
 at the end. When the step needs more, change nothing, and write in your report what it
 needs.
-
-## More than 7 deliverables
-
-A plan with more than 7 deliverables to build fails the check, unless a member answered
-"Which changes do you want to build in this work item?" with "Build all <n> changes in this
-work item." with `<n>` of 8 or more: then the newest such answer sets the limit to `<n>`. A
-deliverable that the build ledger lists as built does not count while its row stays as it
-is. Still write each change in the draft, and list each one that counts under "Over the
-limit:" in your report, with its Criteria cell.
 
 ## The commands
 

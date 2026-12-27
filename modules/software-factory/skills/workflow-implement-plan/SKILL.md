@@ -307,16 +307,15 @@ acceptance checks must be written again." as the last sentence.
    with the Files of the step.
 5. Run
    `<skill folder>/checks.cjs check build-plan --inputs <inputs> <folder>/build-plan.md`.
-   When a line starts with "Plan at most", do "More than 7 deliverables" of
-   `running-a-software-workflow`, and go no further. A "Blocked:" line of the planner that
-   starts with `needs a change to the answer of` ends the run as "A blocked answer" there
-   lists, and another one that starts with `needs` as "Stops on the spec" lists. With any
-   other finding, check as "Check before each push" lists. When `check` has no finding,
-   run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`. When it prints a line
-   that starts with `needs a demo criterion for a screen change: `, push nothing, run
+   A "Blocked:" line of the planner that starts with `needs a change to the answer of` ends
+   the run as "A blocked answer" of `running-a-software-workflow` lists, and another one
+   that starts with `needs` as "Stops on the spec" lists. With any other finding, check as
+   "Check before each push" lists. When `check` has no finding, run
+   `<skill folder>/checks.cjs screens --inputs <inputs> --plan`. When it prints a line that
+   starts with `needs a demo criterion for a screen change: `, push nothing, run
    `step end plan failed` with the planner's last report, print each such line, ask as "A
-   screen change with no demo" of `running-a-software-workflow` lists, do no later step,
-   and skip "The submission". With 2 or 3, end as "Failures" lists for the checks script.
+   screen change with no demo" of `running-a-software-workflow` lists, do no later step, and
+   skip "The submission". With 2 or 3, end as "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the review file.
    Count each start of ${qory:agents/plan-reviewer} with
    `<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 2`, where `<n>`

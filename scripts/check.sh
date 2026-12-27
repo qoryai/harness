@@ -3371,9 +3371,6 @@ expect "the checks script's tests pass" 0 "$ROOT" node --test scripts/checks.tes
 # The tests of the types of Build and Verify: their JSON Schemas against process.yaml and the
 # 40 samples, and each rule of each type in check and push.
 expect "the checks of Build and Verify pass their tests" 0 "$ROOT" node --test scripts/build-verify.test.js
-# The tests of the limit of deliverables in build-plan: 7, or the number that a member's
-# answer allows, read from the notes of the work item in a session and in a push check.
-expect "the build-plan limit tests pass" 0 "$ROOT" node --test scripts/build-plan-limit.test.js
 # The tests of the review of a change: the example report against qory's schema, the open
 # findings verb, the round of a review session, and the removed forms.
 expect "the findings tests pass" 0 "$ROOT" node --test scripts/findings.test.js
@@ -3456,8 +3453,8 @@ expect "the image resolver's tests pass" 0 "$ROOT" node --test scripts/resolve-i
 # The tests of the script of the change command image of images: the paths, formats and sizes
 # it refuses, and a resize with ffmpeg where it is on the PATH.
 expect "the image resize script's tests pass" 0 "$ROOT" node --test scripts/resize-image.test.js
-# The tests of plan-implementation: a scripted session on a qory stub, the plan of 7 and of 8
-# deliverables, the question of a plan over 7, and the example plan of planning-builds.
+# The tests of plan-implementation: a scripted session on a qory stub, plans of 7 and of 12
+# deliverables, and the example plan of planning-builds.
 expect "the plan-implementation tests pass" \
 	0 "$ROOT" node --test scripts/plan-implementation.test.js
 # The tests of write-acceptance-checks: a scripted session on a qory stub that stores the

@@ -65,10 +65,9 @@ plan reviewer, the scenario writer and the questions writer.
    it to change only the deliverables that list those criteria. After each start of the
    planner, do "A criterion that the planner rewords" before step 5.
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
-   each review" lists. When a line starts with "Plan at most", do "More than 7
-   deliverables" of `running-a-software-workflow`, and stop here. When `check` has no
-   finding, run `<skill folder>/checks.cjs screens --inputs <input file> --plan`. When it
-   prints a line that starts with `needs a demo criterion for a screen change: `, run
+   each review" lists. When `check` has no finding, run
+   `<skill folder>/checks.cjs screens --inputs <input file> --plan`. When it prints a line
+   that starts with `needs a demo criterion for a screen change: `, run
    `step end plan failed`, push nothing, and end as "Stops on the spec" of
    `running-a-software-workflow` lists for each such line. With 2 or 3, end as "Failures"
    lists for the checks script.
@@ -107,7 +106,7 @@ end of each `step` call; after "Nothing to revert", go on with the next folder.
    agent file.
 3. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.
    - With exit 0, run `step end revert done`, then `<qory> artifact pull build-ledger`, so
-     that the check of the plan reads the revert. Run no `git push`.
+     that `changes` reads the revert. Run no `git push`.
    - With exit 1, run `step end revert failed`, start no agent, push nothing, and end as
      "Points" lists, with one `run_again` point and no `fix`: "The Fast track change is
      still on the branch: the commit where the branch started was not found."

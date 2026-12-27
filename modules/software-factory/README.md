@@ -58,10 +58,10 @@ plugin of the software factory][use] shows.
   script.
 - Permissions: [`settings.md`][], why the Claude Code settings allow and deny what they do;
   [`read-access.md`][], what a run may read and which commands a read run may not run.
-- Workflows: why the decision record has no spec version ([`decision-record.md`][]), the
-  answer to the limit of 7 deliverables ([`plan-implementation.md`][]), why
-  the skill of the demo surface is loaded by name ([`implement-plan.md`][]) and why three
-  reviewers have no `paths` key ([`reviewers.md`][]).
+- Workflows: why the decision record has no spec version ([`decision-record.md`][]), how
+  the build plan follows the members' answers ([`plan-implementation.md`][]), why the skill
+  of the demo surface is loaded by name ([`implement-plan.md`][]) and why three reviewers
+  have no `paths` key ([`reviewers.md`][]).
 
 [Analyze request]: skills/workflow-analyze-request/SKILL.md
 [Write specification]: skills/workflow-write-specification/SKILL.md
