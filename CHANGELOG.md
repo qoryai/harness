@@ -3672,7 +3672,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A process that an agent starts can write that cache. These reads take what it keeps: the
   lock that the tool guard checks writes against, the check writer's lift, the work item of
   `fixes` and of the criteria limit, and the folder of each criteria version that `changes`
-  pulled, which counts only while its file has the SHA-256 that `index.json` lists. The binding check of Verify reads the lock from the server.
+  pulled, which counts only while its file has the SHA-256 that `index.json` lists. The
+  binding check of Verify reads the lock from the server.
 - The end of `running-a-workflow` limits the session's last text, the result on the Run
   page: the lines of the case, only facts that the commands and reports show, no internal
   word, and no claim about what people or a later round will do.
@@ -4908,7 +4909,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `write-requirements` also pushes `acceptance-criteria`, a standard type, right after the
   spec, and Shape in `process.yaml` requires it. Its one file has a summary and a table with
   the columns "Id", "Criterion" and "Planned check", with fixed ids such as `ac-1`
-  that are never reused, each planned as `Demo: <title>` or `Tests`. A rule under an open question with no recommended option has no criterion until the answer comes.
+  that are never reused, each planned as `Demo: <title>` or `Tests`. A rule under an open
+  question with no recommended option has no criterion until the answer comes.
   `spec-writer` writes both files, and `spec-reviewer` reviews them together.
 - Test features become demo scenarios: the type `demo-scenarios`, the file
   `demo-scenarios.md`, the workflow `write-demo-scenarios` and its skill, the
