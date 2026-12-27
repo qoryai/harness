@@ -3465,7 +3465,8 @@ test('a decision that needs a new criterion goes to write-requirements and back,
     'and end with that line, unchanged.'));
   assert.ok(read('writing-decisions').includes('A decision that changes what the product does ' +
     'for its users rests on a criterion that covers it. With none, also when a person asked to ' +
-    'change no criterion, report `Blocked: needs a new criterion: <the change>`.'));
+    'change no criterion, report `Blocked: needs a new criterion: <the change>`. With more ' +
+    'than one such decision, list each change on that one line.'));
   assert.ok(read('checking-decisions').includes('`- Rests on: no criterion, by the answer.` ' +
     'stands only on a choice of how to build, when an answer states that the spec needs no ' +
     'rule.'));
