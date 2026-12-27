@@ -5043,6 +5043,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs` with one rule, and `scripts/checks.test.js` breaks each rule in a copy of the
   testdata and watches the check fail. `8c3df7a` is the first qory commit that reads
   `push_checks`.
+- The demo reviewer gives a failed step that fits the classes `product` and `script` the class
+  `product`, and its cause names the action and the frames. Before, it gave `script`, so a
+  defect of the product could get its demo script changed until the film passed.
+- After a return of Verify for which only demo scripts were at fault, Build corrects the scripts
+  and leaves the open non-blocking findings. `demo check` prints "Fix no finding left unfixed:
+  only a demo script was at fault." Before, the session could fix such a finding, and the new
+  commit needed a review of the whole change and new demo evidence for every scenario.
+- `review-implementation` starts no reviewer when Build only corrected demo scripts since the
+  review that passed: `built` records `passed`. The commit, the acceptance criteria, the lock,
+  the build plan, the feedback, the mockup and the spec must be those of that review. A
+  developer may have disputed the failed demo that the corrected script answers. Before, a
+  wrong demo script started every reviewer over the whole change again. With a qory that refuses
+  the verdict, the reviewers start as before.
+- `implement-plan` writes no new pull request and no build report when it only corrected demo
+  scripts and the newest pull request has the same head commit. Before, it wrote both again for
+  a change that was the same.
 
 ### Removed
 
@@ -5198,9 +5214,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `failed`. Before, such a step of a completed run was `not-reached`, and `film record`
   refused the report each time.
 - The action `scroll` of a demo script passes only when the page leaves the element where the
-  scroll put it: a move of more than a quarter of the window, or out of a window that had the
-  element whole, makes it scroll again within its time. When the page moves the element each
-  time, the action fails with "the page kept moving the element of the target for 5 s".
+  scroll put it. It scrolls again within its time when the element moved more than a quarter of
+  the window, moved out of a window that had it whole, or moved at all because the page changed
+  the vertical scroll position that the scroll set. When the page moves the element each time,
+  the action fails with "the page kept moving the element of the target for 5 s".
   Before, an app that holds the page at its top for a moment after a change of the route undid
   the scroll, the action passed, and the text stayed cut off.
 - `demo run` and `preflight` use the window of the film, 1280 x 720 px. Before, theirs was 80 px

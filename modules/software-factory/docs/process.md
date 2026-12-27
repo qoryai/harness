@@ -578,7 +578,10 @@ the same entry, the stage escalates with the cause `return_limit`.
 
 A run knows only the step, the action and the reason of its failure. The script passed in
 Build, so the evidence has the class `product`; a script that no film can take has the class
-`script`.
+`script`. The demo reviewer picks `product` before `script` when a failure fits both
+(`skills/checking-demos/SKILL.md`): a defect of the product with the class `script` would get
+its script changed until the film passes, which hides the defect. A developer who finds the app
+right disputes the finding, and the script is corrected then.
 
 After such a return, `implement-plan` runs `demo check`, which reads the newest demo evidence,
 the points of the verdict and the open findings
@@ -592,6 +595,21 @@ or that still has a fault. With the class `product`, the developer gets the poin
 with the cause and the path of the evidence. When the app does what the step expects, the
 developer changes nothing and disputes it. `demo check` then reads the reply in the build
 ledger and faults the script, also in a later run of Build, until the demo author corrects it.
+
+When corrected scripts answer each point of the return and each open blocking finding, `demo
+check` tells the session to fix no finding left unfixed. A fix would make a new commit, which
+voids the demo evidence of every scenario and needs a new review.
+
+The review of a session that only did steps `script:` starts no reviewer: `built` records
+`passed` (`skills/running-a-software-workflow/verbs/built.cjs`). A step `fix:` with no new
+commit counts as such a step when its developer disputed the failed demo and the session then
+corrected the script. A dispute of any other finding starts the reviewers. The acceptance
+criteria, the lock, the build plan, the feedback, the mockup and the spec must have no version
+newer than the last review, and no other folder of the run may have a commit. qory takes
+`passed` from a review session only when the review of the same commit passed. When it refuses,
+the reviewers start.
+Such a session writes no new pull request and no build report, when the newest pull request has
+the commit of the checkout as its `head`: Qory Apiary counts the earlier versions of the stage.
 
 A return before the first session has a verdict with no points and writes no demo evidence. The
 failures are open findings, and that of a scenario has the step and the reason
@@ -748,7 +766,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:145-157`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:147-159`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -792,7 +810,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:120-143`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:122-145`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

@@ -107,7 +107,7 @@ step `checks`, a changed path that no report of the writer lists is a finding in
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
 (`skills/running-a-software-workflow/lib/ledger.cjs:205-281`). `built` reads the rows of
-each folder (`skills/running-a-software-workflow/verbs/built.cjs:154-161`). `revert-attempt
+each folder (`skills/running-a-software-workflow/verbs/built.cjs:205-214`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
 source, goes back to the `base` of the attempt's first row in that folder, the rows of
@@ -377,7 +377,7 @@ the verb:
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:727-728`, `:1549-1550`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:605-608`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:617-620`,
 `skills/running-a-software-workflow/lib/preflight.cjs:728-730`).
 
 The credential list keeps its variables only from the environment of the serve command
@@ -499,7 +499,7 @@ too.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:553-628`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:562-637`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
@@ -887,7 +887,7 @@ page, also below the window, with the images that a page loads only near the win
 each picture, `film pages` scrolls to the end of the page and back, and waits for the images
 that still load. The scroll goes on as images make the page longer, to at most 4 times its
 first height. The pictures of a call share 54 s for that, and an image with no answer by
-then stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1141-1196`,
+then stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1150-1205`,
 `skills/running-a-software-workflow/lib/budget.cjs:35-39`). A page has 120 s to answer and
 load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pages and the
 start of the app fit in one call. A page that answers with a status of 400 or more gets no

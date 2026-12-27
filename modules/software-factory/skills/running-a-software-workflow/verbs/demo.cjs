@@ -28,7 +28,10 @@
 //                         script with no fault, it prints "Start no developer for <ids>: the
 //                         script of <scenario> was corrected.", and for the class product
 //                         "Give the developer of <ids> the cause of the failed demo of
-//                         <scenario>.", with the path, and the cause if any. Its last line
+//                         <scenario>.", with the path, and the cause if any. When no other
+//                         blocking finding or point is open beside those of corrected scripts,
+//                         it prints ONLY_SCRIPTS, so that the session makes no commit and the
+//                         review of the commit still counts. Its last line
 //                         lists the scenarios that have no demo script yet, else counts the
 //                         faults. With a scenario, it checks that scenario's script alone.
 //                         The finding of a scenario that no evidence of the newest return has,
@@ -75,6 +78,8 @@ const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
+// The line for a session with nothing to repair but demo scripts, which it corrected.
+const ONLY_SCRIPTS = 'Fix no finding left unfixed: only a demo script was at fault.';
 const USAGE = 'Give demo check or demo surface, or demo write or demo run with a scenario id.';
 
 module.exports = (lib) => {
@@ -362,19 +367,26 @@ module.exports = (lib) => {
   // fault, an id of faulty, when the script was at fault or a developer disputed the failure; and
   // for another failure of the class product, its lines. An answered finding gets no line and
   // nobody, as findings open leaves it out, and any other finding gets no line, and a developer.
+  // The last line is ONLY_SCRIPTS when corrected scripts answer each blocking finding and point.
   function answers(io, { root, live, faulty, ledger, open }) {
-    return live.flatMap(({ id }) => failuresOf(root, io, id, open)
+    const settled = new Set();
+    const told = live.flatMap(({ id }) => failuresOf(root, io, id, open)
       .flatMap(({ findings, klass, corrected, lines }) => {
-        const ids = findings.filter((one) => !one.answered).map((one) => one.id).join(', ');
+        const waiting = findings.filter((one) => !one.answered);
+        const ids = waiting.map((one) => one.id).join(', ');
         if (!ids) return [];
         if (!faulty.has(id) && corrected &&
           (klass === 'script' || disputeOf(ledger, findings, open().back))) {
+          waiting.forEach((one) => settled.add(one.id));
           return [`Start no developer for ${ids}: the script of ${id} was corrected.`];
         }
         return klass === 'product'
           ? [[`Give the developer of ${ids} the cause of the failed demo of ${id}.`, ...lines]
             .join('\n')] : [];
       }));
+    const left = open().findings.some((one) => !one.answered && !settled.has(one.id) &&
+      (one.source.kind === 'point' || one.severity === 'blocking'));
+    return settled.size && !left ? [...told, ONLY_SCRIPTS] : told;
   }
 
   // inspect returns { findings, notes } of the script of scenario: its faults, with the fix
