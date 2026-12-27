@@ -561,9 +561,20 @@ with the cause and the path of the evidence. When the app does what the step exp
 developer changes nothing and disputes it. `demo check` then reads the reply in the build
 ledger and faults the script, also in a later run of Build, until the demo author corrects it.
 
+A return before the first session has a verdict with no points and writes no demo evidence. The
+failures are open findings, and that of a scenario has the step and the reason
+(`docs/check-runners.md`, "The step film"). Evidence of an earlier run of Verify says nothing
+of such a finding, so `demo check` treats it as the class `product`, with the text of the
+finding as the cause and the path of the script. A finding in `open-findings.json` has no
+commit. `demo check` therefore compares the run that wrote the evidence with the run that wrote
+the returning verdict, and the time of the script with that of the verdict.
+
 A point of the verdict has the id `f<N>`, with `<N>` 1000 times the number of the verdict plus
 its place, such as `f12003`. So a second return has other steps in the build ledger, and a later
-round of Build after the same return replays the steps that are done.
+round of Build after the same return replays the steps that are done. qory repeats a finding
+that fails again with the same cause under its id, so after a newer return with no points
+`step begin` replays no fix of a finding, and the developer looks again, also at one that Build
+repaired before.
 
 `verify-implementation` stores the verification, then makes the walkthrough. When the
 walkthrough fails, the stage goes on, and the last message of the run adds "The walkthrough

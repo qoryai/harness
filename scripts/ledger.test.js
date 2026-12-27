@@ -189,7 +189,8 @@ function withInputs(argv, file) {
 // qory stub reads, is the same run id.
 let runs = 0;
 function session(w, { cwd = w.repo, plugin = PLUGIN,
-  artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait, qory = {} } = {}) {
+  artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait, walled,
+  qory = {} } = {}) {
   // step end of the step checks pulls the lock with the qory on PATH, the stub.
   const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: run,
     QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY,
@@ -202,7 +203,7 @@ function session(w, { cwd = w.repo, plugin = PLUGIN,
     const first = watch();
     const status = main(withInputs(argv, enterRun(plugin, run, qory)), {
       cwd, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
-      ...(lockWait === undefined ? {} : { lockWait }),
+      ...(lockWait === undefined ? {} : { lockWait }), ...(walled ? { walled } : {}),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -729,7 +730,7 @@ test('ledger: a row of a fix of a finding has the severity that open-findings.js
 
 test('ledger: the fix of a point runs again after a second return, and replays within one', () => {
   // Catches: the step of the first return that answers the same failure of the second one.
-  const { returnedPoints } = require('../modules/core/skills/running-a-workflow/verbs/fixes.cjs');
+  const { laterReturns } = require('../modules/core/skills/running-a-workflow/verbs/fixes.cjs');
   const w = work();
   const call = resumed(w);
   const idOf = (number) => {
@@ -742,7 +743,7 @@ test('ledger: the fix of a point runs again after a second return, and replays w
     const version = { id: `av_${number}`, number };
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [
       { type: 'verdict', name: 'main', versions: [{ ...version, stage_id: 'st_verify' }] }] }));
-    const [one, ...more] = returnedPoints({ cwd: w.top, env: {}, artifacts: [root],
+    const [{ points: [one, ...more] }] = laterReturns({ cwd: w.top, env: {}, artifacts: [root],
       walled: () => true, spawn: () => ({ status: 0, stdout: JSON.stringify({
         stage: { id: 'st_build' }, inputs: [{ type: 'verdict', from: 'return', version }] }) }) },
     'demo check');
@@ -754,6 +755,37 @@ test('ledger: the fix of a point runs again after a second return, and replays w
   deliver(call, w, first);
   assert.match(begin(call, w, first).lines.at(-1), /^Replay fix:f12001 from pass 1/);
   assert.doesNotMatch(begin(call, w, second).out, /Replay/);
+});
+
+test('ledger: the fix of a finding runs again after a return with no points, and replays else', () => {
+  // Catches: a finding that qory repeats under its id, whose step answers with its first pass, so
+  // nobody repairs the second failure.
+  const w = work();
+  const call = resumed(w, { walled: () => true });
+  const returned = (number, at, points) => {
+    const version = { id: `av_${number}`, number };
+    const dir = path.join(call.artifacts, 'verdict', 'main', `v${number}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'verdict.json'),
+      JSON.stringify({ verdict: 'changes-requested', points }));
+    const file = path.join(call.artifacts, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts = [...index.artifacts.filter((one) => one.type !== 'verdict'),
+      { type: 'verdict', name: 'main', approved_version: null, newest_version: number,
+        versions: [{ ...version, stage_id: 'st_verify', at }] }];
+    fs.writeFileSync(file, JSON.stringify(index));
+    fs.writeFileSync(path.join(w.bin, 'work-item.json'), JSON.stringify({ notes: [],
+      stage: { id: 'st_build' }, inputs: [{ type: 'verdict', from: 'return', version }] }));
+  };
+  const later = new Date(Date.now() + 3600000).toISOString();
+  returned(12, '2026-01-01T09:00:00Z');
+  deliver(call, w, 'fix:f9');
+  assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Replay fix:f9 from pass 1/);
+  returned(13, later, [{ text: 'The demo "Export the orders" failed in step 1.',
+    action: 'run_again' }]);
+  assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Replay fix:f9 from pass 1/);
+  returned(14, later);
+  assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Run fix:f9 as pass 2/);
 });
 
 test('ledger: after a failed row, the next row starts on the commit before it', () => {

@@ -1732,9 +1732,11 @@ test('demo check: a frozen script that Verify faulted is a correction, and the t
 
 // answering runs demo check in the run run-1 on the pushed versions of the script of scenario-2,
 // the ledger with rows, the evidence data, one or a list of versions, and the open findings, and
-// returns its lines up to the last one. returned is { number, points } of the verdict of Verify
-// that returned the work item, for a run in its wall.
-function answering({ versions, rows, data, findings, returned, argv = [] }) {
+// returns its lines up to the last one. returned is { number, points, run, at } of the verdict of
+// Verify that returned the work item, for a run in its wall. times is the time of each version of
+// the script, wrote the id of the run that wrote the evidence, and first the script of scenario-1.
+function answering({ versions, rows, data, findings, returned, argv = [], times = [], wrote,
+  first }) {
   const root = ledgered(rows, versions[0]);
   const file = path.join(root, 'index.json');
   const index = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -1747,28 +1749,30 @@ function answering({ versions, rows, data, findings, returned, argv = [] }) {
     scripts.versions.push({ id: `av_demo-script_scenario-2_${at + 1}`, number: at + 1 });
     scripts.newest_version = at + 1;
   }
-  const [firstData, ...later] = [data].flat();
-  const shown = stored(root, 'demo-evidence', 'scenario-2',
-    { 'scenario-2.json': JSON.stringify(firstData) });
-  for (const [at, one] of later.entries()) {
-    const number = at + 2;
-    const dir = path.join(root, 'demo-evidence', 'scenario-2', `v${number}`);
-    fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, 'scenario-2.json'), JSON.stringify(one));
-    shown.versions.push({ id: `av_demo-evidence_scenario-2_${number}`, number });
-    shown.newest_version = number;
+  scripts.versions.forEach((one, at) => { one.at = times[at]; });
+  if (first) {
+    index.artifacts.push(stored(root, 'demo-script', 'scenario-1', { 'scenario-1.json': first }));
   }
-  index.artifacts.push(shown);
+  const kept = data ? [data].flat() : [];
+  const shown = artifact('demo-evidence', 'scenario-2', kept.map((_, at) => at + 1));
+  for (const [at, one] of kept.entries()) {
+    const dir = path.join(root, 'demo-evidence', 'scenario-2', `v${at + 1}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'scenario-2.json'), JSON.stringify(one));
+    shown.versions[at].writer = { kind: 'run', run_id: wrote };
+  }
+  if (data) index.artifacts.push(shown);
   const show = { stage: { id: 'st_build' }, inputs: [] };
   if (returned) {
-    const { number, points } = returned;
+    const { number, points, run, at } = returned;
     const dir = path.join(root, 'verdict', 'main', `v${number}`);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'verdict.json'),
       JSON.stringify({ verdict: 'changes-requested', points }));
     index.artifacts.push({ type: 'verdict', name: 'main', approved_version: null,
       newest_version: number,
-      versions: [{ id: `av_verdict_${number}`, number, stage_id: 'st_verify' }] });
+      versions: [{ id: `av_verdict_${number}`, number, stage_id: 'st_verify', at,
+        writer: { kind: 'run', run_id: run } }] });
     show.inputs.push({ type: 'verdict', required: false, from: 'return',
       version: { id: `av_verdict_${number}`, number } });
   }
@@ -1789,7 +1793,7 @@ function answering({ versions, rows, data, findings, returned, argv = [] }) {
     spawn: (command, args) => ({ status: 0, stderr: '',
       stdout: args.join(' ') === 'work-item show' ? JSON.stringify(show) : `${root}\n` }) });
   assert.equal(got.status, 0, got.out + got.err);
-  return { lines: got.out.split('\n').filter(Boolean), evidence: path.join(root,
+  return { lines: got.out.split('\n').filter(Boolean), root, evidence: path.join(root,
     `demo-evidence/scenario-2/v${shown.newest_version}/scenario-2.json`) };
 }
 
@@ -1957,6 +1961,101 @@ test('demo check: a second return is judged by the evidence of that return', () 
     '  Cause: The page reads the texts of last year.', `  Evidence: ${file}`]);
   assert.match(file, /v2/);
   assert.doesNotMatch(lines.join('\n'), START_NONE);
+});
+
+// Verify returned the work item before its first session: the finding of the scenario has the
+// cause, the verdict has no point, and no evidence is of that run.
+const EARLY = 'Step 1: action 1 (click text=Delayed order) failed: no element.';
+const RETURNED = { number: 13, run: 'run-verify-2', at: '2026-11-22T12:00:00Z' };
+const [BEFORE, AFTER] = ['2026-11-22T10:00:00Z', '2026-11-22T14:00:00Z'];
+const VERSIONS = ['text=Delayed order', 'text=Delayed order reply']
+  .map((target) => JSON.stringify(scriptTwo(target)));
+const SCRIPTED = [done('script:scenario-2', VERSIONS[0]), done('script:scenario-2#2', VERSIONS[1])];
+const replied = (id, kind = 'disputed') => ({ ...done(`fix:${id}`, ''), kind: 'fix',
+  script_sha256: undefined, reply: { kind, reason: 'The list has the reply under its month.' } });
+const early = (more) => answering({ versions: VERSIONS.slice(0, 1), rows: SCRIPTED.slice(0, 1),
+  findings: [verified('f9', 'scenario', 'scenario-2', EARLY)], returned: RETURNED,
+  times: [BEFORE, AFTER], wrote: 'run-verify-1', ...more });
+const given = (root, id, version, scenario = 'scenario-2') => [
+  `Give the developer of ${id} the cause of the failed demo of ${scenario}.`, `  Cause: ${EARLY}`,
+  `  Script: ${path.join(root, 'demo-script', scenario, `v${version}`, `${scenario}.json`)}`];
+const CORRECTED = 'Start no developer for f9: the script of scenario-2 was corrected.';
+
+test('demo check: a scenario that failed before the first session goes to the developer, whatever evidence is left', () => {
+  // Catches: old evidence that takes the failure from the developer, or gives them its cause.
+  const none = early({});
+  assert.deepEqual(none.lines.slice(0, 3), given(none.root, 'f9', 1));
+  assert.match(none.lines[3], /^Load the skill /);
+  // The script of the old evidence was corrected, with no new commit, and failed again.
+  const script = early({ versions: VERSIONS, rows: SCRIPTED, times: [BEFORE, BEFORE], data: FAILED });
+  assert.deepEqual(script.lines.slice(0, 3), given(script.root, 'f9', 2));
+  assert.match(script.lines[3], /^Load the skill /);
+  const product = early({ data: { ...FAILED, class: 'product' } });
+  assert.deepEqual(product.lines.slice(0, 3), given(product.root, 'f9', 1));
+  assert.match(product.lines[3], /^Load the skill /);
+});
+
+test('demo check: a scenario that failed before the first session and that the developer disputed', () => {
+  // Catches: a dispute that nobody answers, as no evidence has the class product.
+  const rows = [SCRIPTED[0], replied('f9')];
+  for (const data of [undefined, { ...FAILED, class: 'product' }]) {
+    const { lines, root } = early({ rows, data });
+    assert.deepEqual(lines.slice(0, 5), [
+      'Fix the actions of scenario-2: the developer found the app right.',
+      '  Reason: The list has the reply under its month.', ...given(root, 'f9', 1).slice(1),
+      'Write scenario-2 again as the step script:scenario-2#2, then run demo check scenario-2.']);
+  }
+  const corrected = { versions: VERSIONS, rows: [...rows, SCRIPTED[1]] };
+  assert.equal(early(corrected).lines[0], CORRECTED);
+  // The corrected script failed with the same cause: qory repeats the finding under its id, and
+  // the developer looks again. Their next dispute asks for the next correction.
+  const twice = { ...corrected, times: [BEFORE, BEFORE] };
+  const again = early(twice);
+  assert.deepEqual(again.lines.slice(0, 3), given(again.root, 'f9', 2));
+  assert.match(early({ ...twice, rows: [...twice.rows, replied('f9')] }).lines.join('\n'),
+    /^Fix the actions of scenario-2: [^]*\nWrite scenario-2 again as the step script:scenario-2#3,/);
+  // With another cause, qory raises a new finding, which has no reply.
+  const other = early({ ...twice, findings: [verified('f11', 'scenario', 'scenario-2', EARLY)] });
+  assert.deepEqual(other.lines.slice(0, 3), given(other.root, 'f11', 2));
+});
+
+test('demo check: two failed scenarios and a failed check, one of them disputed', () => {
+  const one = JSON.stringify({ ...scriptTwo('text=Delayed order'), scenario: 'scenario-1',
+    title: 'Read the new hours', intro: 'Support is now open longer. The saved reply for ' +
+      'delayed orders shows the new hours.', steps: [
+      ['Open the saved reply for delayed orders.',
+        'The reply lists the support hours as 8:00 to 20:00.'],
+      ['Read the sentence after the hours.',
+        'The hours apply every day, on weekends and public holidays too.']].map(
+      ([title, expected], at) => ({ step: at + 1, title, expected,
+        actions: [{ do: 'click', target: 'text=Delayed order' }] })) });
+  const findings = [verified('f9', 'scenario', 'scenario-2', EARLY),
+    verified('f10', 'scenario', 'scenario-1', EARLY),
+    verified('f12', 'criterion', 'ac-3', 'A check of AC-3 failed with exit status 1.'),
+    verified('f13', 'check', 'locked-check-ac-3-1', 'Locked check ac-3-1 failed.')];
+  const rows = [done('script:scenario-1', one), SCRIPTED[0], replied('f9')];
+  const { lines, root } = early({ first: one, findings, rows });
+  assert.match(lines[0], /^Fix the actions of scenario-2: /);
+  assert.deepEqual(lines.slice(5, 8), given(root, 'f10', 1, 'scenario-1'));
+  const after = early({ first: one, findings, versions: VERSIONS, rows: [...rows, SCRIPTED[1]] });
+  assert.deepEqual(after.lines.slice(0, 4), [...given(after.root, 'f10', 1, 'scenario-1'),
+    CORRECTED]);
+  // The findings of the check get no line, so a developer starts for each.
+  assert.doesNotMatch([...lines, ...after.lines].join('\n'), /f12|f13/);
+});
+
+test('demo check: a scenario that failed before the first session, and then in its review', () => {
+  // Catches: the old cause for a developer, while the author corrects the script for the same
+  // scenario. No verification closed the finding, as the review ended Verify.
+  const returned = { ...RETURNED, points: [pointOf()] };
+  const review = { returned, data: FAILED, wrote: RETURNED.run };
+  assert.match(early(review).lines[0], /^Fix the actions of scenario-2: Verify found the script/);
+  const corrected = early({ ...review, versions: VERSIONS, rows: SCRIPTED });
+  assert.equal(corrected.lines[0],
+    'Start no developer for f9, f13001: the script of scenario-2 was corrected.');
+  // The review of another scenario failed, so this one passed its run: its finding gets no line.
+  const other = { ...returned, points: [pointOf('The demo "Read the new hours" failed in step 1.')] };
+  assert.match(early({ returned: other }).lines[0], /^Load the skill /);
 });
 
 // ---- the newest demo script that a check reads -----------------------------------------------

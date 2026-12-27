@@ -3040,6 +3040,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     developer, with the cause. When the developer disputes a failed demo, `demo check` asks for
     a correction of the script, also in a later run of Build. A second return repairs again:
     the ids of the points have the number of the verdict, such as `f12003`.
+  - A check or a demo scenario that fails before the first session of Verify returns the work
+    item to Build, and no session starts. For this, `verify-implementation` has the same
+    `return` as `record-demos`, and the step `film` lists the failed scenarios in its result
+    file as `failed_scenarios`. In Build, the developer gets the step and the reason, and can
+    dispute a failed demo as before. The fix of a finding runs again after such a return. This
+    needs a qory that returns the work item; an older one starts the sessions as before.
   - The proof of a Demo or Person criterion has `at`, the second in the film at which the step
     that shows it starts.
   - The evidence of a criterion with the check `Tests` is one sentence of how it was checked and
