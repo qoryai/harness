@@ -5803,17 +5803,20 @@ test('each module file that uses <skill folder>/ says once that it is running-a-
 // questions.json written on one line and got only "[Omitted long matching line]".
 test('reading-the-work and reviewing-drafts read a file with Read when a search shows no text',
   () => {
-    const rule = 'When a search shows no text for a match, the line of that match is too long ' +
-      'to print, as in a JSON file written on one line or a minified file: read that file with ' +
+    const large = 'Never read a large file whole, such as `index.json` or a packed ' +
+      'HTML page: search it with Grep and `-o`.';
+    const rule = 'When a search of another file shows no text for a match, the line of that ' +
+      'match is too long to print, as in a JSON file written on one line: read that file with ' +
       'Read instead.';
     const flat = (file) => fs.readFileSync(path.join(MODULES, 'core/skills', file, 'SKILL.md'),
       'utf8').replace(/\s+/g, ' ');
     const work = flat('reading-the-work');
     assert.ok(work.slice(work.indexOf('## The newest artifacts'),
       work.indexOf('## Change only what a word concerns')).includes(rule), 'reading-the-work');
+    assert.ok(work.includes(large), 'reading-the-work');
     const drafts = flat('reviewing-drafts');
     assert.ok(drafts.slice(drafts.indexOf('## The order of a review'),
-      drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
+      drafts.indexOf('## Sentence rules')).includes(`${large} ${rule}`), 'reviewing-drafts');
   });
 
 // A spec writer edited the copy of a spec written before the form changed, and kept its
@@ -13314,7 +13317,8 @@ test('no skill and no agent reads index.json whole', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   // The two skills that the agents load first, and the skill of the session, send to the rule.
   for (const file of ['reading-the-work', 'reviewing-drafts']) {
-    assert.match(read(`core/skills/${file}/SKILL.md`), /never read (?:`index\.json` )?whole/i);
+    assert.ok(read(`core/skills/${file}/SKILL.md`).includes('Never read a large file whole, ' +
+      'such as `index.json`'));
     assert.ok(read(`core/skills/${file}/SKILL.md`).includes('${qory:skills/run-artifacts}'));
   }
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('but search `index.json` ' +

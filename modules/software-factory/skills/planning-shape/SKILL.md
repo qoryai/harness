@@ -25,7 +25,8 @@ when a word concerns its output, when "A stop in the log" routes a stop to it, a
 - `write-requirements`: when no spec exists, and for a word on a screen (rule 2 of "Which
   workflow a person's word concerns").
 - `record-technical-decisions`: when the newest record leaves a choice of how to build open,
-  or a criterion on a "Rests on:" line changed.
+  or a criterion on a "Rests on:" line changed in what must be built, not only in the words
+  that a screen shows.
 - `draw-mockups`: when the work changes a screen that the newest mockup lacks, or a
   criterion that a screen lists changed.
 - `write-demo-scenarios`: when a check "Demo: <title>" has no scenario of that title, a live

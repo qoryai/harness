@@ -16,7 +16,10 @@ record", then the check list. Load ${qory:skills/visuals} when the record has a 
    it. An item that only the spec can apply and that it does not state is a finding marked
    `writer` and `break`, with the writer's matching `Blocked: needs ...` line of
    `writing-decisions` as its Fix.
-2. Each technical choice that the newest spec leaves open needs a decision. A decision that
+2. Each technical choice that the newest spec leaves open needs a decision. A missing one
+   is a finding also when the stored record lacks it too. Only when a higher workflow gave a
+   fact and a record is stored, look for no missing decision beyond the choices that the
+   fact, a point of a stop or a change since that record concerns. A decision that
    contradicts a rule or a point of the spec's `## Not in this work item`, or adds an outcome
    no rule states, is a finding that quotes both. Check each decision against every
    criterion it rests on.

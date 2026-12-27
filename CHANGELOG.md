@@ -5030,6 +5030,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A change of words on a screen no longer opens the technical decision record, and under
+  Shape the run looks only at the choices that the reason of the run or a change since the
+  record concerns. A reviewer of a later version of a document reports no problem that the
+  version of an earlier run already has, unless it breaks a person's words, or the reason of
+  the run, a point of a stop or a change since concerns it. The reviews of a build plan, of
+  acceptance checks and of a change stay as they were.
+- A reader searches each large file, such as a packed page of a mockup, and does not read it
+  whole.
 - In a run that only reads, the tool guard no longer pulls the acceptance lock before each
   command. The checkout is mounted read-only there, so no call can change a locked file, and
   the cache of the lock could not be written.

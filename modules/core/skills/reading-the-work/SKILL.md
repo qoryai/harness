@@ -41,9 +41,10 @@ Each version of an artifact is a folder `<type>/main/v<N>/` of the artifact fold
 newest has the largest `<N>`. When the pull fetched nothing, read no version. Otherwise read
 the newest version of each type you need.
 
-Never read `index.json` whole: load ${qory:skills/run-artifacts}, and search it as "Search
-index.json" there lists. When a search shows no text for a match, the line of that match is
-too long to print, as in a JSON file written on one line or a minified file: read that file
+Never read a large file whole, such as `index.json` or a packed HTML page: search it with
+Grep and `-o`. For `index.json`, load ${qory:skills/run-artifacts}, and use the patterns of
+"Search index.json" there. When a search of another file shows no text for a match, the line
+of that match is too long to print, as in a JSON file written on one line: read that file
 with Read instead.
 
 ## Change only what a word concerns

@@ -8,17 +8,18 @@ description: "Load before you review a draft that a run wrote. Contains the orde
 You judge a draft against the person's words and the check list of the skill that your
 agent's section "The work" states. Load ${qory:skills/artifact-text} and
 ${qory:skills/simple-communication} before step 3 below, and ${qory:skills/run-artifacts}
-before you search `index.json`, which you never read whole, and when you lack Read, Grep or
-Glob. When the pull fetched nothing, review the draft at the top of the artifact folder.
+before you search `index.json`, and when you lack Read, Grep or Glob. When the pull fetched
+nothing, review the draft at the top of the artifact folder.
 
 ## The order of a review
 
 1. Read the person's words first: the ticket, the instruction, the comments, the answers
    and the review comments. Do what the section on review of your skill lists first.
-2. Read the draft, then each source it cites and what that section lists. When a search
-   shows no text for a match, the line of that match is too long to print, as in a JSON
-   file written on one line or a minified file: read that file with Read instead. Never do
-   so with `index.json`.
+2. Read the draft, then each source it cites and what that section lists. Never read a
+   large file whole, such as `index.json` or a packed HTML page: search it with Grep and
+   `-o`. When a search of another file shows no text for a match, the line of that match is
+   too long to print, as in a JSON file written on one line: read that file with Read
+   instead.
 3. Work through every line of the skill's check list and of `artifact-text`, then "A
    Markdown document" for a Markdown document, and last "Sentence rules".
 
@@ -88,6 +89,10 @@ Each finding contains:
   - an escalation that a member accepted: in the notes that you get when you start, a note
     with `kind` `escalation` and `resolution` `accepted`;
   - the track of the work item, `track` of the input file.
+- Outside a review of a change: a problem, also a missing part, that the document's newest
+  version of an earlier run already has. It is a finding when it is marked `break`, or when
+  the fact of a higher workflow, a point of a stop, or a change since that version, of the
+  document or of what it rests on, concerns it.
 - A break of a format or a template, in a draft of any type.
 - A wish for more detail than the person's words and the check list ask for.
 - A preference for other words or another order.
