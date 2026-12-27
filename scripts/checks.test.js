@@ -13279,6 +13279,9 @@ test('the questions reviewer reads the new, the changed and the open questions w
   assert.ok(review.includes('read whole each question on the lines "New questions:" and ' +
     '"Changed questions:" that you got, and each open question.'));
   assert.ok(review.includes('Read no version of the questions.'));
+  // Grep prints only the line number of a match of more than 500 characters, such as a note.
+  assert.ok(review.includes('When Grep shows no text for a match, read that line of the draft ' +
+    'with Read.'));
   assert.ok(!read('core/agents/questions-reviewer.md').includes('earlier versions'));
   // The search of the answers finds each id, state, option and note, also with a quote in it.
   const pattern = /answer, with Grep, `-o`, `output_mode: "content"` and `head_limit: 0`: `([^`]+)`/.exec(review)[1];
@@ -13298,6 +13301,8 @@ test('the patterns of run-artifacts find the facts of each form of index.json', 
   const skill = fs.readFileSync(path.join(MODULES, 'core/skills/run-artifacts/SKILL.md'), 'utf8');
   const section = skill.split('\n## Search index.json\n')[1].split('\n## ')[0];
   assert.ok(section.includes('`head_limit: 0`'));
+  assert.ok(section.replace(/\s+/g, ' ').includes('When Grep shows no text for a match, read ' +
+    'that line of `index.json` with Read.'));
   const patterns = [...section.matchAll(/`((?:\[\{\]|"(?:number|id|automatic|at|note)": )[^`]+)`/g)]
     .map(([, pattern]) => pattern);
   assert.equal(patterns.length, 8, patterns.join('\n'));

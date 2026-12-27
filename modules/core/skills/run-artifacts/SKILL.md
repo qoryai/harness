@@ -70,7 +70,8 @@ that you need with `|`:
   `"note": ?"([^"\\]|\\.)*"`
 
 The matches keep the order of the file: a version belongs to the type before it, and an
-approval to the number before it.
+approval to the number before it. When Grep shows no text for a match, read that line of
+`index.json` with Read.
 
 ## The run's number
 
