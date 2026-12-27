@@ -10414,6 +10414,18 @@ test('Shape ends with no recommended option that an output does not do in full',
     'fails a push'));
 });
 
+test('Explore takes the recommendation off an option with a finding left', () => {
+  const explore = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
+    'workflow-analyze-request', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  // A question that no review read recommends nothing.
+  assert.ok(explore.includes('with the finding quoted as its source, and "recommended: none". ' +
+    'Start no review for these items.'));
+  assert.ok(explore.includes('Before step 7, when a finding not marked `sentence`, or a claim, ' +
+    'is kept or left on a recommended option of an open question, or on the part of the ' +
+    'proposal that follows it, tell the questions writer to take `recommended` off that option'));
+  assert.ok(explore.includes('The questions changed, so step 7 pushes them.'));
+});
+
 test('a run recommends only an option that its draft does in full', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const writing = read('core/skills/writing-questions/SKILL.md');
