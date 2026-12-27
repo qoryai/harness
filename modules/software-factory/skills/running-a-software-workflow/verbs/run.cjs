@@ -1015,11 +1015,11 @@ module.exports = (lib) => {
     // leaves out of the files of the change and of its copy.
     const outputs = new Map([...new Set([...places.values()].map((one) => one.folder))]
       .map((folder) => [folder, filesIn(folder)]));
-    // The second run writes the folders and the changed files for the tamper review first, so
-    // that the review has them also when no check runs again.
+    // The second run finds the folders and the changed files first, so that its record has the
+    // bases also when no check runs again.
     const folders = again ? secondRuns.layout(io, { top: work.top, lock, commits: again.commits,
       kept: secondRuns.manifestOf(lock).kept, results: outputs,
-      shown: (file) => secrets.shown(file, values), record: record.id,
+      record: record.id,
       topFolder: Boolean(steps), locked: steps ? secondRuns.lockBases(lock) : null }) : null;
     // Each record of the second run from here on has the bases that it read, which matrix
     // computes again from the run's start.

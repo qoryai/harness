@@ -4367,15 +4367,6 @@ test('the checks script runs each verb of a review session there', () => {
   // acceptance-reviewer reads that list.
   assert.equal(review.call(claude('Read', { file_path: `${folder}/.notes/screen-files.txt` },
     'harness:acceptance-reviewer')), null);
-  // The guard lets tamper-reviewer read .reports/check-folders.json, which run locked
-  // --second-run writes, and no agent writes it.
-  const folders = path.join(folder, '.reports', 'check-folders.json');
-  assert.equal(review.call(claude('Read', { file_path: folders }, 'harness:tamper-reviewer')),
-    null);
-  for (const type of [undefined, 'worker', REVIEWER, 'harness:tamper-reviewer']) {
-    assert.ok(review.call(writeAs(folders, type)), String(type));
-    assert.ok(review.call(bashAs(`echo '{}' > ${folders}`, type)), String(type));
-  }
   // verification-reviewer reads the demo evidence and the pictures of the checks in the pulled
   // artifact folder.
   for (const file of ['demo-evidence/scenario-1/v1/scenario-1.json',
