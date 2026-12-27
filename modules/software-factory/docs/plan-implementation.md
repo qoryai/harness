@@ -16,10 +16,16 @@ another one and a built row that changed all count. With no build ledger or no s
 plan, each row counts. No word in the plan makes a row count as built. The finding lists the
 deliverables that count after `To build:`, and the question names only those.
 
+The question recommends the option that moves criteria to a new work item. When a member kept
+all criteria in the work item before, it recommends "Build all <n> changes in this work item."
+instead: the finding has the day of that answer, from the newest answered question that
+offers "Keep all <n> criteria in this work item" (`keptCriteria` of
+`skills/running-a-software-workflow/lib/member-allowance.cjs`).
+
 ## The member's answer to the limit of 7
 
 The explanation of option 2 contains "the build report records your answer and its date"
-(`skills/running-a-software-workflow/SKILL.md:87`, `:150-151`). No code writes the
+(`skills/running-a-software-workflow/SKILL.md:87`, `:155-156`). No code writes the
 answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs` of
 `skills/running-a-software-workflow/` read no such note.
 

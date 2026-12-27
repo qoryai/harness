@@ -22,8 +22,8 @@ module.exports = (lib) => {
   const {
     Missing, OLD_COMMAND_COLUMNS, appAddress, brief, cells, changeDescription, checkCell,
     commandsTable, criteriaTarget, criterionList, delimiter, filesCell, folderWords, full, inOrder,
-    isObject, isPath, isRow, lastingFolders, lines, liveCriteria, liveLocks, markdownText,
-    MAX_DELIVERABLES, memberLimit, oneFolder, parseJson, plural, sectionRows, scenarios,
+    isObject, isPath, isRow, keptCriteria, lastingFolders, lines, liveCriteria, liveLocks,
+    markdownText, MAX_DELIVERABLES, memberLimit, oneFolder, parseJson, plural, sectionRows, scenarios,
     sectionTable, sectionTitles, sections, short, shown, table, takenIn, withRerun, wrongWords,
   } = lib;
   const { headsOf } = require('../lib/start.cjs')(lib);
@@ -100,9 +100,12 @@ module.exports = (lib) => {
       // newest answer of a member on the work item allows its number.
       const { limit, why } = memberLimit(run.context);
       if (due.length > limit) {
+        // end --offline asks no question, so it reads no answer.
+        const kept = run.context.offline ? null : keptCriteria(run.context.questions());
         run.find(`Plan at most ${limit} separate changes, or ask a member whether to build ` +
           `all ${due.length}: the plan has ${due.length} to build, and no member's answer ` +
           `allows more than ${limit}.\nTo build: ${due.map((row) => idOf(row.id)).join(', ')}.` +
+          `${kept ? `\nA member kept all criteria in this work item on ${kept}.` : ''}` +
           `${why ? `\nThe notes of the work item could not be read: ${why}.` : ''}`);
       }
     }

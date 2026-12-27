@@ -117,6 +117,11 @@ reviewer, and push no build plan.
    same in each place that it appears. A list keeps at least one item. When each list has
    one item and a limit is still passed, cut each quote to its first 5 words and "...".
 
+   When the finding has the line "A member kept all criteria in this work item on <day>.",
+   then swap the two options: "Build all <n> changes in this work item." is "Option 1
+   (recommended)", with "On <day>, a member kept all criteria in this work item." after its
+   explanation, and the other one is "Option 2".
+
 4. Push the questions, and write `points.json` with one point, as "Points" lists. The text
    of the point is "The build plan has <n> separate changes to build, and one build has at
    most 7.", its action is `answer`, and its `question` is the id that the questions writer

@@ -125,9 +125,9 @@ const built = (...ids) => ids.map((id) => ({ id: `deliverable:${id}`, pass: 1,
   kind: 'deliverable', state: 'done', base: 'a'.repeat(40), commit: 'b'.repeat(40) }));
 
 // fixture copies the testdata to a new artifact folder with the approved version 1 of the
-// acceptance criteria, and with the stored build plan before and the steps of the stored build
-// ledger, when they are set.
-function fixture({ before, steps } = {}) {
+// acceptance criteria, and with the stored build plan before, the steps of the stored build
+// ledger and the list questions, when they are set.
+function fixture({ before, steps, questions } = {}) {
   const root = fresh('run');
   fs.cpSync(TESTDATA, root, { recursive: true });
   const dir = path.join(root, 'acceptance-criteria', 'main', 'v1');
@@ -139,6 +139,10 @@ function fixture({ before, steps } = {}) {
   fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
   if (before) store(root, 'build-plan', 'build-plan.md', before);
   if (steps) store(root, 'build-ledger', 'build-ledger.json', JSON.stringify({ steps }));
+  if (questions) {
+    fs.writeFileSync(path.join(root, 'questions.json'), JSON.stringify({ questions }));
+    store(root, 'questions', 'questions.json', JSON.stringify({ questions }));
+  }
   return root;
 }
 
@@ -204,7 +208,7 @@ function pushed(plan, notes, suite = false, stored = {}) {
   const root = fixture(stored);
   const cwd = fresh('cwd');
   fs.copyFileSync(path.join(root, 'index.json'), path.join(cwd, 'index.json'));
-  for (const type of ['acceptance-criteria', 'build-plan', 'build-ledger']) {
+  for (const type of ['acceptance-criteria', 'build-plan', 'build-ledger', 'questions']) {
     if (fs.existsSync(path.join(root, type))) {
       fs.cpSync(path.join(root, type), path.join(cwd, type), { recursive: true });
     }
@@ -387,6 +391,46 @@ test('a deliverable that a revert took back, or whose commit left the branch, co
   limit(session(8, { show: { notes: [] }, stored: at('b'.repeat(40)), cwd }), 7, 8);
   git('commit', '-q', '--allow-empty', '-m', 'Build');
   passes(session(8, { show: { notes: [] }, stored: at(git('rev-parse', 'HEAD')), cwd }));
+});
+
+// ---- A member who kept all criteria in the work item -----------------------------------------
+
+const KEEP = 'Keep all 9 criteria in this work item';
+const SPLIT = 'Split the work item into the export and the import';
+const keepQuestion = (option, at, more = {}) => ({ id: 'q1', question: 'Split the work item?',
+  about: { work_item: true }, options: [{ title: KEEP, explanation: 'One.' },
+    { title: SPLIT, explanation: 'Two.' }], state: 'answered', asked: { run: 1, at },
+  answer: { option, at, by: { name: 'Sam Example' } }, ...more });
+const KEPT = 'A member kept all criteria in this work item on 2026-11-15.';
+
+test('the finding has the day on which a member kept all criteria in the work item', () => {
+  const first = keepQuestion(KEEP, '2026-11-15T10:00:00Z');
+  const stop = { ...first, options: [{ title: `${KEEP}.`, explanation: 'One.' }],
+    answer: { ...first.answer, option: `${KEEP}.` } };
+  // A question that a run decided is no member's answer.
+  const decided = { ...first, id: 'q2', state: 'decided', answer: undefined,
+    decision: { option: KEEP, at: '2026-11-16T10:00:00Z', reason: 'q1', run: 2 } };
+  for (const questions of [[first], [stop], [first, decided]]) {
+    for (const result of both(8, [], { questions })) {
+      assert.equal(limit(result, 7, 8).split('\n')[2], KEPT);
+    }
+  }
+  const later = keepQuestion(SPLIT, '2026-11-16T10:00:00Z', { id: 'q2' });
+  const open = { ...first, state: 'open', answer: undefined };
+  for (const questions of [[later], [first, later], [open], [decided]]) {
+    for (const result of both(8, [], { questions })) readable(limit(result, 7, 8));
+  }
+});
+
+test('the skills have the option that keeps all criteria, and what follows from its answer', () => {
+  const flat = (file) => fs.readFileSync(file, 'utf8').replace(/\s+/g, ' ');
+  assert.ok(flat(path.join(MODULES, 'software-factory/skills/writing-specs/SKILL.md')).includes(
+    'Option: Keep all <n> criteria in this work item.'));
+  const skill = flat(PLAN_SKILL);
+  assert.ok(skill.includes(`When the finding has the line "${KEPT.replace('2026-11-15',
+    '<day>')}", then swap the two options: "${allowance.MEMBER_OPTIONS.all}" is "Option 1 ` +
+    '(recommended)", with "On <day>, a member kept all criteria in this work item." after its ' +
+    'explanation, and the other one is "Option 2".'));
 });
 
 // ---- Notes that cannot be read ---------------------------------------------------------

@@ -2,7 +2,8 @@
 // build-plan accepts. The limit is 7 unless a note of the kind answer is "Build all <n>
 // changes in this work item." with n of 8 or more: then the newest such note sets it.
 // The question that offers that answer is in running-a-software-workflow/SKILL.md, which
-// plan-implementation and implement-plan load.
+// plan-implementation and implement-plan load. It also reads whether a member kept all
+// criteria in the work item, for the option that this question recommends.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -162,5 +163,19 @@ module.exports = (lib) => {
     return { limit: limitOf(read.notes), why: null };
   }
 
-  return { MAX_DELIVERABLES, MEMBER_OPTIONS: OPTIONS, memberLimit, limitOf, workItemNotes };
+  // The title of the option that keeps all criteria of a spec over 7 criteria in the work
+  // item, as writing-specs lists it, with or without its full stop.
+  const KEEP = /^Keep all [1-9][0-9]* criteria in this work item\.?$/;
+
+  // keptCriteria returns the date, as 2026-11-16, on which a member kept all criteria in the
+  // work item, or null: the newest answered question of questions that offers KEEP has that
+  // option as its answer.
+  function keptCriteria(questions) {
+    const asked = questions.findLast((one) => one.state === 'answered' &&
+      Array.isArray(one.options) && one.options.some((option) => isObject(option) && KEEP.test(option.title)));
+    return asked && KEEP.test(asked.answer.option) ? asked.answer.at.slice(0, 10) : null;
+  }
+
+  return { MAX_DELIVERABLES, MEMBER_OPTIONS: OPTIONS, memberLimit, limitOf, keptCriteria,
+    workItemNotes };
 };

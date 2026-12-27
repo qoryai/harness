@@ -5090,6 +5090,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The answer "Build all <n> changes in this work item." sets the limit of a build plan also
   when the stored option has no full stop at its end. Before, that answer counted for nothing,
   so the next run asked the same question again.
+- When a member has kept all criteria of a spec in the work item, the question of a build plan
+  over the limit recommends "Build all <n> changes in this work item." and names the day of
+  that answer. Before, it recommended to move criteria to a new work item, against the answer.
 - The checks take a JSON draft, such as `questions.json`, `review-comments.json` or
   `acceptance-criteria.json`, of up to 1 MiB, as Qory Apiary does. Before, a run stopped once
   its questions passed 256 KB. A Markdown draft still has at most 256 KB.
