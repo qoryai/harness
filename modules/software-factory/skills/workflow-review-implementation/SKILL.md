@@ -156,7 +156,7 @@ ${qory:agents/acceptance-reviewer}.
 The pictures of the changed pages: run `<skill folder>/checks.cjs pictures --inputs
 <inputs>`, once. `<pictures>` is the folder on its line "Pictures of the changed pages:
 <folder>". With no such line, there are no pictures. Keep its line that starts with "Nobody
-looked at" for "The round".
+looked at" for "The round". With another exit than 0, go on with the lines that it printed.
 
 Before each start, run `notes <agent> --files <paths>` and count the start with
 `review-implementation-1-<agent>` as `<name>`. When `starts` exits with 1, start no

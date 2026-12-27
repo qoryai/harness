@@ -317,7 +317,7 @@ test('each reviewer gets the folder of the pictures, and only the screen reviewe
     inOrder(reviewers, 'run `<skill folder>/checks.cjs pictures --inputs <inputs>`, once. ' +
       '`<pictures>` is the folder on its line "Pictures of the changed pages: <folder>". With no ' +
       'such line, there are no pictures. Keep its line that starts with "Nobody looked at" for ' +
-      '"The round".',
+      '"The round". With another exit than 0, go on with the lines that it printed.',
     'the line "Pictures of the changed pages: <pictures>", which each reviewer gets after it ' +
       'when there are pictures');
     says(section(WORKFLOW, 'The round'), 'end with the last line of `findings round`, then the ' +
