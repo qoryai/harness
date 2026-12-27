@@ -1530,6 +1530,23 @@ test('loadRegistry: a skill that adds a kind of core stops the registry', () => 
     (error) => /^Remove one of the two finding kinds hook:/.test(error.message));
 });
 
+test('readOpen: answered of a file that qory wrote is passed on', () => {
+  const { findingKinds, readOpen } = require(path.join(SKILLS,
+    'running-a-workflow', 'lib', 'findings.cjs'));
+  // The form of cmd/reviewledger.go of qory, with its members in their order; the second finding
+  // is of a qory from before the member.
+  const one = (id, answered) => `{"id":"${id}","stage":"st_8w3k0q9t2v","source":{"kind":` +
+    '"reviewer","name":"code-reviewer"},"severity":"blocking","state":"open","quote":"quote",' +
+    '"file":"a.go","line":3,"point":"point","problem":"problem","fix":"fix","proof":"proof",' +
+    `"disputed":true,${answered}"replies":[{"kind":"disputed","reason":"The input is ` +
+    'checked.","round":3}]}';
+  const file = put(`{"round":4,"findings":[${one('f1', '"answered":true,')},${one('f2', '')},` +
+    `${one('f3', '"answered":false,')}]}`);
+  const { findings } = readOpen(JSON.parse(fs.readFileSync(file, 'utf8')), 'open.json',
+    findingKinds());
+  assert.deepEqual(findings.map((found) => found.answered), [true, undefined, false]);
+});
+
 test('readOpen: an id has at most 9 digits, as Qory Apiary gives it', () => {
   const { findingKinds, readOpen, FINDING_ID } = require(path.join(SKILLS,
     'running-a-workflow', 'lib', 'findings.cjs'));
