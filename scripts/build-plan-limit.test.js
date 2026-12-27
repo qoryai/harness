@@ -504,8 +504,8 @@ test('the texts of the question over the allowed number are in SKILL.md', () => 
       '<other criteria>. Build waits until you pick.',
     'Explanation: This build stays within the <m> changes that a member allowed. Qory Apiary ' +
       'has no action that splits a work item, so you take in the other criteria.',
-    'Explanation: One build makes all <n> changes, over the <m> that a member allowed, and ' +
-      'the build report records your answer and its date.',
+    'Explanation: One build makes all <n> changes, over the <m> that a member allowed. ' +
+      'Source:',
   ]) {
     assert.ok(skill.includes(text), `SKILL.md has no "${text}"`);
   }

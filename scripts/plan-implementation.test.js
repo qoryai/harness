@@ -2566,7 +2566,7 @@ test('the two sections on more than 7 deliverables are in running-a-software-wor
     MORE.indexOf('## Checks per type\n'));
   // The SHA-256 of the two sections.
   assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
-    'f47e275dc6890c92c93d6a2b985c277001bf0f639e34a7a610617a3a2063e7b2');
+    '8f1b0567c112ab25d47a49b854cbd3218be4d730a683958f555b47548605c0eb');
   // The skill has no ${qory:...}: a compose writes a skill with one as a folder of links to
   // its files, and the checks script refuses the checks of a folder with a link.
   assert.doesNotMatch(MORE, /\$\{qory:/);
@@ -2740,8 +2740,7 @@ test('the question gives the approved texts, lists each criterion, and states wh
   assert.equal(one.explanation, 'This build stays within the limit of 7 changes. Qory Apiary has no action ' +
     'that splits a work item, so you take in the other criteria.');
   assert.equal(two.title, 'Build all 8 changes in this work item.');
-  assert.equal(two.explanation, 'One build makes all 8 changes, over the limit of 7, and the build report ' +
-    'records your answer and its date.');
+  assert.equal(two.explanation, 'One build makes all 8 changes, over the limit of 7.');
 });
 
 // A plan whose later changes list only criteria of the first 7 changes: no criterion belongs only

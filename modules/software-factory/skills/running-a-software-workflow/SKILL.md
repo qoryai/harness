@@ -84,7 +84,7 @@ reviewer, and push no build plan.
    as a new work item. Explanation: This build stays within the limit of 7 changes. Qory
    Apiary has no action that splits a work item, so you take in the other criteria.
    Option 2: Build all <n> changes in this work item. Explanation: One build makes all <n>
-   changes, over the limit of 7, and the build report records your answer and its date.
+   changes, over the limit of 7.
    Source: the build plan has <n> deliverables to build, and the check allows 7.
    ```
 
@@ -152,8 +152,7 @@ deliverables", in place of its steps 3 and 4:
    allowed. Qory Apiary has no action that splits a work item, so you take in the other
    criteria.
    Option 2: Build all <n> changes in this work item. Explanation: One build makes all <n>
-   changes, over the <m> that a member allowed, and the build report records your answer
-   and its date.
+   changes, over the <m> that a member allowed.
    Source: the build plan has <n> deliverables to build, and the check allows <m>.
    ```
 
