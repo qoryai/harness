@@ -107,7 +107,7 @@ step `checks`, a changed path that no report of the writer lists is a finding in
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
 (`skills/running-a-software-workflow/lib/ledger.cjs:205-281`). `built` reads the rows of
-each folder (`skills/running-a-software-workflow/verbs/built.cjs:154-161`). `revert-attempt
+each folder (`skills/running-a-software-workflow/verbs/built.cjs:196-205`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
 source, goes back to the `base` of the attempt's first row in that folder, the rows of

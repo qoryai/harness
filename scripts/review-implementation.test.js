@@ -115,7 +115,7 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
     '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
   says(round, 'With 0, run no verdict, and end with the last line of `findings round`.');
-  // Only an earlier exit records a verdict, and never passed: the command of "Changes
+  // Only an earlier exit records a verdict, and the skill never passed: the command of "Changes
   // requested", and the verdicts that go-back and built record: each other phrase states
   // that `qory run verdict` failed in one of them.
   assert.doesNotMatch(WORKFLOW, /changes-requested --points|run verdict passed|## The end/);
@@ -1739,6 +1739,77 @@ test('built goes on when the last session built a change or did not start at the
   fs.rmSync(path.join(w.artifacts, '.reports/build-ledger.json'));
   assert.equal(built().status, 0);
   assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/nothing-built.json')), false);
+});
+
+// scriptsOnly returns the lines of built and the verdicts that it ran, for a last session of
+// implement-plan with rows, by default one corrected demo script, after a return of Verify. The
+// review passed at 12:00, and versions are the versions of each type, by default from before it.
+// refuses has qory refuse passed, as one whose rule reads the newest verdict of the work item.
+function scriptsOnly({ rows = [{ id: 'script:scenario-1#2', state: 'done' }], versions = {},
+  repositories, review = {}, refuses = false } = {}) {
+  const { w, built } = builtWork(rows);
+  const index = JSON.parse(read(w.artifacts, 'index.json'));
+  const before = '2026-11-15T11:00:00Z';
+  const by = (workflow) => ({ kind: 'run', run_id: 'run_0', workflow });
+  const all = { 'acceptance-criteria': [{ at: before }], 'acceptance-lock': [{ at: before }],
+    'build-plan': [{ at: before }], 'verdict': [
+      { at: '2026-11-15T12:00:00Z', writer: by('review-implementation'), ...review },
+      { at: '2026-11-15T13:00:00Z', writer: by('record-demos') },
+      { at: '2026-11-15T14:00:00Z', writer: by('write-acceptance-checks') }], ...versions };
+  index.artifacts = Object.entries(all).map(([type, list]) => ({ type, name: 'main',
+    approved_version: null,
+    newest_version: list.findLastIndex((one) => !one.cancelled) + 1 || null,
+    versions: list.map((one, at) => ({ id: `av_${type}_${at + 1}`, number: at + 1,
+      writer: by('plan-implementation'), files: [], ...one })) }));
+  fs.writeFileSync(path.join(w.artifacts, 'index.json'), JSON.stringify(index));
+  if (repositories) {
+    const inputs = JSON.parse(read(w.inputs));
+    inputs.qory.review_session.repositories = repositories;
+    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  }
+  if (refuses) {
+    fs.writeFileSync(w.qory, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${w.log}'\nexit 4\n`);
+  }
+  const result = built();
+  assert.equal(result.status, 0, result.out + result.err);
+  return { lines: result.lines, verdicts: fs.existsSync(w.log)
+    ? logOf(w).filter((one) => one.startsWith('run verdict')) : [] };
+}
+
+test('built records passed when only demo scripts changed since the review that passed', () => {
+  // Catches: every reviewer on a commit that they passed, after a wrong demo script.
+  assert.deepEqual(scriptsOnly(), { verdicts: ['run verdict passed'], lines: [
+    'The last review still counts: only demo scripts changed.',
+    'Start no reviewer: the run recorded passed.'] });
+  // Catches: a session with no verdict and no reviewer under a qory that reads the newest
+  // verdict of the work item, here that of the checks session.
+  assert.deepEqual(scriptsOnly({ refuses: true }), { verdicts: ['run verdict passed'],
+    lines: ['Review the change: qory refused the verdict passed.'] });
+  // Another folder of the run with no commit after its base has no change to review.
+  const folder = (commit) => [{ name: 'r-2', folder: '.qory/change-requests/r-2',
+    base: 'd'.repeat(40), commit }];
+  assert.deepEqual(scriptsOnly({ repositories: folder('d'.repeat(40)) }).verdicts,
+    ['run verdict passed']);
+  const starts = (more, why) => {
+    const { lines, verdicts } = scriptsOnly(more);
+    assert.deepEqual(verdicts, [], why);
+    assert.match(lines.at(-1), /^Review the change: the last implement-plan session /, why);
+  };
+  const script = { id: 'script:scenario-1#2', state: 'done' };
+  starts({ repositories: folder('e'.repeat(40)) }, 'a change in another folder');
+  starts({ rows: [script, { id: 'fix:f3', state: 'done' }] }, 'a fix');
+  starts({ rows: [script, { id: 'plan', state: 'done' }] }, 'a change to the plan');
+  starts({ rows: [{ ...script, base: 'c'.repeat(40) }] }, 'another commit');
+  starts({ rows: [] }, 'no step');
+  // qory checks the commit, not what the reviewers read beside it.
+  const [before, after] = ['2026-11-15T11:00:00Z', '2026-11-15T14:00:00Z'];
+  for (const type of ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback']) {
+    starts({ versions: { [type]: [{ at: before }, { at: after }] } }, `a newer ${type}`);
+    starts({ versions: { [type]: [{ at: before }, { at: before, cancelled: true }] } },
+      `a cancelled ${type}`);
+  }
+  starts({ review: { writer: { kind: 'run', run_id: 'run_0', workflow: 'review-verification' } } },
+    'no review of Build');
 });
 
 // Catches a session that built nothing in each folder but whose other folder's first row is
