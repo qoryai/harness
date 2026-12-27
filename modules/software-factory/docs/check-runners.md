@@ -898,19 +898,21 @@ one or two pages, and an image with no answer by then stays blank
 load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pages and the
 start of the app fit in one call. A call takes further pages while the longest page still
 fits, and names the others on a line "Still due:", for the next call. A page that answers
-with a status of 400 or more gets no picture, and `film pages` names it and its status. It
-also names each picture that is left out because those of its page have more than 10 MiB,
-the most of one version. For each page it prints a line `Push:`, and for each older picture
-of a page a line `Withdraw:`, with the arguments of `qory`. The pictures count only as the
-newest versions that the newest done `implement-fast-track` step with pictures lists under
-`pushed` in the build ledger, when its commit is the verified commit and its run pushed
-them. A later step with no pictures keeps them. With no such picture, the criterion is not
-met, with the evidence "No picture shows it.", and goes back to Build. A criterion with the
-check `Person` shows the same pictures, or with none "No picture or film shows it." The push
-check judges a row whose proof is such a picture the same way, and refuses a `Person` row
-without the pictures that Build took. It takes such a picture as proof only for a work item
-with a build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it
-reads the build ledger and the screenshots
+with a status of 400 or more gets no picture, and `film pages` names it and its status. A
+page that does not open, or that opens another origin, gets the line "No picture of <page>:
+<why>.", and the call ends there: the pages after it are still due. It also names each
+picture that is left out because those of its page have more than 10 MiB, the most of one
+version. For each page it prints a line `Push:`, and for each older picture of a page a line
+`Withdraw:`, with the arguments of `qory`. The pictures count only as the newest versions
+that the newest done `implement-fast-track` step with pictures lists under `pushed` in the
+build ledger, when its commit is the verified commit and its run pushed them. A later step
+with no pictures keeps them. With no such picture, the criterion is not met, with the
+evidence "No picture shows it.", and goes back to Build. A criterion with the check `Person`
+shows the same pictures, or with none "No picture or film shows it." The push check judges a
+row whose proof is such a picture the same way, and refuses a `Person` row without the
+pictures that Build took. It takes such a picture as proof only for a work item with a build
+ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads the
+build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:267-342`,
 `skills/running-a-software-workflow/verbs/film.cjs:1344-1390`, `:1440-1462`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,

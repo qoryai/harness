@@ -20,16 +20,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a change with no such file starts neither. Before, no reviewer compared the built screen
   with the mockup or checked whether a keyboard reaches it.
 - `implement-plan` takes pictures of the changed pages for these two reviewers, 360, 768 and
-  1280 px wide, and pushes each page as a `screenshot` of its own, such as `page-orders` with the
-  note `/orders`. `film pages --due` lists the pages on the standard track too: those that the
-  developer reports, then those that the demo scripts open. `film pages` takes as many as the time
-  of one call allows and names the others, for the next call. It leaves out the largest pictures
-  of a page over 10 MiB, and names them. No failure of the pictures ends the run. The log has the
-  pages that failed, and the changed screen files for which no report has a page. The older
-  pictures are withdrawn only once each push went through. A later session takes new pictures
-  after any new commit. A change with no screen file starts no app. On the standard track too,
-  `film pages` now puts back each file that the app changed or added in the checkout and that git
-  does not ignore.
+  1280 px wide, and pushes each page as a `screenshot` of its own, such as `page-orders` with
+  the note `/orders`. `film pages --due` lists the pages on the standard track too: those that
+  the developer reports, then those that the demo scripts open. `film pages` takes as many as
+  the time of one call allows and names the others, for the next call. A page that does not
+  open gets no picture and a line with the cause, and the others get theirs. It leaves out the
+  largest pictures of a page over 10 MiB, and names them. No failure of the pictures ends the
+  run. The log has the pages that failed, and the changed screen files for which no report has
+  a page. The older pictures are withdrawn only once each push went through. A later session
+  takes new pictures after any new commit. A change with no screen file starts no app. On the
+  standard track too, `film pages` now puts back each file that the app changed or added in the
+  checkout and that git does not ignore.
 - `review-implementation` and the review of Verify open only pictures of the change as it is.
   When a changed page has no such picture, the last message of `review-implementation` has the
   line "Nobody looked at the layout of /orders and /settings: the run has no picture of them."

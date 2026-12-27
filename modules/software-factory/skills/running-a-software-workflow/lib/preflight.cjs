@@ -755,7 +755,11 @@ module.exports = (lib) => {
     }, capture && ((ms, loadingMs) => stopped(script, capture.kind, ms, loadingMs)), replay,
     { files: capture ? undefined : serve.files });
     if (result.missing) return { missing: result.missing };
-    const [run] = hidden(result.runs || [], typedValues([{ names, actions }], io.env));
+    const values = typedValues([{ names, actions }], io.env);
+    const [run] = hidden(result.runs || [], values);
+    if (run && run.capture && run.capture.refused) {
+      run.capture.refused = hidden(run.capture.refused, values);
+    }
     return { app: result.app, run: run || null, log };
   }
 

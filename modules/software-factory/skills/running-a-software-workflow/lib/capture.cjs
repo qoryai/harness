@@ -16,9 +16,11 @@
 //   its top to its end, at each width, then at the width of the window again. Before each, the
 //   images of the page get up to imagesMs to load (showImages of lib/browser.cjs). A page whose
 //   HTTP status is REFUSED or more gets no picture and no number <N>: finish returns it in
-//   refused, as { step, status }. A page after the first that may not end by until, a time as
-//   Date.now returns it, is not begun: begin then returns false, and reached of finish has the
-//   number of the pages begun.
+//   refused, as { step, status }. So it does with a page that refuse(place, why, outside) of
+//   the runner names, as it did not open, or that left the app, as { step, why, outside }. A
+//   page after the first is not begun when it may not end by until, a time as Date.now returns
+//   it, or when the page before it tried to open another origin, which the Page never forgets:
+//   begin then returns false, and reached of finish has the number of the pages begun.
 // A capture throws for a file that cannot be written, or for a page that cannot take a picture.
 'use strict';
 
@@ -104,7 +106,7 @@ function startPages(page, dir, { widths, imagesMs, pageMs, until }) {
   let reached = 0;
   return {
     async begin(place) {
-      if (place > 0 && Date.now() + pageMs > until) return false;
+      if (place > 0 && (page.outside || Date.now() + pageMs > until)) return false;
       reached = place + 1;
       await page.watchImages();
       return true;
@@ -116,6 +118,7 @@ function startPages(page, dir, { widths, imagesMs, pageMs, until }) {
         return;
       }
       const number = place + 1 - refused.length;
+      const from = files.length;
       for (const width of widths) {
         await page.resize(width);
         await page.showImages(imagesMs);
@@ -124,6 +127,15 @@ function startPages(page, dir, { widths, imagesMs, pageMs, until }) {
         files.push(file);
       }
       await page.resize(WIDTH);
+      // A frame or a new window of another origin leaves the page as it is, but after a script
+      // that sent the page itself there, the pictures show no page of the app.
+      if (page.outside && await page.evaluate('location.origin') !== page.origin) {
+        for (const file of files.splice(from)) fs.rmSync(path.join(dir, file));
+        this.refuse(place, `the page opened ${page.outside}, outside the app`, page.outside);
+      }
+    },
+    refuse(place, why, outside) {
+      refused.push({ step: place + 1, why, outside });
     },
     async stop() {},
     async finish() {
@@ -133,7 +145,8 @@ function startPages(page, dir, { widths, imagesMs, pageMs, until }) {
 }
 
 // capture returns { begin(place), end(place), stop(), finish() } for page. begin runs before
-// the actions of step place + 1, end after them, and stop ends a film that did not finish.
+// the actions of step place + 1, end after them, and stop ends a film that did not finish. For
+// pages it also has refuse, for a page that did not open.
 // spec is { kind: 'film' | 'pages', dir, widths, imagesMs, pageMs, until, highlight }: widths are
 // the widths of pages, imagesMs the most time for the images of one picture of a page, pageMs the
 // most time of a page, until the end of the time for pages, and highlight the colour of the click

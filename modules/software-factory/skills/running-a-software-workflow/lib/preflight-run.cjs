@@ -329,7 +329,9 @@ const signIns = (spec) => inBrowser(spec, spec.setups, (page, setup, env) =>
 // With capture, { kind, dir, widths } of lib/capture.cjs, the page has the window of a
 // film, the setup is no part of what is stored, and capture of the result is what finish of
 // lib/capture.cjs returns, for a run that passed. Pages that the time of the runner has no room
-// for are not opened.
+// for are not opened. A page that does not open fails no run of the pictures of pages: it is in
+// refused of capture, and the run ends there, as what the page still loads, or the other origin
+// that it opened, would fail the next one.
 const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
   const options = { base: spec.serve.url, env, actionMs: spec.actionMs, openMs: spec.openMs };
   const first = await signIn(page, one.setup, { ...options, signedInMs: spec.signedInMs,
@@ -343,6 +345,10 @@ const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
     for (const [place, step] of one.steps.entries()) {
       if (taken && await taken.begin(place) === false) break;
       const done = await replay(page, step, { ...options, origin });
+      if (done.failure && taken && taken.refuse) {
+        taken.refuse(place, done.failure.why, done.failure.outside);
+        break;
+      }
       if (done.failure) {
         return { ok: false, step: place + 1, why: done.failure.words,
           outside: done.failure.outside,

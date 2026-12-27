@@ -92,31 +92,32 @@
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
 //                         takes pictures of the pages that the paths open, each from its top to
 //                         its end, for the two screen reviewers and for the build report of the
-//                         fast track: page-<words>-<width>.png in <folder>/.film/pages/, with
-//                         the name of the page that namedPages of lib/page-names.cjs gives, at
-//                         the widths PAGE_WIDTHS of lib/capture.cjs, beside the pictures of
-//                         earlier calls. A page that answers with a status of 400 or more gets
-//                         no picture and a line with its path and status; with no other, the
-//                         call exits 1. A page whose pictures are too large for one version
-//                         loses its largest, with a line for each. A line "Push: <arguments of
-//                         qory>" pushes the pictures of one page. The pages that the time of the
-//                         call has no room for are on a last line "Still due: <path>...", for
-//                         another call. With none, a line "Withdraw: <arguments of qory>" is for
-//                         each stored artifact that shows an older change and gets no push.
-//                         The setup of the first demo script that counts is the sign-in, if
-//                         there is one. Each path of the checkout
+//                         fast track: page-<words>-<width>.png in <folder>/.film/pages/, with the
+//                         name of the page that namedPages of lib/page-names.cjs gives, at the
+//                         widths PAGE_WIDTHS of lib/capture.cjs, beside the pictures of earlier
+//                         calls. A page that answers with a status of 400 or more gets no picture
+//                         and a line with its path and status. A page that does not open, or that
+//                         opens another origin, gets a line "No picture of <path>: <why>.", and
+//                         the call ends there, as the next page needs a new browser. With no
+//                         picture of this or an earlier call, and no page left, the call exits 1.
+//                         A page whose pictures are too large for one version loses its largest,
+//                         with a line for each. A line "Push: <arguments of qory>" pushes the
+//                         pictures of one page. The pages that the call did not open are on a
+//                         last line "Still due: <path>...", for another call. With none, a line
+//                         "Withdraw: <arguments of qory>" is for each stored artifact that shows
+//                         an older change and gets no push. The setup of the first demo script
+//                         that counts is the sign-in, if there is one. Each path of the checkout
 //                         that the app changed while it ran is put back as it was before the
 //                         call, as the commit of the change comes after it: a changed file gets
-//                         its content again, and a new file goes (lib/restore.cjs). Only the
-//                         top checkout is put back, not a further repository in it. The call
-//                         prints a line with those paths, after the fix of a failure, and a
-//                         line "Could not restore: <paths>." for those that failed. The
-//                         artifact folder and .qory are left as they are. On the fast track,
-//                         which has no build plan, the serve row and the line "App address:
-//                         <url>" come from ## Commands of the approved proposal. With
-//                         --folder <name>, on the fast track only, the app is that of ##
-//                         Commands in <name>, started in the checkout of that folder, which is
-//                         put back.
+//                         its content again, and a new file goes (lib/restore.cjs). Only the top
+//                         checkout is put back, not a further repository in it. The call prints a
+//                         line with those paths, after the fix of a failure, and a line "Could
+//                         not restore: <paths>." for those that failed. The artifact folder and
+//                         .qory are left as they are. On the fast track, which has no build plan,
+//                         the serve row and the line "App address: <url>" come from ## Commands
+//                         of the approved proposal. With --folder <name>, on the fast track only,
+//                         the app is that of ## Commands in <name>, started in the checkout of
+//                         that folder, which is put back.
 //   film pages --due --inputs <path> [--report <file>]
 //                         takes no picture. Its last line decides: "Pages: /orders /settings"
 //                         lists the pages to film, and "Pages: none: <reason>." says that there
@@ -1572,22 +1573,27 @@ module.exports = (lib) => {
         fs.rmSync(dir, { recursive: true, force: true });
         return failure(io, run, 'pictures of pages', 'film pages', restored);
       }
-      // A page that answers with an error is no proof: it has no picture and one line.
+      // A page that answers with an error, or that does not open, is no proof: it has no
+      // picture and one line.
       const { files, refused = [], reached = paths.length } = run.capture;
-      const errors = refused.map((one) => `Check ${short(paths[one.step - 1], 50)} against the ` +
-        `app: it answered ${one.status}.`);
+      const fix = (one) => `Check ${short(paths[one.step - 1], 50)} against the app: ` +
+        `${one.why || `it answered ${one.status}`}.`;
       const taken = paths.slice(0, reached)
         .filter((one, at) => !refused.some(({ step }) => step === at + 1));
       const left = paths.slice(reached);
-      if (!taken.length && !left.length) {
+      if (!taken.length && !left.length && !pictured(root).length) {
         fs.rmSync(dir, { recursive: true, force: true });
+        const errors = refused.map(fix);
         if (restored) errors.push(`${errors.pop()}\n${restored}`);
         io.print(errors, 'Took no pictures of pages.');
         return 1;
       }
-      const lines = [...errors, ...(restored ? [restored] : []),
-        `Took ${plural(files.length, 'picture')} of ${plural(taken.length, 'page')} in ` +
-          `${path.join(FOLDER, PAGES)}/ at ${WIDTHS.join(', ')} px.`,
+      const lines = [...refused.map((one) => (one.why
+        ? `No picture of ${paths[one.step - 1]}: ${one.why}.` : fix(one))),
+        ...(restored ? [restored] : []),
+        ...(taken.length ? [`Took ${plural(files.length, 'picture')} of ` +
+          `${plural(taken.length, 'page')} in ${path.join(FOLDER, PAGES)}/ at ` +
+          `${WIDTHS.join(', ')} px.`] : []),
         ...kept(root, dir, taken), ...(left.length ? [`Still due: ${left.join(' ')}`]
           : withdrawals(io, root, serve.fast))];
       io.out.write(`${lines.join('\n')}\n`);
@@ -1602,6 +1608,13 @@ module.exports = (lib) => {
     } catch {
       return [];
     }
+  }
+
+  // pictured returns the pages of PAGES_FILE in .film/pages/ of root that have a picture there.
+  function pictured(root) {
+    const folder = path.join(root, FOLDER, PAGES);
+    return listOf(folder).filter(({ name }) =>
+      WIDTHS.some((width) => regular(path.join(folder, pictureFile(name, width)))));
   }
 
   // kept moves the pictures pages-<N>-<width>.png of dir, of the Nth path of taken, to
@@ -1642,10 +1655,8 @@ module.exports = (lib) => {
   // the fast track, where the change is not committed yet, each stored picture is an older one.
   function withdrawals(io, root, fast) {
     const context = new Context(root, 'check', io.home);
-    const folder = path.join(root, FOLDER, PAGES);
     const current = fast ? [] : lib.currentPages(context, lib.stepsOf(context));
-    const pushed = listOf(folder).filter(({ name }) =>
-      WIDTHS.some((width) => regular(path.join(folder, pictureFile(name, width)))));
+    const pushed = pictured(root);
     return lib.storedPages(context).filter(({ name }) =>
       ![...current, ...pushed].some((one) => one.name === name))
       .map(({ name }) => `Withdraw: artifact push screenshot --name ${name} --withdraw`);

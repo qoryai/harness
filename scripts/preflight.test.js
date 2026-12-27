@@ -106,7 +106,8 @@ const p03Text = (names) => 'The run could not sign in to the app: the workspace 
 // to the form of another origin, the port OTHER_PORT, /link and /framed show a link to it and
 // a frame of it, /clock shows "Start" and, 1.5 s after its load, "Done", /popup posts the
 // form to it in a new window, /popup-same opens /orders in a new window at the submit, /leak
-// sends the password as a host name of that port at the submit, /alert shows the form with an
+// sends the password as a host name of that port at the submit, /script-away opens it 0.2 s
+// after the load, /alert shows the form with an
 // alert at its load and at each key, /long-<word> shows the word 3000 px down, and /gone
 // answers with 404. The other origin adds a line to the file
 // OTHER_LOG for each request.
@@ -190,6 +191,10 @@ http.createServer((req, res) => {
     res.end(page('<div style="height: 3000px">Top</div><h1>' + req.url.slice(6) + '</h1>'));
   }
   else if (req.url === '/link') res.end(page('<a id="go" href="' + other + '">Go</a>'));
+  else if (req.url === '/script-away') {
+    res.end(page('<h1>Orders</h1><script>addEventListener("load", () => setTimeout(() => { ' +
+      'location.href = "' + other + '"; }, 200));</script>'));
+  }
   else if (req.url === '/framed') res.end(page('<iframe src="' + other + '"></iframe>'));
   else if (req.url === '/popup-same') {
     res.end(form(false).replace('<form ', '<form onsubmit="event.preventDefault();' +
@@ -3529,12 +3534,17 @@ test('film pages: a picture shows the text below the window, and a page with an 
     // The two pages differ only in the word 3000 px down.
     assert.notDeepEqual(old, next);
   }
-  const gone = call(['film', 'pages', '/gone', '--artifacts', here.plan], here.deps);
-  assert.equal(gone.status, 1, gone.out + gone.err);
-  assert.deepEqual(gone.out.trim().split('\n'), [
-    'Check "/gone" against the app: it answered 404.', 'Took no pictures of pages.']);
+  const gone = () => call(['film', 'pages', '/gone', '--artifacts', here.plan], here.deps);
   // The pictures of an earlier call stay, as the calls take the pages that are due in turn.
+  const later = gone();
+  assert.equal(later.status, 0, later.out + later.err);
+  assert.equal(later.out, 'Check "/gone" against the app: it answered 404.\n');
   assert.equal(fs.readdirSync(folder).length, 7);
+  fs.rmSync(folder, { recursive: true });
+  const none = gone();
+  assert.equal(none.status, 1, none.out + none.err);
+  assert.deepEqual(none.out.trim().split('\n'), [
+    'Check "/gone" against the app: it answered 404.', 'Took no pictures of pages.']);
 });
 
 // The y of a line through each image of a page /images-<kind> of APP.
@@ -3638,16 +3648,40 @@ test('film pages: a page whose first answer takes 12 s gets its picture', { skip
   assert.match(done.out, /^Took 3 pictures of 1 page in \.film\/pages\/ /);
 });
 
-test('film pages: a page that never answers ends with its cause, and one past the limit is still due', { skip: NO_BROWSER }, async () => {
+test('film pages: a page that does not open is alone without a picture, and one past the limit is still due', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const pages = (more, ...paths) => call(['film', 'pages', ...paths, '--artifacts', here.plan],
     { ...here.deps, preflight: { ...here.deps.preflight, ...more } });
-  const never = pages({ openMs: 2000 }, '/orders', '/never');
-  assert.equal(never.status, 1, never.out + never.err);
-  assert.deepEqual(never.out.trim().split('\n'), [
-    'Check step 2 against the app, then run film pages again.',
-    '  action 1 (open /never) failed: the page did not answer within 2 s.',
-    'Stored no pictures of pages: it failed in step 2.']);
+  const other = await freePort();
+  Object.assign(here.deps.env, { OTHER_PORT: String(other),
+    OTHER_LOG: path.join(tmp, `other-${++folders}.log`) });
+  // lines returns what a call with exit 0 printed, without the lines "Push:".
+  const lines = (got) => {
+    assert.equal(got.status, 0, got.out + got.err);
+    return got.out.trim().split('\n').filter((line) => !line.startsWith('Push: '));
+  };
+  const took = (number) => `Took ${3 * number} pictures of ${number} page${number > 1 ? 's' : ''} ` +
+    'in .film/pages/ at 360, 768, 1280 px.';
+  const away = `the page opened http://127.0.0.1:${other}, outside the app`;
+  const pictured = () => [...new Set(fs.readdirSync(path.join(here.root, '.film', 'pages'))
+    .filter((name) => name.endsWith('.png')).map((name) => name.replace(/-[0-9]+\.png$/, '')))];
+  const alone = pages({ openMs: 2000 }, '/never');
+  assert.equal(alone.status, 1, alone.out + alone.err);
+  assert.deepEqual(alone.out.trim().split('\n'), ['Check "/never" against the app: the page ' +
+    'did not answer within 2 s.', 'Took no pictures of pages.']);
+  // Each call ends at the page that did not open, and the next one has the pages after it.
+  assert.deepEqual(lines(pages({ openMs: 2000 }, '/orders', '/never', '/away', '/clock')),
+    ['No picture of /never: the page did not answer within 2 s.', took(1),
+      'Still due: /away /clock']);
+  assert.deepEqual(lines(pages({}, '/away', '/clock')), [`No picture of /away: ${away}.`,
+    'Still due: /clock']);
+  // A script that leaves the app a moment after the load, and a frame of another origin, which
+  // leaves the page as it is.
+  assert.deepEqual(lines(pages({}, '/script-away', '/framed', '/clock')),
+    [`No picture of /script-away: ${away}.`, 'Still due: /framed /clock']);
+  assert.deepEqual(lines(pages({}, '/framed', '/clock')), [took(1), 'Still due: /clock']);
+  assert.deepEqual(lines(pages({}, '/clock')), [took(1)]);
+  assert.deepEqual(pictured().sort(), ['page-clock', 'page-framed', 'page-orders']);
   const next = pages({ maxMs: 40000 }, '/orders', '/never');
   assert.equal(next.status, 0, next.out + next.err);
   assert.equal(next.out.trim().split('\n').at(-1), 'Still due: /never');
