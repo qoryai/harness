@@ -1231,20 +1231,24 @@ test('film result and film record read the step film in qory.step_results', () =
 });
 
 test('an app that ended while the scenarios ran: the cause for Build of each failed one names it, and no scenario is relabelled', () => {
-  // Catches: a developer who looks for the fault in a step that failed because the app was gone.
-  const here = checkout(['scenario-1', 'scenario-2', 'scenario-3'].map(two));
+  // Catches: a developer who looks for the fault in a step that failed because the app was gone,
+  // and a fix that says only to make the app answer.
+  const here = checkout(['scenario-1', 'scenario-2', 'scenario-3', 'scenario-4'].map(two));
   committed(here.dir);
   const steps = next('steps');
   const step = path.join(steps, 'first', 'film');
   fs.mkdirSync(step, { recursive: true });
   fs.writeFileSync(path.join(step, 'result.json'), '{}');
-  // The app ended in step 2 of scenario-2, so scenario-3 found no app in its first step.
-  const failed = (id, at, why) => ({ scenario: id, status: 1, output: `Check step ${at} against ` +
-    `the app, then run film ${id} again.\n  ${why}.\nStored no film: it failed in step ${at}.\n` });
+  // The app ended in step 2 of scenario-2, so no app answered scenario-3 and scenario-4.
   const lost = 'action 1 (click text=Order 1042) failed: no element';
-  const refused = 'action 1 (goto /orders) failed: the app refused the connection';
+  const unanswered = (id) => ({ scenario: id, status: 3, output: 'Make the app answer at ' +
+    `http://127.0.0.1:4100, then run film ${id} again.\n  The app did not answer: the address ` +
+    'returned no response within 60 s.\n  Kind: setup\n' +
+    'Checked nothing: the film could not read its input.\n' });
   const outputs = [{ scenario: 'scenario-1', status: 0, output: 'Filmed scenario-1.\n' },
-    failed('scenario-2', 2, lost), failed('scenario-3', 1, refused)];
+    { scenario: 'scenario-2', status: 1, output: 'Check step 2 against the app, then run film ' +
+      `scenario-2 again.\n  ${lost}.\nStored no film: it failed in step 2.\n` },
+    unanswered('scenario-3'), unanswered('scenario-4')];
   const write = (scenarios) => fs.writeFileSync(path.join(step, 'result'),
     JSON.stringify({ scenarios }));
   write(outputs);
@@ -1258,20 +1262,33 @@ test('an app that ended while the scenarios ran: the cause for Build of each fai
   for (const { scenario, output } of outputs.slice(1)) assert.equal(result(scenario).out, output);
   app({ ended: { cause, exit: 3, signal: null, oom_killed: false } });
   assert.ok(!result('scenario-1').out.includes(cause));
-  for (const [id, at, why] of [['scenario-2', '2', lost], ['scenario-3', '1', refused]]) {
-    const shown = result(id);
-    assert.equal(shown.status, 1, shown.out + shown.err);
-    assert.doesNotMatch(shown.out, /Kind:/);
-    assert.ok(shown.out.endsWith(`Stored no film: it failed in step ${at}.\n`), shown.out);
-    // "The demos that failed", step 1: the second line of the output is the cause.
-    const done = call(['film', 'record', id, '--class', 'product', '--cause',
-      shown.out.split('\n')[1].trim(), '--step', at], deps);
-    assert.equal(done.status, 0, done.out + done.err);
-    assert.equal(/^Point: (.*)$/m.exec(done.out)[1],
-      `The demo "Two parcels, one date" failed in step ${at}.`);
-    const data = JSON.parse(fs.readFileSync(path.join(here.root, `${id}.json`), 'utf8'));
-    assert.deepEqual([data.class, data.cause], ['product', `${why}. ${cause}`]);
+  const shown = result('scenario-2');
+  assert.equal(shown.status, 1, shown.out + shown.err);
+  assert.doesNotMatch(shown.out, /Kind:/);
+  assert.ok(shown.out.endsWith('Stored no film: it failed in step 2.\n'), shown.out);
+  // "The demos that failed", step 1: the second line of the output is the cause.
+  const done = call(['film', 'record', 'scenario-2', '--class', 'product', '--cause',
+    shown.out.split('\n')[1].trim(), '--step', '2'], deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.equal(/^Point: (.*)$/m.exec(done.out)[1],
+    'The demo "Two parcels, one date" failed in step 2.');
+  const data = JSON.parse(fs.readFileSync(path.join(here.root, 'scenario-2.json'), 'utf8'));
+  assert.deepEqual([data.class, data.cause], ['product', `${lost}. ${cause}`]);
+  // A scenario that started after the end is the setup fault of one with no result. Its first
+  // line, the fix of the film point, is the cause of the app, the same for each.
+  for (const id of ['scenario-3', 'scenario-4']) {
+    const gone = result(id);
+    assert.equal(gone.status, 3, gone.out + gone.err);
+    assert.deepEqual(gone.out.split('\n').slice(0, 3).map((line) => line.trim()), [cause,
+      `The app stopped during the checks, so ${id} has no film.`, 'Kind: setup']);
   }
+  assert.ok(section('The demos that failed').includes('With "Kind: setup", the film point, ' +
+    'once, for the first scenario with it.'));
+  // A sign-in that failed keeps its own fault.
+  write([{ scenario: 'scenario-2', status: 1, output: 'Check the sign-in against the app, then ' +
+    'run film scenario-2 again.\n  action 2 (type into #password) failed.\n  Kind: setup\n' +
+    'Stored no film: it failed in the sign-in.\n' }]);
+  assert.match(result('scenario-2').out, /^Check the sign-in against the app, /);
   // A cause outside the repository is not for Build, so it stays as it is.
   const outside = 'Add AGENT_PASSWORD in Workspace settings > Secrets and variables > ' +
     'Variables.\n  the variable PASSWORD has no value.\n  Kind: outside\n' +

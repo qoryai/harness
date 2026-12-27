@@ -373,7 +373,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:712-713`, `:1448-1449`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:712-713`, `:1452-1453`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:566-569`,
 `skills/running-a-software-workflow/lib/preflight.cjs:724-726`).
@@ -472,8 +472,9 @@ of each scenario that passed, for demo-reviewer. The command writes the status a
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
 (`skills/running-a-software-workflow/verbs/film.cjs:1178-1221`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1244-1297`). With `ended` in the `start.json` of the pass, the cause of a
-scenario that failed also names the end of the app. `film record` reads the times from
+that status (`:1244-1301`). With `ended` in the `start.json` of the pass, a scenario that
+had not started when the app ended is a setup fault with the cause of the app, and the cause
+of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
 failed, `film result` exits 3 with the cause and "Kind: outside" for each scenario. The run
 then ends with a fault of Qory, and nothing goes back to Build.
@@ -877,7 +878,7 @@ same way, and refuses a `Person` row without the pictures that Build took. It ta
 picture as proof only for a work item with a build ledger by `implement-fast-track`, as
 matrix takes it only on the fast track; it reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:239-316`,
-`skills/running-a-software-workflow/verbs/film.cjs:1299-1378`,
+`skills/running-a-software-workflow/verbs/film.cjs:1303-1382`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:412-422`,
 `skills/running-a-software-workflow/types/verification.cjs:132-145`, `:152-155`).
