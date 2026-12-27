@@ -2,6 +2,11 @@
 # $CODEX_HOME/config.toml. They set no model, no provider and no sandbox or approval mode:
 # the stack's target and the launch set those.
 
+# The most agents that a session has open at once: PLACES of
+# skills/running-a-workflow/lib/base.cjs, the most reviewers that start together.
+[agents]
+max_threads = 10
+
 # The end check: Codex runs this hook when the session tries to end. Exit status 2 with
 # text on stderr keeps the session going, and Codex passes the text to the model. A hook
 # in $CODEX_HOME runs only when its hash is trusted. qory at b49421da writes a trusted_hash

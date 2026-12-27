@@ -126,7 +126,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:214-221`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:216-223`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once when a member can repair it: a copy of a destination
@@ -638,11 +638,13 @@ on them or on its draft.
 The same two agents write and review `look-at.json`: at most 5 sentences on what a person
 looks at before they accept the work, such as a choice or a part that was not tested.
 `checks.cjs look-at` checks them and puts them into `verification.json` as `look_at`
-(`skills/running-a-software-workflow/verbs/look-at.cjs`). After the review, the run stores the
-verification a second time, also when the walkthrough was not stored. With no sentence or no
-finished review, the first version stands. When the list still breaks a rule, the check of the
-verification fails or the second push is refused, it stands too, and the last message of the
-run adds "What to look at was not stored: <reason>."
+(`skills/running-a-software-workflow/verbs/look-at.cjs`). At the last write, a sentence whose
+findings are all on its words becomes the reviewer's new sentence, word for word. After the
+review, the run stores the verification a second time, also when the walkthrough was not
+stored. With no sentence or no finished review, the first version stands. When the list still
+breaks a rule or lacks a new sentence, the check of the verification fails or the second push
+is refused, it stands too, and the last message of the run adds "What to look at was not
+stored: <reason>."
 
 `review-verification` gives `verification-reviewer` the lines of `checks.cjs evidence`: for
 each scenario the path of its newest demo evidence that counts, by Record demos and of the
@@ -652,7 +654,16 @@ approved, and demo evidence is approved at Verify's own gate. A row whose scenar
 path stops the review. After the scenarios, the lines have each picture that a locked check
 took, with its criterion, from the screenshot `checks` of the run that pushed the reviewed
 verification (`skills/running-a-software-workflow/lib/measured.cjs`). Pictures of another run
-have the same names and show another commit, so they get no line.
+have the same names and show another commit, so they get no line. The last line has the
+folder of the pictures of the pages that Build took.
+
+An agent gets a high picture made smaller, so a page of 11,000 px arrives too narrow to read.
+`checks.cjs pictures <folder>` cuts each picture higher than 2,000 px into parts of its full
+width, from top to bottom, in a folder under `.notes/` of the artifact folder, and prints that
+folder; two parts share 100 px
+(`skills/running-a-software-workflow/lib/picture-parts.cjs`). `review-implementation` gives
+that folder to its reviewers, and `checks.cjs evidence` cuts the pictures that it lists the
+same way. The stored pictures, which a member sees, stay whole.
 
 ### Request changes at Verify's gate
 

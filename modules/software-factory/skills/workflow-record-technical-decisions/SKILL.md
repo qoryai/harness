@@ -49,6 +49,9 @@ Give the line "Working folder: read" at each start of every agent.
 
 ## Failures
 
+Under a higher workflow, a "Blocked:" line that starts with `needs a new criterion` writes
+no point: push no record, and end with that line, unchanged.
+
 A "Blocked:" line that starts with `no way left` ends the run with an `answer` point: "No
 way to build meets the spec after the answer "<the answer>" to "<the question>", so the run
 pushed no technical decision record." They are those of the newest question whether the

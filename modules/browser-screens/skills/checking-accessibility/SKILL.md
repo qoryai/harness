@@ -20,8 +20,9 @@ Load `reviewing-changes` first and `judging-findings` next.
   its `newest_version`, and `<name>` its `name`, or `main`. Skip each entry of `criteria`
   with a `removed` member.
 - The pictures, only when your prompt has the line "Pictures of the changed pages:
-  <folder>": open each picture of that folder as an image. The number before `.png` is the
-  width in px. With no such line, judge from the code.
+  <folder>": open each picture of that folder as an image, `pages-<n>-<width in px>.png`. A
+  long page is there in parts from top to bottom, `-part-<k>` before `.png`: a cut between
+  two parts is no defect. With no such line, judge from the code.
 
 ## The area
 

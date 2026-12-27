@@ -24,9 +24,10 @@ Load `reviewing-changes` first and `judging-findings` next.
 - For each row whose `proof` is the film `demo.mp4`, each `demo-evidence` whose `shows`
   lists its criterion, at the paths under the line "Evidence of this commit:" in the prompt.
   A file `pages-<n>-<width>.png` is a picture of a page instead, which Build took: open it
-  at `<start>/screenshot/pages/v<N>/<file>`, where `<N>` is the `newest_version` of the
-  entry of `screenshot` with the `name` `pages`. A file `ac-<N>-<n>.png` is a picture that a
-  check of the criterion took: open it at its path under that line in the prompt.
+  in the folder on the line "Pictures of the changed pages:" of the prompt. A file
+  `ac-<N>-<n>.png` is a picture that a check of the criterion took: open it at its path
+  under "Evidence of this commit:". A long picture is there in parts from top to bottom,
+  `<name>-part-<k>.png`: open each.
 - The file at `qory.review_session.diff`, and the read-only folder at
   `qory.review_session.commit_folder`, as the working folder is empty. When
   `qory.review_session.repositories` exists, also the `diff` and the `commit_folder` of each

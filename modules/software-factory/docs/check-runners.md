@@ -252,7 +252,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:247-250`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:249-252`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
@@ -264,7 +264,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:268-282`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:270-284`).
 
 The changes that count:
 
@@ -305,7 +305,7 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:227-246`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:229-248`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
@@ -565,9 +565,10 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:424-499`):
   report stays (`skills/running-a-software-workflow/lib/report-build.cjs:427-433`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
-A line after its items that is no item makes the list unreadable, and `## Left out` then
-shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:217-233`, `:387-404`).
+An indented line after an item belongs to that item. Another line after the items makes the
+list unreadable, and `## Left out` then shows a placeholder line for that row and none of the
+items of that list
+(`skills/running-a-software-workflow/lib/report-build.cjs:218-233`, `:387-404`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the

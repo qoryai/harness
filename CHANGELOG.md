@@ -3051,6 +3051,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `review-implementation` starts up to 10 reviewers at once, so the nine reviewers of a change
+  with a screen start together. Before, they started in groups of 4, and each group waited for
+  the slowest reviewer of the one before it. On Codex, the core module sets
+  `agents.max_threads` to 10, so that as many agents can be open. A disk with little room still
+  lowers the number.
 - When a build stopped outside a planned change, the review of the change says at what, in
   place of the id of a step: "The build stopped while it fixed a finding.", "The build stopped
   while it worked on a comment." or "The build stopped while it prepared a demo video."
@@ -5111,6 +5116,30 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The last write of what to look at before a person accepts the work repairs a true sentence
+  that is hard to read. The reviewer writes the whole new sentence, the writer puts it in place
+  word for word, and the run checks that it is there. When it is not, the run stores no
+  sentences, and still stores the walkthrough. Before, the last write could only remove
+  sentences, so the hard one stayed.
+- Shape gets the criterion that a technical decision needs, with no question to the member and
+  no stop. When `record-technical-decisions` decides what the product does for its users and no
+  criterion covers it, `write-specification` follows `write-requirements` with that change, then
+  the decisions again, within the limits on follows. Before, the run asked the member for the
+  criterion, stopped, or recorded the decision with no criterion, and Build and its review never
+  learned of it. A word of a person to change no criterion keeps the stored ones, and no longer
+  stops the new one. Alone, `record-technical-decisions` asks as before.
+- The reviews of Build and of the verification read long pictures. The new verb
+  `checks.cjs pictures <folder>` cuts each picture higher than 2,000 px into parts of its full
+  width, from top to bottom, and `checks.cjs evidence` lists the parts too. The stored pictures
+  stay whole. Before, a picture of a long page reached the reviewer so narrow, 64 px for a page
+  360 px wide, that it could not judge the page.
+- A step of Build no longer leaves out a part that a criterion, a point, an answer or a decision
+  asks for: the developer builds it, or reports the change that the build plan needs. The
+  acceptance review reads `## Left out` of the build report and the points of feedback, also
+  those of this Build, and a part that a criterion, a rule of the spec or a member's point asks
+  for is a blocking finding.
+- The build report reads an item of the list `Left out:` that goes on on indented lines. Before,
+  one such item made the whole list unreadable, and the report showed none of it.
 - A point of the last run that only needs another run is planned at the start of the next one,
   beside the other work. `checks.cjs fixes` now prints the points of an `escalate` verdict too,
   but none that waits for a person and none of an escalation that a member accepted, and Shape
