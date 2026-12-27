@@ -1,26 +1,32 @@
 # The build plan
 
-This file covers how a build plan follows the members' answers, and a known gap of the
-question that `plan-implementation` asks when a build plan has more than 7 deliverables.
+This file covers what counts for the limit of 7 deliverables of a build plan, and how the
+plan follows the members' answers.
 
 Paths are relative to `modules/software-factory/`.
 
+## What counts for the limit of 7
+
+`check build-plan` counts only the deliverables that Build still has to make (`toBuild` of
+`skills/running-a-software-workflow/types/build-plan.cjs`). A deliverable does not count when
+the newest build ledger has it as built, as the line `Built:` of `resume` lists it, and its
+row is the same in the stored build plan before the draft. So a new row, a row that replaces
+another one and a built row that changed all count. With no build ledger or no stored build
+plan, each row counts. No word in the plan makes a row count as built. The finding lists the
+deliverables that count after `To build:`, and the question names only those.
+
+The question recommends the option that moves criteria to a new work item. When a member kept
+all criteria in the work item before, it recommends "Build all <n> changes in this work item."
+instead: the finding has the day of that answer, "Keep all <n> criteria in this work item"
+(`keptCriteria` of `skills/running-a-software-workflow/lib/member-allowance.cjs`). A later
+answer that moves changes to a new work item ends this, and a later "Build all" does not.
+
 ## The member's answer to the limit of 7
 
-The explanation of option 2 contains "the build report records your answer and its date"
-(`skills/running-a-software-workflow/SKILL.md:85`, `:148-149`). No code writes the
-answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs` of
-`skills/running-a-software-workflow/` read no such note.
-
-The answer still sets the limit for the next round: the session passes the notes to the
+The answer sets the limit for the next round: the session passes the notes to the
 planner (`skills/workflow-plan-implementation/SKILL.md:58-59`), and the planner and the
-check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:91-93`,
+check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:92-94`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
-
-The session ends the ledger step `plan` as `failed`
-(`skills/running-a-software-workflow/SKILL.md:71`). The ledger schema has the escalation
-reason `plan-limit`, but no code writes it
-(`skills/running-a-software-workflow/schemas/build-ledger.schema.json:287`).
 
 ## The members' answers
 
@@ -162,5 +168,5 @@ tick or answer still opens it.
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:268-272`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:269-273`), so the plan does not change for
 the new answer.
