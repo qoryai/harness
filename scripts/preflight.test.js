@@ -3608,7 +3608,10 @@ test('film: a link in place of .film is refused before the browser starts', asyn
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const outside = fs.mkdtempSync(path.join(tmp, 'outside-'));
   fs.symlinkSync(outside, path.join(here.root, '.film'));
-  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
+  // The refusal comes before ffmpeg runs, so any program stands in where none is installed.
+  const deps = { ...here.deps,
+    preflight: { ...here.deps.preflight, ffmpegs: [process.execPath] } };
+  const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(done.status, 3, done.out + done.err);
   assert.equal(done.out.split('\n')[0], 'Make the artifact folder writable, and remove .film if ' +
     'it is a link.');
