@@ -1306,7 +1306,8 @@ test('film result and film record read the film of the step film in qory.step_re
   const start = path.join(steps, 'first', 'start.json');
   const cause = 'Fix the app: signal SEGV stopped it during the checks.';
   const app = { pass: 'first', result: 'started', cause: null };
-  fs.writeFileSync(start, JSON.stringify({ ...app, ended: { cause, signal: 'SEGV' } }));
+  fs.writeFileSync(start, JSON.stringify({ ...app, ended: { cause, exit: null,
+    signal: 11, oom_killed: false } }));
   assert.equal(call(['film', 'result', 'scenario-1'], deps).out, printed);
   fs.rmSync(path.join(step, 'result'));
   const gone = call(['film', 'result', 'scenario-1'], deps);
@@ -2158,7 +2159,8 @@ test('the skill: a demo whose app ended during the checks goes back to Build wit
   fs.writeFileSync(path.join(film, 'result.json'), JSON.stringify({ state: 'stopped',
     stop: cause }));
   fs.writeFileSync(path.join(steps, 'first', 'start.json'), JSON.stringify({ pass: 'first',
-    result: 'started', cause: null, ended: { cause, exit: 3 } }));
+    result: 'started', cause: null, ended: { cause, exit: 3, signal: null,
+      oom_killed: false } }));
   const home = next('home');
   const outbox = path.join(home, 'outbox');
   composed.runHome(home, { run_id: 'run-1', outbox, step_results: steps });

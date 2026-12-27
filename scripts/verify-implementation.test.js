@@ -3855,9 +3855,12 @@ test('matrix: a check that the end of the app stopped is not met in either run, 
     second: { state: 'red', checks: [again('ac-4', 'red', none)] } }) };
   for (const [name, made] of Object.entries(passes)) {
     const pass = name === 'second' ? 'second' : 'first';
-    for (const [member, line] of [[{ cause, exit: 3 }, cause],
-      [{ cause: memory, oom_killed: true }, memory],
-      [{ cause: `Fix the app:\n${'x'.repeat(300)}` }, null]]) {
+    // The member has the form of a step's result.json, and exit can be 0 after a memory kill.
+    for (const [member, line] of [
+      [{ cause, exit: 3, signal: null, oom_killed: false }, cause],
+      [{ cause: memory, exit: 0, signal: null, oom_killed: true }, memory],
+      [{ cause: `Fix the app:\n${'x'.repeat(300)}`, exit: null, signal: 11,
+        oom_killed: false }, null]]) {
       const wk = made();
       ended(wk, pass, member);
       const got = matrix(wk);
@@ -3880,8 +3883,9 @@ test('matrix: a check that the end of the app stopped is not met in either run, 
   }
   // A check that passed before the app ended keeps its result.
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
-  ended(wk, 'first', { cause });
-  ended(wk, 'second', { cause });
+  for (const pass of ['first', 'second']) {
+    ended(wk, pass, { cause, exit: 3, signal: null, oom_killed: false });
+  }
   assert.equal(matrix(wk).status, 0);
   assert.equal(stateOf4(wk), 'met');
 });

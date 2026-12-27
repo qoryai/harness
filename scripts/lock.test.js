@@ -6351,7 +6351,7 @@ test('run locked in Verify keeps a check that qory stopped when the app ended as
   const { qory, steps } = verifyOf(root, work);
   const cause = 'Fix the app: it exited with 3 during the checks.';
   writeJson(path.join(steps, 'first', 'start.json'), { pass: 'first', result: 'started',
-    cause: null, ended: { cause, exit: 3 } });
+    cause: null, ended: { cause, exit: 3, signal: null, oom_killed: false } });
   const [step] = written.step_manifest.steps;
   const file = path.join(steps, 'first', step.id, 'result.json');
   writeJson(file, { ...readJson(file), state: 'stopped', stop: cause });
