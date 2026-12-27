@@ -4770,33 +4770,36 @@ const { folderBytes } = require('../modules/core/skills/running-a-workflow/verbs
 const panelCall = (deps, names, ...more) => call(deps,
   ['panel', '--names', names.join(', '), ...(more.includes('--files') ? [] : ['--files', 'files.txt']), ...more]);
 
-test('panel: a fifth reviewer waits for a free place, and --after starts it', () => {
-  const { deps } = panelSetup({ members: FIVE.map((agent) => [agent]) });
-  const names = FIVE.map((agent) => `harness:${agent}`);
+test('panel: an eleventh reviewer waits for a free place, and --after starts it', () => {
+  // The nine reviewers of a change with a screen start together, so a short one frees nobody.
+  const members = [...'abcdefghijk'].map((letter) => `${letter}-reviewer`);
+  const { deps } = panelSetup({ members: members.map((agent) => [agent]) });
+  const names = members.map((agent) => `harness:${agent}`);
   const first = panelCall(deps, names);
   assert.equal(first.status, 0, first.out);
   assert.deepEqual(first.lines, [
-    'Start: harness:a-reviewer, 1 file of the change.',
-    'Start: harness:b-reviewer, 1 file of the change.',
-    'Start: harness:c-reviewer, 1 file of the change.',
-    'Start: harness:d-reviewer, 1 file of the change.',
-    'Wait: harness:e-reviewer, 1 file of the change.',
+    ...names.slice(0, 10).map((name) => `Start: ${name}, 1 file of the change.`),
+    'Wait: harness:k-reviewer, 1 file of the change.',
     '  The member has no free place.',
-    'Run panel again with --after 4 when the 4 members above have returned: 1 waits for a ' +
+    'Run panel again with --after 10 when the 10 members above have returned: 1 waits for a ' +
       'free place.',
-    'Checked the group reviewers: 5 members, 5 with a file of the change, 4 places; the disk ' +
-      'has 100.0 GiB free, and each member needs 2 MiB.',
+    'Checked the group reviewers: 11 members, 11 with a file of the change, 10 places; the ' +
+      'disk has 100.0 GiB free, and each member needs 2 MiB.',
   ]);
-  const second = panelCall(deps, names, '--after', '4');
+  const second = panelCall(deps, names, '--after', '10');
   assert.equal(second.status, 0, second.out);
   assert.deepEqual(second.lines, [
-    'Start: harness:e-reviewer, 1 file of the change.',
-    'Checked the group reviewers: 5 members, 5 with a file of the change, 1 place; the disk ' +
+    'Start: harness:k-reviewer, 1 file of the change.',
+    'Checked the group reviewers: 11 members, 11 with a file of the change, 1 place; the disk ' +
       'has 100.0 GiB free, and each member needs 2 MiB.',
   ]);
-  const done = panelCall(deps, names, '--after', '5');
+  const done = panelCall(deps, names, '--after', '11');
   assert.equal(done.status, 0);
-  assert.deepEqual(done.lines, ['Checked the group reviewers: 5 members, 5 with a file of the change, all started.']);
+  assert.deepEqual(done.lines, ['Checked the group reviewers: 11 members, 11 with a file of ' +
+    'the change, all started.']);
+  // Codex opens as many agents as the panel starts.
+  assert.match(fs.readFileSync(path.join(MODULES, 'core/settings/codex/config.toml'), 'utf8'),
+    /^\[agents\]\nmax_threads = 10$/m);
 });
 
 test('panel: the disk sets fewer places, and none exits 1', () => {
@@ -4819,7 +4822,7 @@ test('panel: the disk sets fewer places, and none exits 1', () => {
   assert.equal(full.lines.filter((line) => line.startsWith('Wait: ')).length, 5);
   assert.match(full.lines.at(-1), /, 0 places; /);
   const empty = panelSetup({ members, free: 0, size: 0 });
-  assert.equal(panelCall(empty.deps, FIVE).lines.filter((line) => line.startsWith('Start: ')).length, 4);
+  assert.equal(panelCall(empty.deps, FIVE).lines.filter((line) => line.startsWith('Start: ')).length, 5);
 });
 
 test('panel: the disk of the working folder, without a caller\'s numbers', () => {
@@ -5031,7 +5034,7 @@ test('panel: a change with no screen file starts neither reviewer of the screens
   ]) assert.deepEqual(groupStarts([file], SCREENS, 'browser-screens'), [], file);
 });
 
-test('panel: the eight reviewers of the software stack start in two batches of four', () => {
+test('panel: the eight reviewers of the software stack start together', () => {
   const members = [['code-reviewer'], ['test-reviewer'], ['acceptance-reviewer'],
     ...GROUP.map((agent) => [agent, groupPaths(agent)]),
     ...SCREENS.map((agent) => [agent, groupPaths(agent, 'browser-screens')])];
@@ -5040,14 +5043,10 @@ test('panel: the eight reviewers of the software stack start in two batches of f
   const names = members.map(([agent]) => agent);
   const starts = (result) => result.lines.filter((line) => line.startsWith('Start: '))
     .map((line) => /^Start: ([a-z-]+),/.exec(line)[1]);
-  const first = panelCall(deps, names);
-  assert.equal(first.status, 0, first.out);
-  assert.deepEqual(starts(first), names.slice(0, 4));
-  assert.match(first.out, /^Run panel again with --after 4 /m);
-  const second = panelCall(deps, names, '--after', '4');
-  assert.equal(second.status, 0, second.out);
-  assert.deepEqual(starts(second), names.slice(4));
-  assert.doesNotMatch(second.out, /^(?:Wait: |Run panel again )/m);
+  const result = panelCall(deps, names);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(starts(result), names);
+  assert.doesNotMatch(result.out, /^(?:Wait: |Run panel again )/m);
 });
 
 test('panel: a change of text files only starts none of the three reviewers', () => {

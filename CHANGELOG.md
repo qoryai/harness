@@ -3037,6 +3037,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `review-implementation` starts up to 10 reviewers at once, so the nine reviewers of a change
+  with a screen start together. Before, they started in groups of 4, and each group waited for
+  the slowest reviewer of the one before it. On Codex, the core module sets
+  `agents.max_threads` to 10, so that as many agents can be open. A disk with little room still
+  lowers the number.
 - When a build stopped outside a planned change, the review of the change says at what, in
   place of the id of a step: "The build stopped while it fixed a finding.", "The build stopped
   while it worked on a comment." or "The build stopped while it prepared a demo video."

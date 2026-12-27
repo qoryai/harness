@@ -48,8 +48,9 @@ const MAX_FINDING_LINES = 200;
 const LOCAL = 'local';
 
 // At most this many members of a group start together, so that one machine runs a bounded
-// number of agents at once.
-const PLACES = 4;
+// number of agents at once. agents.max_threads of settings/codex/config.toml is the same
+// number.
+const PLACES = 10;
 
 // Each member that starts needs this many times the size of the copy of the working folder
 // for a reviewer free on its disk, for the copies and outputs that a reviewer makes. The copy
