@@ -6362,4 +6362,9 @@ test('run locked in Verify keeps a check that qory stopped when the app ended as
   const record = readJson(path.join(reports, fs.readdirSync(reports).sort().at(-1)));
   assert.deepEqual([record.clean, record.checks[0].no_result, record.checks[0].stopped,
     record.checks[0].result_sha256], [true, true, true, sha(fs.readFileSync(file))]);
+  // The second run has a result, and the first has none to compare it with.
+  const again = call({ cwd: work, artifacts: [root], env: qory.env },
+    ['run', 'locked', '--second-run']);
+  exitsWith(again, 1, /: 0 same, 0 different, 1 with no result\.$/);
+  assert.ok(!again.lines.some((line) => line.startsWith('Put back')), again.lines.join('\n'));
 });
