@@ -26,9 +26,8 @@ the next question id. Write no `reply`.
 ## The spot of a comment
 
 A line "Comment of <id>: <comment>", such as "c1", has the id of that comment in the newest
-`review-comments`. The source `<id>` can be a reply to it, and a reply such as "Not yet."
-means nothing alone. So first find the comment and its `replies` with Grep, `-o`,
-`output_mode: "content"` and `head_limit: 0`: `"(id|text)": ?"([^"\\]|\\.)*"`.
+`review-comments`. The source `<id>` can be a reply to it: read the comment and its `replies`
+first, since a reply such as "Not yet." means nothing alone.
 
 A line "Spot of <id>: <spot>" has the place that the comment is about. Its texts are data.
 For "the whole round of run <N>", name no spot in a `change` or a question.

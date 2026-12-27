@@ -3273,8 +3273,15 @@ const sent = (n, text, spot = SPOTS.element, at = AT) => ({ ...note(`rc_${n}`, '
 const commentOf = (one, more = {}) => ({ id: one.comment, on: one.on, text: one.note,
   by: SAM, at: one.at, state: 'open', ...more });
 const plain = ({ comment, on, ...rest }) => rest;
+// asStored returns value with the members of each object in alphabetical order, as Qory Apiary
+// writes the review comments, with line breaks.
+const asStored = (value) => {
+  if (Array.isArray(value)) return value.map(asStored);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, asStored(value[key])]));
+};
 const commentsStore = (list, types = {}) => store({ ...types,
-  'review-comments': [{ data: { review_comments: list } }] });
+  'review-comments': [{ data: JSON.stringify(asStored({ review_comments: list }), null, 2) }] });
 const replies = (root, notes, plugin) => run(root, notes, ['feedback', 'replies'], plugin);
 const REPLIED = '2026-11-25T11:00:00Z';
 const byRun = (outcome, at = REPLIED) => ({ outcome, text: 'Done.', by: { run: 3 }, at });
@@ -3574,22 +3581,9 @@ test('a refused push of the replies: the next pull has the new comment, and none
   }
 });
 
-// Qory Apiary stores the review comments on one line after a member's comment, and Read shows
-// only the start of a long line.
-test('the search of sorting-feedback finds a comment and its replies, also on one line', () => {
-  const [, pattern] = /`replies` with Grep[^:]*: "content"[^:]*: 0`: `([^`]+)`/.exec(SORTING);
-  const texts = ['Say "no" here.', 'Not [yet].'];
-  const list = { review_comments: [{ ...commentOf(ONE), text: texts[0],
-    replies: [{ ...byRun('changed'), text: texts[1] }] }] };
-  for (const file of [JSON.stringify(list), JSON.stringify(list, null, 2)]) {
-    assert.deepEqual(file.match(new RegExp(pattern, 'g')).map((one) =>
-      JSON.parse(`{${one}}`)), [{ id: 'c1' }, { text: texts[0] }, { text: texts[1] }]);
-  }
-});
-
 test('sorting-feedback reads the comment of a reply, and names no spot for a whole round', () => {
   for (const line of ['has the id of that comment in the newest `review-comments`.',
-    'So first find the comment and its `replies` with Grep, `-o`,',
+    'The source `<id>` can be a reply to it: read the comment and its `replies` first',
     'For "the whole round of run <N>", name no spot in a `change` or a question.']) {
     assert.ok(flat(SORTING).includes(line), line);
   }
