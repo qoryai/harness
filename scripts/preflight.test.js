@@ -2276,33 +2276,38 @@ test('a demo run has the window of the film: 1280 x 720 px, and a resize keeps t
 
 test('replay: a scroll that the page undoes is done again, and fails when the page undoes it each time', { skip: NO_BROWSER }, async () => {
   // Catches: a scroll that passes while the app holds the page at its top after a change of the
-  // route, so the text stays cut at the lower edge.
+  // route, so the text stays cut at the lower edge, or what is under a target that is whole in
+  // the window stays below it.
   await paged((req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<!doctype html><body style="margin:0"><a href="#" id="go">Terms</a><div id="app">
       </div><script>go.onclick = (event) => { event.preventDefault();
         const query = new URLSearchParams(location.search);
         app.innerHTML = '<div style="height:' + query.get('gap') + 'px"></div><p id="note" ' +
-          'style="height:112px">The note</p><div style="height:3000px"></div>';
+          'style="height:' + (query.get('high') || 112) + 'px">The note</p><div ' +
+          'style="height:3000px"></div>';
         const end = performance.now() + Number(query.get('hold'));
         const hold = () => { if (performance.now() < end) { scrollTo(0, 0);
           requestAnimationFrame(hold); } };
         requestAnimationFrame(hold); };</script></body>`);
   }, async (page, origin) => {
-    const act = (hold, gap, actionMs) => replay.replay(page, [
-      { do: 'open', url: `/?hold=${hold}&gap=${gap}` }, { do: 'click', target: '#go' },
+    const act = (hold, gap, actionMs, high = 112) => replay.replay(page, [
+      { do: 'open', url: `/?hold=${hold}&gap=${gap}&high=${high}` }, { do: 'click', target: '#go' },
       { do: 'wait', text: 'The note' }, { do: 'scroll', target: 'text=The note' }],
     { base: origin, origin, actionMs });
-    assert.equal((await act(1000, 600, 5000)).failure, null);
-    const { top, bottom, height } = await page.evaluate(`(() => { const box =
-      note.getBoundingClientRect(); return { top: box.top, bottom: box.bottom,
-        height: innerHeight }; })()`);
-    assert.ok(top > 0 && bottom < height, `${top} to ${bottom} of ${height}`);
-    assert.ok(Math.abs((top + bottom) / 2 - height / 2) < 2, `${top} to ${bottom}`);
+    // The second element is whole in the window at the top of the page, 152 px under its middle.
+    for (const [gap, high] of [[600, 112], [360, 267]]) {
+      assert.equal((await act(1000, gap, 5000, high)).failure, null);
+      const { top, bottom, height } = await page.evaluate(`(() => { const box =
+        note.getBoundingClientRect(); return { top: box.top, bottom: box.bottom,
+          height: innerHeight }; })()`);
+      assert.ok(top > 0 && bottom < height, `${top} to ${bottom} of ${height}`);
+      assert.ok(Math.abs((top + bottom) / 2 - height / 2) < 2, `${top} to ${bottom}`);
+    }
     // The page never lets go: the scroll fails with its cause, also when the element goes out of
     // the window. A click passes as before on an element whose middle still shows.
-    for (const gap of [900, 600]) {
-      assert.equal((await act(60000, gap, 800)).failure.words, 'action 4 (scroll to ' +
+    for (const [gap, high] of [[900, 112], [600, 112], [360, 267]]) {
+      assert.equal((await act(60000, gap, 800, high)).failure.words, 'action 4 (scroll to ' +
         'text=The note) failed: the page kept moving the element of the target for 0.8 s');
     }
     await page.click('#note', 800);
@@ -2341,6 +2346,35 @@ test('replay: a scroll passes for a target that cannot stand in the middle or th
         assert.equal(done.failure && done.failure.words, null, `${url} ${id}`);
       }
     }
+  });
+});
+
+test('replay: a scroll passes beside a carousel that snaps back, an image that loads above and a header that shrinks', { skip: NO_BROWSER }, async () => {
+  // Catches: a scroll that fails because the page changes a scroll position for a good reason.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><style>body { margin: 0 } #head { position: sticky; top: 0;
+      height: 120px } #head.small { height: 60px } #row { width: 400px; overflow-x: auto }
+      #row div { display: flex; width: 1600px } #row p { flex: none; width: 200px }</style>
+      <div id="head"></div><div id="image"></div><div style="height:1500px"></div>
+      <div id="row"><div><p>one</p><p>two</p><p id="three">three</p><p>four</p></div></div>
+      <p id="low">low</p><div style="height:1500px"></div>
+      <script>window.snaps = 0;
+        row.onscroll = () => { const to = Math.round(row.scrollLeft / 200) * 200;
+          if (row.scrollLeft !== to) { snaps += 1; row.scrollLeft = to; } };
+        addEventListener('scroll', () => { head.className = scrollY > 0 ? 'small' : '';
+          if (scrollY > 0) image.style.height = '150px'; });</script>`);
+  }, async (page, origin) => {
+    for (const id of ['low', 'three']) {
+      await page.goto(`${origin}/`);
+      const done = await replay.replay(page, [{ do: 'scroll', target: `#${id}` }],
+        { base: origin, origin, actionMs: 3000 });
+      assert.equal(done.failure && done.failure.words, null, id);
+      const off = await page.evaluate(`(() => { const box = ${id}.getBoundingClientRect();
+        return Math.abs(box.top + box.height / 2 - innerHeight / 2); })()`);
+      assert.ok(off < 2, `${id} is ${off} px from the middle`);
+    }
+    assert.ok(await page.evaluate('snaps') > 0);
   });
 });
 

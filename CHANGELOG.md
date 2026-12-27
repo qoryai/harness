@@ -5174,9 +5174,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `failed`. Before, such a step of a completed run was `not-reached`, and `film record`
   refused the report each time.
 - The action `scroll` of a demo script passes only when the page leaves the element where the
-  scroll put it: a move of more than a quarter of the window, or out of a window that had the
-  element whole, makes it scroll again within its time. When the page moves the element each
-  time, the action fails with "the page kept moving the element of the target for 5 s".
+  scroll put it. It scrolls again within its time when the element moved more than a quarter of
+  the window, moved out of a window that had it whole, or moved at all because the page changed
+  the vertical scroll position that the scroll set. When the page moves the element each time,
+  the action fails with "the page kept moving the element of the target for 5 s".
   Before, an app that holds the page at its top for a moment after a change of the route undid
   the scroll, the action passed, and the text stayed cut off.
 - `demo run` and `preflight` use the window of the film, 1280 x 720 px. Before, theirs was 80 px
