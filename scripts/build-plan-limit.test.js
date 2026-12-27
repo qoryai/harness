@@ -1,10 +1,12 @@
 // Tests of the limit of deliverables in the check of build-plan: 7, unless the newest
 // member's answer in the notes of the work item allows more. A check in a session reads
 // the notes from `qory work-item show`, run here as a fake qory first on PATH, and a push
-// check reads notes.json in its working folder. scripts/check.sh runs this file.
+// check reads notes.json in its working folder. A deliverable that is built and unchanged
+// does not count. scripts/check.sh runs this file.
 'use strict';
 
 const assert = require('node:assert/strict');
+const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -105,9 +107,27 @@ ${rows.join('\n')}
 `;
 }
 
+// store adds version 1 of type, with the text of its file, to the artifact folder root.
+function store(root, type, file, text) {
+  const dir = path.join(root, type, 'main', 'v1');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, file), text);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  index.artifacts.push({ type, name: 'main', stage_id: 'st_1', approved_version: null,
+    newest_version: 1, changed_after_approval: false, versions: [{ id: `av_${type}`, number: 1,
+      writer: { kind: 'run', run_id: 'run_1' }, at: '2026-11-16T09:00:00Z', files: [],
+      approvals: [] }] });
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+}
+
+// built returns the steps of a build ledger in which the deliverables of ids are done.
+const built = (...ids) => ids.map((id) => ({ id: `deliverable:${id}`, pass: 1,
+  kind: 'deliverable', state: 'done', base: 'a'.repeat(40), commit: 'b'.repeat(40) }));
+
 // fixture copies the testdata to a new artifact folder with the approved version 1 of the
-// acceptance criteria.
-function fixture() {
+// acceptance criteria, and with the stored build plan before and the steps of the stored build
+// ledger, when they are set.
+function fixture({ before, steps } = {}) {
   const root = fresh('run');
   fs.cpSync(TESTDATA, root, { recursive: true });
   const dir = path.join(root, 'acceptance-criteria', 'main', 'v1');
@@ -117,6 +137,8 @@ function fixture() {
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
   index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac1';
   fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  if (before) store(root, 'build-plan', 'build-plan.md', before);
+  if (steps) store(root, 'build-ledger', 'build-ledger.json', JSON.stringify({ steps }));
   return root;
 }
 
@@ -142,15 +164,19 @@ function call(deps, argv) {
   return { status, out, err, found, verb: argv[0] };
 }
 
-// session runs `check build-plan` as a session does, with a fake qory first on PATH whose
+// planText returns the plan of a case: planOf of a number, or the text itself.
+const planText = (plan, suite) => (typeof plan === 'number' ? planOf(plan, suite) : plan);
+
+// session runs `check build-plan` on plan, a number of deliverables or a text, as a session does, with a fake qory first on PATH whose
 // `work-item show` prints show, then exits with status, or stops with the signal. A show
 // of null prints nothing. The fake qory writes the file called in its folder, and the
 // result has called: whether that file is there. The check starts that qory through /bin/sh,
-// and only so.
-function session(count, { show = null, status = 0, raw = null, signal = null } = {}) {
-  const root = fixture();
+// and only so. stored is what fixture takes, and cwd the working folder.
+function session(plan, { show = null, status = 0, raw = null, signal = null, stored,
+  cwd = tmp } = {}) {
+  const root = fixture(stored);
   const file = path.join(root, 'build-plan.md');
-  fs.writeFileSync(file, planOf(count));
+  fs.writeFileSync(file, planText(plan));
   const bin = fresh('bin');
   const printed = raw !== null ? raw : JSON.stringify(show);
   fs.writeFileSync(path.join(bin, 'qory'),
@@ -162,7 +188,7 @@ function session(count, { show = null, status = 0, raw = null, signal = null } =
   process.env.PATH = `${bin}${path.delimiter}${before}`;
   const spawn = shSpawn(tmp);
   try {
-    const result = call({ cwd: tmp, artifacts: [root], spawn }, ['check', 'build-plan', file]);
+    const result = call({ cwd, artifacts: [root], spawn }, ['check', 'build-plan', file]);
     const called = fs.existsSync(path.join(bin, 'called'));
     assert.equal(spawn.started.length > 0, called, 'the check started qory without /bin/sh');
     return { ...result, called };
@@ -173,24 +199,27 @@ function session(count, { show = null, status = 0, raw = null, signal = null } =
 
 // pushed runs `push build-plan` as the push check does: in a working folder with
 // notes.json when notes is not undefined (text is written as it is), and index.json and
-// the criteria.
-function pushed(count, notes, suite = false) {
-  const root = fixture();
+// the criteria, and the versions that stored lists.
+function pushed(plan, notes, suite = false, stored = {}) {
+  const root = fixture(stored);
   const cwd = fresh('cwd');
   fs.copyFileSync(path.join(root, 'index.json'), path.join(cwd, 'index.json'));
-  fs.cpSync(path.join(root, 'acceptance-criteria'), path.join(cwd, 'acceptance-criteria'),
-    { recursive: true });
+  for (const type of ['acceptance-criteria', 'build-plan', 'build-ledger']) {
+    if (fs.existsSync(path.join(root, type))) {
+      fs.cpSync(path.join(root, type), path.join(cwd, type), { recursive: true });
+    }
+  }
   if (notes !== undefined) {
     fs.writeFileSync(path.join(cwd, 'notes.json'),
       typeof notes === 'string' ? notes : JSON.stringify(notes));
   }
   const folder = fresh('files');
-  fs.writeFileSync(path.join(folder, 'build-plan.md'), planOf(count, suite));
+  fs.writeFileSync(path.join(folder, 'build-plan.md'), planText(plan, suite));
   return call({ cwd, artifacts: [] }, ['push', 'build-plan', path.join(folder, 'build-plan.md')]);
 }
 
 const LIMIT = (m, n) => `Plan at most ${m} separate changes, or ask a member whether to build ` +
-  `all ${n}: the plan has ${n}, and no member's answer allows more than ${m}.`;
+  `all ${n}: the plan has ${n} to build, and no member's answer allows more than ${m}.`;
 
 const passes = (result) => {
   assert.equal(result.status, 0, result.out);
@@ -204,17 +233,20 @@ const limit = (result, m, n) => {
     LIMIT(m, n));
   return result.found.find((line) => line.startsWith('Plan at most'));
 };
+// idsOf returns the ids of the line "To build:", the second line of a finding.
+const idsOf = (finding) => /^To build: (.+)\.$/.exec(finding.split('\n')[1])[1].split(', ');
 const unread = (finding, cause) => {
-  assert.ok(finding.split('\n').slice(1).join('\n').startsWith(
+  assert.ok(finding.split('\n').slice(2).join('\n').startsWith(
     'The notes of the work item could not be read: '), finding);
   if (cause) assert.match(finding, cause);
 };
-const readable = (finding) => assert.equal(finding.split('\n').length, 1, finding);
+const readable = (finding) => assert.equal(finding.split('\n').length, 2, finding);
 
 // ---- Each case, in a session and as a push check ---------------------------------------
 
-// Each case runs in a session and as a push check on the same notes.
-const both = (count, notes) => [session(count, { show: { notes } }), pushed(count, notes)];
+// Each case runs in a session and as a push check on the same notes and stored versions.
+const both = (plan, notes, stored) => [session(plan, { show: { notes }, stored }),
+  pushed(plan, notes, false, stored)];
 
 test('the step that creates the test suite counts in the 7: 7 pass and 8 fail', () => {
   passes(pushed(7, undefined, true));
@@ -290,6 +322,69 @@ test('an answer note with a null id and a null artifact_version_id counts', () =
   for (const result of both(9, [entry])) passes(result);
 });
 
+// ---- Deliverables that are built ---------------------------------------------------------
+
+const D = (from, to) => Array.from({ length: to - from + 1 }, (_, at) => `d-${from + at}`);
+
+test('a built and unchanged deliverable does not count', () => {
+  const stored = { before: planOf(5), steps: built(...D(1, 5)) };
+  for (const result of both(12, [], stored)) passes(result);
+  for (const result of both(13, [], stored)) {
+    assert.deepEqual(idsOf(limit(result, 7, 8)), D(6, 13));
+  }
+});
+
+test('a member\'s answer allows that many deliverables to build', () => {
+  const stored = { before: planOf(5), steps: built(...D(1, 5)) };
+  for (const result of both(14, [answer(ALL(9))], stored)) passes(result);
+  for (const result of both(15, [answer(ALL(9))], stored)) limit(result, 9, 10);
+});
+
+test('a built deliverable that changed, or that a new one replaces, counts', () => {
+  const stored = { before: planOf(5), steps: built(...D(1, 5)) };
+  const changed = planOf(12).replace('Change part 4.', 'Change part 4 again.');
+  const replaced = planOf(12).replace('| d-4 |', '| d-13 |');
+  for (const result of both(changed, [], stored)) {
+    assert.deepEqual(idsOf(limit(result, 7, 8)), ['d-4', ...D(6, 12)]);
+  }
+  for (const result of both(replaced, [], stored)) {
+    assert.deepEqual(idsOf(limit(result, 7, 8)), ['d-13', ...D(6, 12)]);
+  }
+});
+
+test('with no ledger, no earlier plan, or a newer failed pass, a deliverable counts', () => {
+  const before = planOf(5);
+  const steps = built(...D(1, 5));
+  for (const stored of [{ before }, { steps }]) {
+    for (const result of both(8, [], stored)) limit(result, 7, 8);
+  }
+  const failed = [...steps, { ...steps[0], pass: 2, state: 'failed', commit: null }];
+  for (const result of both(12, [], { before, steps: failed })) {
+    assert.deepEqual(idsOf(limit(result, 7, 8)), ['d-1', ...D(6, 12)]);
+  }
+});
+
+test('a deliverable that a revert took back, or whose commit left the branch, counts', () => {
+  const before = planOf(5);
+  const steps = built(...D(1, 5));
+  const revert = { id: 'revert', pass: 1, kind: 'revert', state: 'done', base: 'b'.repeat(40),
+    commit: 'c'.repeat(40) };
+  for (const result of both(8, [], { before, steps: [...steps, revert] })) limit(result, 7, 8);
+  // A checkout that has the base of the steps and not their commit: a session reads it, and a
+  // push check has none.
+  const cwd = fresh('checkout');
+  const git = (...args) => childProcess.execFileSync('git', ['-c', 'user.name=Sam Example',
+    '-c', 'user.email=sam@example.com', '-c', 'commit.gpgsign=false', ...args],
+  { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('commit', '-q', '--allow-empty', '-m', 'Start');
+  const base = git('rev-parse', 'HEAD');
+  const at = (commit) => ({ before, steps: steps.map((row) => ({ ...row, base, commit })) });
+  limit(session(8, { show: { notes: [] }, stored: at('b'.repeat(40)), cwd }), 7, 8);
+  git('commit', '-q', '--allow-empty', '-m', 'Build');
+  passes(session(8, { show: { notes: [] }, stored: at(git('rev-parse', 'HEAD')), cwd }));
+});
+
 // ---- Notes that cannot be read ---------------------------------------------------------
 
 test('a failing `work-item show` gives the limit with the cannot-read line', () => {
@@ -336,10 +431,10 @@ test('the option texts of the check are in running-a-software-workflow/SKILL.md'
 test('the texts of the question over the allowed number are in SKILL.md', () => {
   const skill = fs.readFileSync(PLAN_SKILL, 'utf8').replace(/\s+/g, ' ');
   for (const text of [
-    'After the feedback of <date>, the build plan has <n> changes; a member allowed <m>.',
+    'After the feedback of <date>, the build plan has <n> changes to build; a member allowed <m>.',
     'Which changes do you want to build in this work item?',
     'A member allowed <m> separate changes for this work item, and the plan after the ' +
-      'feedback of <date> has <n>. <k> changes are for <criteria>, and the other <j> are for ' +
+      'feedback of <date> has <n> to build. <k> changes are for <criteria>, and the other <j> are for ' +
       '<other criteria>. Build waits until you pick.',
     'Explanation: This build stays within the <m> changes that a member allowed. Qory Apiary ' +
       'has no action that splits a work item, so you take in the other criteria.',

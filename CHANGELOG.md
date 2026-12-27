@@ -5082,6 +5082,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The limit of 7 deliverables of a build plan counts only those that Build still has to make.
+  A deliverable that the build ledger has as built and whose row did not change no longer
+  counts, neither in `check build-plan` nor in the numbers and lists of the question, nor for
+  the number that a member allowed. Before, a work item with built deliverables asked a member
+  about a build that was within the limit.
 - The checks take a JSON draft, such as `questions.json`, `review-comments.json` or
   `acceptance-criteria.json`, of up to 1 MiB, as Qory Apiary does. Before, a run stopped once
   its questions passed 256 KB. A Markdown draft still has at most 256 KB.

@@ -2564,9 +2564,9 @@ test('the two sections on more than 7 deliverables are in running-a-software-wor
   'unchanged', () => {
   const text = MORE.slice(MORE.indexOf('## More than 7 deliverables\n'),
     MORE.indexOf('## Checks per type\n'));
-  // The SHA-256 of the two sections, as cut to half for 1243 (a) and wrapped to 92 characters.
+  // The SHA-256 of the two sections.
   assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
-    '9d3d684110914cfed0e0568bd913316bfc75da9c7ce0e5b07eeb7a0c2920b236');
+    'ea06700d594d6c1fcedc20f4f284f871d8695af7e1208cc49accd8ce86332403');
   // The skill has no ${qory:...}: a compose writes a skill with one as a folder of links to
   // its files, and the checks script refuses the checks of a folder with a link.
   assert.doesNotMatch(MORE, /\$\{qory:/);
@@ -2674,8 +2674,9 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   const checked = call('check', 'build-plan', file);
   assert.equal(checked.status, 0, checked.out);
   assert.equal(checked.lines[0], 'Plan at most 7 separate changes, or ask a member whether to ' +
-    "build all 8: the plan has 8, and no member's answer allows more than 7.");
-  assert.match(checked.lines[1], /^ {2}The notes of the work item could not be read: /);
+    "build all 8: the plan has 8 to build, and no member's answer allows more than 7.");
+  assert.equal(checked.lines[1], '  To build: d-1, d-2, d-3, d-4, d-5, d-6, d-7, d-8.');
+  assert.match(checked.lines[2], /^ {2}The notes of the work item could not be read: /);
   assert.ok(checked.lines[0].startsWith('Plan at most'));
   assert.ok(skill('workflow-plan-implementation').includes('"Plan at most"'));
   // The session ends the step as failed, asks one question and pushes no plan.
@@ -2691,7 +2692,7 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   assert.equal(stored.status, 0, stored.err);
   const points = path.join(w.artifacts, 'points.json');
   fs.writeFileSync(points, JSON.stringify([{
-    text: 'The build plan has 8 separate changes, and one build has at most 7.',
+    text: 'The build plan has 8 separate changes to build, and one build has at most 7.',
     action: 'answer', question: 'q1' }]));
   const point = call('check', 'points', points);
   assert.equal(point.status, 0, point.out);
@@ -2704,8 +2705,8 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   assert.equal(log.at(-1), `run verdict escalate --points ${points}`);
   assert.ok(!log.some((line) => line.startsWith('artifact push build-plan')), log.join('\n'));
   // The point of the skill is the text of this point.
-  assert.ok(MORE.includes(
-    '"The build plan has <n> separate changes, and one build has at most 7."'));
+  assert.ok(MORE.replace(/\s+/g, ' ').includes(
+    '"The build plan has <n> separate changes to build, and one build has at most 7."'));
   const ledger = latestLedger(w);
   assert.deepEqual(ledger.steps.map((row) => [row.id, row.state]), [['plan', 'failed']]);
 });
@@ -2727,7 +2728,7 @@ test('a plan of 7 deliverables passes the check and a plan of 8 does not', () =>
 test('the question gives the approved texts, lists each criterion, and states what each option does with the others', () => {
   const question = questionOf(8);
   assert.equal(question.question, 'Which changes do you want to build in this work item?');
-  assert.equal(question.context, 'The build plan has 8 separate changes, and one build has at most 7. ' +
+  assert.equal(question.context, 'The build plan has 8 separate changes to build, and one build has at most 7. ' +
     '7 changes are for "Export saves a CSV file", "The file has one row per order", ' +
     '"The button is off for an empty list", and the other 1 is for ' +
     '"An export that times out shows a message". Build waits until you pick.');
@@ -2747,7 +2748,7 @@ test('the question gives the approved texts, lists each criterion, and states wh
 // to the later changes. The rows have the first 6 changes of CHANGES, and then one change for
 // AC-4, so that d-1 to d-7 list all four criteria.
 const SHARED = [...CHANGES.slice(0, 6), ['Show a message on a timeout', ['ac-4']]];
-const SHARED_CONTEXT = 'The build plan has %n separate changes, and one build has at most 7. ' +
+const SHARED_CONTEXT = 'The build plan has %n separate changes to build, and one build has at most 7. ' +
   '7 changes are for "Export saves a CSV file", "The file has one row per order", ' +
   '"The button is off for an empty list", "An export that times out shows a message", ' +
   'and the other %j %v for "Export saves a CSV file", "The file has one row per order". Build waits until you pick.';

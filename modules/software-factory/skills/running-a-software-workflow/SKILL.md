@@ -57,17 +57,19 @@ Build, a line that starts with `needs a demo criterion for a screen change: `, a
 
 ## More than 7 deliverables
 
-A build plan has at most 7 deliverables, and `check build-plan` fails a plan with more,
-unless a member answered "Build all <n> changes in this work item." with `<n>` of 8 or
-more: then the newest such answer sets the limit. Send that finding to no writer, cut
-nothing yourself, start no reviewer, and push no build plan.
+A build plan has at most 7 deliverables to build, and `check build-plan` fails a plan with
+more, unless a member answered "Build all <n> changes in this work item." with `<n>` of 8 or
+more: then the newest such answer sets the limit. A built deliverable whose row did not
+change does not count. Send that finding to no writer, cut nothing yourself, start no
+reviewer, and push no build plan.
 
-1. Take `<n>`, the number of deliverables, and `<m>`, the limit, from the first line of the
-   finding, "Plan at most <m> separate changes, ... the plan has <n>". With `<m>` above 7,
-   after this step and step 2, do "More than a member allowed" in place of steps 3 and 4.
-   Take the changes from the planner's list "Over the limit:". When that list is
-   `- none`, start the planner once more with the line "Working folder: read" and the lines
-   of the check quoted, and tell it to change nothing but that list.
+1. Take `<n>`, the number of deliverables to build, and `<m>`, the limit, from the first
+   line of the finding, "Plan at most <m> separate changes, ... the plan has <n> to build".
+   With `<m>` above 7, after this step and step 2, do "More than a member allowed" in place
+   of steps 3 and 4. In all these steps, the deliverables are only those of the finding's
+   line "To build:". Take their changes from the planner's list "Over the limit:". When that
+   list lacks one, start the planner once more with the line "Working folder: read" and the
+   lines of the check quoted, and tell it to change nothing but that list.
 2. Run `step end plan failed`, as "The build ledger" lists, with the planner's last report.
 3. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the
    line "Working folder: read", for one `answer` point, with `none` as the list "Decided",
@@ -75,15 +77,15 @@ nothing yourself, start no reviewer, and push no build plan.
 
    ```
    Add: Which changes do you want to build in this work item?
-   Context: The build plan has <n> separate changes, and one build has at most 7. <k>
-   changes are for <criteria>, and the other <j> are for <other criteria>. Build waits
+   Context: The build plan has <n> separate changes to build, and one build has at most 7.
+   <k> changes are for <criteria>, and the other <j> are for <other criteria>. Build waits
    until you pick.
    Option 1 (recommended): Build the changes for <criteria> here; take in <other criteria>
    as a new work item. Explanation: This build stays within the limit of 7 changes. Qory
    Apiary has no action that splits a work item, so you take in the other criteria.
    Option 2: Build all <n> changes in this work item. Explanation: One build makes all <n>
    changes, over the limit of 7, and the build report records your answer and its date.
-   Source: the build plan has <n> deliverables, and the check allows 7.
+   Source: the build plan has <n> deliverables to build, and the check allows 7.
    ```
 
    Use these texts as written.
@@ -116,9 +118,9 @@ nothing yourself, start no reviewer, and push no build plan.
    one item and a limit is still passed, cut each quote to its first 5 words and "...".
 
 4. Push the questions, and write `points.json` with one point, as "Points" lists. The text
-   of the point is "The build plan has <n> separate changes, and one build has at most 7.",
-   its action is `answer`, and its `question` is the id that the questions writer lists
-   under "Added:". Then end as "Points" lists.
+   of the point is "The build plan has <n> separate changes to build, and one build has at
+   most 7.", its action is `answer`, and its `question` is the id that the questions writer
+   lists under "Added:". Then end as "Points" lists.
 
 ## More than a member allowed
 
@@ -138,8 +140,8 @@ deliverables", in place of its steps 3 and 4:
    ```
    Add: Which changes do you want to build in this work item?
    Context: A member allowed <m> separate changes for this work item, and the plan after
-   the feedback of <date> has <n>. <k> changes are for <criteria>, and the other <j> are
-   for <other criteria>. Build waits until you pick.
+   the feedback of <date> has <n> to build. <k> changes are for <criteria>, and the other
+   <j> are for <other criteria>. Build waits until you pick.
    Option 1 (recommended): Build the changes for <criteria> here; take in <other criteria>
    as a new work item. Explanation: This build stays within the <m> changes that a member
    allowed. Qory Apiary has no action that splits a work item, so you take in the other
@@ -147,7 +149,7 @@ deliverables", in place of its steps 3 and 4:
    Option 2: Build all <n> changes in this work item. Explanation: One build makes all <n>
    changes, over the <m> that a member allowed, and the build report records your answer
    and its date.
-   Source: the build plan has <n> deliverables, and the check allows <m>.
+   Source: the build plan has <n> deliverables to build, and the check allows <m>.
    ```
 
    When no criterion belongs only to the later changes, option 1 is this text in place of
@@ -162,7 +164,7 @@ deliverables", in place of its steps 3 and 4:
 
 3. Push the questions, and write `points.json` with one point, as step 4 of "More than 7
    deliverables" lists, with this text: "After the feedback of <date>, the build plan has
-   <n> changes; a member allowed <m>." Then end as "Points" lists.
+   <n> changes to build; a member allowed <m>." Then end as "Points" lists.
 
 ## Checks per type
 
