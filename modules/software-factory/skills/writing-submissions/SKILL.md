@@ -25,8 +25,13 @@ text after it has two parts and nothing else: `## Problem`, why the change is ne
 
 ## The sources
 
-State a fact only when `build-plan.md` or `.reports/build-ledger.json` shows it. `## Change`
-has one item per built deliverable that the session passes you.
+State a fact only when `build-plan.md`, `.reports/build-ledger.json` or the `feedback.json`
+that the session passes you shows it. `## Change` has one item per built deliverable that the
+session passes you.
+
+A point of `feedback.json` with the `sort` `fix` and a `done` row `fix:<id>` in the ledger
+changes what the plan states: the title, `## Problem` and `## Change` give each value as the
+point changed it. Of two such points on one value, use the later.
 
 ## The fast track
 

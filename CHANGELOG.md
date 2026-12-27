@@ -5082,6 +5082,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On the standard track, the title and description of the pull request give a value as a
+  member's comment changed it. Before, they gave the value of the build plan.
 - In a step of Build, `run targeted` tries once to compare its skipped tests with the start
   commit. After a time-out, or when the app of that commit did not start, no other comparison
   starts there in the run; after a red result, none of the same command. The finding then lists

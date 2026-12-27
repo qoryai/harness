@@ -242,6 +242,21 @@ test('the session starts only the developer, the debugger, the planner, the plan
     '1 took whose version does not have the `stage_id` of `stage.id`');
 });
 
+test('the text of the change gives a value as a member\'s comment changed it', () => {
+  // Catches: a pull request whose description states the planned value after a comment changed it.
+  contains(section(WORKFLOW, 'The submission'), 'When `feedback` has a version with no ' +
+    '`cancelled` set to `true`, also pass the path of the newest such one, ' +
+    '`<folder>/feedback/main/v<F>/feedback.json`.');
+  contains(section(skill('writing-submissions'), 'The sources'), 'A point of `feedback.json` ' +
+    'with the `sort` `fix` and a `done` row `fix:<id>` in the ledger changes what the plan ' +
+    'states: the title, `## Problem` and `## Change` give each value as the point changed it. ' +
+    'Of two such points on one value, use the later.');
+  const writer = agent('submission-writer');
+  contains(writer, 'You state only what the build ledger, `build-plan.md` and the points of ' +
+    'feedback show.');
+  contains(writer, 'when members commented, the path of `feedback.json`: read that file too.');
+});
+
 test('the session writes the text of the change after the last step, and not on a stop', () => {
   const submission = section(WORKFLOW, 'The submission');
   inOrder(submission, 'Start ${qory:agents/submission-writer} in the foreground',

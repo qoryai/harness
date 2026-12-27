@@ -423,7 +423,9 @@ skip it by `qory.start_commits` once qory writes it. -->
 
 1. Start ${qory:agents/submission-writer} in the foreground, with the input file's path,
    `<folder>`, the path of the build plan, and the ids of the built deliverables: those on the
-   line `Built:` and those that this session ended done. Check its report,
+   line `Built:` and those that this session ended done. When `feedback` has a version with no
+   `cancelled` set to `true`, also pass the path of the newest such one,
+   `<folder>/feedback/main/v<F>/feedback.json`. Check its report,
    `<folder>/.reports/submission-writer-1.md`. A failed start or a `blocked` report ends
    the run as "Failures" lists, with "The run wrote no text of the change, because <the
    cause>." in place of the line of its case "Any other case".
