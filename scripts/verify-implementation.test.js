@@ -3364,8 +3364,7 @@ test('the skill makes the walkthrough after the push of the verification', () =>
   // Catches: a true sentence that is left hard to read, or whose new words nobody read.
   assert.ok(steps.includes('In look-at.json, replace a sentence with its Fix, word for word, ' +
     'when each finding on it has the mark `sentence`. Otherwise only remove, as your skill ' +
-    'lists." Then run the two commands of step 3 once, `look-at` with the path of the ' +
-    'reviewer\'s report of round 2, if any. With no finding of `check`, go to 7.'));
+    'lists." Then run the two commands of step 3 once.'));
   for (const reason of ['the list of changed files was not written',
     'an agent or the check script failed', 'the review of the walkthrough did not finish',
     'the check still failed after the removal', 'the push was refused 3 times']) {
@@ -3403,7 +3402,10 @@ test('the skill stores what to look at after the review, in a second verificatio
     'before a removal, and ended with `clean`, or with `changes-needed` and the writer ' +
     'finished the removal.',
     'ends this section, and the stored verification stands.',
-    '1. When the last `look-at` had a finding, keep the reason "the check still failed".',
+    // Catches: new words that the reviewer did not write.
+    '1. When the last `look-at` had a finding, or a Fix that the writer had to put in place ' +
+    'is not, word for word, a sentence of `look-at.json`, keep the reason "the check still ' +
+    'failed".',
     '2. Run the check of step 7 of "The order of the run" once.',
     '3. Push with `<qory> artifact push verification <folder>/verification.json`, with no ' +
     '`compare`.', 'keep the reason "the push was refused 3 times".');
@@ -3704,12 +3706,12 @@ test('a walkthrough session: starts counts each agent, and refuses a start past 
 
 // ---- What to look at ------------------------------------------------------------------------
 
-// lookAt writes list, or the text of a file, to look-at.json, and runs look-at with report.
-function lookAt(wk, list, ...report) {
+// lookAt writes list, or the text of a file, to look-at.json, and runs look-at.
+function lookAt(wk, list) {
   const file = path.join(wk.store, 'look-at.json');
   if (list === undefined) fs.rmSync(file, { force: true });
   else write(file, list);
-  return call(wk, ['look-at', ...report]);
+  return call(wk, ['look-at']);
 }
 const TAX = 'The price now includes tax on every page.';
 const HOURS = 'The support hours on Sunday were not tested.';
@@ -3761,65 +3763,11 @@ test('look-at: each fault of the list is a line for the writer, and the draft ha
     }
   });
 
-// The report of a reviewer with findings, each { quote, fix, sentence }.
-const reviewReport = (findings) => ['What you read:', '- look-at.json', '', 'Findings:',
-  ...findings.map(({ quote, fix, sentence }, at) => `${at + 1}. Quote: "${quote}"\n` +
-    `   Problem: Rule 4: the verb comes late.\n   Fix: ${fix}\n   Point: It is hard to read.\n` +
-    `   Marks: writer, no direction, no break${sentence ? ', sentence' : ''}`),
-  '', 'changes-needed', ''].join('\n');
-
-test('look-at: after the removal, a sentence with only marked findings is its Fix', () => {
-  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
-  assert.equal(matrix(wk).status, 0);
-  const draft = verification(wk);
-  const file = path.join(wk.store, '.reports', 'walkthrough-reviewer-2.md');
-  const HARD = 'With "Pay later" the order on Sunday no mail sends.';
-  const FIX = 'An order with "Pay later" on a Sunday sends no mail.';
-  const marked = { quote: HARD.replaceAll('"', '\\"'), fix: FIX.replaceAll('"', '\\"'),
-    sentence: true };
-  const unmarked = { quote: 'on Sunday', fix: 'The day is right.' };
-  const missing = ['Replace the sentence of finding 1 in look-at.json with its Fix, word for ' +
-    'word.', '  No sentence of the list is that Fix.'];
-  for (const [name, findings, list, red] of [
-    ['the Fix', [marked], [TAX, FIX], false],
-    ['a Fix with no backslash', [{ ...marked, quote: HARD, fix: FIX }], [TAX, FIX], false],
-    ['a Fix in quotes and on two lines',
-      [{ ...marked, fix: `"${FIX.replace(' on a', '\n     on a')}"` }], [FIX], false],
-    ['a part of the sentence as the quote', [{ ...marked, quote: 'the order on Sunday' }],
-      [TAX, HARD], true],
-    ['the old sentence', [marked], [TAX, HARD], true],
-    ['words after the quote', [{ ...marked, quote: `${HARD}" in "look-at.json` }],
-      [TAX, HARD], true],
-    ['other words than the Fix', [marked], [TAX, `${FIX.slice(0, -1)} at all.`], true],
-    ['a sentence that is gone', [marked], [TAX], true],
-    // It is removed, as a finding shows that it is false.
-    ['a second finding with no mark', [marked, unmarked], [TAX], false],
-    ['two marked findings, one Fix', [marked, { ...unmarked, sentence: true }], [FIX], false],
-    ['a finding on the walkthrough', [{ ...marked, quote: 'It is on.' }], [TAX, HARD], false],
-    ['a clean report', [], [TAX, HARD], false]]) {
-    assert.match(lookAt(wk, [TAX, HARD]).lines.at(-1), / 0 findings\.$/);
-    write(file, reviewReport(findings));
-    const got = lookAt(wk, list, file);
-    assert.equal(got.status, 0, got.err);
-    assert.deepEqual(got.lines.slice(0, -1), red ? missing : [], name);
-    // With a finding, no push sends a sentence.
-    assert.deepEqual(verification(wk), red ? draft : { ...draft, look_at: list }, name);
-  }
-  // An earlier call with a finding left no sentences in the draft: the old sentence is found.
-  write(file, reviewReport([marked]));
-  for (const [list, count] of [[[HARD], 1], [[FIX], 0]]) {
-    lookAt(wk, Array(6).fill(HARD));
-    assert.equal(lookAt(wk, list, file).lines.at(-1),
-      `Checked look-at.json: 1 sentence, ${count} finding${count ? '' : 's'}.`);
-  }
-  assert.equal(lookAt(wk, [TAX], path.join(wk.store, 'none.md')).status, 3);
-});
-
-test('look-at: with no draft of the verification it exits 3, and it takes one report', () => {
+test('look-at: with no draft of the verification it exits 3, and it takes no argument', () => {
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   assert.equal(lookAt(wk, [TAX]).status, 3);
   assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
-  assert.equal(call(wk, ['look-at', 'one.md', 'two.md']).status, 2);
+  assert.equal(call(wk, ['look-at', 'now']).status, 2);
 });
 
 // storedOf returns the verification of the last push that the fake qory took.

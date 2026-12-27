@@ -159,10 +159,9 @@ fails, go on.
      file. List under ## Not checked what you could not check. Write no note under a false
      claim. In look-at.json, replace a sentence with its Fix, word for word, when each
      finding on it has the mark `sentence`. Otherwise only remove, as your skill lists."
-     Then run the two commands of step 3 once, `look-at` with the path of the reviewer's
-     report of round 2, if any. With no finding of `check`, go to 7. With findings of
-     `check`, or another status of either, keep the reason "the check still failed after the
-     removal".
+     Then run the two commands of step 3 once. With no finding of `check`, go to 7. With
+     findings of `check`, or another status of either, keep the reason "the check still
+     failed after the removal".
 7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`. When the push is
    still refused after the third attempt, keep the reason "the push was refused 3 times".
 
@@ -174,7 +173,9 @@ sentences of the last round, as they were before a removal, and ended with `clea
 `changes-needed` and the writer finished the removal. A step that says "keep the reason"
 ends this section, and the stored verification stands.
 
-1. When the last `look-at` had a finding, keep the reason "the check still failed".
+1. When the last `look-at` had a finding, or a Fix that the writer had to put in place is
+   not, word for word, a sentence of `look-at.json`, keep the reason "the check still
+   failed".
 2. Run the check of step 7 of "The order of the run" once. With a finding or a status other
    than 0, keep the reason "the check of the verification failed".
 3. Push with `<qory> artifact push verification <folder>/verification.json`, with no
