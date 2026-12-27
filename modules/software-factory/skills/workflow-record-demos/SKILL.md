@@ -123,9 +123,9 @@ Push no film.
 ## The film point
 
 The film point is one `run_again` point in `<folder>/points.json`, as "Points" of
-`running-a-workflow` lists, for the scenario `<id>` that failed. Its `text` is "The run could not film
-<id>, "<title>", because <the cause in plain words>." Its `fix` is the first line of the
-output up to the comma or its final period, with a period, such as "Add ffmpeg to the dev
+`running-a-workflow` lists, for the scenario `<id>` that failed. Its `text` is "The run could
+not film <id>, "<title>", because <the cause in plain words>." Its `fix` is the first line of
+the output up to the comma or its final period, with a period, such as "Add ffmpeg to the dev
 container." For a fix "Add AGENT_<name> ...", take `<name>` whole from the line "the
 variable <name> has no value".
 

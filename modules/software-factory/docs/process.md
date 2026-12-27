@@ -521,10 +521,10 @@ Verify has `shared_run: true` (`process.yaml:159`). Its sessions are `record-dem
 the work item has `demo-scenarios`, then `verify-implementation`, then `review-verification`
 (`process.yaml:179-185`).
 
-`record-demos` and `review-verification` each have the return key `{stage: st_6ns22c4pav,
-limit: 2}`, Build's id (`process.yaml:181`, `:185`). When either entry ends
-`changes-requested`, Qory Apiary returns the work item to Build, at its first entry.
-`record-demos` ends so when a scenario failed (`skills/workflow-record-demos/SKILL.md:113`): in
+`record-demos` and `review-verification` each have the return key
+`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:181`, `:185`). When either entry
+ends `changes-requested`, Qory Apiary returns the work item to Build, at its first entry.
+`record-demos` ends so when a scenario failed (`skills/workflow-record-demos/SKILL.md:117`): in
 its run, before any review, with one point for each scenario that failed in a step and one
 point for a setup fault, or at the first review that finds a failed step, with one point. No
 film is pushed, and no later session of Verify runs. Qory Apiary counts the returns of each
@@ -600,7 +600,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1419-1464`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1367-1412`).
 
 ## The fast track
 
@@ -657,7 +657,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:33-44`, `:142`).
+  (`skills/workflow-record-demos/SKILL.md:33-44`, `:144`).
 
 ## Folders of a run
 
@@ -680,7 +680,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:143-155`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:146-158`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -724,7 +724,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:118-141`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:121-144`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

@@ -373,9 +373,9 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:762-763`, `:1487-1488`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:710-711`, `:1435-1436`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:511-514`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:518-521`,
 `skills/running-a-software-workflow/lib/preflight.cjs:724-726`).
 
 The credential list keeps its variables only from the environment of the serve command
@@ -412,7 +412,7 @@ skill ends the run. When the app was loading for more than half of the time, `fi
 ## The size of a film
 
 The encode caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:214-250`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:213-248`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:160-169` asserts 300 at 535 s and 274 at
@@ -470,9 +470,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1233-1273`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1176-1219`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with that
-status (`:1294-1336`). `film record` reads the times from `first/film/output/demo.json` of
+status (`:1240-1284`). `film record` reads the times from `first/film/output/demo.json` of
 `qory.step_results`. When each scenario passed and the join failed, `film result` exits 3 with
 the cause and "Kind: outside" for each scenario. The run then ends with a fault of Qory, and
 nothing goes back to Build.
@@ -494,7 +494,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:183-199`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:182-198`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -763,7 +763,7 @@ For a criterion with a demo check, `proof` is the moment in the one film that sh
 `shows` of the demo evidence names, else of the scenario's screen. A demo that failed has no
 proof. It is in seconds with at most one decimal, rounded up, so that
 the link never lands on the step before
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:145-198`). `matrix` writes `proof`
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:146-192`). `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`. The `evidence` of a demo that
 failed is for the member: "The demo "<title>" failed in step <N>: <finding>.", with the
 finding of `demo-reviewer`, which says what the frame shows and what the step expects. A run
@@ -779,7 +779,7 @@ verified commit. With no such file, its `evidence` is "No picture or film
 shows it." Only demo scenarios that a member approved count: `matrix` pulls their approved version
 from the run for such a criterion. Its last line counts these rows, as "<m> met, <n> not
 met, <p> for a person to judge at <commit>.", with no person part when there are none
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:200-230`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:194-224`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:351-366`, `:404-408`, `:447-451`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
@@ -794,7 +794,7 @@ scenario with that title. It counts only when a Record demos session pushed it, 
 `writer.workflow` of `index.json` records it, and `matrix` never reads an older version. A
 film or pictures count only when the evidence's `media` version is in `index.json`, neither
 withdrawn nor cancelled, and a Record demos session pushed it too
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:28-62`, `:116-198`). The push
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:28-62`, `:117-192`). The push
 check of `verification` reads `demo-evidence` and judges each met row of such a criterion
 again, with its proof, so that a met row that the evidence does not show is refused outside
 the session. On a row of a criterion with the check `Tests`, it refuses `proof` other than
@@ -871,8 +871,8 @@ picture or film shows it." The push check judges a row whose proof is such a pic
 same way, and refuses a `Person` row without the pictures that Build took. It takes such a
 picture as proof only for a work item with a build ledger by `implement-fast-track`, as
 matrix takes it only on the fast track; it reads the build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:245-322`,
-`skills/running-a-software-workflow/verbs/film.cjs:1338-1417`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:239-316`,
+`skills/running-a-software-workflow/verbs/film.cjs:1286-1365`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:399-409`,
 `skills/running-a-software-workflow/types/verification.cjs:132-145`, `:152-155`).
