@@ -29,9 +29,13 @@ Give the line "Working folder: read" at each start of every agent.
    paths, the run's number, the notes, any higher workflow's fact or finding and the code
    explorer's report. With the limit of step 2, tell it to change only the decisions on
    those choices.
-4. Do the first item of "Questions and replies".
-5. Start ${qory:agents/decision-reviewer} with the writer's inputs, its newest lists "What
-   only a person can settle" and "Review comments", and `declines.md`.
+4. Do the first item of "Questions and replies". In the same turn as the questions
+   reviewer, or alone when that one does not start, start ${qory:agents/decision-reviewer}
+   with the writer's inputs, its newest lists "What only a person can settle" and "Review
+   comments", and `declines.md`.
+5. Start no writer before both reports are in. Then do "Findings", with one start of the
+   decision writer for all its findings. When both drafts are due for a second review, start
+   both reviewers in the same turn.
 6. Push the record only when it changed:
 
    ```

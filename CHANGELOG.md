@@ -3034,6 +3034,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A run of Shape has fewer waits. The review of the technical decision record starts together
+  with the review of its questions, and the writer then gets the findings of both at once. A
+  finding on the words of a decided question goes to the questions writer only. After a run
+  that did not pass, the session pulls the older verdicts before its planner starts.
+- No agent starts to write the time of the push into the questions:
+  `versions.cjs time [<type> <N>] --into <file>` writes it in place of each `pending` and
+  changes nothing else. In `write-acceptance-checks`, the questions writer still does it.
 - A work item has one demo film, `demo.mp4`, in place of a film or pictures for each scenario.
   - A screen before each scenario shows its number, its title and its intro. The intro is a new
     line `Intro:` of the demo scenarios, which their check asks for in each new or changed

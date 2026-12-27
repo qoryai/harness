@@ -1,6 +1,6 @@
 ---
 name: questions-writer
-description: Drafts a run's questions document in the artifact folder, and sets its times once the run has one. Use when a run's questions change.
+description: Drafts a run's questions document in the artifact folder. Use when a run's questions change.
 tools: Read, Grep, Glob, Skill, Write, Edit
 ---
 
@@ -36,9 +36,8 @@ You get the paths of the input file and the artifact folder, the run's number, a
 decided, or findings to fix. You may also get a fact or finding that a higher workflow
 gives, such as the points of a stop: fix in `questions.json` what it shows about the
 questions, and change nothing else for it. Work from the draft that the questions rest on,
-and give every question an `about`, as `writing-questions` lists. Write `pending` as each
-new `at`. When you get the time, replace every `pending` in `questions.json` with that time,
-and change nothing else.
+and give every question an `about`, as `writing-questions` lists. When you get the time,
+only write it in place of each `pending` in `questions.json`.
 
 When you start again, repeat your report's lists. Change or remove each unverified claim.
 

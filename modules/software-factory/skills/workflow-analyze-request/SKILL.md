@@ -126,9 +126,8 @@ file, or only other files: this report file is the one exception."
    <qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json
    ```
 
-   Take the time, as "Times" lists. When the questions changed, start
-   ${qory:agents/questions-writer} with the artifact folder, the time and the lists of its
-   newest report, then push them:
+   Take the time, as "Times" lists. When the questions changed, take it with
+   `--into <folder>/questions.json`, then push them:
 
    ```
    <qory> artifact push questions <folder>/questions.json
@@ -371,7 +370,7 @@ Run `checks.cjs` in the forms that "Checks" of `running-a-workflow` lists, and
 
 ## Times
 
-Take the time only when a writer will write an `at`. After you push the proposal, run
+Take the time only when a question or a reply needs it. After you push the proposal, run
 `<qory> artifact pull proposal`, then `<script folder>/versions.cjs time proposal <N>` with
 the version that the push printed as `<N>`, and take the line that it prints, as it is.
 
