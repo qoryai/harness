@@ -37,8 +37,7 @@ function facts(lib) {
   // the screens open, for verb: { why } with none, as the change has no screen file or no
   // reviewer reads pictures, else { screens, steps, heads, pages }. screens is the entries of
   // the changed screen files, and pages has { path, name, files } of each page of screenPages,
-  // with files the names of its current pictures. The pictures of a work item from before each
-  // page had its own artifact show every page.
+  // with files the names of its current pictures.
   function changedPages(io, inputs, verb) {
     const start = starts.readStart(io.cwd, inputs, io.env);
     const surface = lib.readDemoSurface(io.plugin, verb);
@@ -57,7 +56,7 @@ function facts(lib) {
     const current = new Map(lib.currentPages(context, steps).map((one) => [one.name, one.files]));
     const pages = namedPages(lib.screenPages(steps, heads,
       checks.demoScripts(artifactFolder(io), io), insideApp(address)))
-      .map((one) => ({ ...one, files: current.get(one.name) || [], all: current.has('pages') }));
+      .map((one) => ({ ...one, files: current.get(one.name) || [] }));
     return { why: null, screens, steps, heads, pages };
   }
 
@@ -82,8 +81,7 @@ module.exports = (lib) => {
     const root = lib.artifactFolder(io);
     io.out.write(pagesLine(root, new lib.Context(root, 'check', io.home)));
     const { pages = [] } = changedPages(io, inputs, 'pictures');
-    const unseen = pages.filter((one) => !one.all).map((one) => lacking(one, one.files))
-      .filter(Boolean);
+    const unseen = pages.map((one) => lacking(one, one.files)).filter(Boolean);
     if (unseen.length) io.out.write(`${unseenLine(unseen)}\n`);
     return 0;
   }

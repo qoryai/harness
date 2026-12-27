@@ -4190,8 +4190,7 @@ test('one refused push of three withdraws nothing, and the review opens the othe
   assert.deepEqual(filmPages(w, second, '/settings').withdrawn, [['page-old', 0]]);
 });
 
-test('the pictures of a work item from before each page had its artifact show every page until ' +
-  'a new commit', () => {
+test('the artifact pages, from before each page had its own, shows no page and is withdrawn', () => {
   const w = screenWork();
   const call = session(w);
   screenStep(w, call, VIEW, '/orders, /settings');
@@ -4200,13 +4199,9 @@ test('the pictures of a work item from before each page had its artifact show ev
   fs.writeFileSync(path.join(folder, 'pages-1-360.png'), 'png');
   assert.equal(qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages', '--note', 'Old',
     path.join(folder, 'pages-1-360.png')).status, 0);
-  assert.deepEqual(duePages(w, call), [PICTURED]);
-  assert.equal(seen(w, call).length, 1);
-  const second = session(w, call, '3');
-  assert.equal(second('resume').status, 0);
-  doneStep(w, second, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
-  assert.equal(duePages(w, second).at(-1), 'Pages: /orders /settings');
-  assert.deepEqual(filmPages(w, second, '/orders', '/settings').withdrawn, [['pages', 0]]);
+  assert.equal(seen(w, call)[0], 'No current pictures of the changed pages.');
+  assert.equal(duePages(w, call).at(-1), 'Pages: /orders /settings');
+  assert.deepEqual(filmPages(w, call, '/orders', '/settings').withdrawn, [['pages', 0]]);
 });
 
 test('the name of a page has the words of its path, at most 64 characters, and is its own', () => {

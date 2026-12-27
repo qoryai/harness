@@ -254,14 +254,15 @@ module.exports = (lib) => {
 
   // currentPages returns the entries of storedPages that show the change as it is: with steps,
   // the rows of the build ledger, those stored after the newest done step that made a commit
-  // ended, and those that this step pushed, as the fast track commits after its pictures.
+  // ended, and those that this step pushed, as the fast track commits after its pictures. pages,
+  // the name from before each page had its own artifact, names no page, so it never counts.
   function currentPages(context, steps) {
     const ended = (one) => Date.parse(one.ended_at);
     const last = steps.filter((one) => one.state === 'done' && one.commit &&
       one.commit !== one.base).reduce((a, b) => (a && ended(a) > ended(b) ? a : b), null);
-    return storedPages(context).filter(({ name, version }) => !last ||
+    return storedPages(context).filter(({ name, version }) => name !== 'pages' && (!last ||
       Date.parse(version.at) >= ended(last) || pushedPages(last).some((one) =>
-      one.name === name && one.version === version.number));
+      one.name === name && one.version === version.number)));
   }
 
   // byPages returns { state, proof } of a criterion with the check `Demo: <title>` on the fast

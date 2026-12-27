@@ -1423,7 +1423,7 @@ module.exports = (lib) => {
     };
     const { why, screens, steps, heads, pages } = changedPages(io, given.inputs, verb);
     if (why) return none(why);
-    const due = pages.filter((one) => !one.all && !one.files.length);
+    const due = pages.filter((one) => !one.files.length);
     if (pages.length && !due.length) return none('the stage has the pictures of the change');
     io.out.write(`Picture due: ${plural(screens.length, 'changed screen file')}.\n`);
     if (!due.length) {
