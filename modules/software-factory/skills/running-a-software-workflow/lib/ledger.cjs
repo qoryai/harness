@@ -299,13 +299,15 @@ module.exports = (lib) => {
   // folder, '.' by default: row is of that folder, and its commit is the head of the folder's
   // checkout or an ancestor of it. A row before the newest revert of that folder that counts
   // replays none: the revert took its change back. A folder that the run lacks replays none, and
-  // neither does the fix of a finding from before the newest return with no points: qory repeats
-  // a finding that fails again under its id, so the earlier pass did not repair it. After a
-  // return with points, each check had passed.
+  // neither does the fix of a finding, or the step TRACK_STEP, which fixes the findings of the
+  // fast track, from before the newest return with no points: qory repeats a finding that fails
+  // again under its id, so the earlier pass did not repair it. After a return with points, each
+  // check had passed.
   function replay(io, row, steps, folder = '.') {
     if (folderOf(row) !== folder) return false;
-    if (FINDING_STEP.test(row.id) && lib.laterReturns(io, 'step begin').some((one) =>
-      !one.points.length && Date.parse(row.started_at) < one.at)) return false;
+    if ((FINDING_STEP.test(row.id) || row.id === lib.TRACK_STEP) &&
+      lib.laterReturns(io, 'step begin').some((one) => !one.points.length &&
+        Date.parse(row.started_at) < one.at)) return false;
     let at;
     try {
       at = placeOf(io, folder, 'step begin').io;

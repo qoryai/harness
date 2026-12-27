@@ -757,35 +757,66 @@ test('ledger: the fix of a point runs again after a second return, and replays w
   assert.doesNotMatch(begin(call, w, second).out, /Replay/);
 });
 
+// returned makes the verdict number of Verify, stored at the time at, with points, the return of
+// the work item to Build, for call, a session in the wall of a run.
+function returned(call, w, number, at, points) {
+  const version = { id: `av_${number}`, number };
+  const dir = path.join(call.artifacts, 'verdict', 'main', `v${number}`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'verdict.json'),
+    JSON.stringify({ verdict: 'changes-requested', points }));
+  const file = path.join(call.artifacts, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.artifacts = [...index.artifacts.filter((one) => one.type !== 'verdict'),
+    { type: 'verdict', name: 'main', approved_version: null, newest_version: number,
+      versions: [{ ...version, stage_id: 'st_verify', at }] }];
+  fs.writeFileSync(file, JSON.stringify(index));
+  fs.writeFileSync(path.join(w.bin, 'work-item.json'), JSON.stringify({ notes: [],
+    stage: { id: 'st_build' }, inputs: [{ type: 'verdict', from: 'return', version }] }));
+}
+const FAILED_DEMO = [{ text: 'The demo "Export the orders" failed in step 1.', action: 'run_again' }];
+
 test('ledger: the fix of a finding runs again after a return with no points, and replays else', () => {
   // Catches: a finding that qory repeats under its id, whose step answers with its first pass, so
   // nobody repairs the second failure.
   const w = work();
   const call = resumed(w, { walled: () => true });
-  const returned = (number, at, points) => {
-    const version = { id: `av_${number}`, number };
-    const dir = path.join(call.artifacts, 'verdict', 'main', `v${number}`);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'verdict.json'),
-      JSON.stringify({ verdict: 'changes-requested', points }));
-    const file = path.join(call.artifacts, 'index.json');
-    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
-    index.artifacts = [...index.artifacts.filter((one) => one.type !== 'verdict'),
-      { type: 'verdict', name: 'main', approved_version: null, newest_version: number,
-        versions: [{ ...version, stage_id: 'st_verify', at }] }];
-    fs.writeFileSync(file, JSON.stringify(index));
-    fs.writeFileSync(path.join(w.bin, 'work-item.json'), JSON.stringify({ notes: [],
-      stage: { id: 'st_build' }, inputs: [{ type: 'verdict', from: 'return', version }] }));
-  };
   const later = new Date(Date.now() + 3600000).toISOString();
-  returned(12, '2026-01-01T09:00:00Z');
+  returned(call, w, 12, '2026-01-01T09:00:00Z');
   deliver(call, w, 'fix:f9');
   assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Replay fix:f9 from pass 1/);
-  returned(13, later, [{ text: 'The demo "Export the orders" failed in step 1.',
-    action: 'run_again' }]);
+  returned(call, w, 13, later, FAILED_DEMO);
   assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Replay fix:f9 from pass 1/);
-  returned(14, later);
+  returned(call, w, 14, later);
   assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Run fix:f9 as pass 2/);
+});
+
+test('ledger: the step small-change runs again after a return with no points, and replays else', () => {
+  // Catches: a locked check that fails twice with one cause gives the same open findings, so the
+  // step that repairs them on the fast track answers with its first pass.
+  const w = work();
+  const call = resumed(w, { walled: () => true });
+  const files = ['proposal.md', 'open-findings.json'].map((name) => path.join(fresh('in'), name));
+  fs.writeFileSync(files[0], 'The proposal.\n');
+  fs.writeFileSync(files[1], '{"findings":[{"id":"f9"}]}\n');
+  const start = () => call('step', 'begin', 'small-change', 'implement-fast-track', '--notes',
+    ...files).lines.at(-1);
+  const pass = (number) => {
+    assert.match(start(), new RegExp(`^Run small-change as pass ${number}: start its agent`));
+    commit(w, 'change.txt', `The change of pass ${number}.\n`);
+    const ended = call('step', 'end', 'small-change', 'done', '--report',
+      report(call, `software-developer-small-change-${number}`, 'Changed the text.\n\ndone\n'));
+    assert.equal(ended.status, 0, ended.out);
+  };
+  pass(1);
+  assert.match(start(), /^Replay small-change from pass 1/);
+  // The return came just after pass 1 started, so pass 2 is newer than it.
+  const at = new Date(Date.parse(stored(w).ledger.steps[0].started_at) + 1).toISOString();
+  returned(call, w, 13, at, FAILED_DEMO);
+  assert.match(start(), /^Replay small-change from pass 1/);
+  returned(call, w, 14, at);
+  pass(2);
+  assert.match(start(), /^Replay small-change from pass 2/);
 });
 
 test('ledger: after a failed row, the next row starts on the commit before it', () => {
