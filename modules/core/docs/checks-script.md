@@ -23,7 +23,8 @@ write-acceptance-checks, qory removes these two rules and allows only the forms 
 `checkWriterForms`. A form that a skill adds needs a rule there:
 `TestTheSkillsCommandsAreCheckWriterCommands` of qory compares that list with harness main.
 When `versions.cjs compare` cannot run, the session pushes, and when `versions.cjs copy`
-fails, the writer copies the files, so a failure of the rule costs time, not a result. The
+fails, the writer copies the files, so a failure of the rule costs time, not a result. That
+list has no `copy`, so in that session the questions writer copies `questions.json`. The
 Explore session finds the folder of `versions.cjs` from the folder of its workflow skill,
 with `running-a-workflow` in place of the last name.
 When `versions.cjs time` fails, the session pushes nothing that needs the time, such as the
@@ -46,7 +47,7 @@ but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes f
 `hooks/end-gate.cjs` gives it.
 
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
-(`modules/core/skills/reading-the-work/SKILL.md:57-59`). Such a copy can differ from the
+(`modules/core/skills/reading-the-work/SKILL.md:59-61`). Such a copy can differ from the
 version in a byte, such as a line end, so the run may then push a version with no change
 that a member sees.
 

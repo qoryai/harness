@@ -18,9 +18,9 @@ write only the copies of the versions script, `points.json`, `fault.json`, the p
 "Notes in a start", and a report that its agent did not write ("Check each report").
 
 Read only the agents' reports, `index.json`, the input file and your commands' output. Read
-each file whole, in one read, with no script. From `<qory> work-item show`, take only
-`run.number`, `run.id`, `run.workflow`, `stage.id`, `notes` and the members that your
-workflow's skill names.
+each file whole, in one read, with no script, but search `index.json` as `run-artifacts`
+lists. From `<qory> work-item show`, take only `run.number`, `run.id`, `run.workflow`,
+`stage.id`, `notes` and the members that your workflow's skill names.
 
 ## Starting agents
 
@@ -62,7 +62,9 @@ After "Nothing pulled", the run is alone, with no number.
   "Decided" with those that the questions writer last got, `none` before its first start.
   When they differ, start ${qory:agents/questions-writer} with the input file's path, the
   artifact folder, the run's number and the newest lists; when either list is not `none`,
-  the questions changed. Then start ${qory:agents/questions-reviewer} with the same.
+  the questions changed. Then start ${qory:agents/questions-reviewer} with the same. When
+  `questions` has a version, also give it at each start the lines that `compare` prints then
+  for `questions.json`.
 - After the push of `<output>`, when the questions changed, take the time, as
   `run-artifacts` or "Push only what changed" lists. Start the questions writer with the
   artifact folder, the time and its newest lists, then run
@@ -75,7 +77,8 @@ After "Nothing pulled", the run is alone, with no number.
 
 When a higher workflow gives the points of a stop, quote them to the questions writer and
 the questions reviewer at each start. If `questions.json` is at the top of the artifact
-folder, start the two also when the lists did not change, the writer first.
+folder, and `compare` does not print that it is the same as the newest version, start the
+two also when the lists did not change, the writer first.
 
 When `<qory> work-item show` gives no run number, tell the writer, skip this section, and
 push only `<output>`.
@@ -262,6 +265,12 @@ Once per start of this skill, before the writer's first start, run `copy` for ea
 that the workflow's skill lists for the copy, with `<N>` the type's `newest_version` in
 `index.json`. When it fails, tell the writer at each start that the copy failed.
 
+Copy `questions` and `review-comments` the same way, but only right before the first start of
+the agent that writes them, the questions writer or the reply writer, and only when their
+file is not at the top of the artifact folder: there, it can be a draft of this run. When a
+push of `review-comments` is refused because a comment came in, pull, copy them again over
+that file, and start the reply writer again.
+
 ## Points to fix first
 
 When the run is alone and `<qory> work-item show` exited with 0, run
@@ -281,10 +290,11 @@ lines come with the notes.
 
 ## Push only what changed
 
-Before each push of an output, run `compare` with `<N>`, the `newest_version` of its type in
-`index.json`, and each file that the push would send. When it prints the one line "Same as
-<type> version <N>.", push nothing for it, unless a workflow skill lists a case that pushes
-anyway: the push of `<output>` is then done, and the time is the line that `time` prints.
+Before each push, also of questions and replies, run `compare` with `<N>`, the
+`newest_version` of its type in `index.json`, and each file that the push would send. When
+it prints the one line "Same as <type> version <N>.", push nothing for it, unless a workflow
+skill lists a case that pushes anyway: the push of `<output>` is then done, and the time is
+the line that `time` prints.
 
 ## Checks
 

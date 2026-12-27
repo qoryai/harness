@@ -282,7 +282,7 @@ but a member's accept of its escalation handles the comments that no member clic
 
 In Analyze feedback, `analyze-feedback` records `changes-requested` when `checks.cjs
 feedback build` prints "Build: needed", and `passed` otherwise
-(`skills/workflow-analyze-feedback/SKILL.md:40-43`, `:80-83`). Build has work when a fix
+(`skills/workflow-analyze-feedback/SKILL.md:40-43`, `:81-84`). Build has work when a fix
 has no done row in the build ledger, a criterion change has no version, or a version
 that a criterion change made has no `passed` of `review-implementation` after it
 (`skills/running-a-software-workflow/verbs/feedback.cjs`, `build`). `then` moves Deliver
@@ -720,7 +720,7 @@ holds them.
 - `analyze-request` gives the code explorer, the proposal writer and the proposal reviewer
   the line `Folders:` and the module lines of each folder, so that a fast-track proposal can
   change a file there
-  (`skills/workflow-analyze-request/SKILL.md:176-187`).
+  (`skills/workflow-analyze-request/SKILL.md:177-188`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
   (`skills/workflow-plan-implementation/SKILL.md:117-126`).

@@ -24,7 +24,8 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reading-the-work}, first: the input.
 - ${qory:skills/planning-shape}, next: the plan.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's id, the newest
 verdict, the notes and the log. With the line "Moved build report: <path>", read it

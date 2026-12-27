@@ -29,22 +29,23 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/writing-questions}, when the draft has a new decided question.
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, any lines
 "Also search: <folder>" and any lists of the writer. You may also get a fact or finding that
 a higher workflow gives, such as the points of a stop: check that the draft settles what it
 shows about the questions. The draft is `questions.json` at the top of the artifact folder.
-Read the answers and the earlier versions under `questions/main/`, the review comments under
-`review-comments/main/`, and what the section "Review of questions" of `checking-questions`
-lists. The newest version of a type is the folder `<type>/main/v<N>/` with the largest
-`<N>`. A new `at` in the draft is `pending`: accept it. When a finding is a break of the
-person's words, write those words in Problem.
+Read what the section "Review of questions" of `checking-questions` lists, and the review
+comments under `review-comments/main/`. You may get lines of the script on what changed in
+the questions. The newest version of a type is the folder `<type>/main/v<N>/` with the
+largest `<N>`. A new `at` in the draft is `pending`: accept it. When a finding is a break of
+the person's words, write those words in Problem.
 
 ## Stop conditions
 
-- If a skill, the input file, the artifact folder, the draft, or a file of answers, versions
-  or review comments cannot be read, report
+- If a skill, the input file, the artifact folder, the draft, or a file of versions or
+  review comments cannot be read, report
   `Blocked: <the path or skill, and why>`. Go on when a version has no folder.
 - If a finding needs a person's decision, report it as a finding. Do not settle it.
 

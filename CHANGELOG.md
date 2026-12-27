@@ -5030,6 +5030,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The questions, the replies to review comments and the sorted feedback are edited in a copy of
+  the newest version, made right before the first start of their writer. Before, the writer
+  typed the whole file again for a few changed lines. An unchanged copy is not pushed. The
+  criteria and the demo scenarios that a person's feedback changes are copied for each group.
+- No agent reads `index.json` whole. `run-artifacts` has the patterns that find its facts by
+  search. Before, a read cut a long index, and the types after the cut were missing.
+- The questions reviewer reads the new, the changed and the open questions whole, and each
+  answer by search, and no earlier version. `versions.cjs compare questions` prints the ids
+  on the lines "New questions:" and "Changed questions:".
 - A problem that only Qory can fix no longer reaches a member as a decision. When the checks
   script exits with 2 or 3, cannot run or is refused, a workflow stops the run with
   `fault.json` in place of a point. So do the ends of the workflow skills that a member can

@@ -8,16 +8,17 @@ description: "Load before you review a draft that a run wrote. Contains the orde
 You judge a draft against the person's words and the check list of the skill that your
 agent's section "The work" states. Load ${qory:skills/artifact-text} and
 ${qory:skills/simple-communication} before step 3 below, and ${qory:skills/run-artifacts}
-only when you lack Read, Grep or Glob. When the pull fetched nothing, review the draft at
-the top of the artifact folder.
+before you search `index.json`, which you never read whole, and when you lack Read, Grep or
+Glob. When the pull fetched nothing, review the draft at the top of the artifact folder.
 
 ## The order of a review
 
 1. Read the person's words first: the ticket, the instruction, the comments, the answers
    and the review comments. Do what the section on review of your skill lists first.
-2. Read the draft, then each source it cites and what that section lists. When a search
-   shows no text for a match, the line of that match is too long to print, as in a JSON
-   file written on one line or a minified file: read that file with Read instead.
+2. Read the draft, then each source it cites and what that section lists. When a search of
+   another file than `index.json` shows no text for a match, the line of that match is too
+   long to print, as in a JSON file written on one line or a minified file: read that file
+   with Read instead.
 3. Work through every line of the skill's check list and of `artifact-text`, then "A
    Markdown document" for a Markdown document, and last "Sentence rules".
 

@@ -28,7 +28,8 @@ Load each skill when its step comes, and no other:
   "Sentence rules".
 - ${qory:skills/checking-shape}, next: the read across the outputs.
 - ${qory:skills/simple-communication}, before you write the first `Point:` line.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes and
 the planner's list "Not run". Read no file of the target and no web page.

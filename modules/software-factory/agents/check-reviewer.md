@@ -27,7 +27,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/checking-acceptance-checks}, next: the check list.
 - ${qory:skills/simple-communication}, before you write a finding.
 - ${qory:skills/exploring-code}, only when you check a helper or a fixture.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 the writer's newest report, and "Changed paths:". Read the diff under "Diff:" for what
