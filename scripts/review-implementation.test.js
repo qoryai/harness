@@ -316,7 +316,9 @@ test('each reviewer gets the folder of the pictures, and only the screen reviewe
     inOrder(reviewers, 'search `<folder>/index.json` for the versions of `screenshot` with the ' +
       '`name` `pages`, and take the one with the largest `number` and no `cancelled` set to ' +
       '`true`. There are no pictures with no such version, or when it has `withdrawn` set to `true`.',
-    'Otherwise `<pictures>` is `<folder>/screenshot/pages/v<number>`.',
+    'Otherwise run `<skill folder>/checks.cjs pictures <folder>/screenshot/pages/v<number>`, ' +
+      'once: `<pictures>` is the folder that it prints, or with another exit than 0 the folder ' +
+      'that you gave it.',
     'the line "Pictures of the changed pages: <pictures>", which each reviewer gets after it ' +
       'when there are pictures');
     says(skill('judging-findings'), 'Open those pictures only when the skill of your area ' +
@@ -324,7 +326,9 @@ test('each reviewer gets the folder of the pictures, and only the screen reviewe
     // The two reviewers of the screens, in the order of the area skills.
     for (const name of ['checking-interfaces', 'checking-accessibility']) {
       says(skill(name), 'The pictures, only when your prompt has ' +
-        'the line "Pictures of the changed pages: <folder>": open each picture of that folder');
+        'the line "Pictures of the changed pages: <folder>": open each picture of that folder ' +
+        'as an image, `pages-<n>-<width in px>.png`. A long page is there in parts from top to ' +
+        'bottom, `-part-<k>` before `.png`: a cut between two parts is no defect.');
     }
     const others = fs.readdirSync(path.join(SOFTWARE, 'skills'))
       .filter((name) => name.startsWith('checking-'));

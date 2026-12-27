@@ -5087,6 +5087,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the decisions again, within the limits on follows. Before, the run asked the member for the
   criterion, stopped, or recorded the decision with no criterion, and Build and its review never
   learned of it. Alone, `record-technical-decisions` asks as before.
+- The reviews of Build and of the verification read long pictures. The new verb
+  `checks.cjs pictures <folder>` cuts each picture higher than 2,000 px into parts of its full
+  width, from top to bottom, and `checks.cjs evidence` lists the parts too. The stored pictures
+  stay whole. Before, a picture of a long page reached the reviewer so narrow, 64 px for a page
+  360 px wide, that it could not judge the page.
 - A step of Build no longer leaves out a part that a criterion, a point, an answer or a decision
   asks for: the developer builds it, or reports the change that the build plan needs. The
   acceptance review reads `## Left out` of the build report, and a part that a criterion, a rule

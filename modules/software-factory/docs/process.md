@@ -634,7 +634,16 @@ approved, and demo evidence is approved at Verify's own gate. A row whose scenar
 path stops the review. After the scenarios, the lines have each picture that a locked check
 took, with its criterion, from the screenshot `checks` of the run that pushed the reviewed
 verification (`skills/running-a-software-workflow/lib/measured.cjs`). Pictures of another run
-have the same names and show another commit, so they get no line.
+have the same names and show another commit, so they get no line. The last line has the
+folder of the pictures of the pages that Build took.
+
+An agent gets a high picture made smaller, so a page of 11,000 px arrives too narrow to read.
+`checks.cjs pictures <folder>` cuts each picture higher than 2,000 px into parts of its full
+width, from top to bottom, in a folder under `.notes/` of the artifact folder, and prints that
+folder; two parts share 100 px
+(`skills/running-a-software-workflow/lib/picture-parts.cjs`). `review-implementation` gives
+that folder to its reviewers, and `checks.cjs evidence` cuts the pictures that it lists the
+same way. The stored pictures, which a member sees, stay whole.
 
 ### Request changes at Verify's gate
 
