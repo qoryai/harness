@@ -70,7 +70,7 @@ function store(types = {}) {
     versions: versions.map(({ data, ...members }, place) => {
       if (data !== undefined) {
         write(path.join(root, type, 'main', `v${place + 1}`,
-          type === 'build-plan' ? 'build-plan.md' : `${type}.json`), data);
+          ['build-plan', 'demo-scenarios'].includes(type) ? `${type}.md` : `${type}.json`), data);
       }
       // A person approved version 1 of the criteria: the undo of a record takes as its base
       // only a version that a person approved or that Qory Apiary served as approved.
@@ -3393,16 +3393,18 @@ test('feedback replies: a comment is due when none of its points is left', () =>
   assert.deepEqual(due([]), ['Reply to c1: answered or declined; no point']);
 });
 
+const planOf = (...ids) => ({ 'build-plan': [{ data: ['# Build plan', '', '## Deliverables', '',
+  '| Id | Change | Criteria | Files | Check |', '|---|---|---|---|---|',
+  ...ids.map((id) => `| ${id} | Raise the limit. | ac-2 | src/${id}.js | none |`), '']
+  .join('\n') }] });
+const PLANNED = { id: 'plan', state: 'done', ended_at: '2026-11-25T09:30:00Z' };
+const REPLANNED = { ...PLANNED, ended_at: '2026-11-25T10:30:00Z' };
+const deliverable = (id, state = 'done') => ({ id: `deliverable:${id}`, state });
+
 test('feedback replies: a criterion change is due once Build has built its version', () => {
-  const plan = (...ids) => ({ 'build-plan': [{ data: ['# Build plan', '', '## Deliverables', '',
-    '| Id | Change | Criteria | Files | Check |', '|---|---|---|---|---|',
-    ...ids.map((id) => `| ${id} | Raise the limit. | ac-2 | src/${id}.js | none |`), '']
-    .join('\n') }] });
-  const before = { id: 'plan', state: 'done', ended_at: '2026-11-25T09:30:00Z' };
-  const after = { ...before, ended_at: '2026-11-25T10:30:00Z' };
-  const row = (id, state = 'done') => ({ id: `deliverable:${id}`, state });
+  const [before, after, row] = [PLANNED, REPLANNED, deliverable];
   const state = (rows, ids = ['d-1', 'd-2'], list = [CHANGE]) => due(list, { ...NEW_CRITERIA,
-    ...plan(...ids), 'build-ledger': ledger(...rows) });
+    ...planOf(...ids), 'build-ledger': ledger(...rows) });
   const reply = ['Reply to c1: changed; p1'];
   // Analyze feedback, also inside Build: the plan and the deliverables are of the old words.
   assert.deepEqual(state([before, row('d-1'), row('d-2')]), []);
@@ -3422,16 +3424,89 @@ test('feedback replies: a criterion change is due once Build has built its versi
     ['Reply to c1: changed; p1, p2']);
 });
 
-test('feedback replies: what the outputs have already, and a change of the demo scenarios', () => {
-  // The push that only links the comment stores the bytes of the version before it.
-  assert.deepEqual(due([CHANGE], { 'acceptance-criteria': [{ data: CRITERIA, files: fileOf('a') },
-    { data: CRITERIA, decision: 'rc_1', at: MADE_AT, files: fileOf('a') }] }),
-  ['Reply to c1: answered; p1']);
-  // The scenarios are the output of the comment, and no deliverable builds them.
+test('feedback replies: a change that only links the version of another waits for it', () => {
+  // Built before the comment: the push stores the bytes of the version before it.
+  const linked = { 'acceptance-criteria': [{ data: CRITERIA, files: fileOf('a') },
+    { data: CRITERIA, decision: 'rc_1', at: MADE_AT, files: fileOf('a') }] };
+  const rows = (...list) => ({ ...planOf('d-1'), 'build-ledger': ledger(...list) });
+  assert.deepEqual(due([CHANGE], { ...linked, ...rows(PLANNED, deliverable('d-1')) }),
+    ['Reply to c1: answered; p1']);
+  // Two comments of one Send ask for the same: the second push has the bytes of the first.
+  const notes = [ONE, { ...sent(2, 'Show 100 rows here too.'),
+    on: { artifact: 'demo-video', name: 'demo', version: 1 } }];
+  const list = [CHANGE, { ...CHANGE, id: 'p2', source: 'rc_2', quote: notes[1].note }];
+  const same = { 'acceptance-criteria': [...NEW_CRITERIA['acceptance-criteria'],
+    { data: `${CRITERIA}\n`, decision: 'rc_2', at: '2026-11-25T10:01:00Z',
+      files: fileOf('b') }] };
+  assert.deepEqual(due(list, same, { notes }), []);
+  assert.deepEqual(due(list, { ...same, ...rows(PLANNED, deliverable('d-1')) }, { notes }), []);
+  assert.deepEqual(due(list, { ...same, ...rows(REPLANNED, deliverable('d-1')) }, { notes }),
+    ['Reply to c1: changed; p1', 'Reply to c2: answered; p2']);
+});
+
+test('feedback replies: a change of a demo scenario waits for its demo script', () => {
+  const OLD = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8');
   const scenario = { ...CHANGE, output: 'demo-scenarios', item: 'scenario-1' };
-  assert.deepEqual(due([scenario], { 'demo-scenarios': [{ at: AT },
-    { decision: 'rc_1', at: MADE_AT, files: fileOf('b', 'demo-scenarios.md') }] }),
-  ['Reply to c1: changed; p1']);
+  const scenarios = (text) => ({ 'demo-scenarios': [
+    { data: OLD, files: fileOf('a', 'demo-scenarios.md') },
+    { data: text, decision: 'rc_1', at: MADE_AT, files: fileOf('b', 'demo-scenarios.md') }] });
+  const reply = ['Reply to c1: changed; p1'];
+  const script = (id, ended = '2026-11-25T10:30:00Z', state = 'done') => ({ id: `script:${id}`,
+    state, ended_at: ended });
+  const state = (text, ...rows) => due([scenario], { ...scenarios(text),
+    'build-ledger': ledger(...rows) });
+  const other = OLD.replace('8:00 to 20:00', '9:00 to 21:00');
+  const earlier = script('scenario-1', '2026-11-25T09:30:00Z');
+  // The script of the old words, the one of another scenario and a failed step do not count.
+  assert.deepEqual(state(other), []);
+  assert.deepEqual(state(other, earlier, script('scenario-2')), []);
+  assert.deepEqual(state(other, earlier, script('scenario-1#2', undefined, 'failed')), []);
+  assert.deepEqual(state(other, earlier, script('scenario-1#2')), reply);
+  assert.deepEqual(state(other, script('scenario-1')), reply);
+  // The comment can be on a criterion, whose change also changed the scenario that shows it.
+  assert.deepEqual(due([CHANGE], { ...NEW_CRITERIA, ...scenarios(other), ...planOf('d-1'),
+    'build-ledger': ledger(REPLANNED, deliverable('d-1'), earlier) }), []);
+  assert.deepEqual(due([CHANGE], { ...NEW_CRITERIA, ...scenarios(other), ...planOf('d-1'),
+    'build-ledger': ledger(REPLANNED, deliverable('d-1'), earlier, script('scenario-1#2')) }),
+  reply);
+  // A removed scenario needs no script.
+  assert.deepEqual(state(OLD.replace(/### scenario-1[\s\S]*(?=### scenario-2)/,
+    '### scenario-1: Read the new hours\n\nRemoved, because the hours moved to tests.\n\n')),
+  reply);
+
+  // demo check asks for no new script when no word of it changed, so no step runs: the
+  // session of implement-plan replies, and Analyze feedback before it does not.
+  const ran = (text, workflow) => {
+    const root = commentsStore([commentOf(ONE)], { ...feedbackWith([scenario]),
+      ...scenarios(text), 'build-ledger': ledger(earlier) });
+    const steps = [['Open the saved reply for delayed orders.',
+      'The reply lists the support hours as 8:00 to 20:00.'],
+    ['Read the sentence after the hours.',
+      'The hours apply every day, on weekends and public holidays too.']]
+      .map(([title, expected], at) => ({ step: at + 1, title, expected, actions: [] }));
+    write(path.join(root, 'demo-script/scenario-1/v1/scenario-1.json'), { scenario: 'scenario-1',
+      title: 'Read the new hours', intro: 'Support is now open longer. The saved reply for ' +
+        'delayed orders shows the new hours.', setup: [], steps, variables: [] });
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    index.artifacts.push({ type: 'demo-script', name: 'scenario-1', approved_version: null,
+      newest_version: 1, versions: [{ id: 'av_script_1', number: 1, at: AT,
+        writer: { kind: 'run', run_id: 'run_1' } }] });
+    write(path.join(root, 'index.json'), index);
+    const result = replies(root, [ONE], homes.runHome(fresh('home'), { workflow }));
+    assert.equal(result.status, 0, result.out + result.err);
+    return result.lines.slice(0, -1);
+  };
+  const shows = OLD.replace('Shows: ac-1, ac-2', 'Shows: ac-1');
+  assert.deepEqual(ran(shows, { name: 'analyze-feedback' }), []);
+  assert.deepEqual(ran(shows, { name: 'implement-plan' }), reply);
+  assert.deepEqual(ran(other, { name: 'implement-plan' }), []);
+});
+
+test('the reply writer gets the reason of a declined comment in the words of its point', () => {
+  const reason = 'the Fast track does not build this request."';
+  assert.ok(flat(WORKFLOW).includes(`the line "<id>: ${reason}`));
+  assert.ok(flat(read('software-factory/skills/running-a-software-workflow/SKILL.md')).includes(
+    `For each line with the outcome \`declined\`, also give it the line "<comment id>: ${reason}`));
 });
 
 test('feedback replies: each comment gets one reply, also in a second round', () => {

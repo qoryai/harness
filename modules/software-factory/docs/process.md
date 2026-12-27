@@ -282,9 +282,10 @@ left (`feedback replies` in `skills/running-a-software-workflow/verbs/feedback.c
 |---|---|---|
 | no point | `answered` or `declined` | `analyze-feedback` |
 | a question | `asked` | `analyze-feedback` |
-| a change that the criteria have already | `answered` | `analyze-feedback` |
+| a change that the outputs have already, and Build built | `answered` | `analyze-feedback` |
 | a request or a criterion change outside the fast track | `declined` | `analyze-feedback` |
-| a change of the demo scenarios | `changed`, once its version is stored | `analyze-feedback` |
+| a change of a demo scenario | `changed`, once Build wrote its demo script, or found that the script needs no change | `implement-plan` |
+| a removed demo scenario | `changed`, once its version is stored | `analyze-feedback` |
 | a criterion change, perhaps with a fix | `changed`, once Build planned it and built each deliverable of the plan | `implement-plan` |
 | a fix | `changed`, once it is built | `implement-plan` or `implement-fast-track` |
 

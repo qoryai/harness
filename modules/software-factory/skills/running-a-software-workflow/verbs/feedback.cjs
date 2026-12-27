@@ -34,12 +34,14 @@
 // - asked <question>: a question about it is in the newest questions;
 // - none, and the comment stays open: a point of it is not built, or no run sorted it. A
 //   criterion change is built when Build planned after its version and built each deliverable
-//   of the newest build plan; one of the demo scenarios, when its version is stored;
+//   of the newest build plan; a changed demo scenario, when a step script of it is done after
+//   its version, or in a session of implement-plan its script shows the new words already;
 // - changed: each fix and each criterion change is built;
 // - declined: each point is outside the fast track, which changes no criteria;
 // - answered: the criteria had each change already;
 // - answered or declined: it has no point.
-// The implement-plan session that builds the last deliverable finds a criterion change built.
+// The implement-plan session that builds the last deliverable and the last demo script finds a
+// criterion change built.
 // Only the notes after the last reply of a run count, so a member's reply that opens a comment
 // again gets one reply too.
 //
@@ -64,7 +66,7 @@ module.exports = (lib) => {
   const { docOf, fetcher } = require('../lib/stored-locks.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, OUTSIDE_SORT, aboutPoint, amended, builtRows, changeEnded,
     commentsOf, artifactFolder, criterionGroups, deliverablesOf, isObject, ledgerSteps, Missing,
-    lists, madeVersions,
+    lists, madeVersions, newestNamed, rawVersion, scriptFindings,
     openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, readOutputs, restoreOf,
     sourcesOf, storedFeedback, wordsOf, workItemNotes } = lib;
 
@@ -219,10 +221,13 @@ module.exports = (lib) => {
     return print(io, [], `Build: ${needed ? 'needed' : 'not needed'}`);
   }
 
-  // unmade returns the versions of made, those of criterion changes, that Build has not built:
-  // the ones that the last done step plan does not follow, or all while a deliverable of the
-  // newest build plan has no row in builtRows. A new version always makes a new pass of plan,
-  // since the criteria are its input, also when the plan stays as it is.
+  // unmade returns the versions of made, those of the criteria, that Build has not built: the
+  // ones that the last done step plan does not follow, or all while a deliverable of the newest
+  // build plan has no row in builtRows. A new version makes a new pass of plan, since the
+  // criteria are its input, also when the plan stays as it is.
+  // shortcut: when a second comment takes a change back before Build planned it, no criterion
+  // differs from the lock, so no pass of plan runs, and both comments stay open until a later
+  // pass; replace it when a run shows this.
   function unmade(context, made, heads) {
     const steps = ledgerSteps(context);
     const planned = Math.max(...steps.filter((row) => row.id === 'plan' && row.state === 'done')
@@ -234,28 +239,65 @@ module.exports = (lib) => {
     return made.filter(({ at }) => !whole || !(planned > Date.parse(at)));
   }
 
+  // unscripted returns the ids of the scenarios that a version of made, those of the demo
+  // scenarios, changed and that have no demo script of the new words yet. A scenario that the
+  // newest version removed needs none. A script has the new words when a done step script of
+  // the scenario ended after the version. A change of words that no script has, such as those
+  // of the line Shows:, starts no such step, so with inPlan, in a session of implement-plan,
+  // which wrote each script that demo check asked for, a stored script with no finding against
+  // the scenario counts too.
+  function unscripted(context, made, inPlan) {
+    if (!made.length) return [];
+    const type = 'demo-scenarios';
+    const versions = context.counts(type).sort((a, b) => a.number - b.number);
+    const read = (version) => (version ? lib.scenarios(rawVersion(context, type, version.number))
+      : []).filter((one) => one.id && !one.removed);
+    const words = (one) => JSON.stringify([one.title, one.intro, ...one.lines.map((line) =>
+      line.text.trim()).filter(Boolean)]);
+    const live = read(versions.at(-1));
+    const rows = ledgerSteps(context).filter((row) => row.state === 'done');
+    const shown = (scenario) => {
+      const file = `${scenario.id}.json`;
+      const script = newestNamed(context, 'demo-script', scenario.id, file);
+      return script !== null &&
+        !scriptFindings(scenario, parseJson(script.text, file, 'steps'), file).length;
+    };
+    return made.flatMap((version) => {
+      const before = new Set(read(versions[versions.findIndex((one) => one.id === version.id) - 1])
+        .map((one) => `${one.id} ${words(one)}`));
+      const changed = new Set(read(version).filter((one) => !before.has(`${one.id} ${words(one)}`))
+        .map((one) => one.id));
+      return live.filter((one) => changed.has(one.id) && !rows.some((row) =>
+        String(row.id).split('#')[0] === `script:${one.id}` &&
+        Date.parse(row.ended_at) > Date.parse(version.at)) && !(inPlan && shown(one)))
+        .map((one) => one.id);
+    });
+  }
+
   // changesOf returns the state of changes, the criterion changes of one comment: open while
-  // Build has work of them, made when it built one, else same, when the outputs had each
+  // Build has work of them, also of a version that another comment made and this one only
+  // links, made when it built one of this comment, else same, when the outputs had each
   // already, or outside on the fast track, which builds none.
-  function changesOf(context, changes, heads, fast) {
+  function changesOf(context, changes, { heads, fast, inPlan }) {
     if (!changes.length) return null;
     if (!changes.every((point) => changeEnded(context, point))) return fast ? 'outside' : 'open';
     const sources = new Set(changes.map((point) => point.source));
     // A version that only links the source stands for the earlier one with its bytes.
-    const made = madeVersions(context, { points: changes })
-      .filter((version) => sources.has(version.decision));
-    if (!made.length) return 'same';
-    if (fast) return 'outside';
-    const criteria = context.counts('acceptance-criteria').map((version) => version.id);
-    return unmade(context, made.filter((version) => criteria.includes(version.id)), heads).length
-      ? 'open' : 'made';
+    const made = madeVersions(context, { points: changes });
+    const own = made.some((version) => sources.has(version.decision));
+    if (fast) return own ? 'outside' : 'same';
+    const of = (type) => made.filter((version) => context.counts(type).some((one) =>
+      one.id === version.id));
+    if (unmade(context, of('acceptance-criteria'), heads).length ||
+      unscripted(context, of('demo-scenarios'), inPlan).length) return 'open';
+    return own ? 'made' : 'same';
   }
 
   // outcomeOf returns the outcome of the reply that comment, an entry of review-comments, gets
   // now, and its points, or null for none. sources are those of its notes, and unbuilt has the
   // ids of the fixes that openFixes returns.
   function outcomeOf(context, comment, sources, state) {
-    const { data, questions, groups, unbuilt, heads, fast } = state;
+    const { data, questions, groups, unbuilt } = state;
     const second = (one) => Math.floor(Date.parse(one.at) / 1000);
     const last = Math.max(...(Array.isArray(comment.replies) ? comment.replies : [])
       .filter((reply) => isObject(reply) && isObject(reply.by) && reply.by.run !== undefined)
@@ -274,7 +316,7 @@ module.exports = (lib) => {
     if (question) return { its, outcome: `asked ${question.id}` };
     if (open.length || its.some((point) => unbuilt.has(point.id))) return null;
     const changes = changesOf(context, its.filter((point) => point.sort === 'criterion-change'),
-      heads, fast);
+      state);
     if (changes === 'open') return null;
     if (changes === 'made' || its.some((point) => point.sort === 'fix')) {
       return { its, outcome: 'changed' };
@@ -296,7 +338,10 @@ module.exports = (lib) => {
     if (open.length) {
       const data = storedFeedback(context);
       const heads = starts.headsOf(io, 'feedback replies');
-      const state = { data, heads, fast, questions: stored(context, 'questions', 'questions'),
+      const { workflow } = starts.homeQory(io, 'feedback replies') || {};
+      const inPlan = isObject(workflow) && workflow.name === 'implement-plan';
+      const state = { data, heads, fast, inPlan,
+        questions: stored(context, 'questions', 'questions'),
         groups: criterionGroups(context, data, fast),
         unbuilt: new Set(openFixes(context, data, heads).map((point) => point.id)) };
       for (const comment of open) {

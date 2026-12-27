@@ -331,7 +331,9 @@ none of its points left to build.
    line "Reply to", this section is done.
 2. Start `reply-writer` with the input file's path, the artifact folder, the run's number,
    the line that `<skill folder>/versions.cjs time` prints as the time, those lines, the
-   path of the newest `feedback.json` and the reasons that your workflow lists.
+   path of the newest `feedback.json` and the reasons that your workflow lists. For each line
+   with the outcome `declined`, also give it the line "<comment id>: the Fast track does not
+   build this request."
 3. Run `<skill folder>/checks.cjs check review-comments <folder>/review-comments.json`, and
    start the writer once more for its findings. With none left, run
    `<qory> artifact push review-comments <folder>/review-comments.json`. When the push

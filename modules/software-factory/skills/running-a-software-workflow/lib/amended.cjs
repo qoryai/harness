@@ -641,6 +641,6 @@ module.exports = (lib) => {
       draft.gaps.every((gap, place) => gapOk(gap, place));
   }
 
-  return { aboutPoint, changeEnded, madeVersions, waitingOn, criterionGroups, amended, restoreOf,
-    FEEDBACK_OUTPUTS: ORDER };
+  return { aboutPoint, changeEnded, madeVersions, waitingOn, criterionGroups, amended, rawVersion,
+    restoreOf, FEEDBACK_OUTPUTS: ORDER };
 };
