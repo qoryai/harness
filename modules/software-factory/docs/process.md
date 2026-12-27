@@ -571,10 +571,13 @@ the returning verdict, and the time of the script with that of the verdict.
 
 A point of the verdict has the id `f<N>`, with `<N>` 1000 times the number of the verdict plus
 its place, such as `f12003`. So a second return has other steps in the build ledger, and a later
-round of Build after the same return replays the steps that are done. qory repeats a finding
-that fails again with the same cause under its id, so after a newer return with no points
-`step begin` replays no fix of a finding, on the fast track the step `small-change`, and the
-developer looks again, also at one that Build repaired before.
+round of Build after the same return replays the steps that are done.
+
+qory gives each finding `answered`: true when Build replied to it after qory last raised,
+repeated or reopened it. Build repairs only the findings where it is false; an answered one
+waits for the next Verify, but a disputed demo still gets its script corrected. The step
+`small-change` of the fast track posts no reply, so it runs again after a newer return with no
+points, and so does each fix of a finding with a qory that does not write `answered`.
 
 `verify-implementation` stores the verification, then makes the walkthrough. When the
 walkthrough fails, the stage goes on, and the last message of the run adds "The walkthrough

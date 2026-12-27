@@ -200,13 +200,15 @@ function findingKinds(added = []) {
 
 // readOpen reads the parsed findings file called name, which qory wrote, and returns its round
 // and each finding, { id, stage, source, from, severity, state, point, problem, proof, file,
-// line, disputed, replies, person }, or throws Missing with the fix when the file is in another
+// line, disputed, answered, replies, person }, or throws Missing with the fix when the file is in another
 // form. kinds is the map of findingKinds: a source of another kind is a fault. from is the
 // source as a line shows it: the label of its kind and its name, or the name alone, such as
 // suite. Texts are plain, the point cut to POINT_TEXT, and problem and proof are null when
 // they are empty.
 // person is true for a finding that a person closed: closed_by is person, or the state is
-// accepted, which only a person sets. fix is the first line of the fault.
+// accepted, which only a person sets. answered is true for a finding with a reply since qory last
+// raised, repeated or reopened it, so it waits for the next verification, and false for one that
+// Build has to repair; it is undefined from a qory that does not write it. fix is the first line of the fault.
 function readOpen(data, name, kinds,
   fix = 'Give findings open the open-findings.json that qory wrote.') {
   const broken = (detail) => new Missing(`${fix}\n${short(plain(name), 60)} ${detail}.`);
@@ -253,6 +255,9 @@ function readOpen(data, name, kinds,
     if (typeof finding.disputed !== 'boolean') {
       throw broken(`has ${which} with disputed that is neither true nor false`);
     }
+    if (finding.answered !== undefined && typeof finding.answered !== 'boolean') {
+      throw broken(`has ${which} with answered that is neither true nor false`);
+    }
     if (!Array.isArray(finding.replies) || !finding.replies.every((one) => isObject(one) &&
       REPLIES.includes(one.kind) && typeof one.reason === 'string' &&
       Number.isInteger(one.round) && one.round >= 1)) {
@@ -267,7 +272,7 @@ function readOpen(data, name, kinds,
       proof: plain(finding.proof) || null,
       file: finding.file === undefined ? null : plain(finding.file),
       line: finding.line === undefined ? null : finding.line, disputed: finding.disputed,
-      replies: finding.replies.map((one) => ({ kind: one.kind, reason: plain(one.reason),
+      answered: finding.answered, replies: finding.replies.map((one) => ({ kind: one.kind, reason: plain(one.reason),
         round: one.round })),
       person: finding.closed_by === 'person' || finding.state === 'accepted' };
   });

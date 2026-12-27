@@ -2019,6 +2019,49 @@ test('demo check: a scenario that failed before the first session and that the d
   assert.deepEqual(other.lines.slice(0, 3), given(other.root, 'f11', 2));
 });
 
+test('demo check: an answered finding waits for Verify, and one with no answer is repaired', () => {
+  // The scenario failed, Build repaired it, it passed, and another check returned the work item.
+  const answered = (value, problem = EARLY) => ({
+    findings: [{ ...verified('f9', 'scenario', 'scenario-2', problem), answered: value }] });
+  const none = (more) => {
+    const { lines } = early(more);
+    assert.doesNotMatch(lines.join('\n'), /f9|Fix the actions/);
+    assert.match(lines[0], /^Load the skill /);
+  };
+  none({ ...answered(true), rows: [SCRIPTED[0], replied('f9', 'fixed')] });
+  // As a dispute, with the correction of the script from before that return.
+  const corrected = { versions: VERSIONS, rows: [SCRIPTED[0], replied('f9'), SCRIPTED[1]],
+    times: [BEFORE, BEFORE] };
+  none({ ...answered(true), ...corrected });
+  // The reviewer refused the demo of a script that passed, with evidence of that run.
+  const product = { ...FAILED, class: 'product' };
+  none({ ...answered(true, MEMBER_LINE), data: product, rows: [SCRIPTED[0], replied('f9', 'fixed')] });
+  // A repeat, or a reply that was never posted: one repair, also after a return with points.
+  for (const returned of [RETURNED, { ...RETURNED, points: [pointOf('Another point.')] }]) {
+    const { lines, root } = early({ ...answered(false), ...corrected, returned });
+    assert.deepEqual(lines.slice(0, 3), given(root, 'f9', 2));
+    assert.match(lines[3], /^Load the skill /);
+  }
+});
+
+test('demo check: the author corrects the script of an answered dispute, once', () => {
+  // Catches: a session that ended between the dispute, whose reply qory posted, and the author.
+  const rows = [SCRIPTED[0], replied('f9')];
+  const findings = [{ ...verified('f9', 'scenario', 'scenario-2', EARLY), answered: true }];
+  for (const data of [undefined, { ...FAILED, class: 'product' }]) {
+    const { lines } = early({ rows, findings, data });
+    assert.equal(lines[0], 'Fix the actions of scenario-2: the developer found the app right.');
+    assert.doesNotMatch(lines.join('\n'), /Give the developer/);
+  }
+  const after = early({ findings, versions: VERSIONS, rows: [...rows, SCRIPTED[1]] });
+  assert.match(after.lines[0], /^Load the skill /);
+  // In the session of the dispute, the file has the state from before it.
+  const same = [{ ...findings[0], answered: false }];
+  assert.match(early({ rows, findings: same }).lines[0], /^Fix the actions of scenario-2: /);
+  assert.equal(early({ findings: same, versions: VERSIONS, rows: [...rows, SCRIPTED[1]] }).lines[0],
+    CORRECTED);
+});
+
 test('demo check: two failed scenarios and a failed check, one of them disputed', () => {
   const one = JSON.stringify({ ...scriptTwo('text=Delayed order'), scenario: 'scenario-1',
     title: 'Read the new hours', intro: 'Support is now open longer. The saved reply for ' +

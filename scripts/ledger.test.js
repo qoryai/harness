@@ -780,22 +780,50 @@ test('ledger: the fix of a finding runs again after a return with no points, and
   // Catches: a finding that qory repeats under its id, whose step answers with its first pass, so
   // nobody repairs the second failure.
   const w = work();
-  const call = resumed(w, { walled: () => true });
   const later = new Date(Date.now() + 3600000).toISOString();
-  returned(call, w, 12, '2026-01-01T09:00:00Z');
-  deliver(call, w, 'fix:f9');
-  assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Replay fix:f9 from pass 1/);
-  returned(call, w, 13, later, FAILED_DEMO);
-  assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Replay fix:f9 from pass 1/);
-  returned(call, w, 14, later);
-  assert.match(begin(call, w, 'fix:f9').lines.at(-1), /^Run fix:f9 as pass 2/);
+  const next = (...verdict) => {
+    const call = resumed(w, { walled: () => true });
+    returned(call, w, ...verdict);
+    return call;
+  };
+  const first = next(12, '2026-01-01T09:00:00Z');
+  deliver(first, w, 'fix:f9');
+  assert.match(begin(first, w, 'fix:f9').lines.at(-1), /^Replay fix:f9 from pass 1/);
+  assert.match(begin(next(13, later, FAILED_DEMO), w, 'fix:f9').lines.at(-1),
+    /^Replay fix:f9 from pass 1/);
+  assert.match(begin(next(14, later), w, 'fix:f9').lines.at(-1), /^Run fix:f9 as pass 2/);
+});
+
+test('ledger: answered of a finding decides whether its fix of an earlier session replays', () => {
+  // Catches: a repair again of a finding that waits for Verify, and none of one whose reply was
+  // never posted, whatever the time of the return.
+  const later = new Date(Date.now() + 3600000).toISOString();
+  for (const [answered, at, last] of [[true, later, /^Replay fix:f9 from pass 1/],
+    [false, '2026-01-01T09:00:00Z', /^Run fix:f9 as pass 2/]]) {
+    const w = work();
+    const inputs = runInputs(w);
+    fs.writeFileSync(path.join(path.dirname(inputs), 'open-findings.json'),
+      JSON.stringify({ round: 2, findings: [{ id: 'f9', severity: 'blocking', answered }] }));
+    const files = ['--inputs', inputs, ...w.inputs];
+    const call = resumed(w, { walled: () => true });
+    returned(call, w, 12, '2026-01-01T09:00:00Z');
+    assert.equal(begin(call, w, 'fix:f9', files).status, 0);
+    commit(w, 'fix.txt', 'The fix.\n');
+    assert.equal(call('step', 'end', 'fix:f9', 'done', '--report', report(call,
+      'software-developer-fix', 'Reply: fixed: Changed the reply.\ndone\n')).status, 0);
+    // The file is of the start of the session, so its own row replays.
+    assert.match(begin(call, w, 'fix:f9', files).lines.at(-1), /^Replay fix:f9 from pass 1/);
+    const second = resumed(w, { walled: () => true });
+    returned(second, w, 14, at);
+    assert.match(begin(second, w, 'fix:f9', files).lines.at(-1), last);
+  }
 });
 
 test('ledger: the step small-change runs again after a return with no points, and replays else', () => {
   // Catches: a locked check that fails twice with one cause gives the same open findings, so the
   // step that repairs them on the fast track answers with its first pass.
   const w = work();
-  const call = resumed(w, { walled: () => true });
+  let call = resumed(w, { walled: () => true });
   const files = ['proposal.md', 'open-findings.json'].map((name) => path.join(fresh('in'), name));
   fs.writeFileSync(files[0], 'The proposal.\n');
   fs.writeFileSync(files[1], '{"findings":[{"id":"f9"}]}\n');
@@ -812,11 +840,14 @@ test('ledger: the step small-change runs again after a return with no points, an
   assert.match(start(), /^Replay small-change from pass 1/);
   // The return came just after pass 1 started, so pass 2 is newer than it.
   const at = new Date(Date.parse(stored(w).ledger.steps[0].started_at) + 1).toISOString();
-  returned(call, w, 13, at, FAILED_DEMO);
-  assert.match(start(), /^Replay small-change from pass 1/);
-  returned(call, w, 14, at);
-  pass(2);
-  assert.match(start(), /^Replay small-change from pass 2/);
+  for (const [number, points] of [[13, FAILED_DEMO], [14, undefined], [14, undefined]]) {
+    call = resumed(w, { walled: () => true });
+    returned(call, w, number, at, points);
+    if (points) assert.match(start(), /^Replay small-change from pass 1/);
+    else if (stored(w).ledger.steps.length === 1) pass(2);
+    else assert.match(start(), /^Replay small-change from pass 2/);
+  }
+  assert.equal(stored(w).ledger.steps.length, 2);
 });
 
 test('ledger: after a failed row, the next row starts on the commit before it', () => {
@@ -3255,7 +3286,9 @@ test('ledger: step begin of the checks records the criteria of the open findings
       finding('f2', { point: 'The check is weak.', fix: 'Write the check of ac-2 again.' }),
       finding('f3', { point: 'No criterion, as in ac-12x or xac-3.' }),
       // A finding that is no longer open is no cause.
-      finding('f4', { state: 'fixed', point: 'AC-7 is not met.' })] }));
+      finding('f4', { state: 'fixed', point: 'AC-7 is not met.' }),
+      // Nor is an answered one, which waits for the next verification.
+      finding('f5', { answered: true, point: 'AC-8 is not met.' })] }));
     // A step of another id records nothing.
     const homeInputs = path.join(pluginHome(PLUGIN), 'inputs.json');
     fs.copyFileSync(homeInputs, inputs);
