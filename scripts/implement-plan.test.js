@@ -262,9 +262,9 @@ test('the session writes the text of the change after the last step, and not on 
     '5. Do "Replies to comments" of `running-a-software-workflow`',
     'Go back to the section that started this one.');
   // The skip list, and the two ends that "The submission" writes.
-  contains(submission, 'Skip this section where another says so, at an end as "Failures" ' +
-    'lists, and when this session ran no `step end <id> done`, unless the build plan has no ' +
-    'deliverable.');
+  contains(submission, 'Skip this section where another says so and at an end as "Failures" ' +
+    'lists. Do only step 5 when this session ran no `step end <id> done`, unless the build ' +
+    'plan has no deliverable.');
   for (const cause of ['the text of the change still breaks the rules for it',
     'the build report differs from the records of the run']) {
     contains(submission, 'stop the run as "Failures" of `running-a-workflow` lists, with ' +
