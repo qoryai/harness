@@ -25,8 +25,7 @@ spec", then the check list.
    mockup screen, and `Person` on one that a test or a film can decide, are findings. A
    ticket that changes what people see on a screen with no `Demo` criterion, or a ticket
    that changes nothing people see on a screen with one, is a finding.
-5. A criterion dropped or merged with no person's word is a finding, marked `writer` and
-   `break`.
+5. A criterion dropped or merged to have fewer is a finding, marked `writer` and `break`.
 6. Check each rule against its source; a file `<folder>: <path>` is at
    `.qory/repositories/<folder>/<path>`. List a rule on another page than those of the
    proposal's `sources.json` under "Unverified:".
