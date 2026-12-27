@@ -286,6 +286,8 @@ test('the session writes the text of the change after the last step, and not on 
     '`running-a-workflow`');
   // Such a finding stays open, so the end line says so, also when no step ended done.
   inOrder(section(WORKFLOW, 'The end'), 'and no finding is open."',
+    'or, when the last line of `findings open` counts answered findings, "The change is ready ' +
+      'for review: each planned change was built before this run."',
     '`<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 ' +
       'of "A change to the build plan" lists.',
     'When `<f>` is 1 or more, add "<f> non-blocking findings stay open, because their fix ' +
