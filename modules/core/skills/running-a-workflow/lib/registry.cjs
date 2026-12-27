@@ -148,6 +148,8 @@ const LIBRARY = Object.freeze({
   folderEntry: require('../verbs/panel.cjs').folderEntry,
   folderTest: require('../verbs/panel.cjs').folderTest,
   workingTop: require('../verbs/panel.cjs').workingTop,
+  // The members of a group role in roles.json of a harness home, as panel reads them.
+  groupMembers: require('../verbs/panel.cjs').members,
 });
 
 // The types that this skill checks: they need the words of no kind of work.

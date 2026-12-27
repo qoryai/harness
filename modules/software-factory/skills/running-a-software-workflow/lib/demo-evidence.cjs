@@ -279,6 +279,11 @@ module.exports = (lib) => {
   const pagesOf = (one) => (one.check === 'Demo: /' ? ['/'] : [])
     .concat(pagesIn(`${one.check}\n${one.text}`).filter((page) => page !== '/'));
 
+  // reportPages returns the pages of the line Pages: of the report of each of rows, rows of the
+  // build ledger, in their order.
+  const reportPages = (rows) => rows.flatMap((one) =>
+    pagesIn((/^Pages:(.*)$/m.exec(one.report || '') || [])[1]));
+
   // pagesDue returns { shown, due, paths } for live, the live approved criteria on the fast
   // track. shown is each criterion with the check Demo or Person. due is shown when it needs new
   // pictures, else empty: when byPages finds none for commit, with commit null, for a change
@@ -309,13 +314,36 @@ module.exports = (lib) => {
     const change = (one) => one.id === 'small-change';
     const ordered = shown.length ? [...rows.filter(change), ...rows.filter((one) => !change(one))]
       : rows;
-    const paths = new Set([...shown.flatMap(pagesOf), ...ordered.flatMap((one) =>
-      pagesIn((/^Pages:(.*)$/m.exec(one.report || '') || [])[1]))]);
+    const paths = new Set([...shown.flatMap(pagesOf), ...reportPages(ordered)]);
     return { shown, due: met && !again ? [] : shown,
       paths: [...paths].filter(inside).slice(0, MOST_PAGES) };
   }
 
+  // picturedRows returns the built rows of steps, the rows of the build ledger, that the newest
+  // version of screenshot pages that counts shows, the newest first: those up to the last row
+  // of the run that pushed it. It returns null with no such version, or no row of that run.
+  // context has index.json, and heads is what headsOf of lib/start.cjs returns.
+  function picturedRows(context, steps, heads) {
+    const version = counted(context, 'screenshot', 'pages');
+    const run = version && isObject(version.writer) ? version.writer.run_id : null;
+    const last = run ? steps.findLastIndex((one) => one.run === run) : -1;
+    return last < 0 ? null : lib.builtRows(steps.slice(0, last + 1), heads).reverse();
+  }
+
+  // screenPages returns { paths, more } for the screen reviewers of the standard track: the
+  // first MOST_PAGES pages that inside takes, and the pages after them. The pages of the
+  // developer's reports of the built rows of steps come first, the newest first, then those
+  // that the steps of scripts, the demo scripts, open, as a script often opens the start page.
+  function screenPages(steps, heads, scripts, inside) {
+    const opens = scripts.flatMap((one) => one.steps).flatMap((step) => step.actions)
+      .filter((action) => action.do === 'open' && action.url.startsWith('/'))
+      .map((action) => action.url);
+    const pages = [...new Set([...reportPages(lib.builtRows(steps, heads).reverse()), ...opens])]
+      .filter(inside);
+    return { paths: pages.slice(0, MOST_PAGES), more: pages.slice(MOST_PAGES) };
+  }
+
   return { DEMO_FILM: FILM, MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles,
     failedScenarios, failedStart, failedStep, failedText, forPerson, pagesDue, personPages,
-    stepsOf };
+    picturedRows, screenPages, stepsOf };
 };

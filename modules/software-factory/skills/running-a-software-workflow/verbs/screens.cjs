@@ -393,11 +393,11 @@ const make = (lib) => {
   const noRule = (files) => `no screen rule matches ${plural(files.length, 'changed file')}`;
   const noScreen = (files) => `no screen file among ${plural(files.length, 'changed file')}`;
 
-  // changedEntries returns the changed files of the whole change of the fast track in each
-  // folder of the run, each once as entryOf returns it: those that differ from the base of the
-  // folder, and those that no commit has. The base is that of the first row of steps, the rows
-  // of the build ledger, that began in the folder or lists it in folder_bases, else the start
-  // commit of its checkout in commits, as readStart of lib/start.cjs returns them.
+  // changedEntries returns the changed files of the whole change in each folder of the run, each
+  // once as entryOf returns it: those that differ from the base of the folder, and those that no
+  // commit has. The base is that of the first row of steps, the rows of the build ledger, that
+  // began in the folder or lists it in folder_bases, else the start commit of its checkout in
+  // commits, as readStart of lib/start.cjs returns them.
   function changedEntries(io, steps, commits, verb) {
     const real = (dir) => (fs.existsSync(dir) ? fs.realpathSync(dir) : dir);
     return ['.', ...starts.homeFolders(io, verb).map((one) => one.name)].flatMap((name) => {
@@ -413,6 +413,17 @@ const make = (lib) => {
       return [...new Set([...since, ...work.changed.filter((file) => !work.ignores.has(file))])]
         .filter((file) => !git.isQory(file)).map((file) => entryOf(name, file));
     });
+  }
+
+  // changedFiles returns the entries of changedEntries whose path in its folder matches takes,
+  // without those that equal the base of the folder in inputs, the path of --inputs, such as
+  // the files that a merge of the base brought.
+  function changedFiles(io, inputs, steps, commits, verb, matches) {
+    const entries = changedEntries(io, steps, commits, verb)
+      .filter(({ inside }) => matches(inside));
+    const folders = new Map(starts.homeFolders(io, verb).map((one) => [one.name, one.folder]));
+    const same = unchanged(io, inputs, entries, folders);
+    return entries.filter((one) => !same.has(one));
   }
 
   // changeScreens returns { screens, why } of the whole change of the fast track, for the
@@ -519,7 +530,7 @@ const make = (lib) => {
     return 0;
   }
 
-  return { changeScreens, verbs: {
+  return { changeScreens, changedFiles, verbs: {
     screens: {
       usage: ['screens [<step>] --inputs <path> --files <file> | --inputs <path> --plan'],
       args: (io, what, rest) => options([what, ...rest].filter((one) => one !== undefined),
@@ -531,5 +542,8 @@ const make = (lib) => {
 };
 
 module.exports = (lib) => make(lib).verbs;
-// changeScreens, for film pages --due (verbs/film.cjs).
-module.exports.facts = (lib) => ({ changeScreens: make(lib).changeScreens });
+// changeScreens and changedFiles, for film pages --due (verbs/film.cjs).
+module.exports.facts = (lib) => {
+  const { changeScreens, changedFiles } = make(lib);
+  return { changeScreens, changedFiles };
+};

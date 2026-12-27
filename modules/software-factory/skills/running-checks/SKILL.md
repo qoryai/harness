@@ -243,7 +243,7 @@ test of a locked check, of a probe or of a new check of the step `checks` is alw
 ### Files that a check changes
 
 A tool can change a tracked file on its own, such as a dev server that adds lines to
-`AGENTS.md`. After `run`, `preflight`, `demo run` and `film pages`, a line names each such file:
+`AGENTS.md`. After `run`, `preflight` and `demo run`, a line names each such file:
 
 - "Leave this file as it is: it changed during this check and was put back.": change nothing. If
   you edited the file during the check, take your edit from the folder that the line gives.
@@ -251,8 +251,8 @@ A tool can change a tracked file on its own, such as a dev server that adds line
   because it was changed before the check or is in the Files of the step. Keep the change if
   the step needs it, or else undo it.
 
-On the fast track, `film pages` prints "Restored <n> paths that the app changed: <paths>."
-instead, and keeps no changed content.
+`film pages` puts back each path that the app changed, a new file too, and keeps no changed
+content. Its line is "Restored <n> paths that the app changed: <paths>."
 
 ### The paths of a run
 

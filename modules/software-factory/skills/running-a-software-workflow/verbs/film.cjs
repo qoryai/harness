@@ -90,40 +90,48 @@
 //                         scenario that passed, it also prints the lines "What the scenario
 //                         shows:", with each criterion and its words.
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
-//                         takes pictures of the pages that the paths open, each from its top
-//                         to its end, for the two screen reviewers and for the build report of
-//                         the fast track: pages-<N>-<width>.png in <folder>/.film/pages/ for
-//                         the Nth path, at the widths PAGE_WIDTHS of lib/capture.cjs. A page
-//                         that answers with a status of 400 or more gets no picture and a line
-//                         with its path and status, and the others are numbered without it;
-//                         with no other, the call exits 1. The setup of the first
-//                         demo script that counts is the sign-in, if there is one. On the fast
-//                         track, which has no build plan, the serve row and the line "App
-//                         address: <url>" come from ## Commands of the approved proposal, and
-//                         the call also writes pages.json, the list { paths } that
-//                         report-build --fast reads. There, each path of the checkout that
-//                         the app changed while it ran is put back as it was before the call,
-//                         as the commit of the change comes after it: a changed file gets its
-//                         content again, and a new file goes (lib/restore.cjs). Only the top
-//                         checkout is put back, not a further repository in it. The call
+//                         takes pictures of the pages that the paths open, each from its top to
+//                         its end, for the two screen reviewers and for the build report of the
+//                         fast track: pages-<N>-<width>.png in <folder>/.film/pages/ for the
+//                         Nth path, at the widths PAGE_WIDTHS of lib/capture.cjs. A page that
+//                         answers with a status of 400 or more gets no picture and a line with
+//                         its path and status, and the others are numbered without it; with no
+//                         other, the call exits 1. The setup of the first demo script that
+//                         counts is the sign-in, if there is one. Each path of the checkout
+//                         that the app changed while it ran is put back as it was before the
+//                         call, as the commit of the change comes after it: a changed file gets
+//                         its content again, and a new file goes (lib/restore.cjs). Only the
+//                         top checkout is put back, not a further repository in it. The call
 //                         prints a line with those paths, after the fix of a failure, and a
 //                         line "Could not restore: <paths>." for those that failed. The
-//                         artifact folder and .qory are left as they are. With --folder
-//                         <name>, on the fast track only, the app is that of ## Commands in
-//                         <name>, started in the checkout of that folder, which is put back.
+//                         artifact folder and .qory are left as they are. On the fast track,
+//                         which has no build plan, the serve row and the line "App address:
+//                         <url>" come from ## Commands of the approved proposal, and the call
+//                         also writes pages.json, the list { paths } that report-build --fast
+//                         reads. With --folder <name>, on the fast track only, the app is that
+//                         of ## Commands in <name>, started in the checkout of that folder,
+//                         which is put back.
 //   film pages --due --inputs <path> [--report <file>]
-//                         takes no picture, on the fast track only. Its last line decides:
-//                         "Pages: /orders /settings" lists the pages to film (pagesDue of
-//                         lib/demo-evidence.cjs), and "Pages: none: <reason>." says that there
-//                         is none. A picture is due for the approved criteria with the check
-//                         Demo or Person: with no picture for the commit of HEAD, with a change
-//                         that no commit has, or with an open finding that asks for new
-//                         pictures. With no such criterion, it is due when the whole change has
-//                         a screen file (changeScreens of verbs/screens.cjs). The line before
-//                         the pages has the cause, "Picture due: ac-1, ac-2." or "Picture due: 1
-//                         changed screen file.". It reads the open-findings.json beside
-//                         --inputs. --report is the report of the developer in the running step.
-//                         It pulls the build ledger, and with it index.json.
+//                         takes no picture. Its last line decides: "Pages: /orders /settings"
+//                         lists the pages to film, and "Pages: none: <reason>." says that there
+//                         is none. With pictures due, a line "Picture due: " before it has the
+//                         cause.
+//                         On the standard track, the pictures are for the two screen reviewers
+//                         (screensDue): due when the whole change has a file in the paths of a
+//                         member of the group reviewers that the module of the demo surface
+//                         provides, unless the pictures of the stage show each such file. The
+//                         pages are those of screenPages of lib/demo-evidence.cjs. A line "No
+//                         picture of <pages or files>: <reason>." has those past the limit, or
+//                         with no address the changed files.
+//                         On the fast track, the pages are those of pagesDue there. A picture
+//                         is due for the approved criteria with the check Demo or Person: with
+//                         no picture for the commit of HEAD, with a change that no commit has,
+//                         or with an open finding that asks for new pictures. With no such
+//                         criterion, it is due when the whole change has a screen file
+//                         (changeScreens of verbs/screens.cjs). The cause is the criteria or
+//                         the count of these files. It reads the open-findings.json beside
+//                         --inputs. --report is the report of the developer in the running
+//                         step. It pulls the build ledger, and with it index.json.
 //   film pages --way start|end --inputs <path>
 //                         takes no picture, on the fast track only, and prints the way that the
 //                         session of workflow-implement-fast-track takes, as one line (wayOf).
@@ -342,7 +350,7 @@ module.exports = (lib) => {
   const starts = startOf(lib);
   const { pull } = lib.lockReader;
   const { fetcher } = require('../lib/stored-locks.cjs')(lib);
-  const { changeScreens } = require('./screens.cjs').facts(lib);
+  const { changeScreens, changedFiles } = require('./screens.cjs').facts(lib);
   const restorer = require('../lib/restore.cjs')(lib);
 
   // options returns { inputs, artifacts, folder, highlight, rest } of the arguments, each
@@ -369,7 +377,7 @@ module.exports = (lib) => {
   // the session, where a member of the run may have written another. In a run, startOnly of
   // lib/start.cjs stops such a call with its line, as every verb that reads the build plan
   // does. verb, film or film pages, stops in a review session and off the base, as
-  // checks.serveOf does.
+  // checks.serveOf does, with the workflow that runs it on the standard track.
   function serveOf(io, given, verb) {
     if (given.inputs === undefined && given.artifacts === undefined) {
       require('../lib/start.cjs')(lib).startOnly(io, undefined, verb);
@@ -382,8 +390,10 @@ module.exports = (lib) => {
       throw new Missing(`Give ${verb} --folder only on the fast track.\nOn the standard track ` +
         'the app runs in the working folder.');
     }
-    return fast === undefined ? checks.serveOf(io, given, verb, 'record-demos') : fast;
+    return fast === undefined ? checks.serveOf(io, given, verb, workflowOf(verb)) : fast;
   }
+
+  const workflowOf = (verb) => (verb === 'film pages' ? 'implement-plan' : 'record-demos');
 
   // fastServe returns { command, url, cwd, fast } of the serve row and the line "App address:"
   // of ## Commands of the approved proposal on the fast track, which has no build plan, or
@@ -394,7 +404,7 @@ module.exports = (lib) => {
   // the fast track, film pages runs in the session that builds the change, and its stop in a
   // review session is the one line that this call gives serveStart as fast.
   function fastServe(io, given, verb) {
-    const start = checks.serveStart(io, given, verb, 'record-demos', verb === 'film pages'
+    const start = checks.serveStart(io, given, verb, workflowOf(verb), verb === 'film pages'
       ? 'Run film pages in the session that builds the change, not in a review session.' : null);
     const pinned = startOf(lib).planIo(io, given.artifacts, start);
     if (!pinned.pinned || pinned.track !== lib.TRACK_LISTS.track) return undefined;
@@ -1334,12 +1344,8 @@ module.exports = (lib) => {
   // dueState returns what dueOf and wayOf read: shown, due and paths of pagesDue, steps, the
   // rows of the build ledger, heads of headsOf, round of readRound, commit, the head of the
   // working folder, and commits, the start commits. report is the path of --report, or
-  // undefined, and flag the flag that asks.
-  function dueState(io, given, verb, flag, report) {
-    if (starts.runTrack(io, verb) !== lib.TRACK_LISTS.track) {
-      throw new Missing(`Give film pages ${flag} only on the fast track.\nThe standard track ` +
-        'films its demo scenarios.');
-    }
+  // undefined.
+  function dueState(io, given, verb, report) {
     const read = starts.readStart(io.cwd, given.inputs, io.env);
     const start = new Context(artifactFolder(starts.planIo(io, undefined, read)), 'check',
       io.home);
@@ -1354,15 +1360,6 @@ module.exports = (lib) => {
       return work.changed.some((file) => !work.ignores.has(file));
     });
     const commit = git.head(git.top(Missing, io.cwd, io.env), io.env);
-    // A page outside the App address would fail the whole film. With no serve row or no
-    // address, film pages gives the cause.
-    let address = null;
-    try {
-      const serve = fastServe(io, given, verb);
-      if (serve) address = serve.url;
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
     const round = lib.readRound(path.resolve(io.cwd, given.inputs), io.registry().finding_kinds);
     const context = new Context(pull(io, 'build-ledger', null, verb), 'check', io.home);
     const heads = starts.headsOf(io, verb);
@@ -1371,15 +1368,72 @@ module.exports = (lib) => {
       report: report === undefined ? null
         : readFile(path.resolve(io.cwd, report), 'the report of the developer'),
       heads, findings: round ? round.findings : [], run: lib.runId(io, verb),
-      inside: (page) => address === null || within(page, address) });
+      inside: insideApp(() => fastServe(io, given, verb)) });
     return { ...pages, steps: lib.stepsOf(context), heads, round, commit,
       commits: read.commits };
+  }
+
+  // insideApp returns the test of a page that is under the App address of serve(), as a page
+  // outside it would fail the whole film. With no serve row or no address, each page passes,
+  // and film pages gives the cause.
+  function insideApp(serve) {
+    let address = null;
+    try {
+      address = (serve() || { url: null }).url;
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    return (page) => address === null || within(page, address);
+  }
+
+  // screensDue is film pages --due on the standard track.
+  function screensDue(io, given) {
+    const verb = 'film pages';
+    const none = (why) => {
+      io.print([], `Pages: none: ${why}.`);
+      return 0;
+    };
+    const { commits } = starts.readStart(io.cwd, given.inputs, io.env);
+    const surface = lib.readDemoSurface(io.plugin, verb);
+    const patterns = surface ? lib.groupMembers(lib.pluginHome(io.plugin), 'reviewers').rows
+      .filter((one) => one.patterns && one.from === `provides ${surface.module}`)
+      .flatMap((one) => one.patterns) : [];
+    if (!patterns.length) return none('no reviewer of the harness reads pictures of pages');
+    const context = new Context(pull(io, 'build-ledger', null, verb), 'check', io.home);
+    const steps = lib.stepsOf(context);
+    const heads = starts.headsOf(io, verb);
+    const screensSince = (rows) => changedFiles(io, given.inputs, rows, commits, verb,
+      (file) => lib.globs.matchesAny(patterns, file));
+    const screens = screensSince(steps);
+    if (!screens.length) return none('no screen file among the changed files');
+    // The files that changed since the pictures: those since the newest row of each folder that
+    // the pictures show, and in a folder with none, since its first row.
+    const pictured = lib.picturedRows(context, steps, heads);
+    if (pictured && !screensSince([...pictured.map(({ folder, commit }) =>
+      ({ folder, base: commit })), ...steps]).length) {
+      return none('the stage has the pictures of the change');
+    }
+    const { paths, more } = lib.screenPages(steps, heads,
+      checks.demoScripts(artifactFolder(io), io),
+      insideApp(() => serveOf(io, given, verb)));
+    io.out.write(`Picture due: ${plural(screens.length, 'changed screen file')}.\n`);
+    if (!paths.length) {
+      io.out.write(`No picture of ${screens.map(({ shown }) => lib.plainText(shown)).join(', ')}: ` +
+        'no report and no demo script has the address of a page.\n');
+      return none('no page has an address');
+    }
+    if (more.length) {
+      io.out.write(`No picture of ${more.join(' ')}: the limit is ${paths.length} pages.\n`);
+    }
+    io.print([], `Pages: ${paths.join(' ')}`);
+    return 0;
   }
 
   // dueOf is film pages --due.
   function dueOf(io, given, { report }) {
     const verb = 'film pages';
-    const { shown, due, paths, steps, commits } = dueState(io, given, verb, '--due', report);
+    if (starts.runTrack(io, verb) !== lib.TRACK_LISTS.track) return screensDue(io, given);
+    const { shown, due, paths, steps, commits } = dueState(io, given, verb, report);
     const ids = (list) => list.map((one) => one.id).join(', ');
     let cause = ids(due);
     let why = null;
@@ -1411,7 +1465,11 @@ module.exports = (lib) => {
   // so that this session filmed nothing; else "Way: submission".
   function wayOf(io, given, moment) {
     const verb = 'film pages';
-    const { due, paths, steps, heads, round, commit } = dueState(io, given, verb, '--way');
+    if (starts.runTrack(io, verb) !== lib.TRACK_LISTS.track) {
+      throw new Missing('Give film pages --way only on the fast track.\nThe standard track has ' +
+        'one way.');
+    }
+    const { due, paths, steps, heads, round, commit } = dueState(io, given, verb);
     const run = lib.runId(io, verb);
     const pictures = due.length > 0 && paths.length > 0;
     const tell = (way) => {
@@ -1469,10 +1527,10 @@ module.exports = (lib) => {
     const { replay } = lib.surfaceOf(io.plugin, 'film pages');
     toolOf(io, replay);
     const dir = freshFolder(root, 'pages');
-    // On the fast track the commit of the change comes after the pictures, so what the app
-    // writes in the checkout is put back; the line of those paths follows the other lines.
-    const top = serve.fast ? serve.cwd : null;
-    const before = top ? restorer.changes(io.env, top, root, true) : null;
+    // The commit of the change comes after the pictures, so what the app writes in the checkout
+    // is put back; the line of those paths follows the other lines.
+    const top = serve.cwd;
+    const before = restorer.changes(io.env, top, root, true);
     let restored = null;
     // told puts the line of restored into the finding of a thrown Missing, before its line Kind.
     const told = (error) => {
@@ -1489,10 +1547,10 @@ module.exports = (lib) => {
       try {
         ran = checks.runScript(io, root, { serve, script, capture, keyFix, replay });
       } catch (error) {
-        if (before) restored = restorer.putBack(io.env, top, root, before);
+        restored = restorer.putBack(io.env, top, root, before);
         throw told(error);
       }
-      if (before) restored = restorer.putBack(io.env, top, root, before);
+      restored = restorer.putBack(io.env, top, root, before);
       let run;
       try {
         run = ended(ran, serve, 'film pages');

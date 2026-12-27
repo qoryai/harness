@@ -2712,12 +2712,10 @@ test('film pages --due with no criterion that a picture shows, and with no addre
   assert.equal(third('film', 'pages', '--due', '/orders', ...I(named)).status, 2);
   assert.equal(third('film', 'pages', '--way', ...I(named)).status, 2);
   assert.equal(third('film', 'pages', '--way', 'later', ...I(named)).status, 2);
-  // The standard track films its scenarios.
+  // The standard track has no --way. scripts/implement-plan.test.js has its --due.
   const standard = work({ track: 'standard' });
-  for (const flag of [['--due'], ['--way', 'start']]) {
-    const got = session(standard)('film', 'pages', ...flag, ...I(standard));
-    assert.equal(got.status, 3, got.out + got.err);
-  }
+  const got = session(standard)('film', 'pages', '--way', 'start', ...I(standard));
+  assert.equal(got.status, 3, got.out + got.err);
 });
 
 // The point that analyze-feedback sorts from the note of Request changes, in its first version.
@@ -3428,8 +3426,8 @@ test('film pages on the fast track stops in a review session with one line, befo
   assert.deepEqual(reviewStops('fast-track'), [line, line]);
 });
 
-test('film pages on the standard track stops in a review session with the line of record-demos', () => {
-  const line = 'Run film pages in record-demos: a review session runs no command from the ' +
+test('film pages on the standard track stops in a review session with the line of implement-plan', () => {
+  const line = 'Run film pages in implement-plan: a review session runs no command from the ' +
     'checkout.';
   const after = 'Checked nothing: the film could not read its input.\n';
   assert.deepEqual(reviewStops('standard'), [`${line}\n${HOME_REVIEW}\n${after}`,

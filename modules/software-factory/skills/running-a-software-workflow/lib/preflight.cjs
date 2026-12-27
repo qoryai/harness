@@ -723,7 +723,8 @@ module.exports = (lib) => {
   // file lists in dir, and run has capture, what it returns, besides. A script that types a
   // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
   // A call without keyFix is a fault of the code, and throws an Error. A film puts no file
-  // back: it runs outside the session, on a checkout that nobody commits.
+  // back: it runs outside the session, on a checkout that nobody commits. film pages puts back
+  // each file, a new one too (verbs/film.cjs).
   function runScript(io, root, { serve, script, capture, keyFix, replay }) {
     if (typeof keyFix !== 'string' || !keyFix) throw new Error('runScript needs keyFix');
     typedKey(io, script, keyFix);
@@ -747,7 +748,7 @@ module.exports = (lib) => {
       startMs, actionMs, signedInMs, openMs: options.openMs || (pages ? OPEN_MS : undefined),
       limitMs: options.maxMs || maxMs(io.env), browserMs: options.browserMs, proc: options.proc,
     }, capture && ((ms, loadingMs) => stopped(script, capture.kind, ms, loadingMs)), replay,
-    { files: !capture || pages ? serve.files : undefined });
+    { files: capture ? undefined : serve.files });
     if (result.missing) return { missing: result.missing };
     const [run] = hidden(result.runs || [], typedValues([{ names, actions }], io.env));
     return { app: result.app, run: run || null, log };
