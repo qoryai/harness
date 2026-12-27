@@ -1497,13 +1497,17 @@ process.exit(stop || lines.some((one) => one[1] === 'fail') ? 1 : 0);
 // skipRepo returns { dir, start, run } of a checkout whose start commit has the test files before
 // and a later commit the test files after, each by its name below tests/. run calls run targeted
 // with the paths, and returns the call with ran, the calls of the tool: [folder, paths] each.
-function skipRepo(before, after = {}) {
-  const dir = checkout(PLAN({ targeted: '| targeted | `node tool/marks.js` | `**` | ' +
-    '`out/junit.xml` | junit | none | repository: `package.json` |' }));
+// With port, the app of the build plan answers there, and starts in the later commit only.
+function skipRepo(before, after = {}, port = null) {
+  const plan = PLAN({ targeted: '| targeted | `node tool/marks.js` | `**` | ' +
+    '`out/junit.xml` | junit | none | repository: `package.json` |', serve: port && '| serve | ' +
+    `\`test -f src/b.js && node tool/serve.js ${port}\` | none | none | none | none | x |` });
+  const dir = checkout(port ? plan.replace('Two deliverables.',
+    `Two deliverables.\n\nApp address: \`http://127.0.0.1:${port}/\``) : plan);
   const under = (files) => Object.fromEntries(Object.entries(files).map(([name, text]) =>
     [`tests/${name}`, `${text.join('\n')}\n`]));
   const start = commitFiles(dir, 'start', { 'tool/marks.js': MARKS, '.gitignore': '.qory/\nout/\n',
-    ...under(before) });
+    ...(port ? { 'tool/serve.js': SERVE } : {}), ...under(before) });
   commitFiles(dir, 'change', { 'src/b.js': 'exports.b = 1;\n', ...under(after) });
   ledgerAt(dir, start);
   const run = (paths, { env = {}, inputs, ...rest } = {}) => {
@@ -1602,6 +1606,99 @@ test('run targeted: a skipped test is red when the start commit gives no sure an
   data.steps.push({ ...data.steps[0], id: 'checks', kind: 'checks', state: 'running' });
   fs.writeFileSync(ledger, JSON.stringify(data));
   assert.equal(red(checks).ran.length, 1);
+});
+
+// building makes the row of the build ledger of repo the running step of a session, and returns
+// repo.
+const building = (repo) => {
+  const ledger = path.join(repo.dir, '.qory/artifacts/.reports/build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+  data.steps = data.steps.map(({ ended_at: ended, ...row }) => ({ ...row, state: 'running' }));
+  fs.writeFileSync(ledger, JSON.stringify(data));
+  return repo;
+};
+// UNCOMPARED returns the lines of the finding of a step of Build on count skipped tests of files
+// that could not be compared.
+const UNCOMPARED = (count, files) => ['Remove each skip that the work added, and give each other ' +
+  'file with its reason in your report.', `  ${count === 1 ? '1 skipped test' :
+  `${count} skipped tests`} could not be compared with the start commit:`,
+...files.map((file) => `  "${file}"`)];
+
+test('run targeted: a step of Build tries a comparison with no answer once', async () => {
+  // Catches: a run on the start commit that does not finish and starts again with each call, and
+  // a finding that asks to remove a skip of another person.
+  const uncompared = (repo, paths, count, files, ran, options) => {
+    const got = repo.run(paths, options);
+    const lines = UNCOMPARED(count, files);
+    assert.deepEqual([got.status, got.lines.slice(0, lines.length)], [1, lines], got.out);
+    assert.match(got.lines.at(-1), /: red, /);
+    assert.equal(got.ran.length, ran, got.out);
+  };
+  // The time runs out on the start commit: no other run starts there, for any file.
+  const files = () => skipRepo({ 'a.js': ['skip two', 'wait'], 'b.js': ['skip three', 'skip four'] },
+    { 'a.js': ['pass one', 'skip two'] });
+  const slow = building(files());
+  uncompared(slow, ['tests/a.js'], 1, ['tests/a.js'], 2, { minuteMs: 1000 });
+  uncompared(slow, ['tests/a.js'], 1, ['tests/a.js'], 1);
+  uncompared(slow, ['tests/a.js', 'tests/b.js'], 3, ['tests/a.js', 'tests/b.js'], 1);
+  // The time runs out for the first row of the call: the second row starts no run there.
+  const rows = building(files());
+  const plan = path.join(rows.dir, '.qory/artifacts/build-plan/main/v1/build-plan.md');
+  const [row] = fs.readFileSync(plan, 'utf8').match(/^\| targeted .*$/m);
+  fs.writeFileSync(plan, fs.readFileSync(plan, 'utf8').replace(row, ['a', 'b'].map((name) =>
+    row.replace('`**`', `\`tests/${name}.js\``)).join('\n')));
+  assert.equal(rows.run(['tests/a.js', 'tests/b.js'], { minuteMs: 1000 }).ran.length, 3);
+  assert.equal(lastRecord(rows.dir).start_skips.length, 1);
+  // A session with no running step cannot explain a skip: each call compares again.
+  const free = files();
+  for (const again of [1, 2]) {
+    const got = free.run(['tests/a.js'], { minuteMs: 1000 });
+    assert.deepEqual([got.status, got.ran.length, got.lines[0]], [1, 2, 'Make the targeted ' +
+      'command faster: 1 skipped test could not be compared with the start commit.'], again);
+  }
+  assert.equal(free.run(['tests/b.js']).status, 0);
+  // A red run on the start commit did finish: only the same command does not run again.
+  const red = building(skipRepo({ 'a.js': ['fail one', 'skip two'], 'b.js': ['skip three'] },
+    { 'a.js': ['pass one', 'skip two'] }));
+  uncompared(red, ['tests/a.js'], 1, ['tests/a.js'], 2);
+  uncompared(red, ['tests/a.js'], 1, ['tests/a.js'], 1);
+  const other = red.run(['tests/b.js']);
+  assert.deepEqual([other.status, other.ran.length], [0, 2], other.out);
+  // The app of the start commit does not start: no other run starts there.
+  const daemon = await standIn();
+  try {
+    const app = building(skipRepo({ 'a.js': ['skip two'], 'b.js': ['skip three'] }, {},
+      await freePort()));
+    uncompared(app, ['tests/a.js'], 1, ['tests/a.js'], 1, { env: daemon.env });
+    assert.equal(lastRecord(app.dir).start_skips.length, 1);
+    uncompared(app, ['tests/b.js'], 1, ['tests/b.js'], 1, { env: daemon.env });
+    assert.deepEqual(lastRecord(app.dir).start_skips, []);
+  } finally {
+    await daemon.close();
+  }
+});
+
+test('run targeted: a report excuses no skip of the work, of a new check or of a locked check', () => {
+  // Catches: a way out for a test that the start commit does not skip.
+  const first = 'Remove the skip from the skipped test, or end the step as failed.';
+  const repo = building(skipRepo({ 'a.js': ['pass one'] }, { 'a.js': ['skip one'],
+    'new.js': ['skip added'] }));
+  for (const file of ['tests/a.js', 'tests/new.js']) {
+    const got = repo.run([file]);
+    assert.deepEqual([got.status, got.lines[0]], [1, first], got.out);
+  }
+  const text = (...file) => fs.readFileSync(path.join(MODULES, ...file), 'utf8')
+    .replace(/\s+/g, ' ');
+  const skills = ['software-factory', 'skills'];
+  assert.ok(text(...skills, 'running-checks', 'SKILL.md').includes('No reason in a report ' +
+    'excuses any other skipped test: one that the start commit does not skip, or one of a ' +
+    'locked check, of a probe or of a new check of the step `checks` is always red.'));
+  assert.ok(text(...skills, 'changing-code', 'SKILL.md').includes('No reason excuses another ' +
+    'skipped test.'));
+  assert.ok(text(...skills, 'workflow-implement-plan', 'SKILL.md').includes('A `run targeted` ' +
+    'counts as not red when its only finding is that skipped tests could not be compared with ' +
+    'the start commit, and the newest report of the agent has each file that it lists, with ' +
+    'the reason of its skip. A reason excuses no other skipped test.'));
 });
 
 // noLedger removes the build ledger of repo, as in a session with no step, and returns the

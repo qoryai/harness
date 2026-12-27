@@ -237,8 +237,16 @@ your report: 31 tests are skipped, as on the start commit.", with the files belo
 the line and each file under `Checks:` of your report.
 
 When every test of the run was skipped there too, the last line says ": not run". Such a run is
-not green and not red: a step may end on it only with those files in the report. A skipped
-test of a locked check, of a probe or of a new check of the step `checks` is always red.
+not green and not red: a step may end on it only with those files in the report.
+
+In a step of Build, a comparison that did not finish, or whose run on the start commit was red,
+is not made again. The run is red, with the finding "could not be compared with the start
+commit" and the files. The step may end on it when the report gives the reason of each skip that
+the work did not add. In a session with no step, the next call compares again, and the run stays
+red until a comparison ends.
+
+No reason in a report excuses any other skipped test: one that the start commit does not skip,
+or one of a locked check, of a probe or of a new check of the step `checks` is always red.
 
 ### Files that a check changes
 

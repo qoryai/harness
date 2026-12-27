@@ -201,7 +201,10 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       variable is not set, such as `Missing required env var: SITE_URL`, goes to "A variable
       that is not set" before any later call. When the report of the agent quotes such lines
       of such a `run`, do that section in place of that `run`.
-   6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
+   6. A `run targeted` counts as not red when its only finding is that skipped tests could
+      not be compared with the start commit, and the newest report of the agent has each file
+      that it lists, with the reason of its skip. A reason excuses no other skipped test. When
+      no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
       With exit 1, or a last line that starts with "Froze nothing", the attempt is red; with
       exit 0 and another last line, it is green. When the last line of a `run targeted`
       says ": not run", the attempt is green only when the newest report of the agent names

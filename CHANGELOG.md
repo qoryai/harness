@@ -5082,6 +5082,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In a step of Build, `run targeted` tries once to compare its skipped tests with the start
+  commit. After a time-out, or when the app of that commit did not start, no other comparison
+  starts there in the run; after a red result, none of the same command. The finding then lists
+  the files, and the step can end when the report gives the reason of each skip that the work
+  did not add. Before, each call tried again, which could take minutes each time, and the
+  finding left only two ways: remove a skip of another person, or fail the step. A skip that
+  the start commit does not have, and one of a locked check, stays red. `fix-failed-checks` and
+  `resolve-conflicts` compare again at each call, as before.
 - When Build changes an acceptance check again, the person is told of the newer change too:
   a record from before the check's last change no longer counts. Before, the first record
   covered each later change. A later lock that keeps the check needs no record, so no change
