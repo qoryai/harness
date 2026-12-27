@@ -422,6 +422,20 @@ test('the finding has the day on which a member kept all criteria in the work it
   }
 });
 
+test('a later answer to the question of the plan counts for the kept criteria', () => {
+  const kept = keepQuestion(KEEP, '2026-11-15T10:00:00Z');
+  const plan = (option) => keepQuestion(option, '2026-11-16T10:00:00Z', { id: 'q2',
+    options: [{ title: ONE, explanation: 'One.' }, { title: ALL(8), explanation: 'Two.' }] });
+  for (const result of both(8, [], { questions: [kept, plan(ONE)] })) {
+    readable(limit(result, 7, 8));
+  }
+  for (const option of [ALL(8), ALL(8).slice(0, -1)]) {
+    for (const result of both(8, [], { questions: [kept, plan(option)] })) {
+      assert.equal(limit(result, 7, 8).split('\n')[2], KEPT);
+    }
+  }
+});
+
 test('the skills have the option that keeps all criteria, and what follows from its answer', () => {
   const flat = (file) => fs.readFileSync(file, 'utf8').replace(/\s+/g, ' ');
   assert.ok(flat(path.join(MODULES, 'software-factory/skills/writing-specs/SKILL.md')).includes(

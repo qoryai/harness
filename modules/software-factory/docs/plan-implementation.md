@@ -18,9 +18,9 @@ deliverables that count after `To build:`, and the question names only those.
 
 The question recommends the option that moves criteria to a new work item. When a member kept
 all criteria in the work item before, it recommends "Build all <n> changes in this work item."
-instead: the finding has the day of that answer, from the newest answered question that
-offers "Keep all <n> criteria in this work item" (`keptCriteria` of
-`skills/running-a-software-workflow/lib/member-allowance.cjs`).
+instead: the finding has the day of that answer, "Keep all <n> criteria in this work item"
+(`keptCriteria` of `skills/running-a-software-workflow/lib/member-allowance.cjs`). A later
+answer that moves changes to a new work item ends this, and a later "Build all" does not.
 
 ## The member's answer to the limit of 7
 

@@ -75,6 +75,8 @@ module.exports = (lib) => {
     };
   }
   const ALL = matcher(OPTIONS.all);
+  // allOf returns the digits that ALL finds in text, with or without its full stop, or null.
+  const allOf = (text) => ALL(text) || ALL(`${text}.`);
 
   // limitOf returns the limit that notes, the list notes[] of the work item oldest first,
   // sets: the n of the newest note of the kind answer whose text is "Build all <n> changes
@@ -89,7 +91,7 @@ module.exports = (lib) => {
     for (let place = notes.length - 1; place >= 0; place -= 1) {
       const note = notes[place];
       if (!isObject(note) || note.kind !== 'answer' || typeof note.note !== 'string') continue;
-      const all = ALL(note.note) || ALL(`${note.note}.`);
+      const all = allOf(note.note);
       if (all) {
         const count = Number(all[0]);
         if (/^[1-9][0-9]*$/.test(all[0]) && Number.isSafeInteger(count) &&
@@ -168,12 +170,14 @@ module.exports = (lib) => {
   const KEEP = /^Keep all [1-9][0-9]* criteria in this work item\.?$/;
 
   // keptCriteria returns the date, as 2026-11-16, on which a member kept all criteria in the
-  // work item, or null: the newest answered question of questions that offers KEEP has that
-  // option as its answer.
+  // work item, or null: the newest answered question of questions that offers KEEP or "Build
+  // all <n> changes in this work item." has KEEP as its answer. An answer "Build all" keeps
+  // the criteria too, so the question before it counts.
   function keptCriteria(questions) {
     const asked = questions.findLast((one) => one.state === 'answered' &&
       Array.isArray(one.options) && one.options.some((option) => isObject(option) &&
-        KEEP.test(option.title)));
+        (KEEP.test(option.title) || allOf(String(option.title)))) &&
+      !allOf(String(one.answer.option)));
     return asked && KEEP.test(asked.answer.option) ? asked.answer.at.slice(0, 10) : null;
   }
 
