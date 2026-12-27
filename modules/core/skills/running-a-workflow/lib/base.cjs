@@ -528,7 +528,8 @@ module.exports = {
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, cleanLine, plainLine,
   findingLines, quote, quoteBoth, fullQuote, plural, inside, lexists,
-  readFile, sameContent, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
+  readFile, sameContent, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label,
+  entries,
   characterCount, sized, Run, walled, qoryPath, QORY_READ_MS, QORY_PUSH_MS, QORY_TITLE, qoryOutput,
   workItemShow, folderOf, artifactFolder, withLock,
 };

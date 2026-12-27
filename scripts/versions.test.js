@@ -173,26 +173,6 @@ test('copy gives JSON on one line line breaks, and compare still finds it the sa
   }
 });
 
-// qory lets the session that writes the locked checks run compare of questions, and no copy.
-test('compare makes the copy when no file of the version is at the top yet', () => {
-  const root = setup('compare-copies');
-  const file = path.join(root, 'checkout.svg');
-  const first = run(root, 'compare', 'proposal', '2', file);
-  assert.equal(first.status, 0, first.err);
-  assert.equal(first.out, 'Copied 3 files of proposal version 2.\n');
-  assert.equal(run(root, 'compare', 'proposal', '2',
-    ...top(root, 'proposal.md', 'sources.json', 'checkout.svg')).out,
-  'Same as proposal version 2.\n');
-  // A draft that is there is compared, and never replaced.
-  fs.writeFileSync(file, '<svg>b</svg>\n');
-  assert.match(run(root, 'compare', 'proposal', '2', file).out, /^changed: checkout\.svg\n/);
-  assert.equal(fs.readFileSync(file, 'utf8'), '<svg>b</svg>\n');
-  // A name that the version lacks, or a path elsewhere, is refused.
-  for (const wrong of [path.join(root, 'other.md'), path.join(root, 'mockup-draft', 'proposal.md')]) {
-    assert.match(run(root, 'compare', 'proposal', '2', wrong).err, /^Name a file that exists\./);
-  }
-});
-
 test('a wrong type or number exits 2', () => {
   const root = setup('wrong');
   assert.equal(run(root, 'copy', '../proposal', '2').status, 2);

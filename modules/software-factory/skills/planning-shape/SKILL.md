@@ -15,7 +15,9 @@ and no asterisks. An open question stops no workflow.
 The input file, the notes, `index.json` by search, the newest answers, decisions, review
 comments and version of each type, and of the newest mockup only `screens.json`. With a line
 "From a change request:", read its file too. The passed run is the `writer.run_id` of the
-newest verdict `passed`, unless that is `run.id`.
+newest verdict `passed`, unless that is `run.id`. When the newest verdict is not `passed`,
+first list under "Pull:" every older version of `verdict` that you lack, all at once, with
+`Run:` set to `- none`.
 
 ## When each workflow runs
 

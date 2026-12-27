@@ -269,8 +269,7 @@ Copy `questions` and `review-comments` the same way, but only right before the f
 the agent that writes them, the questions writer or the reply writer, and only when their
 file is not at the top of the artifact folder: there, it can be a draft of this run. When a
 push of `review-comments` is refused because a comment came in, pull, copy them again over
-that file, and start the reply writer again. When `copy` is refused for `questions`, run
-`compare questions <N> <folder>/questions.json`: with no file there, it makes the copy.
+that file, and start the reply writer again.
 
 ## Points to fix first
 

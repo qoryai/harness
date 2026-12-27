@@ -100,12 +100,12 @@ file, or only other files: this report file is the one exception."
    ${qory:agents/proposal-reviewer}, and ${qory:agents/questions-reviewer} when the
    questions changed. Give each the paths of the input file and the artifact folder, the
    run's number, `run.id` and any message that the pull fetched nothing, and never a
-   summary or your reasoning. Give the questions reviewer the lines of `compare` that "Questions and
-   replies" of `running-a-workflow` lists. Give only the proposal reviewer the code
-   explorer's report, unchanged, the `Extensions:` line that the section "Checks" lists, the
-   lines of "Folders of the run", and the path of `declines.md`, when the writer's report
-   lists that file. Run `notes` before the start of the proposal reviewer. When the proposal
-   writer's newest report lists `acceptance-criteria.json`, also start
+   summary or your reasoning. Give the questions reviewer the lines of `compare` that
+   "Questions and replies" of `running-a-workflow` lists. Give only the proposal reviewer
+   the code explorer's report, unchanged, the `Extensions:` line that the section "Checks"
+   lists, the lines of "Folders of the run", and the path of `declines.md`, when the
+   writer's report lists that file. Run `notes` before the start of the proposal reviewer.
+   When the proposal writer's newest report lists `acceptance-criteria.json`, also start
    ${qory:agents/spec-review} with the same paths and number and the line "Fast track: no
    spec", and treat its findings as findings on the proposal.
 6. Decide on each finding, as the section "Findings" lists.

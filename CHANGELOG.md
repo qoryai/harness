@@ -5046,8 +5046,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   criteria and the demo scenarios that a person's feedback changes are copied for each group.
 - After a member's answer or comment, the questions and the review comments are stored on one
   line, of which an agent reads only the start. `versions.cjs copy` now writes such a file
-  with line breaks, and `compare` and the end check compare JSON files by their value. In a
-  session of write-acceptance-checks, `compare` makes the copy of the questions.
+  with line breaks, and `compare` and the end check compare JSON files by their value.
 - No agent reads `index.json` whole. `run-artifacts` has the patterns that find its facts by
   search. Before, a read cut a long index, and the types after the cut were missing.
 - The questions reviewer reads the new, the changed and the open questions whole, and each

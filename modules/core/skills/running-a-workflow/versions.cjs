@@ -11,13 +11,11 @@
 // start of a long line.
 //
 // <file> is each file that the push would send. compare compares every file, also each page
-// of a mockup, byte for byte, and a .json file by its value. It prints one line per changed, added or dropped file, such as
-// `changed: proposal.md`, or the one line `Same as <type> version <N>.` when every file is the
-// same. After a change of the questions, two more lines have the ids of the questions that are
-// new and that changed, for their reviewer: `New questions: q8` and `Changed questions: none`.
-// When no <file> exists yet, and each is a file of the version at the top of the artifact
-// folder, there is no draft to compare: compare copies the version there, as copy does. The
-// session that writes the locked checks may run compare of questions and not copy.
+// of a mockup, byte for byte, and a .json file by its value. It prints one line per changed,
+// added or dropped file, such as `changed: proposal.md`, or the one line `Same as <type>
+// version <N>.` when every file is the same. After a change of the questions, two more lines
+// have the ids of the questions that are new and that changed, for their reviewer:
+// `New questions: q8` and `Changed questions: none`.
 //
 // time <type> <N> prints the `at` that index.json has for version <N> of <type>. time alone
 // prints the largest `at` of index.json, of any type, approvals included, as newestAt of
@@ -92,18 +90,6 @@ function broken(name, bytes) {
   } catch {
     return bytes;
   }
-}
-
-// undrafted reports whether given, the files of a compare, are files of the version of type
-// at the top of root that do not exist yet.
-function undrafted(root, type, number, given) {
-  const files = versionFiles(root, type, number);
-  return given.every((file) => {
-    const top = path.join(root, path.basename(file));
-    return files.has(path.basename(file)) && !fs.lstatSync(top, { throwIfNoEntry: false }) &&
-      !fs.lstatSync(file, { throwIfNoEntry: false }) &&
-      fs.existsSync(path.dirname(file)) && fs.realpathSync(path.dirname(file)) === root;
-  });
 }
 
 function copy(root, type, number) {
@@ -255,7 +241,7 @@ function main(argv, deps = {
       deps.out.write(`${time(root, type, number)}\n`);
       return 0;
     }
-    if (verb === 'copy' || undrafted(root, type, number, files)) {
+    if (verb === 'copy') {
       deps.out.write(`${copy(root, type, number)}\n`);
       return 0;
     }
