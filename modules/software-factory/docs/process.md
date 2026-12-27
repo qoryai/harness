@@ -605,6 +605,8 @@ The review of a session that only did steps `script:` starts no reviewer: `built
 lock, the build plan, the feedback, the mockup and the spec must have no version newer than the
 last review, and no other folder of the run may have a commit. qory takes `passed` from a review
 session only when the review of the same commit passed. When it refuses, the reviewers start.
+Such a session writes no new pull request and no build report, when the newest pull request has
+the commit of the checkout as its `head`: Qory Apiary counts the earlier versions of the stage.
 
 A return before the first session has a verdict with no points and writes no demo evidence. The
 failures are open findings, and that of a scenario has the step and the reason

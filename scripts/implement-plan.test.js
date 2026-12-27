@@ -89,13 +89,20 @@ const PRIMITIVES = JSON.parse(read(SCHEMAS, 'primitives.schema.json'));
 const { $defs: DEFS, ...WITHOUT_DEFS } = JSON.parse(read(SCHEMAS, 'pull-request.schema.json'));
 // submits returns whether the session does "The submission" by its skip: only when a step of
 // this session ended with step end done. A row that an earlier run ended done, or that this
-// session replayed, made no commit of this run.
+// session replayed, made no commit of this run. A session that did only steps script: on the
+// head of the newest pull request leaves that pull request and its build report as they are.
 function submits(w) {
   const ledger = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
   // The mark of the session lists the rows that it started, each as "<id>\n<pass>".
   const mine = JSON.parse(read(w.artifacts, '.reports', 'ledger.json')).rows;
-  return ledger.steps.some((one) => one.state === 'done' &&
+  const done = ledger.steps.filter((one) => one.state === 'done' &&
     mine.includes(`${one.id}\n${one.pass}`));
+  const sent = JSON.parse(read(w.artifacts, 'index.json')).artifacts
+    .find((one) => one.type === 'pull-request');
+  const head = sent && JSON.parse(read(w.artifacts, 'pull-request', 'main',
+    `v${sent.newest_version}`, 'pull-request.json')).head.address.path;
+  return done.length > 0 && !(done.every((one) => one.id.startsWith('script:')) &&
+    head === git(w.repo, w.env, 'rev-parse', 'HEAD'));
 }
 
 // PULL_REQUEST is the schema of the output pull-request, which Build declares as required, as
@@ -279,7 +286,9 @@ test('the session writes the text of the change after the last step, and not on 
   // The skip list, and the two ends that "The submission" writes.
   contains(submission, 'Skip this section where another says so and at an end as "Failures" ' +
     'lists. Do only step 5 when this session ran no `step end <id> done`, unless the build ' +
-    'plan has no deliverable.');
+    'plan has no deliverable. Do only step 5 too when each step that it ended done is a step ' +
+    '`script:`, and the `head` of the newest `pull-request` in `<folder>` is the commit that ' +
+    '`git rev-parse HEAD` prints: that pull request and its build report stand.');
   for (const cause of ['the text of the change still breaks the rules for it',
     'the build report differs from the records of the run']) {
     contains(submission, 'stop the run as "Failures" of `running-a-workflow` lists, with ' +
@@ -1150,9 +1159,21 @@ test('a run that only corrected a demo script ends with its findings open and no
     assert.deepEqual(after.lines, ['Start no developer for f7, f8: the script of scenario-1 ' +
       'was corrected.', 'Fix no finding left unfixed: only a demo script was at fault.',
     'No demo script to write: each scenario has one.'], after.err);
-    // No step fix:f7 and no step fix:f8: the run writes its texts and ends.
+    // No step fix:f7 and no step fix:f8. Catches: a Build with no pull request, after a run that
+    // built the plan and wrote no text, and an old pull request on a head that has the base
+    // merged. With the pull request of this head, the run writes no text and ends.
+    const sent = (number, head) => {
+      version(w.store, 'pull-request', number, 'pull-request.json',
+        JSON.stringify({ head: { address: { path: head } } }));
+      listVersion(file, 'pull-request', number, 'run-0',
+        path.join(w.store, `pull-request/main/v${number}/pull-request.json`));
+      fs.cpSync(w.store, w.artifacts, { recursive: true });
+    };
     assert.equal(submits(w), true);
-    submit(w, call);
+    sent(1, 'c'.repeat(40));
+    assert.equal(submits(w), true);
+    sent(2, git(w.repo, w.env, 'rev-parse', 'HEAD'));
+    assert.equal(submits(w), false);
     const ended = call('end', w.artifacts, '--inputs', withOutput(w));
     assert.equal(ended.status, 0, ended.out + ended.err);
     const { steps } = newest(w, 'build-ledger', 'build-ledger.json');

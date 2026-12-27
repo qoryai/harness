@@ -5050,6 +5050,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the build plan, the feedback, the mockup and the spec must be those of that review. Before, a
   wrong demo script started every reviewer over the whole change again. With a qory that refuses
   the verdict, the reviewers start as before.
+- `implement-plan` writes no new pull request and no build report when it only corrected demo
+  scripts and the newest pull request has the same head commit. Before, it wrote both again for
+  a change that was the same.
 
 ### Removed
 
