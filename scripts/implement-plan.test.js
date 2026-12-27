@@ -560,7 +560,7 @@ function listVersion(file, type, number, run, stored, name = 'main', withdraw = 
   const files = withdraw ? [] : [{ filename: require('node:path').basename(stored),
     sha256: crypto.createHash('sha256').update(fs.readFileSync(stored)).digest('hex') }];
   entry.versions.push({ id: `av_${type}${name}${number}`, number: Number(number),
-    writer: { kind: 'run', run_id: run || 'run-0' }, at: '2026-11-18T10:00:00Z', files,
+    writer: { kind: 'run', run_id: run || 'run-0' }, at: new Date().toISOString(), files,
     ...(withdraw ? { withdrawn: true } : {}) });
   entry.newest_version = Math.max(...entry.versions.map((one) => one.number));
   fs.writeFileSync(file, JSON.stringify(index));
@@ -3869,12 +3869,16 @@ test('the skill takes the pictures before the submission, and no exit of a call 
   inOrder(pictures, 'No exit of a call of this section ends the run.',
     'Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`.',
     'With 0 and no line that starts with "Picture due:", end this section.',
-    'write its line that starts with "No picture of", if any, in your output.',
+    'write each of its lines that starts with "No picture of" or "No page known for" in your ' +
+      'output.',
     'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of ' +
       'that last line',
-    'write "No picture of <the paths>: " and its first line in your output, and go on with step 4.',
+    'With any exit, write any line that starts with "Could not restore" in your output.',
+    'also write "No picture of <the paths>: " and its first line, and go on with step 4.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
-    'Run `<qory> artifact push screenshot --name pages --withdraw` once');
+    'Run `<qory> artifact push screenshot --name pages --withdraw`',
+    'With 4, there are none to withdraw. With another failure, run it again, at most twice more.',
+    'write "The run could not withdraw the older pictures of the changed pages: "');
   contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
     '"Pictures", end the run');
   // The developer lists the pages in each step, not only on the fast track.
@@ -3911,12 +3915,13 @@ if (!spec.serve) {
 }
 `);
 
-// screenWork returns a work item whose build plan has views/ in the Files of d-2, whose demo script of scenario-1 opens each page of opens, and whose
-// harness home has the roles.json of the two screen reviewers, with their paths, and of a
-// reviewer of another module.
+// screenWork returns a work item whose build plan has views/ in the Files of d-1 and d-2, whose demo
+// script of scenario-1 opens each page of opens, and whose harness home has the roles.json of
+// the two screen reviewers, with their paths, and of a reviewer of another module.
 function screenWork(opens = []) {
   const w = work();
-  const plan = PLAN.replace('`tests/header.test.cjs` | `', '`tests/header.test.cjs`, `views/` | `');
+  const plan = PLAN.replace('`src/orders.cjs`, `tests/` |', '`src/orders.cjs`, `tests/`, `views/` |')
+    .replace('`tests/header.test.cjs` | `', '`tests/header.test.cjs`, `views/` | `');
   const script = JSON.stringify({ scenario: 'scenario-1', title: 'Export the orders',
     evidence: 'pictures', source: { version: 2 }, setup: [], steps: [{ step: 1,
       title: 'Export the orders.', expected: 'The export has one line per order.',
@@ -4003,6 +4008,53 @@ test('film pages --due on the standard track: a change to a screen gets its pict
   assert.equal(qory(w, later, 'artifact', 'push', 'screenshot', '--name', 'pages', '--withdraw')
     .status, 0);
   assert.equal(duePages(w, later).at(-1), 'Pages: /orders');
+});
+
+test('film pages --due on the standard track: a fix in the second session of one run gets ' +
+  'new pictures', () => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, VIEW, '/orders');
+  assert.equal(call('film', 'pages', '/orders', '--inputs', w.inputs).status, 0);
+  assert.equal(pushPages(w, call).status, 0);
+  // The second round of Build and its review is session 2 of the same run.
+  const second = session(w, call, '2');
+  assert.equal(second('resume').status, 0);
+  assert.deepEqual(duePages(w, second), [PICTURED]);
+  doneStep(w, second, 'deliverable:d-1', 'src/orders.cjs', LINES,
+    [['views/orders.html', '<h1>All orders</h1>\n']], []);
+  assert.deepEqual(duePages(w, second), ['Picture due: 1 changed screen file.',
+    'No page known for views/orders.html: the report of deliverable:d-1 has no address.',
+    'Pages: /orders']);
+});
+
+test('film pages --due on the standard track: a screen file that is as in the base again gets ' +
+  'new pictures', () => {
+  const w = screenWork();
+  const base = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  const call = session(w);
+  screenStep(w, call, [...VIEW, ['views/help.html', '<h1>Help</h1>\n']], '/orders');
+  const data = JSON.parse(read(w.inputs));
+  composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, branch_base: { commit: base,
+    tree: git(w.repo, w.env, 'rev-parse', `${base}^{tree}`) } } });
+  assert.equal(call('film', 'pages', '/orders', '--inputs', w.inputs).status, 0);
+  assert.equal(pushPages(w, call).status, 0);
+  assert.deepEqual(duePages(w, call), [PICTURED]);
+  fs.rmSync(path.join(w.repo, 'views/help.html'));
+  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.',
+    'Pages: /orders']);
+});
+
+test('film pages --due on the standard track: a line names the screen files of a report with no ' +
+  'address, unless a later report has one', () => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, [...VIEW, ['views/help.html', '<h1>Help</h1>\n']], 'none');
+  doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES,
+    [['views/orders.html', '<h1>All orders</h1>\n']], [], 'Pages: /orders\n\nLeft out: none');
+  assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
+    'No page known for views/help.html: the report of deliverable:d-2 has no address.',
+    'Pages: /orders']);
 });
 
 test('film pages --due on the standard track: a change with no screen file gets no picture', () => {
