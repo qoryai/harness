@@ -195,7 +195,7 @@ the artifact folder, the run's number, the writer's newest list "Decided", and i
 can settle, with the finding or the "Blocked:" line quoted as the source. Start no review
 for these items. The point's `question` is the id that its report lists under "Added:". Push
 the questions as "Questions and replies" lists, before the verdict, also when you push no
-<output>: the time is then the line that `<skill folder>/versions.cjs time` prints.
+<output>: the time is then that of `time` with no type, also with `--into`.
 When any of this fails, write the point with `run_again` and no `question`.
 
 Write `points.json` at the top of the artifact folder, in place of any that exists, and

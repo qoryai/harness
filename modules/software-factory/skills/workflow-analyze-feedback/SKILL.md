@@ -74,8 +74,8 @@ start of the work".
    the reply writer again with their ids.
 7. With sources, push the feedback:
    `<qory> artifact push feedback <folder>/feedback.json`.
-8. When step 5 wrote questions, take the time with `--into <folder>/questions.json`. With no
-   source, the time is the line that `<skill folder>/versions.cjs time` prints. Then run
+8. When step 5 wrote questions, take the time with `--into <folder>/questions.json`, and
+   with no source, with no type and number. Then run
    `<qory> artifact push questions <folder>/questions.json`.
 9. Run `<qory> artifact pull`, then `<skill folder>/checks.cjs feedback points`. Keep `<k>`,
    the number of its lines that start with "Fix first:". With a JSON line, a group of

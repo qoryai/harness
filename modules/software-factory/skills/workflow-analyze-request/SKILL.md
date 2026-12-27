@@ -284,8 +284,8 @@ with `stage.round` below `stage.rounds`. When the end of the checks, or "Any oth
 no report, does not go round, stop the run with its line. Every other end of this section
 records `escalate`.
 
-For an `answer` point, push the questions before the verdict, as step 7 lists, with the
-line that `<script folder>/versions.cjs time` prints as the time. When the run has no
+For an `answer` point, push the questions before the verdict, as step 7 lists, with the time
+from `<script folder>/versions.cjs time --into <folder>/questions.json`. When the run has no
 number, `time` fails, "Added:" lists no id for the finding, or the push of the questions
 fails, write that point with `run_again` and no `question`.
 

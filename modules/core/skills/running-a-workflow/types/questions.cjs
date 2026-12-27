@@ -423,10 +423,9 @@ function newestAt(index) {
 // writing-questions (SKILL.md:148: "adds, changes or removes an `answer`"): a new question
 // has no answer.
 // A new decided question has no `decision.at` later than the largest `at` of index.json, the
-// time that a run takes for a decision (SKILL.md of running-a-workflow, "the time is then the
-// line that `<skill folder>/versions.cjs time` prints", which prints the largest `at` of
-// index.json): a reader counts a decision from its time, and only this
-// check bounds it. An index.json with no `at` that parses allows no time. A check with no
+// time that a run takes for a decision (SKILL.md of running-a-workflow, "the time is then
+// that of `time` with no type", which prints the largest `at` of index.json): a reader
+// counts a decision from its time, and only this check bounds it. An index.json with no `at` that parses allows no time. A check with no
 // index.json, and a time that does not parse, such as `pending`, get no finding here.
 function newQuestion(run, which, question, ours) {
   run.did('new states');
