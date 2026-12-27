@@ -5030,6 +5030,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In a run that only reads, the tool guard no longer pulls the acceptance lock before each
+  command. The checkout is mounted read-only there, so no call can change a locked file, and
+  the cache of the lock could not be written.
 - The questions, the replies to review comments and the sorted feedback are edited in a copy of
   the newest version, made right before the first start of their writer. Before, the writer
   typed the whole file again for a few changed lines. An unchanged copy is not pushed. The
