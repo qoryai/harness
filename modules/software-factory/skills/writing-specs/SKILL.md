@@ -55,9 +55,9 @@ applies, `removed`.
 - **At most 7 criteria** that are not removed. With more, write them all; never drop or
   merge one. List under "What only a person can settle" `Add: Split the work item: <the
   sub-items, each with its criteria>. Option: Keep all <n> criteria in this work item.`, on
-  one line.
-- Each criterion rests on a rule of the spec, and each rule that waits for no answer has a
-  criterion.
+  one line. Never recommend the split.
+- Each criterion rests on a rule of the spec. Each rule has a criterion, except one under an
+  open question with no recommended option.
 
 ## Questions
 

@@ -65,7 +65,7 @@ yourself, unchanged, then edit the copy, and list it under "What you read:" as
 An answered question of the newest questions has `answer`: `option`, the `title` of the
 chosen option, or `null` when the member wrote the answer; `note`, Markdown, the detail on
 the option or, with no option, the answer; and `by` and `at`. Each entry of `history` is an
-earlier answer.
+earlier answer. The point is settled, also where an approved document still calls it open.
 
 ## Read a review comment
 

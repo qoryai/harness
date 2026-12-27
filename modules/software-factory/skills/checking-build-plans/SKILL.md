@@ -15,6 +15,7 @@ A writer works through the check list before it reports. A reviewer does the sec
    person's word that a fact or finding quotes, each member's answer in the newest
    `questions`, and the newest approved acceptance criteria. A quote that differs from its
    source is a finding. Where the spec and a newer criterion differ, the criterion applies.
+   An answered question is settled, also where an approved document still calls it open.
    A plan that does not follow an answer is a finding marked `writer`, `no direction` and
    `break`: the planner follows the answer, or reports that the answer needs a change.
    With "No acceptance criteria.", the description and the points take the place of the

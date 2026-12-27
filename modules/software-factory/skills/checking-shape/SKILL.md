@@ -33,13 +33,18 @@ Read the newest `spec`, `acceptance-criteria`, `decision-record`, `mockup` and
    change, the finding goes to `write-requirements`, unless the word is covered as step 1
    lists.
 8. A workflow under "Not run" whose reason does not hold gets a finding.
+9. In the newest `questions`, take the recommended option of each open question, unless the
+   option has a `proposal`. An output that does not do it in full, and an option that asks
+   more of a person or a run, are findings marked `writer` and `break`, also in an older
+   version.
 
 ## Which workflow a finding goes to
 
 Each finding, in plain text with no backticks and no asterisks, has a "Workflow:" line with
 the one small workflow that changes the output. A finding that only a person can settle
-goes to the workflow whose output depends on the answer, marked `person`. A break that the
-checks script checks is no finding.
+goes to the workflow whose output depends on the answer, marked `person`. A finding on an
+option of a question goes to the workflow that writes the output of the question's `about`,
+else to `write-requirements`. A break that the checks script checks is no finding.
 
 ## A proposal that Shape writes
 

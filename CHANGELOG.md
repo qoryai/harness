@@ -3057,6 +3057,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- In Shape, a rule that follows the recommended option of an open question has its acceptance
+  criterion, and so its demo scenario. Before, both came only after the answer. A rule still
+  waits when its question has no recommended option.
+- When questions rest on a draft, a run recommends an option only when the draft already does
+  that option in full and picking it asks nothing more of a person or a run, so never a split
+  of the work item. The questions writer takes `recommended` off an open question when a
+  finding shows otherwise. Questions that rest on no draft, such as those of Analyze feedback,
+  the questions that Build asks with fixed options, and options with a `proposal` stay as they
+  are.
+- The last review of Shape checks that each output does the recommended option of each open
+  question in full, also an output that an earlier run wrote. Its finding on the option itself
+  reaches the questions writer, which can take the recommendation off.
+- When Explore ends with a review finding that the proposal does not do a recommended option in
+  full, or that the option asks more of a person or a run, that option loses its
+  recommendation. A question that Explore makes from a finding left recommends no option,
+  because no review reads that question.
+- Build, its planner, the plan reviewer and the writer of the checks read an answered question
+  as settled, also where the approved spec still calls it open. No text said which one applies.
 - A run of Shape has fewer waits. The review of the technical decision record starts together
   with the review of its questions, and the writer then gets the findings of both at once. A
   finding on the words of a decided question goes to the questions writer only. After a run
@@ -4918,10 +4936,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `write-requirements` also pushes `acceptance-criteria`, a standard type, right after the
   spec, and Shape in `process.yaml` requires it. Its one file has a summary and a table with
   the columns "Id", "Criterion" and "Planned check": at most 7 criteria, with fixed ids such
-  as `ac-1` that are never reused, each planned as `Demo: <title>` or `Tests`. A rule that
-  waits for an answer has no criterion until the answer comes. Above 7, the writer drops and
-  merges no criterion, and asks whether to split the work item. `spec-writer` writes both
-  files, and `spec-reviewer` reviews them together.
+  as `ac-1` that are never reused, each planned as `Demo: <title>` or `Tests`. A rule
+  under an open question with no recommended option has no criterion until the answer comes.
+  Above 7, the writer drops and merges no criterion, and asks whether to split the work item.
+  `spec-writer` writes both files, and `spec-reviewer` reviews them together.
 - Test features become demo scenarios: the type `demo-scenarios`, the file
   `demo-scenarios.md`, the workflow `write-demo-scenarios` and its skill, the
   skills `writing-demo-scenarios` and `checking-demo-scenarios`, and the agents
