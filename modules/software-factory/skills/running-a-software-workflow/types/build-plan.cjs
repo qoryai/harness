@@ -23,8 +23,9 @@ module.exports = (lib) => {
     Missing, OLD_COMMAND_COLUMNS, appAddress, brief, cells, changeDescription, checkCell,
     commandsTable, criteriaTarget, criterionList, delimiter, filesCell, folderWords, full, inOrder,
     isObject, isPath, isRow, keptCriteria, lastingFolders, lines, liveCriteria, liveLocks,
-    markdownText, MAX_DELIVERABLES, memberLimit, oneFolder, parseJson, plural, sectionRows, scenarios,
-    sectionTable, sectionTitles, sections, short, shown, table, takenIn, withRerun, wrongWords,
+    markdownText, MAX_DELIVERABLES, memberLimit, oneFolder, parseJson, plural, sectionRows,
+    scenarios, sectionTable, sectionTitles, sections, short, shown, table, takenIn, withRerun,
+    wrongWords,
   } = lib;
   const { headsOf } = require('../lib/start.cjs')(lib);
 

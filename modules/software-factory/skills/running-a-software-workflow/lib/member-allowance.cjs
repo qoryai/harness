@@ -172,7 +172,8 @@ module.exports = (lib) => {
   // option as its answer.
   function keptCriteria(questions) {
     const asked = questions.findLast((one) => one.state === 'answered' &&
-      Array.isArray(one.options) && one.options.some((option) => isObject(option) && KEEP.test(option.title)));
+      Array.isArray(one.options) && one.options.some((option) => isObject(option) &&
+        KEEP.test(option.title)));
     return asked && KEEP.test(asked.answer.option) ? asked.answer.at.slice(0, 10) : null;
   }
 
