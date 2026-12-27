@@ -3800,6 +3800,17 @@ test('a spec leaves internal work out of every summary, question, rule, point an
     'for it.'));
 });
 
+// A member who picks the recommended option of each open question gets no new round, so the
+// outputs do that option in full before the member answers.
+test('a rule under a recommended option has its criterion', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.ok(read('skills/writing-specs/SKILL.md').includes('Each rule has a criterion, except ' +
+    'one under an open question with no recommended option.'));
+  assert.ok(read('skills/checking-specs/SKILL.md').includes('A rule with no criterion, unless ' +
+    'it is under an open question with no recommended option,'));
+});
+
 // A build plan states no internal work, such as lint or the whole suite, also when the ticket
 // asks for it, and changes no command of qory.yaml but the one that "No full test suite"
 // lists; the plan reviewer, which loads checking-build-plans, counts such a line. The

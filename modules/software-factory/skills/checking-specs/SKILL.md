@@ -17,9 +17,10 @@ spec", then the check list.
    spec leaves out, unless the writer's questions or a point of `## Not in this work item`
    cover it, or it is internal work.
 2. A criterion whose text moved to another id than in the newest version is a finding.
-3. A rule with no criterion, unless it waits for an answer, a criterion that rests on no
-   rule, and a criterion whose values differ from its rule are findings that quote both. The
-   points of a `### Versions` part are one rule, with one criterion.
+3. A rule with no criterion, unless it is under an open question with no recommended option,
+   a criterion that rests on no rule, and a criterion whose values differ from its rule are
+   findings that quote both. The points of a `### Versions` part are one rule, with one
+   criterion.
 4. `Demo` on a criterion that no person can see, `Tests` on one that a person sees on a
    mockup screen, and `Person` on one that a test or a film can decide, are findings. A
    ticket that changes what people see on a screen with no `Demo` criterion, or a ticket
