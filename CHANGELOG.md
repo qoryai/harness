@@ -3064,7 +3064,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   question in full, also an output that an earlier run wrote.
 - When Explore ends with a review finding left on a recommended option, or on the part of the
   proposal that follows it, that option loses its recommendation. A question that Explore makes
-  from a finding left recommends no option. No review read either.
+  from a finding left recommends no option, because no review reads that question.
 - Build, its planner, the plan reviewer and the writer of the checks read an answered question
   as settled, also where the approved spec still calls it open. No text said which one applies.
 - A run of Shape has fewer waits. The review of the technical decision record starts together
