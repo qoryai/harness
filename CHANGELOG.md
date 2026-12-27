@@ -8,6 +8,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A comment on a spot reaches the agents with that spot, and gets one reply. A note with the
+  new members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
+  criterion. `feedback open` prints its review comment and its spot, and the change of each of
+  its points names the spot. `checks.cjs feedback replies` prints each open review comment with
+  no point left to build, and its outcome. `analyze-feedback`, `implement-plan` and
+  `implement-fast-track` write these replies at their end. A refused push of the replies is
+  tried once more, and never ends the run. Before, such a comment got no reply after Shape.
+  With a Qory Apiary that sends neither member, nothing changes.
+- The check of `review-comments` takes `element`, `quote` and `criterion` in `on`, and a comment
+  of up to 4,000 characters.
+- A review comment with a note id counts as a note for a step of the build ledger, unless the
+  workflow's skill has the line "Review comments: read.", as the skills of Shape have. A new
+  comment then runs the step again.
 - The evidence of a failed demo has a new optional field, `cause`: why the step failed, for the
   one who repairs it. The demo reviewer writes it on a line "Cause:", and a run that failed
   with no review stores its output there. `demo check` prints the whole cause, with the path

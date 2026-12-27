@@ -302,8 +302,9 @@ Do this section after the last step of the session that ended done or replayed.
 
 ## The end
 
-Do "The end" of `running-a-workflow`, and run no verdict command. Write no `points.json`
-for an end of this section.
+Do "Replies to comments" of `running-a-software-workflow`, with the lines `Reply:` of the
+reports of the steps `fix:p<N>` as the reasons. Then do "The end" of `running-a-workflow`,
+and run no verdict command. Write no `points.json` for an end of this section.
 
 Commit every change before you end. In each checkout with a change, run these two commands,
 with what changed as the message:

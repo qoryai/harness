@@ -36,6 +36,37 @@ module.exports = (lib) => {
   // kindOf returns the kind of the source with id.
   const kindOf = (id) => KINDS[id.slice(0, 2)];
 
+  // written returns { note, id, text } for each note of notes, the list notes[] of `work-item
+  // show`, that a person wrote and that has a text: id is that of its source.
+  const written = (notes) => notes.filter((note) => isObject(note) &&
+    WRITTEN.includes(note.kind) && typeof note.note === 'string' && typeof note.at === 'string')
+    .map((note) => {
+      const text = clean(note.note);
+      const known = typeof note.id === 'string' && NOTE_ID.test(note.id);
+      return { note, id: known ? note.id : commentKey(note.at, text), text };
+    }).filter(({ text }) => text.trim());
+
+  // spotOf returns the place that on, the `on` of a review comment, names, as one line, or null
+  // for none. Each text of on comes from a page or a person, so it is a JSON string: it cannot
+  // start a line of its own.
+  function spotOf(on) {
+    if (!isObject(on)) return null;
+    if (Number.isInteger(on.run)) return `the whole round of run ${on.run}`;
+    if (typeof on.artifact !== 'string' || !Number.isInteger(on.version)) return null;
+    const { words, selector } = isObject(on.element) ? on.element : {};
+    return [`${clean(on.artifact).replace(/\s+/g, ' ')} version ${on.version}`, ...Object.entries({ screen: on.screen,
+      element: words, selector, sentence: on.quote, criterion: on.criterion })
+      .filter(([, value]) => typeof value === 'string')
+      .map(([name, value]) => `${name} ${JSON.stringify(clean(value))}`)].join(', ');
+  }
+
+  // commentsOf returns { comment, spot } by the id of the source of each note of notes that has
+  // `comment`, the id of a review comment in the artifact review-comments: spot is what spotOf
+  // returns. A note of a Qory Apiary that sends no `comment` has no entry.
+  const commentsOf = (notes) => new Map(written(notes)
+    .filter(({ note }) => typeof note.comment === 'string' && /^[a-z0-9-]+$/.test(note.comment))
+    .map(({ note, id }) => [id, { comment: note.comment, spot: spotOf(note.on) }]));
+
   // sourcesOf returns the source of each note of notes, the list notes[] of `work-item show`,
   // that a person wrote and that has a text, once each, oldest first. An answer to a question
   // is a source with its id an_. The source of a note of the kind comment, which can be of
@@ -45,13 +76,7 @@ module.exports = (lib) => {
     const out = new Map();
     const nameOf = (person) => (isObject(person) && typeof person.name === 'string'
       ? clean(person.name).replace(/\s+/g, ' ').trim() : '');
-    for (const note of notes) {
-      if (!isObject(note) || !WRITTEN.includes(note.kind) || typeof note.note !== 'string' ||
-        typeof note.at !== 'string') continue;
-      const text = clean(note.note);
-      const known = typeof note.id === 'string' && NOTE_ID.test(note.id);
-      const id = known ? note.id : commentKey(note.at, text);
-      if (!text.trim()) continue;
+    for (const { note, id, text } of written(notes)) {
       const name = nameOf(note.by);
       out.set(id, { kind: kindOf(id), id, at: note.at, ...(name ? { by: name } : {}),
         ...(note.kind === 'comment' ? { acted_by: nameOf(note.acted_by) || null } : {}), text });
@@ -312,7 +337,7 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { OUTSIDE_SORT, attemptBase, commentKey, builtRows, kindOf, lists, openFixes,
+  return { OUTSIDE_SORT, attemptBase, commentKey, commentsOf, builtRows, kindOf, lists, openFixes,
     pairingOrder, pointQuestion, questionsOf, pointNumber, readableFeedback, revertAt,
     revertCounts, sourcesOf, standing, storedFeedback, wordsOf };
 };

@@ -13,6 +13,8 @@ no mockup.", after you write it as `{"reason": "<the line>", "module":
 "<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` of
 the input file when that is an absolute path.
 
+Review comments: read.
+
 Give the line "Working folder: read" at each start of every agent.
 
 ## The order of the run

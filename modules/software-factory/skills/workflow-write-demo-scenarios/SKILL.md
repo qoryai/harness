@@ -13,6 +13,8 @@ needs, so it pushed no demo scenarios.", after you write it as `{"reason": "<the
 "module": "<qory.workflow.module of the input file>"}` to `fault.json` in the folder
 `qory.outbox` of the input file when that is an absolute path.
 
+Review comments: read.
+
 Give the line "Working folder: read" at each start of the scenario writer, the questions
 writer, the questions reviewer and the reply writer.
 

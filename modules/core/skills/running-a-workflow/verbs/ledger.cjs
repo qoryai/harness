@@ -68,9 +68,13 @@ const { runId } = require('../lib/run-id.cjs');
 
 const MAX_VERSION = 999999;
 
-// The kinds of the notes of `work-item show` that a person wrote, "the notes" of the skill
-// running-a-workflow, which step begin --notes reads.
+// "The notes" of the skill running-a-workflow, which step begin --notes reads: the kinds of the
+// notes of `work-item show` that a person wrote, and the line of the skill of a workflow whose
+// writers read the review comments, for which a review comment is no note.
 const NOTE_KINDS = ['request_changes', 'move', 'escalation'];
+const READS_COMMENTS = /^Review comments: read\.$/m;
+const isComment = (note) => note.kind === 'answer' && /^rc_/.test(note.id || '') &&
+  typeof note.comment === 'string';
 
 // The most characters of a report, and the most bytes as written in the ledger's file.
 const REPORT_LENGTH = 8192;
@@ -348,12 +352,17 @@ function inputs(io, files, notes = [], harnessFiles = []) {
   return crypto.createHash('sha256').update(JSON.stringify(list)).digest('hex');
 }
 
+// rulesOf returns the files of the harness that rule the step id of workflow, or none.
+const rulesOf = (io, ledger, id, workflow) => (ledger.files
+  ? ledger.files(io, { id, workflow }) : []);
+
 // noteIds returns the id of each note of `<qory> work-item show` that a person wrote with a
-// text that is not blank: "the notes" of the skill running-a-workflow. Qory Apiary lists only
+// text that is not blank: "the notes" of the skill running-a-workflow. A review comment is one
+// unless one of files, those of rulesOf, has the line READS_COMMENTS. Qory Apiary lists only
 // the open notes, and qory prints them. It throws the lines to run when the command fails, as
 // qory does for the ledger, or when such a note has no id. It reads the work item from qory
 // each time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
-function noteIds(io) {
+function noteIds(io, files) {
   const program = io.qory || qoryPath();
   const { ran, item } = workItemShow(program, io.env);
   // The name of the program, not its path, so that the line keeps room for the cause.
@@ -369,7 +378,9 @@ function noteIds(io) {
     why = `${command} printed no list notes`;
   }
   if (why) throw new Missing(fit(head, /[.!?]$/.test(why) ? why : `${why}.`));
-  const written = item.notes.filter((note) => isObject(note) && NOTE_KINDS.includes(note.kind) &&
+  const reads = files.some((file) => READS_COMMENTS.test(textOf(file) || ''));
+  const written = item.notes.filter((note) => isObject(note) &&
+    (NOTE_KINDS.includes(note.kind) || (!reads && isComment(note))) &&
     typeof note.note === 'string' && note.note.trim() !== '');
   if (written.some((note) => typeof note.id !== 'string' || note.id === '')) {
     throw new Missing(`${head}${command} printed a note with no id.`);
@@ -392,7 +403,7 @@ function begin(io, id, workflow, files, options) {
   const ledger = hook(io);
   if (ledger.pin) ledger.pin(io, options);
   const root = artifactFolder(io);
-  const notes = options.notes ? noteIds(io) : null;
+  const notes = options.notes ? noteIds(io, rulesOf(io, ledger, id, workflow)) : null;
   return locked(io, root, ledger, 'step begin', () =>
     beginLocked(io, root, ledger,
       { id, workflow, files, notes, given: options.inputs, folder: options.folder }));
@@ -414,8 +425,7 @@ function beginLocked(io, root, ledger, { id, workflow, files, notes, given, fold
     return { status: 1, findings: [], last: `End the step ${short(rows.steps[open].id, 22)}, ` +
       `row ${open + 1}, with step end, or run checks.cjs resume after a crash.` };
   }
-  const hash = inputs(io, files, notes || [], ledger.files ? ledger.files(io, { id, workflow })
-    : []);
+  const hash = inputs(io, files, notes || [], rulesOf(io, ledger, id, workflow));
   const top = highest(rows, id);
   // shortcut: a pass made while a note was open has no row with the inputs of the files alone,
   // so after all notes close no row matches, a new pass runs, and it fails with "the run

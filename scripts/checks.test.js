@@ -3306,6 +3306,30 @@ test('review comments: on of an output comment has artifact as text and version 
   }
 });
 
+test('review comments: on of an output comment can have one spot, and a text 4000 characters', () => {
+  const first = (change) => {
+    const root = fixture();
+    const data = JSON.parse(fs.readFileSync(path.join(root, 'review-comments.json'), 'utf8'));
+    const [one] = data.review_comments;
+    change(one, one.on);
+    write(root, 'review-comments.json', data);
+    return push(root, 'review-comments');
+  };
+  const on = (spot) => first((one) => Object.assign(one.on, spot));
+  const element = { words: 'w'.repeat(200), selector: 's'.repeat(1000) };
+  for (const spot of [{ screen: 'cart' }, { screen: 'cart', element }, { criterion: 'ac-2' },
+    { quote: '\u{1F600}'.repeat(2000) }]) passes(on(spot));
+  fails(on({ quote: 'q'.repeat(2001) }), /its quote is not 1 to 2000 characters\.$/);
+  fails(on({ criterion: '' }), /its criterion is not 1 to 32 characters\.$/);
+  fails(on({ screen: 'cart', quote: 'A total.' }), /it has more than one of screen, quote and criterion\.$/);
+  fails(on({ element }), /it has an element and no screen\.$/);
+  for (const wrong of [{ words: 'Pay' }, { ...element, words: 'w'.repeat(201) }, 'Pay']) {
+    fails(on({ screen: 'cart', element: wrong }), /its element has not words of 1 to 200 and a selector/);
+  }
+  passes(first((one) => { one.text = 't'.repeat(4000); }));
+  fails(first((one) => { one.text = 't'.repeat(4001); }), /The text of c1 has more than 4000 characters\.$/);
+});
+
 test('review comments: a round comment has on {"run": N}, N of 1 or more, and no other key', () => {
   // round pushes the testdata with "on" of the round comment c6 set to on.
   const round = (on) => {

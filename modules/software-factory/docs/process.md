@@ -274,6 +274,22 @@ note that no session of `analyze-feedback` handled, in either place, and is any 
 - a comment from outside on a change request of the work item. One that no member clicked
   starts no run: the next run that sorts feedback gets it, with `acted_by` null.
 
+A comment that a member sent on an output has `comment`, its id in `review-comments`, and
+`on`, with its spot. It gets one reply, from the first session that finds no point of it
+left (`feedback replies` in `skills/running-a-software-workflow/verbs/feedback.cjs`):
+
+| The comment became | Reply | Written by |
+|---|---|---|
+| no point | `answered` or `declined` | `analyze-feedback` |
+| a question | `asked` | `analyze-feedback` |
+| a criterion change | `changed`, once its version is stored | `analyze-feedback` |
+| a request outside the fast track | `declined` | `analyze-feedback` |
+| a fix, perhaps with a criterion change | `changed`, once each fix is built | `implement-plan` or `implement-fast-track` |
+
+A comment with a question and a fix gets `asked`, and no second reply. A session that stopped
+before its replies leaves the comments open, and the next session of one of these workflows
+replies.
+
 A return of the work item to Build, a Move back on an escalation included, is not
 feedback on its own, and a move by `then` is no feedback. A session of
 `analyze-feedback` that ends `passed` or `changes-requested` handles all such feedback

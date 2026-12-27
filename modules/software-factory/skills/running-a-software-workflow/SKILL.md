@@ -322,6 +322,25 @@ it.
    push. `<answer>` is as "A change an agent made" lists. End as "Points" lists, with
    `escalate`.
 
+## Replies to comments
+
+A comment that a member sent on an output gets one reply, from the first session that finds
+none of its points left to build.
+
+1. Run `<qory> artifact pull`, then `<skill folder>/checks.cjs feedback replies`. With no
+   line "Reply to", this section is done.
+2. Start `reply-writer` with the input file's path, the artifact folder, the run's number,
+   the line that `<skill folder>/versions.cjs time` prints as the time, those lines, the
+   path of the newest `feedback.json` and the reasons that your workflow lists.
+3. Run `<skill folder>/checks.cjs check review-comments <folder>/review-comments.json`, and
+   start the writer once more for its findings. With none left, run
+   `<qory> artifact push review-comments <folder>/review-comments.json`. When the push
+   fails, a member may have commented since the pull: do steps 1 to 3 once more.
+4. When a finding stays, the second push fails, or another call or start of this section
+   fails, pull, run `<skill folder>/versions.cjs copy review-comments <N>` with the newest
+   version, and go on. This never ends the run or changes its last line: the comments stay
+   open, and the next run replies.
+
 ## Back to the plan
 
 A workflow of Build after `plan-implementation` whose work needs a change to the plan or the

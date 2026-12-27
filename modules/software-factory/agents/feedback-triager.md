@@ -31,9 +31,9 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the source lines
-with their words and the question and any note of each answer, any lines "Not asked:", the next
-ids, and any finding to fix. When you start again, change the draft for the findings, and
-repeat your report's lists.
+with their words, the question and any note of each answer, and the spot of each comment, any
+lines "Not asked:", the next ids, and any finding to fix. When you start again, change the
+draft for the findings, and repeat your report's lists.
 
 ## Stop conditions
 

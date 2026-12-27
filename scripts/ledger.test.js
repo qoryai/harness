@@ -2398,6 +2398,37 @@ test('ledger: with --notes, no pass replays after a failed pass that left its wo
   assert.equal(passOf(noted(resumed(v), v)), 'Run 3');
 });
 
+test('ledger: a review comment is a note, unless the skill of the workflow reads them', () => {
+  const comment = { ...noteOf('rc_a', 'answer'), comment: 'c1' };
+  // An answer and a comment that no Qory Apiary gave the member comment count for nothing.
+  const others = [{ ...noteOf('an_b', 'answer'), comment: 'c2' }, noteOf('rc_c', 'answer'),
+    { ...noteOf(null, 'answer'), comment: 'c3' }];
+  const passes = (line) => {
+    const w = work();
+    const { plugin, own } = ownHome([SKILL, DEVELOPER, DEBUGGER]);
+    if (line) fs.appendFileSync(own(SKILL), `\n${line}\n`);
+    openNotes(w, others);
+    let call = resumed(w, { plugin });
+    const got = [passOf(noted(call, w))];
+    ended(call, w, 'done');
+    openNotes(w, [...others, comment]);
+    call = resumed(w, { plugin });
+    got.push(passOf(noted(call, w)));
+    return [got, stored(w).ledger.steps.at(-1).notes];
+  };
+  assert.deepEqual(passes(), [['Run 1', 'Run 2'], ['rc_a']]);
+  assert.deepEqual(passes('Review comments: read.'), [['Run 1', 'Replay 1'], []]);
+  // The rule is in the skill, and each workflow whose writers reply has the line.
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8');
+  assert.match(read('core/skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' '),
+    /each `answer` with an `rc_` id and a `comment`, unless your workflow's skill has the line "Review comments: read\."/);
+  for (const name of ['write-specification', 'write-requirements', 'draw-mockups',
+    'record-technical-decisions', 'write-demo-scenarios']) {
+    assert.match(read(`software-factory/skills/workflow-${name}/SKILL.md`),
+      /^Review comments: read\.$/m, name);
+  }
+});
+
 test('ledger: shortcut: a pass made while a note was open is no pass of the files alone', () => {
   // After every note closes, no row has the inputs of the files alone, so a new pass runs:
   // a row keeps no hash of the files alone yet.

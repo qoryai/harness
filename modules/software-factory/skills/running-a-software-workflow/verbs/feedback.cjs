@@ -3,6 +3,8 @@
 // question in the newest questions that has the whole answer and any note beside its option,
 // and, for an answer that undoes a run's change of the words of a criterion, that criterion
 // on a line "Restore of <id>: <criterion>" (restoreOf of lib/amended.cjs),
+// and, for a review comment, its id in the artifact review-comments and its spot, on the lines
+// "Comment of <id>: <comment>" and "Spot of <id>: <spot>" (commentsOf of lib/feedback.cjs),
 // then each point whose question is not in the newest questions and each whose question waits
 // for an answer, and each open question that a group of criterion changes waits for, with the
 // point it is about and the words of that point. It exits 0 also when it prints a line. It
@@ -26,6 +28,17 @@
 // needed": the workflows after it build that work, and `checks.cjs fixes` of
 // plan-implementation reads a changes-requested of Build as a return.
 //
+// feedback replies: prints "Reply to <comment>: <outcome>; <points>" for each open review comment
+// of the notes that a reply of this session closes. Both Analyze feedback and Build run it, so
+// one reply closes each comment, whichever session writes it. The first line that fits counts:
+// - asked <question>: a question about it is in the newest questions;
+// - none, and the comment stays open: a point of it is not built, or no run sorted it;
+// - changed: each fix is built, and each criterion change has its version;
+// - declined: each point is outside the fast track;
+// - answered or declined: no point is left.
+// Only the notes after the last reply of a run count, so a member's reply that opens a comment
+// again gets one reply too.
+//
 // feedback amended <output> --decision <id> [--same <point>]...: checks the draft of output at
 // the top of the artifact folder, acceptance-criteria.json or demo-scenarios.md, against the
 // newest version that counts, for the group of the source id, as amended of lib/amended.cjs
@@ -45,7 +58,7 @@
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const { docOf, fetcher } = require('../lib/stored-locks.cjs')(lib);
-  const { Context, FEEDBACK_OUTPUTS, aboutPoint, amended,
+  const { Context, FEEDBACK_OUTPUTS, OUTSIDE_SORT, aboutPoint, amended, changeEnded, commentsOf,
     artifactFolder, criterionGroups, isObject, Missing, lists, madeVersions,
     openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, readOutputs, restoreOf,
     sourcesOf, storedFeedback, wordsOf, workItemNotes } = lib;
@@ -70,6 +83,11 @@ module.exports = (lib) => {
       ...(answer.note === undefined ? [] : [`Note of ${id}: ${JSON.stringify(answer.note)}`]),
       ...(restore && !restore.unknown ? [`Restore of ${id}: ${restore.item}`] : [])];
   }
+
+  // commentLines returns the lines of the source id of a review comment, with sent, what
+  // commentsOf returns.
+  const commentLines = (id, sent) => (sent ? [`Comment of ${id}: ${sent.comment}`,
+    ...(sent.spot ? [`Spot of ${id}: ${sent.spot}`] : [])] : []);
 
   // print writes lines uncut, then last, and returns 0: a line is an answer, not a failure.
   function print(io, lines, last) {
@@ -124,6 +142,7 @@ module.exports = (lib) => {
     const data = storedFeedback(context);
     const questions = stored(context, 'questions', 'questions');
     const all = sourcesOf(read.notes);
+    const sent = commentsOf(read.notes);
     const answers = questionsOf(pairingOrder(data, all), questions);
     const sources = all.filter((source) => !lists(data, source));
     const asked = data.points.filter((point) => point.sort === 'question')
@@ -137,7 +156,8 @@ module.exports = (lib) => {
     return print(io, [
       ...sources.flatMap((source) => [JSON.stringify(source),
         `Words of ${source.id}: ${wordsOf(source.text)}`,
-        ...answerLines(context, source.id, answers.get(source.id), questions, fast)]),
+        ...answerLines(context, source.id, answers.get(source.id), questions, fast),
+        ...commentLines(source.id, sent.get(source.id))]),
       ...missing.map(({ point }) => `Not asked: ${point.id}, ${point.question}`),
       ...waiting.flatMap(({ point, question, words }) => (question === undefined
         ? [`Waiting for an answer: ${point.id}, ${point.question}`]
@@ -194,6 +214,61 @@ module.exports = (lib) => {
     return print(io, [], `Build: ${needed ? 'needed' : 'not needed'}`);
   }
 
+  // outcomeOf returns the outcome of the reply that comment, an entry of review-comments, gets
+  // now, and its points, or null for none. sources are those of its notes, and unbuilt has the
+  // ids of the fixes that openFixes returns.
+  function outcomeOf(context, comment, sources, { data, questions, groups, unbuilt }) {
+    const second = (one) => Math.floor(Date.parse(one.at) / 1000);
+    const last = Math.max(...(Array.isArray(comment.replies) ? comment.replies : [])
+      .filter((reply) => isObject(reply) && isObject(reply.by) && reply.by.run !== undefined)
+      .map(second));
+    const fresh = sources.filter((source) => second(source) > last);
+    if (!fresh.length || !fresh.every((source) => lists(data, source))) return null;
+    const ids = new Set(fresh.map((source) => source.id));
+    const its = data.points.filter((point) => ids.has(point.source));
+    const open = groups.filter((group) => ids.has(group.decision));
+    const asked = [...its.filter((point) => point.sort === 'question')
+      .map((point) => point.question), ...open.flatMap((group) => group.waiting || [])]
+      .map((id) => questions.find((one) => one.id === id));
+    if (asked.includes(undefined)) return null;
+    const question = asked.find((one) => one.state === 'open') ||
+      asked.find((one) => one.state !== 'withdrawn');
+    if (question) return { its, outcome: `asked ${question.id}` };
+    if (open.length || its.some((point) => unbuilt.has(point.id) ||
+      (point.sort === 'criterion-change' && !changeEnded(context, point)))) return null;
+    if (its.some((point) => ['fix', 'criterion-change'].includes(point.sort))) {
+      return { its, outcome: 'changed' };
+    }
+    return { its, outcome: its.some((point) => point.sort === OUTSIDE_SORT) ? 'declined'
+      : 'answered or declined' };
+  }
+
+  function replies(io, context, rest, fast) {
+    const read = workItemNotes(context);
+    if (read.why !== undefined) throw new Missing(`Run feedback replies again.\n${read.why}.`);
+    const sent = commentsOf(read.notes);
+    const all = sourcesOf(read.notes);
+    const open = sent.size ? stored(context, 'review-comments', 'review_comments')
+      .filter((comment) => comment.state === 'open') : [];
+    const lines = [];
+    if (open.length) {
+      const data = storedFeedback(context);
+      const state = { data, questions: stored(context, 'questions', 'questions'),
+        groups: criterionGroups(context, data, fast),
+        unbuilt: new Set(openFixes(context, data, starts.headsOf(io, 'feedback replies'))
+          .map((point) => point.id)) };
+      for (const comment of open) {
+        const found = outcomeOf(context, comment, all.filter((source) => sent.has(source.id) &&
+          sent.get(source.id).comment === comment.id), state);
+        if (found) {
+          lines.push(`Reply to ${comment.id}: ${found.outcome}; ` +
+            (found.its.map((point) => point.id).join(', ') || 'no point'));
+        }
+      }
+    }
+    return print(io, lines, `Replies due: ${lines.length}.`);
+  }
+
   // options returns the output, the source and the points of --same of the arguments of
   // feedback amended, or the fix of wrong arguments as why.
   function options(rest) {
@@ -216,13 +291,13 @@ module.exports = (lib) => {
     return 0;
   }
 
-  const USAGE = 'Give feedback open, points, build, or amended <output> --decision <id> ' +
-    '[--same <point>]...\n<output> is acceptance-criteria or demo-scenarios.';
-  const VERBS = { open, points, build, amended: check };
+  const USAGE = 'Give feedback open, points, build, replies, or amended <output> --decision ' +
+    '<id> [--same <point>]...\n<output> is acceptance-criteria or demo-scenarios.';
+  const VERBS = { open, points, build, replies, amended: check };
   return {
     feedback: {
       usage: ['feedback open', 'feedback points', 'feedback build',
-        'feedback amended <output> --decision <id> [--same <point>]...'],
+        'feedback replies', 'feedback amended <output> --decision <id> [--same <point>]...'],
       args: (io, what, rest) => {
         if (what === 'amended') return options(rest).why || null;
         return Object.hasOwn(VERBS, what || '') && rest.length === 0 ? null : USAGE;
