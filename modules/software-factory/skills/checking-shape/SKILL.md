@@ -15,7 +15,9 @@ Read the newest `spec`, `acceptance-criteria`, `decision-record`, `mockup` and
    answers, changed decisions, review comments and `notes` ask. List a
    review comment for each output it fits. Flag each item that no output and no open
    question of this run covers, except a comment only on `proposal`. A word on the spec
-   whose last reply has outcome `declined`, `answered` or `asked` is covered.
+   whose last reply has outcome `declined`, `answered` or `asked` is covered. A new
+   criterion that a decision needs is no finding, also when a person asked to change no
+   criterion.
 2. A screen that a part of the spec changes and `screens.json` lacks, or a screen there that
    no part changes, is a finding for `draw-mockups`. Read only the lines of a mockup page
    that a search finds.

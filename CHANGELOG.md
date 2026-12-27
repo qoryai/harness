@@ -5091,7 +5091,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   criterion covers it, `write-specification` follows `write-requirements` with that change, then
   the decisions again, within the limits on follows. Before, the run asked the member for the
   criterion, stopped, or recorded the decision with no criterion, and Build and its review never
-  learned of it. Alone, `record-technical-decisions` asks as before.
+  learned of it. A word of a person to change no criterion keeps the stored ones, and no longer
+  stops the new one. Alone, `record-technical-decisions` asks as before.
 - The reviews of Build and of the verification read long pictures. The new verb
   `checks.cjs pictures <folder>` cuts each picture higher than 2,000 px into parts of its full
   width, from top to bottom, and `checks.cjs evidence` lists the parts too. The stored pictures

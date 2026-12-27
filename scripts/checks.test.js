@@ -3448,8 +3448,11 @@ test('a decision that needs a new criterion goes to write-requirements and back,
   const cases = shape.split('by the first case that fits its report: ')[1];
   assert.ok(cases.startsWith('- With a line `Blocked: needs a new criterion: <the change>` of ' +
     '`record-technical-decisions`, the line is a pending item of `write-requirements`, with ' +
-    '"Write this criterion, and ask no question about it.", and one of ' +
+    '"Write this criterion, also when a person asked to change no criterion: that keeps the ' +
+    'stored ones. Ask no question about it.", and one of ' +
     '`record-technical-decisions`. Start a new pass with the two.'));
+  assert.ok(read('checking-shape').includes('A new criterion that a decision needs is no ' +
+    'finding, also when a person asked to change no criterion.'));
   // The limits on the follows end the round trip: no loop.
   assert.ok(shape.includes('Any other planner\'s fact, or a "Blocked:" line of step 3, that ' +
     'needs that start ends it with a `run_again` point'));
