@@ -369,13 +369,16 @@ test('the session starts no developer for a finding that a corrected demo script
   contains(demos, 'When that step ends done with the line `Reply: disputed: <why>`, start no ' +
     'other developer for these ids, and do steps 1 to 4 again: `demo check` then asks for a ' +
     'correction of the script.');
+  // Catches: a fix of a finding that blocks nothing, whose commit voids every review and film.
+  contains(demos, '"Fix no finding left unfixed: only a demo script was at fault.": do no step ' +
+    '`fix:<id>` for a `Left unfixed` finding, so that the reviewed commit stays.');
   contains(read(MODULES, 'software-factory/skills/changing-code/SKILL.md'), 'A failed demo is ' +
     'not true when the app does what the step expects: the reason is what its script must do ' +
     'instead.');
   // The author of a script takes none of these lines for a fault of the script.
   contains(read(MODULES, 'browser-screens/skills/scripting-demos/SKILL.md'), 'starts with none ' +
-    'of "Start check-reviewer", "Start no developer", "Give the developer" and "Load the ' +
-    'skill".');
+    'of "Start check-reviewer", "Start no developer", "Give the developer", "Fix no finding" ' +
+    'and "Load the skill".');
   // Catches: a way back that passes over the second demo check, so a developer starts as before.
   contains(read(MODULES, 'browser-screens/skills/scripting-demos/SKILL.md'), 'When every ' +
     'scenario has its script, go back to step 3 of "Demo scripts" of `workflow-implement-plan`.');
@@ -1145,7 +1148,8 @@ test('a run that only corrected a demo script ends with its findings open and no
     scriptStep(w, call, 'script:scenario-1#2', 2, script('text=Export all'));
     const after = check();
     assert.deepEqual(after.lines, ['Start no developer for f7, f8: the script of scenario-1 ' +
-      'was corrected.', 'No demo script to write: each scenario has one.'], after.err);
+      'was corrected.', 'Fix no finding left unfixed: only a demo script was at fault.',
+    'No demo script to write: each scenario has one.'], after.err);
     // No step fix:f7 and no step fix:f8: the run writes its texts and ends.
     assert.equal(submits(w), true);
     submit(w, call);

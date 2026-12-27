@@ -1852,6 +1852,31 @@ test('demo check: a script that is newer than its failed demo answers the findin
   assert.deepEqual(told({ argv: ['scenario-2'] }), []);
 });
 
+test('demo check: with only demo scripts at fault, the session fixes no finding left unfixed', () => {
+  const ONLY = 'Fix no finding left unfixed: only a demo script was at fault.';
+  const minor = { ...verified('f3', 'reviewer', 'code-reviewer', 'The name is unclear.'),
+    severity: 'non-blocking' };
+  const only = (more) => answering({ versions: VERSIONS, rows: SCRIPTED, data: FAILED,
+    findings: [minor], returned: { number: 12, points: [pointOf()] }, ...more }).lines
+    .includes(ONLY);
+  assert.equal(only({}), true);
+  assert.equal(only({ findings: [...OPEN, minor] }), true);
+  // An answered finding waits for Verify.
+  assert.equal(only({ findings: [{ ...minor, severity: 'blocking', answered: true }] }), true);
+  // A disputed failure of the class product, whose script was corrected.
+  const product = { ...FAILED, class: 'product' };
+  assert.equal(only({ data: product,
+    rows: [SCRIPTED[0], replied('f12001'), SCRIPTED[1]] }), true);
+  // Catches: the line with a failure of the product, a second point, an open blocking finding,
+  // a script that is not corrected yet, and with nothing that a script answers.
+  assert.equal(only({ data: product }), false);
+  assert.equal(only({ returned: { number: 12, points: [pointOf(), pointOf('Another point.')] } }),
+    false);
+  assert.equal(only({ findings: [{ ...minor, severity: 'blocking' }] }), false);
+  assert.equal(only({ versions: VERSIONS.slice(0, 1), rows: SCRIPTED.slice(0, 1) }), false);
+  assert.equal(only({ data: undefined, returned: undefined }), false);
+});
+
 test('demo check: the developer of a finding of the class product gets the cause', () => {
   const versions = [JSON.stringify(scriptTwo('text=Delayed order'))];
   const base = { versions, rows: [done('script:scenario-2', versions[0])], findings: OPEN };

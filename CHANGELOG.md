@@ -5041,6 +5041,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The demo reviewer gives a failed step that fits the classes `product` and `script` the class
   `product`, and its cause names the action and the frames. Before, it gave `script`, so a
   defect of the product could get its demo script changed until the film passed.
+- After a return of Verify for which only demo scripts were at fault, Build corrects the scripts
+  and leaves the open non-blocking findings. `demo check` prints "Fix no finding left unfixed:
+  only a demo script was at fault." Before, the session could fix such a finding, and the new
+  commit needed a review of the whole change and new demo evidence for every scenario.
 
 ### Removed
 

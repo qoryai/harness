@@ -596,6 +596,10 @@ with the cause and the path of the evidence. When the app does what the step exp
 developer changes nothing and disputes it. `demo check` then reads the reply in the build
 ledger and faults the script, also in a later run of Build, until the demo author corrects it.
 
+When corrected scripts answer each point of the return and each open blocking finding, `demo
+check` tells the session to fix no finding left unfixed. A fix would make a new commit, which
+voids the demo evidence of every scenario and needs a new review.
+
 A return before the first session has a verdict with no points and writes no demo evidence. The
 failures are open findings, and that of a scenario has the step and the reason
 (`docs/check-runners.md`, "The step film"). Evidence of an earlier run of Verify says nothing

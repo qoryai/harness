@@ -116,6 +116,8 @@ the planner and the plan reviewer.
      `fix:<id>` of each, give `<agent>` the lines under it too, quoted. When that step ends
      done with the line `Reply: disputed: <why>`, start no other developer for these ids, and
      do steps 1 to 4 again: `demo check` then asks for a correction of the script.
+   - "Fix no finding left unfixed: only a demo script was at fault.": do no step `fix:<id>`
+     for a `Left unfixed` finding, so that the reviewed commit stays.
 
 ## The folder of a step
 
