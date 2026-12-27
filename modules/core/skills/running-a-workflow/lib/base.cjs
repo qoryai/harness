@@ -6,6 +6,7 @@ const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 
 const ARTIFACTS = ['/tmp/qory-artifacts', '.qory/artifacts'];
 
@@ -507,12 +508,28 @@ function artifactFolder(deps) {
   throw new Missing('Pull the work item\'s artifacts first: no artifact folder exists.');
 }
 
+// sameContent reports whether the files one and two, of one name, have the same content: the
+// same bytes, or for a .json file the same value. Qory Apiary stores the questions and the
+// review comments that a member changed as JSON on one line, and copy of versions.cjs gives
+// such a file line breaks.
+function sameContent(one, two) {
+  const [a, b] = [fs.readFileSync(one), fs.readFileSync(two)];
+  if (a.equals(b)) return true;
+  if (!one.endsWith('.json')) return false;
+  try {
+    return isDeepStrictEqual(JSON.parse(a), JSON.parse(b));
+  } catch {
+    return false;
+  }
+}
+
 module.exports = {
   ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, LOCAL, PLACES,
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, cleanLine, plainLine,
   findingLines, quote, quoteBoth, fullQuote, plural, inside, lexists,
-  readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
+  readFile, sameContent, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label,
+  entries,
   characterCount, sized, Run, walled, qoryPath, QORY_READ_MS, QORY_PUSH_MS, QORY_TITLE, qoryOutput,
   workItemShow, folderOf, artifactFolder, withLock,
 };

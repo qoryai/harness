@@ -31,7 +31,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/artifact-text}, ${qory:skills/simple-communication} and
   ${qory:skills/checking-demo-scenarios}, before you write.
 - ${qory:skills/replying-to-comments}, only when an open review comment exists.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 any fact or finding from a higher workflow, and the lines "What a demo can show:" when the

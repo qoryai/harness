@@ -62,10 +62,10 @@ proposal writer, the questions writer, the questions reviewer and the reply writ
 4. Pull, then run `check` on the newest `<folder>/<type>/main/v<N>/<type>.md` of
    `decision-record` and of `demo-scenarios`, each that has one. When it prints no line,
    start ${qory:agents/shape-reviewer} with the input file's path, the artifact folder, the
-   run's number, the notes and the planner's newest "Not run". Each line of `check` is a
-   pending item of the workflow that writes its type, and each finding one of the workflow
-   it lists. An "Unverified:" claim starts no writer and is kept. With any pending item, do
-   step 3 for only those workflows, then this step again.
+   run's number, the notes and the planner's newest "Not run" and "Passed:". Each line of
+   `check` is a pending item of the workflow that writes its type, and each finding one of
+   the workflow it lists. An "Unverified:" claim starts no writer and is kept. With any
+   pending item, do step 3 for only those workflows, then this step again.
 5. After `clean`, run `<qory> run verdict passed`, and end with the line of "The end" of
    `running-a-workflow`, or, when no file changed, with "No output changed, so the run
    pushed no new version."

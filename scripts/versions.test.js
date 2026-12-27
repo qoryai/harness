@@ -96,6 +96,83 @@ test('compare of a mockup compares every page byte for byte', () => {
   assert.equal(dropped.out, 'dropped: order.html\n');
 });
 
+// asked writes questions version 3 and a draft of the questions, and returns the output of
+// compare on the two.
+function asked(name, stored, draft) {
+  const root = setup(name);
+  fs.mkdirSync(path.join(root, 'questions', 'main', 'v3'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'questions', 'main', 'v3', 'questions.json'),
+    JSON.stringify({ questions: stored }));
+  fs.writeFileSync(path.join(root, 'questions.json'),
+    typeof draft === 'string' ? draft : JSON.stringify({ questions: draft }));
+  const result = run(root, 'compare', 'questions', '3', ...top(root, 'questions.json'));
+  assert.equal(result.status, 0, result.err);
+  return result.out;
+}
+const question = (id, more = {}) => ({ id, question: 'Which day?', state: 'open',
+  asked: { run: 4, at: '2026-10-17T10:20:00Z' }, ...more });
+
+// The questions reviewer reads the questions on these lines whole, and no version.
+test('compare questions prints the ids of the new and of the changed questions', () => {
+  const old = [question('q1'), question('q2'), question('q3')];
+  const pending = { asked: { run: 5, at: 'pending' } };
+  assert.equal(asked('new', old, [...old, question('q4', pending), question('q5', pending)]),
+    'changed: questions.json\nNew questions: q4, q5\nChanged questions: none\n');
+  // The order of the keys is no change.
+  const { id, ...rest } = old[2];
+  assert.equal(asked('withdrawn', old, [old[0], { ...old[1], state: 'withdrawn' }, { ...rest, id }]),
+    'changed: questions.json\nNew questions: none\nChanged questions: q2\n');
+});
+
+test('compare questions lists no question of which only the time changed', () => {
+  const decided = (at) => question('q1', { state: 'decided', asked: { run: 4, at },
+    decision: { option: 'Monday', reason: 'It is the first day.', run: 4, at } });
+  assert.equal(asked('time-only', [decided('2026-10-17T10:20:00Z')], [decided('pending')]),
+    'changed: questions.json\nNew questions: none\nChanged questions: none\n');
+  const other = decided('pending');
+  other.decision.option = 'Tuesday';
+  assert.match(asked('decision', [decided('2026-10-17T10:20:00Z')], [other]),
+    /\nChanged questions: q1\n$/);
+});
+
+test('compare questions prints no ids for the same bytes, a draft that is no list, or no version', () => {
+  const old = [question('q1')];
+  assert.equal(asked('same-questions', old, old), 'Same as questions version 3.\n');
+  assert.equal(asked('no-json', old, '{"questions": ['), 'changed: questions.json\n');
+  assert.equal(asked('no-list', old, '{}'), 'changed: questions.json\n');
+  // With no version, compare exits 1, and the reviewer reads the whole draft.
+  const root = setup('no-version');
+  fs.writeFileSync(path.join(root, 'questions.json'), JSON.stringify({ questions: old }));
+  const none = run(root, 'compare', 'questions', '1', ...top(root, 'questions.json'));
+  assert.equal(none.status, 1);
+  assert.equal(none.out, '');
+  assert.match(none.err, /^Pull questions version 1 first\.\n/);
+});
+
+// Qory Apiary stores the questions on one line after a member's answer, and Read shows only
+// the start of a long line.
+test('copy gives JSON on one line line breaks, and compare still finds it the same', () => {
+  const root = setup('one-line');
+  const dir = path.join(root, 'questions', 'main', 'v3');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(root, 'questions.json');
+  const compare = () => run(root, 'compare', 'questions', '3', file).out;
+  fs.writeFileSync(path.join(dir, 'questions.json'),
+    JSON.stringify({ questions: [question('q1'), question('q2')] }));
+  assert.equal(run(root, 'copy', 'questions', '3').status, 0);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /\n {6}"id": "q2",\n/);
+  assert.equal(compare(), 'Same as questions version 3.\n');
+  fs.writeFileSync(file, text.replace('"id": "q2"', '"id": "q3"'));
+  assert.equal(compare(), 'changed: questions.json\nNew questions: q3\nChanged questions: none\n');
+  // A file with line breaks, and one that is no JSON, keep their bytes.
+  for (const kept of ['{"questions":\n []}', '{"questions": [']) {
+    fs.writeFileSync(path.join(dir, 'questions.json'), kept);
+    assert.equal(run(root, 'copy', 'questions', '3').status, 0);
+    assert.equal(fs.readFileSync(file, 'utf8'), kept);
+  }
+});
+
 test('a wrong type or number exits 2', () => {
   const root = setup('wrong');
   assert.equal(run(root, 'copy', '../proposal', '2').status, 2);

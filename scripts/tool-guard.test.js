@@ -2385,6 +2385,38 @@ test('lockedFiles reads the files of the lock with the reader of checks.cjs', ()
     'Run `qory artifact pull acceptance-lock`, then write again.\nThe pull exited with 3.');
 });
 
+// In a run with access read, the checkout is mounted read-only, so the cache of the lock is
+// never written, and the guard pulled the lock before each command, 1.4 s each time.
+test('the guard pulls no lock for a checkout on a read-only mount, and only there', (t) => {
+  const root = fs.realpathSync(working());
+  const file = path.join(root, CHECK_PATH);
+  const script = path.join(harnessHome(), 'hooks', 'tool-guard-claude.cjs');
+  const env = fakeQory(server());
+  const calls = [
+    { tool_name: 'Write', tool_input: { file_path: file, content: 'x' } },
+    { tool_name: 'Bash', tool_input: { command: `cp /tmp/a ${CHECK_PATH}` } }];
+  let pulls = 0;
+  const spawn = (...args) => {
+    pulls += 1;
+    return viaSh(...args);
+  };
+  const answers = () => calls.map((call) => decide({ root, env, script, spawn,
+    input: { cwd: root, agent_id: 'a1', agent_type: 'harness:software-developer', ...call } }));
+  const access = fs.accessSync;
+  let code = 'EROFS';
+  t.mock.method(fs, 'accessSync', (target, ...more) => {
+    if (target !== root) return access(target, ...more);
+    throw Object.assign(new Error(code), { code });
+  });
+  assert.deepEqual(answers(), [null, null]);
+  assert.equal(pulls, 0);
+  // A folder with no write bit is no such mount: an agent can take the bit away and set it
+  // again, so the lock still counts.
+  code = 'EACCES';
+  for (const reason of answers()) assert.match(reason, /acceptance-lock version 1/);
+  assert.ok(pulls > 0);
+});
+
 test('the guard denies a write to a locked check in the folder of a change request', () => {
   // Catches: a check of another folder that the guard reads as a file of a further
   // repository, so that a write to the check in its folder goes through.

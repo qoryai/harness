@@ -7,10 +7,15 @@
 //   versions.cjs time <type> <N>
 //   versions.cjs time
 //
-// <file> is each file that the push would send. compare compares every file byte for byte,
-// also each page of a mockup. It prints one line per changed, added or dropped file, such as
-// `changed: proposal.md`, or the one line `Same as <type> version <N>.` when every file is the
-// same.
+// copy writes a .json file that is one line with line breaks, because Read shows only the
+// start of a long line.
+//
+// <file> is each file that the push would send. compare compares every file, also each page
+// of a mockup, byte for byte, and a .json file by its value. It prints one line per changed,
+// added or dropped file, such as `changed: proposal.md`, or the one line `Same as <type>
+// version <N>.` when every file is the same. After a change of the questions, two more lines
+// have the ids of the questions that are new and that changed, for their reviewer:
+// `New questions: q8` and `Changed questions: none`.
 //
 // time <type> <N> prints the `at` that index.json has for version <N> of <type>. time alone
 // prints the largest `at` of index.json, of any type, approvals included, as newestAt of
@@ -23,7 +28,9 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 
+const { cleanLine, isObject, sameContent, short } = require('./lib/base.cjs');
 const { moduleFolders } = require('./lib/module-folders.cjs');
 const { pluginFolder } = require('./lib/plugin.cjs');
 const { newestAt } = require('./types/questions.cjs');
@@ -74,6 +81,17 @@ function versionFiles(root, type, number) {
   return files;
 }
 
+// broken returns bytes, the content of the file name, with line breaks when it is JSON on one
+// line, else as they are.
+function broken(name, bytes) {
+  if (!name.endsWith('.json') || bytes.toString('utf8').trimEnd().includes('\n')) return bytes;
+  try {
+    return `${JSON.stringify(JSON.parse(bytes), null, 2)}\n`;
+  } catch {
+    return bytes;
+  }
+}
+
 function copy(root, type, number) {
   const files = versionFiles(root, type, number);
   for (const [name, from] of files) {
@@ -81,7 +99,7 @@ function copy(root, type, number) {
     if (fs.lstatSync(to, { throwIfNoEntry: false })?.isSymbolicLink()) {
       throw new Refusal(`Copy over no link.\n${to} is a link.`);
     }
-    fs.copyFileSync(from, to);
+    fs.writeFileSync(to, broken(name, fs.readFileSync(from)));
   }
   return `Copied ${files.size} files of ${type} version ${number}.`;
 }
@@ -152,14 +170,40 @@ function compare(root, type, number, given) {
   const lines = [];
   for (const [name, file] of draft) {
     if (!version.has(name)) lines.push(`added: ${name}`);
-    else if (!fs.readFileSync(file).equals(fs.readFileSync(version.get(name)))) {
-      lines.push(`changed: ${name}`);
-    }
+    else if (!sameContent(file, version.get(name))) lines.push(`changed: ${name}`);
   }
   for (const name of version.keys()) {
     if (!draft.has(name)) lines.push(`dropped: ${name}`);
   }
+  const main = 'questions.json';
+  if (type === 'questions' && lines.length && version.has(main) && draft.has(main)) {
+    lines.push(...questionLines(version.get(main), draft.get(main)));
+  }
   return lines;
+}
+
+// questionLines returns the lines with the ids of the questions of the file now that the file
+// before lacks, and of those that differ from it in more than the time they were asked or
+// decided. It returns none when a file has no list of questions, which check finds.
+function questionLines(before, now) {
+  const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8')).questions.filter(isObject);
+  const timeless = (question) => {
+    const copy = structuredClone(question);
+    for (const key of ['asked', 'decision']) if (isObject(copy[key])) delete copy[key].at;
+    return copy;
+  };
+  let old;
+  let questions;
+  try {
+    old = new Map(read(before).map((question) => [question.id, timeless(question)]));
+    questions = read(now);
+  } catch {
+    return [];
+  }
+  const ids = (list) => list.map(({ id }) => short(cleanLine(id))).join(', ') || 'none';
+  return [`New questions: ${ids(questions.filter(({ id }) => !old.has(id)))}`,
+    `Changed questions: ${ids(questions.filter((question) => old.has(question.id) &&
+      !isDeepStrictEqual(timeless(question), old.get(question.id))))}`];
 }
 
 function main(argv, deps = {

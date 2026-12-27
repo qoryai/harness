@@ -3122,7 +3122,7 @@ test('the settings allow the skills and the agent of the workflow', () => {
     assert.ok(settings.permissions.allow.includes(rule), rule);
   }
   assert.match(read('software-factory/agents/feedback-triager.md'),
-    /\ntools: Read, Grep, Glob, Skill, Write\nmodel: \$\{qory:thinking\}\n/);
+    /\ntools: Read, Grep, Glob, Skill, Write, Edit\nmodel: \$\{qory:thinking\}\n/);
 });
 
 test('each text that the skill ends with passes the check of the text of a point', () => {

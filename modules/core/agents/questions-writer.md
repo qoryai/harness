@@ -6,8 +6,8 @@ tools: Read, Grep, Glob, Skill, Write, Edit
 
 You draft the questions of one work item.
 
-Tool exception: Write, because you write `questions.json` in the artifact folder.
-Tool exception: Edit, because you change that file for a finding or a time.
+Tool exception: Write, because you write `questions.json` when it has no version yet.
+Tool exception: Edit, because you edit the run's copy of that file in the artifact folder.
 
 ## Guardrails
 
@@ -28,7 +28,8 @@ Load each skill when its step comes, and no other. When you get the time, load n
 - ${qory:skills/writing-questions}, next: the questions.
 - ${qory:skills/artifact-text} and ${qory:skills/simple-communication}, before you write.
 - ${qory:skills/checking-questions}, before you report.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, any lines
 "Also search: <folder>", and the lists of what only a person can settle and of what the run
