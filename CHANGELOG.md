@@ -5103,6 +5103,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   acceptance review reads `## Left out` of the build report and the points of feedback, also
   those of this Build, and a part that a criterion, a rule of the spec or a member's point asks
   for is a blocking finding.
+- The build report reads an item of the list `Left out:` that goes on on indented lines. Before,
+  one such item made the whole list unreadable, and the report showed none of it.
 - A point of the last run that only needs another run is planned at the start of the next one,
   beside the other work. `checks.cjs fixes` now prints the points of an `escalate` verdict too,
   but none that waits for a person and none of an escalation that a member accepted, and Shape

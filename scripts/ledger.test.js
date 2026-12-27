@@ -2118,7 +2118,6 @@ test('ledger: step end done accepts a report with a list Left out: that cannot b
   const call = resumed(w);
   const texts = [
     'Built it.\n\nLeft out:\n  - the cache: slow\n',
-    'Left out:\n- the cache: slow\n  and stale\n',
     'Left out: none\n- the cache: slow\n',
     'Left out: the cache\n',
     'Left out:\n\nBuilt it.\n',
@@ -2147,6 +2146,7 @@ test('ledger: step end done accepts each list Left out: that can be read, or non
   const texts = [
     'Left out:\n- the cache: slow\n- the docs: stale\n',
     'Left out:\n* the cache: slow\n',
+    'Left out:\n- the cache: slow\n  and stale\n',
     'Left out:\n\n\n- the cache: slow\n',
     'Left out:\n- the cache: slow\n\n- the docs: stale\n\n\n',
     'Left out:\n- the cache: slow\n\n## Next\n\nBuilt it.\n',

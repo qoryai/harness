@@ -528,7 +528,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:424-499`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:423-498`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -536,7 +536,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:424-499`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:406-422`, `:438-471`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:405-421`, `:437-470`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
@@ -555,12 +555,13 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:424-499`):
 - A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:427-433`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:426-432`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
-A line after its items that is no item makes the list unreadable, and `## Left out` then
-shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:217-233`, `:387-404`).
+An indented line after an item belongs to that item. Another line after the items makes the
+list unreadable, and `## Left out` then shows a placeholder line for that row and none of the
+items of that list
+(`skills/running-a-software-workflow/lib/report-build.cjs:217-232`, `:386-403`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the

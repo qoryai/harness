@@ -11784,8 +11784,10 @@ test('report-build: an indented bullet after Left out: renders the placeholder l
   unreadable('Built it.\n\nLeft out:\n  - Dates: nobody reads them.\n');
 });
 
-test('report-build: a risk wrapped onto a second line renders the placeholder line', () => {
-  unreadable('Built it.\n\nLeft out:\n- Dates: nobody reads\n  them yet.\n');
+test('report-build: an item of Left out that goes on on indented lines is one item', () => {
+  const { dir } = buildRepo('Built it.\n\nLeft out:\n- Dates: nobody\n  reads\n  them yet.\n- Retry: it never fails.\n');
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.ok(reportOf(dir).endsWith('## Left out\n\n- deliverable:d-1: Dates: nobody reads them yet.\n- deliverable:d-1: Retry: it never fails.\n'), reportOf(dir));
 });
 
 test('report-build: Left out: none followed by items renders the placeholder line', () => {
