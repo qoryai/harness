@@ -196,7 +196,7 @@ takes pictures of at most 3 changed pages after its last step and pushes them as
 `pages` (`skills/workflow-implement-plan/SKILL.md`, "Pictures"). `review-implementation` gives
 their folder to each reviewer. No failure of the pictures ends the run: the log has the pages
 that failed and the cause, and older pictures are withdrawn. It also has the changed screen
-files of a step whose report has no address of a page.
+files for which no report has a page.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. `implement-fast-track` makes one
