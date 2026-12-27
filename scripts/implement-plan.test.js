@@ -240,9 +240,10 @@ test('the session starts only the developer, the debugger, the planner, the plan
   contains(section(WORKFLOW, 'The end'), 'then "The end" of `running-a-workflow`');
   assert.doesNotMatch(WORKFLOW, /stage\.reviewers|has reviewers/);
   // A reviewer of the change starts in review-implementation, after the session, by any name or
-  // group role. The plan reviewer reviews only a change to the build plan.
+  // group role. The plan reviewer reviews only a change to the build plan, and demo-reviewer
+  // only the frames of a demo.
   assert.doesNotMatch(WORKFLOW.replace(section(WORKFLOW, 'A change to the build plan'), '')
-    .replace(/plan-reviewer|the plan reviewer/g, ''), /reviewer|group role/i);
+    .replace(/plan-reviewer|the plan reviewer|demo-reviewer/g, ''), /reviewer|group role/i);
   // The verdict of a go-back of Build is in inputs with from: return too, until Build's
   // gate passes: its points are for the plan, and give the developer no finding.
   contains(section(WORKFLOW, 'The facts of the steps'), 'for each entry of `inputs` that step ' +
