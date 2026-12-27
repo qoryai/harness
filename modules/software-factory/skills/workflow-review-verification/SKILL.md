@@ -31,9 +31,9 @@ file. Start no agent but the two reviewers.
    `<skill folder>/checks.cjs matrix --tests`.
 2. When the input file has no `qory.review_session`, or `<reports>`,
    `qory.review_session.commit`, `qory.review_session.diff`, `qory.step_results` or
-   `qory.start_artifacts` is missing, start nothing and end as "Failures" lists, with "The
-   verification was not reviewed, because the input file has no review session or no step
-   results."
+   `qory.start_artifacts` is missing, start nothing and stop the run as "Failures" lists,
+   with "The verification was not reviewed, because the input file has no review session or
+   no step results."
 3. Do "The reviewers", then "The round".
 
 The stage has no verification of the commit when `qory.review_session.verification` is

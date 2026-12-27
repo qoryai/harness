@@ -179,7 +179,7 @@ When a part is missing, `preflight` exits 1. Change no code.
   session.
 
 Exit 3 means that an input is missing or the check did not finish. The line of the output
-that starts with `Cause:` contains the cause, in the words of the line that ends the run,
+that starts with `Cause:` contains the cause, in the words of the line that stops the run,
 "The run stopped at the app check, because <cause>.":
 
 - "the build plan is missing", "the build plan has no App address", "the App address of
@@ -187,8 +187,8 @@ that starts with `Cause:` contains the cause, in the words of the line that ends
   for the app", "the run could not read version <N> of a demo script", "a demo script
   breaks its format rules", or "a demo script types <NAME>, which the run keeps from
   scripts": fix the input as the first line of the output states, then run `preflight`
-  again. If you cannot fix it, end the run with the line.
-- "the browser check did not finish: <reason>": end the run with the line.
+  again. If you cannot fix it, stop the run with the line.
+- "the browser check did not finish: <reason>": stop the run with the line.
 
 ## Film
 

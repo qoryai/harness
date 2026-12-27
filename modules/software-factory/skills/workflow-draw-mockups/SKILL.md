@@ -35,8 +35,8 @@ Give the line "Working folder: read" at each start of every agent.
    <qory> artifact push mockup <folder>/mockup-draft/screens.json <page>...
    ```
 
-   With any other path, or no `screens.json`, push nothing, and end with
-   "The design step listed files that the run cannot push, so it pushed no mockup."
+   With any other path, or no `screens.json`, push nothing, and stop the run with "The
+   design step listed files that the run cannot push, so it pushed no mockup."
 
 7. Do the other items of "Questions and replies", then "The end".
 
@@ -44,7 +44,12 @@ Give the line "Working folder: read" at each start of every agent.
 
 These "Blocked:" lines end the run:
 
-- `no browser`: "The image of this run has no browser to render the pages for the review,
-  so the run pushed no mockup."
-- `render`: "The pages failed their checks or their render, so the run pushed no mockup."
-- `pictures`: "The review could not see the pictures, so the run pushed no mockup."
+- `no browser`: stop the run with "The image of this run has no browser to render the pages
+  for the review, so the run pushed no mockup."
+- `render`: stop the run with "The pages failed their checks or their render, so the run
+  pushed no mockup."
+- `pictures`: stop the run with "The review could not see the pictures, so the run pushed no
+  mockup."
+- `no images`: one `run_again` point: "The review could not see the pictures, so the run
+  pushed no mockup." Its `fix` is "Ask an owner or admin of your organisation to choose
+  another runtime in Workspace settings > Model: this one can't read pictures."

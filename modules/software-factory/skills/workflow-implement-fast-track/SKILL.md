@@ -181,20 +181,25 @@ Run `step end <step> failed --report <file>`, with the report of the developer a
 `--attempt <agent>,developer,thinking`. Start no agent again, skip "The submission", and run
 no call of the step again.
 
-End as "Failures" of `running-a-workflow` lists, with its line of the case "Any other case",
-where the work is "The change" and the cause is one of these clauses:
+The line that ends the run is the one of "Any other case" of "Failures" of
+`running-a-workflow`, where the work is "The change" and the cause is one of these clauses.
 
-- a red `prove` or `freeze` for which step 2 of "Escalation" prints the first line "No
-  case.", and a red `report-build --fast` of "The submission": "the change did not pass the
-  check of the Fast track";
+Stop the run with the line for:
+
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
-- a red `run locked`: "its acceptance checks failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
   changed the code after the run committed it";
 - a red `freeze` whose line "Scanned ... for keys:" ends with 1 finding or more: "a commit
   of the change did not pass the scan for keys";
-- a session with no commit and no open finding: "the run changed nothing";
+- a session with no commit and no open finding: "the run changed nothing".
+
+End as "Points" of `running-a-workflow` lists, with the line, for:
+
+- a red `prove` or `freeze` for which step 2 of "Escalation" prints the first line "No
+  case.", and a red `report-build --fast` of "The submission": "the change did not pass the
+  check of the Fast track";
+- a red `run locked`: "its acceptance checks failed";
 - a report of the developer whose `Blocked:` line starts with `Blocked: the note asks for
   more than the Fast track:`: "your note asks for more than the Fast track allows".
 
@@ -271,20 +276,20 @@ Do this section after the last step of the session that ended done or replayed.
    - With 0 and a last line that starts with "Wrote no file", start
      ${qory:agents/submission-writer} again with each line that `report-build` printed
      quoted, at most twice, check its report, and run `report-build --fast` again after each
-     start. When its last line still starts with "Wrote no file", end as "Points" of
-     `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
-     because the text of the change still breaks the rules for it." Print the first line of
-     `report-build` in your output.
+     start. When its last line still starts with "Wrote no file", stop the run as "Failures"
+     of `running-a-workflow` lists, with "The change is not ready, because the text of the
+     change still breaks the rules for it." Print the first line of `report-build` in your
+     output.
    - With 0 and any other last line, go on with step 3.
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
    <folder>/build-report.md`.
    - With findings, start no agent. Run
-     `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, then end as "Points"
-     of `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
-     because the build report differs from the records of the run." Print the first line
-     of the check in your output. When `--drop` exits with 3, end as "Failures" lists for
-     the checks script instead.
+     `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, then stop the run as
+     "Failures" of `running-a-workflow` lists, with "The change is not ready, because the
+     build report differs from the records of the run." Print the first line of the check in
+     your output. When `--drop` exits with 3, end as "Failures" lists for the checks script
+     instead.
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 4. Push `build-report` as "Push only what changed" and "Check before each push" of
    `running-a-workflow` list, with step 3 as the `check`:

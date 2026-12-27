@@ -2798,18 +2798,18 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   assert.deepEqual(runs, ['`<skill folder>/checks.cjs lock --verify --version <V>`']);
   assert.ok(oneLine(steps).includes('`<V>` is the `version` of `source.json` in the folder of ' +
     '`qory.step_results`.'));
-  assert.ok(oneLine(steps).includes('end as "Failures" lists, with "The change was not ' +
+  assert.ok(oneLine(steps).includes('stop the run as "Failures" lists, with "The change was not ' +
     'verified, because the step results name no lock version."'));
   // Step results with no lock version end the run here, before run locked.
   assert.ok(oneLine(steps).includes('When the file cannot be read, or its `version` is no ' +
-    'whole number from 1, end as "Failures"'));
+    'whole number from 1, stop the run as "Failures"'));
   // No run id, no step results: nothing starts. The session is no review session.
   assert.ok(oneLine(steps).includes('printed no `run.id`, or the input file has no ' +
-    '`qory.step_results` or no `qory.start_artifacts`, start nothing and end as "Failures" ' +
+    '`qory.step_results` or no `qory.start_artifacts`, start nothing and stop the run as "Failures" ' +
     'lists, with "The change was not verified, because the run has no id or the input file ' +
     'has no step results."'));
   assert.doesNotMatch(WORKFLOW, /qory\.review_session/);
-  assert.ok(oneLine(steps).includes('start nothing and end as "Failures" lists'));
+  assert.ok(oneLine(steps).includes('start nothing and stop the run as "Failures" lists'));
   // N is the approved version of the lock, and an unapproved lock is a point.
   assert.ok(oneLine(steps).includes('`<N>` is its `number`'));
   const flat = oneLine(steps);
@@ -3068,8 +3068,8 @@ test('review-verification: no review session or no step results starts nothing',
     '2. When the input file has no `qory.review_session`',
     '3. Do "The reviewers", then "The round".');
   assert.ok(oneLine(steps).includes('`qory.step_results` or `qory.start_artifacts` is missing, ' +
-    'start nothing and end as "Failures" lists, with "The verification was not reviewed, ' +
-    'because the input file has no review session or no step results."'));
+    'start nothing and stop the run as "Failures" lists, with "The verification was not ' +
+    'reviewed, because the input file has no review session or no step results."'));
   // With no verification of the commit the review still runs, and qory's finding is the one
   // finding: verification-reviewer writes a report with none, so no missing report raises
   // another. A verification of an earlier commit, which qory gives in a later round, is none.
@@ -3879,4 +3879,58 @@ test('matrix: an app that did not start for the locked checks is not met, with i
     pulled: [] }));
   assert.equal(matrix(wk).status, 0);
   assert.equal(stateOf4(wk), 'met', reasonOf4(wk));
+});
+
+test('matrix: a check that the end of the app stopped is not met in either run, with the cause', () => {
+  // Catches: a fault of the run, which pauses it, when the change makes the app end during the
+  // checks; and a passed check of the same run that loses its result.
+  const none = { no_result: true, stopped: true, reasons: ['Fix the app: exit 3.'] };
+  const cause = 'Fix the app: it exited with 3 during the checks.';
+  const memory = 'Make the app use less memory, or give the run more: it ran out during the ' +
+    'checks.';
+  const ended = (wk, pass, member) => write(path.join(wk.steps, pass, 'start.json'),
+    JSON.stringify({ pass, result: 'started', seconds: 3, cause: null, exit: null, signal: null,
+      skipped: [], pulled: [], ...(member ? { ended: member } : {}) }));
+  const passes = { first: () => work({ records: [{ state: 'red', checks: [
+    check('ac-4', 'red', none)] }], evidence: DEMO_1 }),
+  // The first run stopped, and the second run passed: the second has nothing to differ from.
+  both: () => work({ records: [{ state: 'red', checks: [check('ac-4', 'red', none)] }],
+    second: { checks: [again('ac-4', 'green')] }, evidence: DEMO_1 }),
+  second: () => work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { state: 'red', checks: [again('ac-4', 'red', none)] } }) };
+  for (const [name, made] of Object.entries(passes)) {
+    const pass = name === 'second' ? 'second' : 'first';
+    // The member has the form of a step's result.json, and exit can be 0 after a memory kill.
+    for (const [member, line] of [
+      [{ cause, exit: 3, signal: null, oom_killed: false }, cause],
+      [{ cause: memory, exit: 0, signal: null, oom_killed: true }, memory],
+      [{ cause: `Fix the app:\n${'x'.repeat(300)}`, exit: null, signal: 11,
+        oom_killed: false }, null]]) {
+      const wk = made();
+      ended(wk, pass, member);
+      const got = matrix(wk);
+      assert.equal(got.status, 0, `${name}: ${got.out}${got.err}`);
+      assert.deepEqual(rows(verification(wk)).at(-1).slice(1),
+        ['not_met', 'The app stopped during the checks.'], name);
+      assert.equal(got.lines[0], 'Fix ac-4 in Build: The app stopped during the checks.');
+      if (line) assert.equal(got.lines[1], `  ${line}`);
+      // The cause is one line, cut as that of an app that did not start.
+      else assert.match(got.lines[1], /^ {2}Fix the app:.{1,90}$/);
+      // The check of the verification takes what matrix wrote.
+      const checked = call(wk, ['check', 'verification',
+        path.join(wk.store, 'verification.json')]);
+      assert.equal(checked.status, 0, checked.out + checked.err);
+    }
+    // With no such member, as with a qory that does not write it, the stop is the run's fault.
+    const wk = made();
+    ended(wk, pass, null);
+    assert.match(reasonOf4(wk), /locked check `tests\/ac-4\.test\.js` did not run, so it shows/);
+  }
+  // A check that passed before the app ended keeps its result.
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  for (const pass of ['first', 'second']) {
+    ended(wk, pass, { cause, exit: 3, signal: null, oom_killed: false });
+  }
+  assert.equal(matrix(wk).status, 0);
+  assert.equal(stateOf4(wk), 'met');
 });

@@ -53,8 +53,8 @@ Otherwise, the run is alone when `run.workflow` is `<workflow>` or null, and und
 workflow with another name.
 
 When `<qory> work-item show` fails after a pull that did not print "Nothing pulled", push
-nothing, and end as "Points" lists, with "The run could not read its work item." After
-"Nothing pulled", the run is alone, with no number.
+nothing, and stop the run as "Failures" lists, with "The run could not read its work item."
+After "Nothing pulled", the run is alone, with no number.
 
 ## Questions and replies
 
@@ -109,8 +109,8 @@ pushed <output> with review findings left.", so that a member decides on those f
 ## Failures
 
 A start that fails and a report with `blocked` end the run with a line of this section: as
-"Points" lists, or with `fault.json` where its case says so. A draft reviewer's last word is
-`clean` or `changes-needed`, and every other agent's is `done`. A finding has `person` or
+"Points" lists, or as a stop of the run where its case says so. A draft reviewer's last word
+is `clean` or `changes-needed`, and every other agent's is `done`. A finding has `person` or
 `writer`, `direction` or `no direction`, and `break` or `no break`; `sentence` comes only
 with `writer`, `no direction` and `no break`.
 
@@ -123,8 +123,9 @@ in Workspace settings > Model."
 
 When the checks script exits with 2 or 3, cannot run or is refused, except for `fixes`,
 `findings open` and an exit with 3 that another skill of your workflow names, push nothing
-more, and use "The run stopped at <the step>, because <the cause>." The step is in plain
-words, such as "the check of the proposal before its review". The cause is one of these:
+more, and stop the run with "The run stopped at <the step>, because <the cause>." The step
+is in plain words, such as "the check of the proposal before its review". The cause is one
+of these:
 
 - refused: "the settings of the run do not allow its format checks";
 - cannot run: "its format checks could not start: <the error, in one clause>";
@@ -138,8 +139,13 @@ folder>/checks.cjs end <folder>/ --inputs <input file>`. When the checks script 
 write that JSON to `fault.json` in the folder `qory.outbox` of the input file instead, and
 run no `end`. Then, also when `end` is refused or fails, write no `points.json`, run no
 verdict command, and end the session with the line of the stop, also under a higher
-workflow. When `qory.outbox` is no absolute path, end as "Points" lists, with the line of
-the stop and no more calls.
+workflow.
+
+In a review session, where the input file has `qory.review_session`, a stop writes no
+`fault.json`, `points.json` or report, and runs no `end` and no verdict command: end the
+session with the line of the stop. When each reviewer has written its report, qory judges
+from the reports, and the run goes on. In any other session where `qory.outbox` is no
+absolute path, end as "Points" lists, with the line of the stop and no more calls.
 
 Before the first push, push nothing and use one of these lines:
 
@@ -154,9 +160,12 @@ Before the first push, push nothing and use one of these lines:
 - Any other case: "<The work> did not finish: <the cause>." The work is what the person
   asked for, in their words, such as "The review of the proposal" or `Change "<its
   title>"`. The cause is what it means for the person, in at most 15 words they know. It
-  names no file, folder, lock, store, step or agent. For a start that fails, or a
-  "Blocked:" line of a form that no skill of your workflow lists, stop the run with the
-  line.
+  names no file, folder, lock, store, step or agent. End as "Points" lists when a review
+  finding is left, when the fix is a setting, an approval, an answer or a change to what the
+  run works on, such as for an acceptance check that stays red, or when the end goes round
+  and a round is left. Otherwise stop the run with the line: for a start that fails or is
+  used up, for a file, record or script of the run's own agents that stays wrong, and for a
+  "Blocked:" line of a form that no skill of your workflow lists.
 
 When the push of `<output>` is still refused after the third attempt, stop the run with "The
 run could not push its <output>." When a later step fails, also when you cannot take the
@@ -221,6 +230,8 @@ When the run is alone, record one of these verdicts:
 - `changes-requested` also when the workflow you follow lists the end with a `go_back`
   point.
 - `escalate` in every other case.
+
+A round is left while `stage.round` of `<qory> work-item show` is below `stage.rounds`.
 
 Run `<qory> run verdict changes-requested --points <folder>/points.json` or
 `<qory> run verdict escalate --points <folder>/points.json`. End with the line that a
@@ -318,9 +329,10 @@ sends; when the prompt gives an input file, run
 After a `check` with findings, or a push that exits with 4, start the writer of the
 files as "Check before each review" lists, at most twice per push. When a step needs the
 review file of its reviewer, review the draft again after each such start. Push only when
-`check` has no finding. Otherwise push nothing more, and end as "Failures" lists for a later
-step, or, before the push of `<output>`, with "The draft of the <output> still breaks its
-format rules, so the run pushed no <output>."
+`check` has no finding. Otherwise push nothing more. After the push of `<output>`, end as
+"Failures" lists for a later step. Before it, the line is "The draft of the <output> still
+breaks its format rules, so the run pushed no <output>.": end as "Points" lists when the end
+goes round and a round is left, and otherwise stop the run with the line.
 
 ## Check each report
 

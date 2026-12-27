@@ -244,9 +244,9 @@ Before the first push, push nothing and end with one of these lines:
 - The first pull fails: stop the run with "The run could not pull the artifacts of the work
   item."
 - The checks script still has findings on the ids of the code explorer's second start for
-  the destinations, as the section "Destinations" lists: the first line that the second
-  call printed, unchanged, such as "Give only ids from destinations in the inputs:
-  tg_8k2m4n6p8q0r2s4t is not one of them."
+  the destinations, as the section "Destinations" lists: stop the run with the first line
+  that the second call printed, unchanged, such as "Give only ids from destinations in the
+  inputs: tg_8k2m4n6p8q0r2s4t is not one of them."
 - `<qory> destination clone` fails twice in a row, as the section "Destinations" lists: the
   error line of the second call, the line that starts with `✗ `, without that mark and
   otherwise unchanged, such as "Check the connection of tg_8k2m4n6p8q0r2s4t in Qory Apiary:
@@ -280,8 +280,9 @@ of the proposal or the questions, of "Findings", or "Any other case" for no repo
 all of these hold: every point
 is `run_again`; no finding left is marked `person`; `index.json` had no `newest_version` of
 `proposal` after the pull of step 1; and `stage.round` and `stage.rounds` are whole numbers,
-with `stage.round` below `stage.rounds`. Every other end of this section records
-`escalate`.
+with `stage.round` below `stage.rounds`. When the end of the checks, or "Any other case" for
+no report, does not go round, stop the run with its line. Every other end of this section
+records `escalate`.
 
 For an `answer` point, push the questions before the verdict, as step 7 lists, with the
 line that `<script folder>/versions.cjs time` prints as the time. When the run has no

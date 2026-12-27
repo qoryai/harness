@@ -126,14 +126,16 @@
 // ends_without_verdict in a round before the last ends with no verdict first. Else, unless the
 // session recorded a verdict other than passed, when the outbox folder of qory.outbox takes
 // the file, it writes fault.json there with its first finding, runs no verdict and exits 0.
-// Otherwise it writes `points.json` with
-// one point run_again for each kind of problem that it found, after each point of a
-// `points.json` that exists and passes the check of a point, at most 20 in all, runs
-// `run verdict escalate --points <folder>/points.json`, and exits 0 so that the session can
-// end. In a review session, when the file of --inputs has qory.review_session.reports,
-// points.json is in session/ of that folder in place of <folder>, and check points takes it
-// there. All
-// these commands use /qory/qory, or qory from PATH when /qory/qory does not exist.
+// Otherwise, in a review session, it writes no points.json and runs no verdict, and when a
+// point would reach a member and the session recorded no verdict, it removes the reports of
+// the reviewers from qory.review_session.reports, so that qory stops the run. In any other
+// session it writes `points.json` with one point run_again for each kind of problem that it
+// found, after each point of a `points.json` that exists and passes the check of a point, at
+// most 20 in all, runs `run verdict escalate --points <folder>/points.json`, and exits 0 so
+// that the session can end. When the file of --inputs has qory.review_session.reports, the
+// points.json that a review session writes is in session/ of that folder in place of <folder>,
+// and check points takes it there. All these commands use /qory/qory, or qory from PATH when
+// /qory/qory does not exist.
 // starts.json, local.json, results.json, end.json, points.json, fault.json,
 // points-<name>.json, the locks
 // starts.json.lock and results.json.lock with their .break files, the

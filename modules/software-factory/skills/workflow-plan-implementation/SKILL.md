@@ -282,6 +282,6 @@ you end the run on a failure. When the planner's newest report lists a change un
 "Changed:" that "A criterion that the planner rewords" did not record, do "A change an agent
 made" of `running-a-software-workflow` before `step end plan done`.
 
-The run goes round, as "Points" of `running-a-workflow` lists. The end of "The build ledger"
-when no start of the plan reviewer is left is an end where the starts of an agent ran out.
-Before such an end, run `step end plan failed`.
+The run goes round, as "Points" of `running-a-workflow` lists. While a round is left, the
+end of "The build ledger" when no start of the plan reviewer is left is an end where the
+starts of an agent ran out, and not a stop. Before such an end, run `step end plan failed`.

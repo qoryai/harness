@@ -905,11 +905,12 @@ module.exports = (lib) => {
       configs.push(...unread.map((file) => unreadText(file, id)));
       if (entry.ran === false) continue;
       entries.push(entry);
-      // A result that differs is one of two plain results; matrix judges any other.
+      // A result that differs is one of two plain results; matrix judges any other, and a check
+      // with no result in the first run has none to differ from.
       const plain = ['green', 'red'].includes(entry.state) && !entry.timed_out &&
         entry.no_result !== true && entry.install_failed !== true &&
         !(Array.isArray(entry.reasons) && String(entry.reasons[0]).startsWith('not run:'));
-      if (plain && entry.state !== check.state) {
+      if (plain && check.no_result !== true && entry.state !== check.state) {
         differs.push(putBackText(Array.isArray(entry.put_back) ? entry.put_back : [], id));
       }
     }

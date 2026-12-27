@@ -156,7 +156,7 @@ test('the session runs screens and passes the line of the files that the script 
     'With another last line of it, 2 or 3 of it, or 2 or 3 of `screens`, end as "Failures" ' +
     'lists for the checks script.',
     // screens exits 0, 2 or 3, or 1 when Node cannot load the checks script.
-    'When `screens` exits with 1, end as "Points" lists, with "The run stopped at the ' +
+    'When `screens` exits with 1, stop the run as "Failures" lists, with "The run stopped at the ' +
     'check of the screen changes, because its format checks could not load."',
     '3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`');
   assert.equal(WORKFLOW.match(/checks\.cjs screens --/g).length, 1);
@@ -219,8 +219,8 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'there is no `<lock>` and no `<criteria>`.',
     // index.json lists the lock and the pull lacks it: the review must not skip the checks.
     '2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does ' +
-    'not exist, is no JSON or has no whole number `criteria.version`, end as "Failures" ' +
-    'lists, with "The review didn\'t start: the locked checks couldn\'t be read."',
+    'not exist, is no JSON or has no whole number `criteria.version`, stop the ' +
+    'run as "Failures" lists, with "The review didn\'t start: the locked checks couldn\'t be read."',
     // The criteria are the version that the lock proves, not the approved version of the
     // launch snapshot: a newer version can add or reword a criterion.
     '3. `<criteria>` is `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`, ' +
@@ -364,8 +364,8 @@ test('each reviewer reads every folder of the change, and a finding has the name
     'and the `diff` of each entry of `repositories`.',
     'Write each path once, one per line, to `<reports>/changed-files.txt`',
     // screens gets the paths with the name of each other folder, from its own file.
-    'a path of an entry as `<name>: <path>`', 'When a diff cannot be read, end as ' +
-    '"Failures" lists');
+    'a path of an entry as `<name>: <path>`', 'When a diff cannot be read, ' +
+    'stop the run as "Failures" lists');
   says(read(SOFTWARE, 'skills/workflow-review-fast-track/SKILL.md'),
     'the diff, the other folders of the change in `repositories`, the earlier findings');
 });
@@ -791,7 +791,7 @@ test('a planned deliverable that is not built gives changes-requested with no po
   // deliverable that is not built or an open step.
   inOrder(ledger, 'Then decide, in this order, and go no further when a case ends the run:',
     'start nothing and end as "Points" lists',
-    'When the ledger exists and cannot be read, end as "Failures" lists',
+    'When the ledger exists and cannot be read, stop the run as "Failures" lists',
     'When one or more deliverables are not built, or the build has an open step, end as ' +
       '"Changes requested" lists');
   says(ledger, 'The line "<k> of <n> planned changes are not built: <list>."');

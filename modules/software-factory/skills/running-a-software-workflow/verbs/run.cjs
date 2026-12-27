@@ -1500,8 +1500,10 @@ module.exports = (lib) => {
     });
     const before = (one) => firstOf(checks[results.indexOf(one)]);
     const again = results.filter((one) => one.ran);
+    // A check with no result in either run, as when the app ended, has nothing to compare.
     const noState = again.filter((one) => one.timed_out || one.no_result ||
-      one.reasons[0] === NOT_RUN || one.reasons[0] === UNSAFE || !before(one));
+      one.reasons[0] === NOT_RUN || one.reasons[0] === UNSAFE || !before(one) ||
+      before(one).no_result);
     const differs = again.filter((one) => !noState.includes(one) &&
       one.state !== before(one).state);
     // In Verify a result can differ with no file put back.

@@ -23,6 +23,16 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   one folder that its main agent writes (`skills/running-a-workflow/verbs/end.cjs`, `pointsOf`).
   `endedOnPoints` looks only in the artifact folder. A review session has no `qory.outbox`,
   so the gate writes no `fault.json` there in any case.
+- A review session that stops on a problem of Qory ends with no `points.json`, no verdict and
+  no report. The end check passes it, as it asks a review session for no report
+  (`endReports`), and qory stops the run for the missing report. Two cases go on from the
+  reports that the reviewers wrote: only `findings round` failed, and the gate, whose check
+  crashed.
+- At its third failed check in a review session, the end check writes no `points.json` and
+  sends no verdict, in place of each escalate that the bullets below list. When it would
+  escalate and the session recorded no verdict, it also removes the reports of the reviewers
+  (`dropReports`): from clean reports, qory would send `passed` and lose the finding, such
+  as "The build needs a change to its plan."
 - It checks no draft of a type that the registry marks as `optional`, and finds no missing
   report of the agents that the mark lists, so an output that a run can end without stops no
   run (`skills/running-a-workflow/lib/registry.cjs`). `check` and `push` still check such an

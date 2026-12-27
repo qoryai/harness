@@ -20,7 +20,7 @@ const {
   CORE, FAULT, faultFile, outboxDrafts, readFault, readInputs, workflowIn, writeFault,
 } = require('../lib/outbox.cjs');
 const { agentNames, pluginHome } = require('../lib/plugin.cjs');
-const { reviewPoints, runId } = require('../lib/run-id.cjs');
+const { reviewPoints, reviewReports, runId } = require('../lib/run-id.cjs');
 const { openQuestions, pointCheck, pointsType } = require('../types/points.cjs');
 
 // end lets the session go on after this many failed checks less one; the next one ends the run.
@@ -100,6 +100,18 @@ function pointsOf(root, inputs) {
   const { data } = inputs ? readInputs(inputs) : {};
   const folder = reviewPoints(isObject(data) ? data.qory : null);
   return path.join(folder || root, 'points.json');
+}
+
+// dropReports removes the report <agent>.json of each agent from the reports folder of the
+// review session of the inputs.json at inputs, and returns how many it removed. qory judges a
+// review with no verdict from these reports, and stops the run when one is missing.
+function dropReports(inputs, plugin) {
+  const { data } = readInputs(inputs);
+  const folder = reviewReports(isObject(data) ? data.qory : null);
+  const files = folder === null ? [] : [...agentNames(plugin)]
+    .map((name) => path.join(folder, `${name}.json`)).filter((file) => fs.existsSync(file));
+  for (const file of files) fs.rmSync(file);
+  return files.length;
 }
 
 // failures reads how many checks of end failed so far in this session, from
@@ -637,6 +649,9 @@ function end(io, folder) {
   // verdict it recorded, so a recorded passed does not stop the fault. A run that has ended
   // through "Points", with a recorded verdict other than passed, and a run with no outbox
   // folder that takes the file escalate with the points.
+  // A review session has no outbox folder: in place of each such point, end writes no
+  // points.json, runs no verdict and, unless a recorded verdict ended the run, removes the
+  // reports of the reviewers, so that qory stops the run and sends no verdict from them.
   // Findings with no point, such as a change that a module's check found with no record, are
   // work of the session alone, and no member reads them. With no point to write, the third
   // failed check stops the run only when the workflow judges; else, since after a workflow
@@ -653,11 +668,13 @@ function end(io, folder) {
   // stops reports whether the third failed check stops the run with fault.json, with member
   // set when a point would reach a member.
   const stops = (member) => Boolean(fault) && !ended() && (member || workflowOf(io).judges);
+  const review = reviewSession(io.inputs);
   if (failed < END_TRIES) {
     const silent = !own && !found.some((one) => one.point) && !lastLine();
     const next = quiet ? 'the run ends with no verdict'
       : stops(!silent) ? 'the run stops with fault.json'
-        : silent ? 'end sends no verdict' : 'the run ends with the verdict escalate';
+        : silent || (review && ended()) ? 'end sends no verdict'
+          : review ? 'the run stops' : 'the run ends with the verdict escalate';
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
       `then end again. At check ${END_TRIES}, ${next}.` };
   }
@@ -676,11 +693,16 @@ function end(io, folder) {
       `${END_TRIES}, so the run stops: wrote fault.json in the outbox, and the session ends ` +
       'with no verdict.' };
   }
+  if (review && !ended() && (list.length || line)) {
+    return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
+      `${END_TRIES}, so the run stops: removed ${plural(dropReports(io.inputs, io.plugin),
+        'report')} of the reviewers, and the session ends with no verdict.` };
+  }
+  if (review || !(list.length || line)) {
+    return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
+      `${END_TRIES}, so end sends no verdict.` };
+  }
   if (!list.length) {
-    if (!line) {
-      return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
-        `${END_TRIES}, so end sends no verdict.` };
-    }
     list.push({ text: line, action: 'run_again' });
     mine.push(line);
   }

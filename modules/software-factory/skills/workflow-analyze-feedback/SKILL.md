@@ -95,8 +95,8 @@ the scenario writer, the questions writer and the reply writer.
 4. With an `<id>` and `<reason>` under the triager's "Start:", run
    `<qory> run verdict passed --stage <id> --stage-reason "<reason>"`; after a failure, fix
    the flags and run it once more. End with "The work starts at <name>. <reason>", with the
-   stage's name. With none, end as "Points" lists, with one `run_again` point: "The run
-   could not pick where the work starts."
+   stage's name. With none, stop the run as "Failures" lists, with "The run could not pick
+   where the work starts."
 
 ## Criterion changes
 
@@ -119,8 +119,8 @@ under it, unchanged, at each start; with exit 1, give none.
    `<qory> artifact push acceptance-criteria
    <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision <decision>`,
    also when nothing changed. Then end as "Points" lists, with each `answer` point of this
-   section and one `run_again` point: "The new criterion that the answer adds has an id
-   that the acceptance criteria already use, so the run added no criterion."
+   section and one `run_again` point: "The new criterion that the answer adds has an id that
+   the acceptance criteria already use, so the run added no criterion."
 3. Start `<writer>` with the input file's path, the artifact folder, the run's number, the
    line "A change from a person's feedback:" and the group's JSON line after it, unchanged,
    and no other source or note.
@@ -128,8 +128,9 @@ under it, unchanged, at each start; with exit 1, give none.
    `--same <id>` for each point on the writer's list "Already so:". Each line before its
    last line that starts at column 0 is a finding. With a finding, start the writer again
    with each finding quoted, at most twice, then run `feedback amended` again. When it still
-   prints a finding, do "A change that the run could not write". With 2 or 3, end as
-   "Failures" lists for the checks script.
+   prints a finding, push nothing for the group, and stop the run as "Failures" lists, with
+   the line of "A change that the run could not write". With 2 or 3, end as "Failures" lists
+   for the checks script.
 5. Run `check <output>` as "Check before each review" lists; after each start of the writer
    for it, do step 4 again. Count the start of `<reviewer>` with
    `analyze-feedback-<n>-<reviewer>-<decision>` as `<name>`, and start it with the input
@@ -185,11 +186,11 @@ of these, by the words that follow in the context:
 
 ## Feedback that cannot be sorted
 
-Push nothing more, and end as "Points" lists, with one `run_again` point. `<words>` is the
-text after "Words of <id>: " of the first source. From step 4, its text is "The feedback
-could not be sorted." From step 5, its text is "The feedback could not be sorted: <why>."
-`<why>` is what in the feedback is unclear, in one clause, with the words of the feedback,
-such as "it does not say which of the two lists "<words>" means".
+Push nothing more. From step 4, stop the run as "Failures" lists, with "The feedback could
+not be sorted." From step 5, end as "Points" lists, with one `run_again` point: "The
+feedback could not be sorted: <why>." `<words>` is the text after "Words of <id>: " of the
+first source. `<why>` is what in the feedback is unclear, in one clause, with the words of
+the feedback, such as "it does not say which of the two lists "<words>" means".
 
 ## A point outside the fast track
 
