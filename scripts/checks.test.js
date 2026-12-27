@@ -13733,13 +13733,13 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   // decisions for a member: they stop the run as the checks script does, and no point tells
   // the member to reach the person who runs Qory.
   // So are the files, records, scripts and used-up starts of the run's own agents. What a
-  // change to the repository, a setting or an answer fixes stays a point.
+  // setting, an answer or a change to the work itself fixes stays a point.
   assert.ok(text.includes('End as "Points" lists when a review finding is left, when the ' +
-    'repository, a setting or an answer is the fix, such as for a check that stays red, or ' +
-    'when the end goes round and a round is left. Otherwise stop the run with the line: for ' +
-    'a start that fails or is used up, for a file, record or script of the run\'s own agents ' +
-    'that stays wrong, and for a "Blocked:" line of a form that no skill of your workflow ' +
-    'lists.'));
+    'fix is a setting, an answer or a change to what the run works on, such as for a check ' +
+    'that stays red, or when the end goes round and a round is left. Otherwise stop the run ' +
+    'with the line: for a start that fails or is used up, for a file, record or script of ' +
+    'the run\'s own agents that stays wrong, and for a "Blocked:" line of a form that no ' +
+    'skill of your workflow lists.'));
   assert.ok(text.includes('A round is left while `stage.round` of `<qory> work-item show` is ' +
     'below `stage.rounds`.'));
   assert.ok(!text.includes('person who runs Qory'));
