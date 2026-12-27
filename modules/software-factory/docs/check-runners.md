@@ -66,7 +66,7 @@ types (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`).
 
 `step begin`, `step end` and `resume` lock `.reports/build-ledger.json.lock` and
 `.reports/ledger.json.lock` of one artifact folder
-(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:42-47`). Calls in two artifact
+(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:43-48`). Calls in two artifact
 folders share no lock. The push check of the build ledger compares each stored row except
 its `replays` (`skills/running-a-software-workflow/types/build-ledger.cjs:181`), so a push
 from one folder can lose a `replays` count that the other folder pushed, and no check
@@ -84,13 +84,15 @@ with only its head commit, a done step counts as built.
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
 folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
-`modules/core/skills/running-a-workflow/verbs/ledger.cjs:492`, `:651-655`). The row then has
+`modules/core/skills/running-a-workflow/verbs/ledger.cjs:494`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:297-301`, `:311-323`, `:455`, `:724`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:298-305`, `:312-324`, `:475`, `:744`).
+The fix of a finding from an earlier session replays only when the finding is `answered`
+(`docs/process.md`, "Verify and its returns").
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
-back the rows of its folder only (`:337-358`, `:422`, `:455-456`). Each reader of the rows
+back the rows of its folder only (`:317-350`, `:442`, `:475-476`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
@@ -98,9 +100,9 @@ points`, `feedback build`, `changes`, the build report and the rewrites of a loc
 `skills/running-a-software-workflow/lib/start.cjs:565-600`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:697-704`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:717-724`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
-<folder>`, since the path would make the first line too long (`:433-439`). At the end of the
+<folder>`, since the path would make the first line too long (`:453-459`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
@@ -123,12 +125,12 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:458`, `:484-517`, `:716`, `:782`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:478`, `:504-537`, `:736`, `:802`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:149-169`, `:425`, `:734`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:149-169`, `:445`, `:754`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:187-190`).
 
@@ -373,9 +375,9 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:712-713`, `:1452-1453`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:714-715`, `:1467-1468`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:566-569`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:605-608`,
 `skills/running-a-software-workflow/lib/preflight.cjs:724-726`).
 
 The credential list keeps its variables only from the environment of the serve command
@@ -412,7 +414,7 @@ skill ends the run. When the app was loading for more than half of the time, `fi
 ## The size of a film
 
 The encode caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:215-250`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:217-252`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:160-169` asserts 300 at 535 s and 274 at
@@ -470,14 +472,21 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1178-1221`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1190-1236`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1244-1301`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1259-1316`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
 failed, `film result` exits 3 with the cause and "Kind: outside" for each scenario. The run
 then ends with a fault of Qory, and nothing goes back to Build.
+
+The result file also has `failed_scenarios`, an entry `{scenario, title, cause}` for each
+scenario whose script failed in a step (`failedIn` in the same file). The cause is the step and
+the reason, such as "Step 2: action 1 (click text=Save) failed: no element." qory reads this
+list alone, and with an entry returns the work item to Build before the first session. It adds
+the cause of an app that ended, which it writes after the step. A sign-in that failed, a
+variable with no value and a fault of the browser or ffmpeg are not in the list.
 
 `record-demos` pushes the film once, as the version `demo` of `demo-video`, after each review
 passed, and records each scenario against it. The demo evidence has the start of the
@@ -496,7 +505,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:184-200`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:186-202`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -596,7 +605,7 @@ Before `report-build`, on both tracks, the session commits the step's change and
 `revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.
 A row of the fast track has no folder and commits in each folder of the change, so its `base`
 is that of the working folder, and the session also reverts each folder of its `folder_bases`
-with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:475-492`). qory
+with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:495-512`). qory
 pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
 next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
 and the change of the stopped pass is in no step.
@@ -878,7 +887,7 @@ same way, and refuses a `Person` row without the pictures that Build took. It ta
 picture as proof only for a work item with a build ledger by `implement-fast-track`, as
 matrix takes it only on the fast track; it reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:239-316`,
-`skills/running-a-software-workflow/verbs/film.cjs:1303-1382`,
+`skills/running-a-software-workflow/verbs/film.cjs:1318-1397`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:412-422`,
 `skills/running-a-software-workflow/types/verification.cjs:132-145`, `:152-155`).

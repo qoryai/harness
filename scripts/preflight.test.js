@@ -3176,6 +3176,7 @@ test('film steps: the film of a work item has a screen and a film for each scena
   // Catches: times that are not those of the joined film, and cues that overlap.
   const { output, result } = await parted();
   assert.deepEqual(result.scenarios.map((one) => one.status), [0, 0, 0, 0]);
+  assert.deepEqual(result.failed_scenarios, []);
   assert.equal(result.demo.status, 0, result.demo.output);
   // Each part is a screen of 4 s and a film of 4 s with 2 s more for each of its 2 steps.
   const data = JSON.parse(fs.readFileSync(path.join(output, 'demo.json'), 'utf8'));
@@ -3240,6 +3241,8 @@ test('film steps: with a scenario that failed there is no film of the work item,
     'scenario-2': { step: 0, why: 'no field' }, 'scenario-3': { step: 2, why: 'no text' } } });
   assert.deepEqual(result.scenarios.map((one) => one.status), [0, 1, 1, 0]);
   assert.equal('demo' in result, false);
+  assert.deepEqual(result.failed_scenarios, [{ scenario: 'scenario-3',
+    title: 'Title --> of scenario-3', cause: 'Step 2: no text.' }]);
   assert.deepEqual(fs.readdirSync(output).sort(), ['scenario-1', 'scenario-4']);
   pushed(here.root, scripts);
   const steps = path.join(tmp, `steps-${++folders}`);

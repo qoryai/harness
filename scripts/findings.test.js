@@ -333,6 +333,26 @@ test('findings open: only non-blocking findings are Left unfixed and exit 0, wit
   assert.equal(result.lines[3], expectedLast(5, 0, 1));
 });
 
+test('findings open: an answered finding has no line, and the last line counts it', () => {
+  // Catches: a developer for a finding that Build repaired and that waits for Verify.
+  const file = (answered) => put(ledger(2, [{ reviewer: 'code-reviewer', findings: [
+    { ...FINDING, answered }, { ...OTHER, answered }] }]));
+  const result = call(['findings', 'open', file(true)]);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines.length, 1, result.out);
+  assert.match(result.lines[0], /: round 2 has 0 findings to fix first, 0 left unfixed and 2 answered\.$/);
+  // One with no reply since its last repeat, or from a qory without the member, is to fix.
+  for (const one of [false, undefined]) {
+    const { lines } = call(['findings', 'open', file(one)]);
+    assert.match(lines[0], /^Fix first: f3 /);
+    assert.match(lines[3], /^Left unfixed: f4 /);
+    assert.match(lines[6], /: round 2 has 1 finding to fix first and 1 left unfixed\.$/);
+  }
+  const broken = call(['findings', 'open', file('yes')]);
+  assert.equal(broken.status, 3);
+  assert.match(broken.out + broken.err, /finding 1 with answered that is neither true nor false/);
+});
+
 test('findings open: a blocking finding of a stage that returned the work item is Fix first', () => {
   const store = path.join(tmp, 'returned');
   fs.mkdirSync(store);
@@ -1508,6 +1528,23 @@ test('loadRegistry: a skill that adds a kind of core stops the registry', () => 
     "module.exports = () => ({ finding_kinds: { hook: 'hook' } });\n");
   assert.throws(() => loadRegistry(path.join(tmp, 'kind-plugin'), [treeHash(skill)]),
     (error) => /^Remove one of the two finding kinds hook:/.test(error.message));
+});
+
+test('readOpen: answered of a file that qory wrote is passed on', () => {
+  const { findingKinds, readOpen } = require(path.join(SKILLS,
+    'running-a-workflow', 'lib', 'findings.cjs'));
+  // The form of cmd/reviewledger.go of qory, with its members in their order; the second finding
+  // is of a qory from before the member.
+  const one = (id, answered) => `{"id":"${id}","stage":"st_8w3k0q9t2v","source":{"kind":` +
+    '"reviewer","name":"code-reviewer"},"severity":"blocking","state":"open","quote":"quote",' +
+    '"file":"a.go","line":3,"point":"point","problem":"problem","fix":"fix","proof":"proof",' +
+    `"disputed":true,${answered}"replies":[{"kind":"disputed","reason":"The input is ` +
+    'checked.","round":3}]}';
+  const file = put(`{"round":4,"findings":[${one('f1', '"answered":true,')},${one('f2', '')},` +
+    `${one('f3', '"answered":false,')}]}`);
+  const { findings } = readOpen(JSON.parse(fs.readFileSync(file, 'utf8')), 'open.json',
+    findingKinds());
+  assert.deepEqual(findings.map((found) => found.answered), [true, undefined, false]);
 });
 
 test('readOpen: an id has at most 9 digits, as Qory Apiary gives it', () => {

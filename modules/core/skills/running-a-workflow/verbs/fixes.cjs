@@ -116,19 +116,22 @@ function returned(io, qory, all, stage) {
   return { id, file, lines: RETURN_ACTIONS.flatMap((action) => linesOf(body.points, action)) };
 }
 
-// returnedPoints returns { id, text } of each point of each verdict of a later stage that
-// returned the work item, for verb. The id is f<N>, with <N> 1000 times the number of the verdict
-// plus the place of the point: each return has other ids, and each round of one return the same.
+// laterReturns returns { run, at, points } of each verdict of a later stage that returned the
+// work item, the newest first, for verb: the id of the run that wrote it, its time in
+// milliseconds, and { id, text } of each point. The id is f<N>, with <N> 1000 times the number of
+// the verdict plus the place of the point: each return has other ids, and each round of one
+// return the same. A return whose verdict has no point left its failures as open findings.
 // Outside the wall of a run, as walled of lib/base.cjs or io.walled reports it, it returns [].
-function returnedPoints(io, verb) {
+function laterReturns(io, verb) {
   if (!(io.walled || walled)()) return [];
   const { qory, stage, returns } = lookup(io, verb,
     `Run ${verb} again, and end as a failure when it prints this again.`);
   return returns.filter(({ listed }) => listed.found.stage_id !== stage)
-    .flatMap(({ version: { number }, listed }) => (readVerdict(io, qory, artifactFolder(io),
-      { name: listed.name, number }, stopOf(verb)).body.points || [])
-      .map((point, at) => ({ id: `f${number * 1000 + at + 1}`,
-        text: isObject(point) && typeof point.text === 'string' ? point.text : '' })));
+    .map(({ version: { number }, listed: { name, found } }) => ({
+      run: isObject(found.writer) ? found.writer.run_id : undefined, at: Date.parse(found.at),
+      points: (readVerdict(io, qory, artifactFolder(io), { name, number }, stopOf(verb)).body
+        .points || []).map((point, at) => ({ id: `f${number * 1000 + at + 1}`,
+        text: isObject(point) && typeof point.text === 'string' ? point.text : '' })) }));
 }
 
 // fixes returns each point run_again of the work item's newest verdict, as newestVerdict finds
@@ -197,7 +200,7 @@ function verdictOfStage(io, id, stage) {
 
 module.exports = {
   lookup,
-  returnedPoints,
+  laterReturns,
   verbs: {
     fixes: {
       usage: ['fixes'],

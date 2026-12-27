@@ -298,9 +298,10 @@ module.exports = (lib) => {
   // replay reports whether row, a done row of steps, replays for a step begin in the folder
   // folder, '.' by default: row is of that folder, and its commit is the head of the folder's
   // checkout or an ancestor of it. A row before the newest revert of that folder that counts
-  // replays none: the revert took its change back. A folder that the run lacks replays none.
-  function replay(io, row, steps, folder = '.') {
-    if (folderOf(row) !== folder) return false;
+  // replays none: the revert took its change back. A folder that the run lacks replays none, and
+  // neither does a row that dueAgain of inputs reports, unless mine: this session started it.
+  function replay(io, row, steps, folder = '.', { inputs, mine } = {}) {
+    if (folderOf(row) !== folder || (!mine && dueAgain(io, row, inputs))) return false;
     let at;
     try {
       at = placeOf(io, folder, 'step begin').io;
@@ -348,26 +349,45 @@ module.exports = (lib) => {
     ? (Object.hasOwn(first, name) ? first[name] : undefined)
     : (name === '.' ? first : undefined));
 
-  // severityOf returns the severity of the finding of a step fix:f<N>: non-blocking when the
-  // open-findings.json beside inputs, the inputs.json of --inputs, lists f<N> as non-blocking,
-  // else blocking. qory writes that file read-only, but the session gives the --inputs path,
-  // and nothing checks that the file beside it is the one of qory. The row then leaves the
-  // fix out of the counts of review-implementation; qory keeps the finding open either way. A
-  // finding of Verify is in no such file and counts as blocking, as implement-plan lists, and so
-  // does a finding when the file is missing or cannot be read.
-  function severityOf(io, id, inputs) {
-    if (typeof inputs !== 'string' || !inputs) return 'blocking';
+  // findingOf returns the finding of the step id, fix:f<N>, in the open-findings.json beside
+  // inputs, the inputs.json of --inputs, as qory wrote it, or null when the file does not list it,
+  // is missing or cannot be read. qory writes that file read-only, but the session gives the
+  // --inputs path, and nothing checks that the file beside it is the one of qory.
+  function findingOf(io, id, inputs) {
+    if (typeof inputs !== 'string' || !inputs) return null;
     const file = path.join(path.dirname(path.resolve(io.cwd, inputs)), 'open-findings.json');
     try {
       const stat = fs.lstatSync(file);
-      if (!stat.isFile() || stat.size > FINDINGS_BYTES) return 'blocking';
+      if (!stat.isFile() || stat.size > FINDINGS_BYTES) return null;
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const found = isObject(data) && Array.isArray(data.findings) ? data.findings
-        .find((one) => isObject(one) && one.id === id.slice('fix:'.length)) : null;
-      return found && found.severity === 'non-blocking' ? 'non-blocking' : 'blocking';
+      return (isObject(data) && Array.isArray(data.findings) ? data.findings
+        .find((one) => isObject(one) && one.id === id.slice('fix:'.length)) : null) || null;
     } catch {
-      return 'blocking';
+      return null;
     }
+  }
+
+  // severityOf returns the severity of the finding of a step fix:f<N>: non-blocking when
+  // findingOf finds it as non-blocking, else blocking. The row then leaves the fix out of the
+  // counts of review-implementation; qory keeps the finding open either way. A finding of Verify
+  // is in no such file and counts as blocking, as implement-plan lists.
+  function severityOf(io, id, inputs) {
+    const found = findingOf(io, id, inputs);
+    return found && found.severity === 'non-blocking' ? 'non-blocking' : 'blocking';
+  }
+
+  // dueAgain reports whether the findings that row, a done row of an earlier session, repaired
+  // wait for a repair again. For a step fix:f<N>, answered of the finding decides. A qory that
+  // does not write it, and the step TRACK_STEP, to which qory posts no reply, leave the time: a
+  // row from before the newest return with no points is due, as qory repeats a finding that fails
+  // again under its id. After a return with points, each check had passed.
+  function dueAgain(io, row, inputs) {
+    const fix = FINDING_STEP.test(row.id);
+    if (!fix && row.id !== lib.TRACK_STEP) return false;
+    const found = fix ? findingOf(io, row.id, inputs) : null;
+    if (found && typeof found.answered === 'boolean') return !found.answered;
+    return lib.laterReturns(io, 'step begin').some((one) => !one.points.length &&
+      Date.parse(row.started_at) < one.at);
   }
 
   // start returns the base of a new row, or the finding of a checkout that has a change or a
