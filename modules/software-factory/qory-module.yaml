@@ -51,12 +51,12 @@ description: >-
   change in their paths; the group role reviewers, whose members are the six reviewers and
   those that other modules provide; the group role small-change-reviewers, whose one
   member is code-reviewer; the workflow-implement-plan skill, which builds one ticket's
-  planned changes and fixes its open findings, one step of the build ledger each, withdraws the demo script of a removed
-  demo scenario, loads by name the skill of the demo surface that demo check names after the
-  last deliverable when the approved demo scenarios have a scenario, and, after the last
-  step or a step that fails, starts submission-writer and report-build, then checks and
-  pushes build-report; the skills changing-code,
-  debugging-failures and making-small-changes; the agents software-developer and
+  planned changes and fixes its open findings, one step of the build ledger each,
+  withdraws the demo script of a removed demo scenario, loads by name the skill of the
+  demo surface that demo check names after the last deliverable when the approved demo
+  scenarios have a scenario, and, after the last step or a step that fails, starts
+  submission-writer and report-build, then checks and pushes build-report; the skills
+  changing-code, debugging-failures and making-small-changes; the agents software-developer and
   software-debugger, which fill the roles developer and debugger; the
   workflow-implement-fast-track skill, the Build session of the fast track, which has the
   developer make the exact change of the approved proposal as the step small-change of the

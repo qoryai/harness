@@ -90,8 +90,8 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Start each member of a `Start:` line in turn');
   says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the line "Pictures ' +
     'of the changed pages: <pictures>", which each reviewer gets after it when there are ' +
-    'pictures, the lines of step 2, which `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which ' +
-    '`test-reviewer` gets after it, in that order, when they exist.');
+    'pictures, the lines of step 2, which `acceptance-reviewer` gets after it, and `<lock>` ' +
+    'and `<criteria>`, which `test-reviewer` gets after it, in that order, when they exist.');
   says(reviewers, 'Read no report, start no reviewer again, and fix no report.');
 });
 
