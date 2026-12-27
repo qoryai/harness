@@ -138,9 +138,9 @@ step 4. For one script before its first push, or for one correction, start it at
 - twice for the lines of `demo write`, `demo check` and the review. When the script still
   breaks a rule after that, run `step end <step> failed`, and end as "Failures" lists, with
   the cause "its actions still break the rules for a demo script after two fixes".
-- five times more for a failed `demo run` or review of its frames. When it still fails after that, run `step end
-  <step> failed`, and end as "Points" lists, with the line of "Any other case" of "Failures"
-  and the cause "its demo still fails after five fixes".
+- five times more for a failed `demo run` or review of its frames. When it still fails after
+  that, run `step end <step> failed`, and end as "Points" lists, with the line of "Any other
+  case" of "Failures" and the cause "its demo still fails after five fixes".
 
 When every scenario has its script, go back to step 3 of "Demo scripts" of
 `workflow-implement-plan`.
