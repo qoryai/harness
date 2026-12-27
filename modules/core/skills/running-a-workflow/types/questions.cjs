@@ -320,7 +320,7 @@ function keptOrder(run, all, stored, number) {
 }
 
 // optionsCheck checks the options of question:
-// writing-questions (SKILL.md:148: "Offer at most 4 options"): at most 4,
+// writing-questions (SKILL.md:146: "Offer at most 4 options"): at most 4,
 // as a decided question has its own finding in questionsCheck; and
 // writing-questions (SKILL.md:141-142: "Mark one option only"): of options that are new or changed
 // from earlier, the same question in the newest questions, at most one has recommended: true.
@@ -413,14 +413,14 @@ function newestAt(index) {
 }
 
 // newQuestion checks the state of a question that the newest questions do not have:
-// writing-questions (SKILL.md:157: "adds an `open` question with a `decision`") and
+// writing-questions (SKILL.md:155: "adds an `open` question with a `decision`") and
 // writing-questions (SKILL.md:104: "and as `decision.run` when decided"):
 // open with no decision, or decided with a decision by the run that asked it. A decided
 // question with no decision has its finding in questionsCheck. With ours, the run's number
 // that a check in a run reads, or null:
 // writing-questions (SKILL.md:103-104: "the run's number as `asked.run`"): asked.run and
 // decision.run are that number. And
-// writing-questions (SKILL.md:155: "adds, changes or removes an `answer`"): a new question
+// writing-questions (SKILL.md:153: "adds, changes or removes an `answer`"): a new question
 // has no answer.
 // A new decided question has no `decision.at` later than the largest `at` of index.json, the
 // time that a run takes for a decision (SKILL.md of running-a-workflow, "the time is then

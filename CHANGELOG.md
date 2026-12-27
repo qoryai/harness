@@ -3602,8 +3602,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   proposal, build report, freeze and the mockup pack now check the bookkeeping rules that
   the reviewers used to check. The check and tamper reviews drop the findings that `lock`
   and `run locked` already refuse.
-  - The questions writer offers the option of an item that ends with "Option: <title>"
-    with that title, word for word.
   - A point `Mockup screen:` of a spec has exactly one screen id and no other word. The
     spec check and the mockup pack refuse any other form.
   - In a session, the proposal check finds a picture or a code block under no part of the
