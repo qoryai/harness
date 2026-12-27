@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  LINE, MAX_BYTES, Missing, Run, cut, inside, plural, readFile, short,
+  LINE, Missing, Run, cut, inside, mostBytes, plural, readFile, short,
 } = require('./base.cjs');
 const { Context } = require('./context.cjs');
 
@@ -39,8 +39,8 @@ function draftFile(mode, root, file, also = null) {
 
 // checkFiles checks the files given as a version of def, a type of the registry. plugin, when
 // given, is the plugin folder, whose agent names the check of points refuses in a text. store
-// is the folder of index.json and the versions, and view is that of Context. def.maxBytes, when
-// set, replaces MAX_BYTES for the files of def. For a file that def.binary(name) accepts, such
+// is the folder of index.json and the versions, and view is that of Context. mostBytes of
+// lib/base.cjs gives the most bytes of each file. For a file that def.binary(name) accepts, such
 // as a picture, the check reads no byte and checks no size: files maps its name to null.
 // place is { workingFolder, inputs, clone, env }. workingFolder is the working folder of the
 // check. inputs is the path of the run's inputs.json, from which Context.extensions reads the
@@ -89,7 +89,7 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
       continue;
     }
     const size = fs.statSync(real).size;
-    const most = def.maxBytes || MAX_BYTES;
+    const most = mostBytes(name, def);
     if (size > most) {
       run.find(`Cut ${short(name)} to at most ${most / 1024} KB.\n${cut(name, 100)} has ${size} ` +
         'bytes.');

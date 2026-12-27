@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_BYTES, Missing, RUN, isObject, lexists, parseJson, plural, readFile, sha256, short,
+  Missing, RUN, isObject, lexists, mostBytes, parseJson, plural, readFile, sha256, short,
   valueText, writeJson,
 } = require('./base.cjs');
 const { Context } = require('./context.cjs');
@@ -81,13 +81,14 @@ function verdictArg(io, args) {
 }
 
 // badQuestions returns the fix for a questions.json at the top of root that exists and is no
-// regular file of at most MAX_BYTES, or null.
+// regular file within its limit, or null.
 function badQuestions(root) {
   const top = path.join(root, 'questions.json');
   if (!lexists(top)) return null;
   const stat = fs.lstatSync(top);
-  return stat.isFile() && stat.size <= MAX_BYTES ? null : `Write questions.json as a regular ` +
-    `file of at most ${MAX_BYTES / 1024} KB.`;
+  const most = mostBytes('questions.json');
+  return stat.isFile() && stat.size <= most ? null : `Write questions.json as a regular ` +
+    `file of at most ${most / 1024} KB.`;
 }
 
 // offlineReviews finds each type of needed with no report of its reviewer under root/.reports,
@@ -125,9 +126,10 @@ function sameFiles(root, names, version) {
   const files = Array.isArray(version.files) ? version.files.filter(isObject) : [];
   return files.length === names.length && names.every((name) => {
     const listed = files.find((file) => file.filename === name);
-    const stat = fs.lstatSync(path.join(root, name));
+    const file = path.join(root, name);
+    const stat = fs.lstatSync(file);
     return Boolean(listed) && stat.isFile() && stat.size === listed.size &&
-      stat.size <= MAX_BYTES && sha256(fs.readFileSync(path.join(root, name))) === listed.sha256;
+      stat.size <= mostBytes(name) && sha256(fs.readFileSync(file)) === listed.sha256;
   });
 }
 

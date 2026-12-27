@@ -1600,7 +1600,7 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
     };
     const gone = [`Write ${name} in the artifact folder, then end the step again.`,
       `  ${path.join(call.artifacts, name)} is missing, is a link, or is not a ` +
-        'regular file of at most 262144 bytes.'];
+        `regular file of at most ${name.endsWith('.json') ? 1048576 : 262144} bytes.`];
     stopped(...gone);
     const { file, reported } = reviewedFile(call, id);
     const at = `.step-reports/${reviewer}/${path.basename(reported)}`;

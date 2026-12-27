@@ -1472,16 +1472,16 @@ test('feedback amended: an item that stays needs --same, and --same keeps every 
   fails(none, 'Give --decision a source that feedback points prints for acceptance-criteria.');
 });
 
-test('feedback amended: a draft over 256 KB fails with the fix first, and a deep nesting is read', () => {
-  const most = 256 * 1024;
+test('feedback amended: a draft over 1 MiB fails with the fix first, and a deep nesting is read', () => {
+  const most = 1024 * 1024;
   const padded = (size) => `${CRITERIA.trimEnd()}${' '.repeat(size - 1 -
     Buffer.byteLength(CRITERIA.trimEnd()))}\n`;
   const long = onCase(padded(most + 1));
   assert.equal(long.status, 0, long.out + long.err);
-  assert.deepEqual(long.lines, ['Cut acceptance-criteria.json to at most 256 KB.',
+  assert.deepEqual(long.lines, ['Cut acceptance-criteria.json to at most 1024 KB.',
     `  acceptance-criteria.json has ${most + 1} bytes.`,
     'No part of acceptance-criteria.json was checked.']);
-  // A draft of 256 KB is read: it changes no criterion and the white space after them.
+  // A draft of 1 MiB is read: it changes no criterion and the white space after them.
   assert.deepEqual(findingsOf(onCase(padded(most))),
     ['Change ac-2 in acceptance-criteria.json, or add --same p2.',
       'Restore the text outside the criteria in acceptance-criteria.json.']);

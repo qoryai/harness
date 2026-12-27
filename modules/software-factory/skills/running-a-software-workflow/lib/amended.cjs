@@ -23,7 +23,7 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
 module.exports = (lib) => {
-  const { MAX_BYTES, Missing, criteria, criteriaDiff, isObject, liveIn, parseJson, plural,
+  const { Missing, criteria, criteriaDiff, isObject, liveIn, mostBytes, parseJson, plural,
     questionsOf, readFile, storedFeedback } = lib;
 
   const FILES = { 'acceptance-criteria': 'acceptance-criteria.json',
@@ -487,8 +487,9 @@ module.exports = (lib) => {
     }
     const real = lib.draftFile('check', context.root, path.join(context.root, file));
     const size = fs.statSync(real).size;
-    if (size > MAX_BYTES) {
-      return { findings: [`Cut ${file} to at most ${MAX_BYTES / 1024} KB.\n${file} has ` +
+    const most = mostBytes(file);
+    if (size > most) {
+      return { findings: [`Cut ${file} to at most ${most / 1024} KB.\n${file} has ` +
         `${size} bytes.`], last: `No part of ${file} was checked.` };
     }
     const draft = read(readFile(real, file), file);

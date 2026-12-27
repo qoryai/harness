@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { MAX_BYTES, Missing, isObject, plural, sameContent } = require('./base.cjs');
+const { Missing, isObject, mostBytes, plural, sameContent } = require('./base.cjs');
 const { BadQuestions, withdrawn } = require('./context.cjs');
 const { allowed, checkFiles } = require('./drafts.cjs');
 const { same } = require('./markdown.cjs');
@@ -168,7 +168,7 @@ function storedIndex(store, type) {
 const VERDICT_UNREAD = 'The run cannot read the verdict that it recorded.';
 
 // verdictFindings returns the fixes that def.verdict gives for the main file of def at the top
-// of root, a regular file of at most MAX_BYTES, against the recorded verdict that verdict
+// of root, a regular file within its limit, against the recorded verdict that verdict
 // returns. With no such function, file or verdict, or the verdict escalate, it returns none.
 // verdict throws Missing with the fix when the lookup of the verdict fails: verdictFindings
 // throws it on. workflow is the name of the workflow of the session, or null when it is
@@ -177,7 +177,7 @@ function verdictFindings(root, def, names, verdict, workflow, store = root) {
   if (!verdict || !def.verdict || !names.includes(def.main)) return [];
   const file = path.join(root, def.main);
   const stat = fs.lstatSync(file);
-  if (!stat.isFile() || stat.size > MAX_BYTES) return [];
+  if (!stat.isFile() || stat.size > mostBytes(def.main, def)) return [];
   const body = verdict();
   if (!isObject(body) || body.verdict === 'escalate') return [];
   return def.verdict(fs.readFileSync(file, 'utf8'), body, workflow, store);

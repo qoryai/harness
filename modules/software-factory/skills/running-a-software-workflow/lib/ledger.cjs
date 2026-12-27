@@ -33,7 +33,7 @@ const { SCHEMAS } = require('./template.cjs');
 
 module.exports = (lib) => {
   const {
-    FINDINGS_BYTES, MAX_BYTES, Missing, isObject, quote, reviewerFindings, schema, sha256,
+    FINDINGS_BYTES, Missing, isObject, mostBytes, quote, reviewerFindings, schema, sha256,
   } = lib;
   const rewrites = require('./rewrites.cjs')(lib);
 
@@ -666,12 +666,13 @@ module.exports = (lib) => {
     const found = reviewed(row.id);
     if (!found) return { findings: [], report: null, sha: null };
     const { reviewer, file } = found;
+    const most = mostBytes(file);
     const bytes = text !== null ? Buffer.from(text)
-      : lib.lockReader.fileBytes(root, file, MAX_BYTES);
+      : lib.lockReader.fileBytes(root, file, most);
     if (bytes === null) {
       return { report: null, sha: null, findings: [`Write ${file} in the artifact folder, then ` +
         `end the step again.\n${path.join(root, file)} is missing, is a link, or is not a ` +
-        `regular file of at most ${MAX_BYTES} bytes.`] };
+        `regular file of at most ${most} bytes.`] };
     }
     const { sha, problems: unread, data } = row.kind === 'checks'
       ? lockSha(io, bytes.toString('utf8')) : { sha: sha256(bytes), problems: [], data: null };

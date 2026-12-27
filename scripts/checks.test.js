@@ -5944,7 +5944,7 @@ test('a hostile line of 200 KB takes less than 5 s in every check', () => {
   }
 });
 
-test('a draft above 256 KB is one finding, and no check reads it', () => {
+test('a Markdown draft above 256 KB is one finding, and no check reads it', () => {
   const root = fixture();
   write(root, 'spec.md', `## Summary\n\n${'word '.repeat(60000)}\n`);
   const result = push(root, 'spec');
@@ -5954,6 +5954,24 @@ test('a draft above 256 KB is one finding, and no check reads it', () => {
     '  spec.md has 300013 bytes.',
     'Checked spec (no file): nothing; 1 finding.',
   ]);
+});
+
+// A real questions.json grows with each answer. Qory Apiary takes a JSON document of 1 MiB.
+test('a JSON draft has up to 1 MiB, and one byte more is one finding', () => {
+  const most = 1024 * 1024;
+  for (const type of ['questions', 'review-comments', 'acceptance-criteria']) {
+    const name = `${type}.json`;
+    const root = fixture();
+    const text = fs.readFileSync(path.join(root, name), 'utf8').trimEnd();
+    const checked = (size) => {
+      write(root, name, `${text.slice(0, -1)}${' '.repeat(size - text.length)}}`);
+      return push(root, type);
+    };
+    passes(checked(300 * 1024));
+    passes(checked(most));
+    assert.deepEqual(checked(most + 1).lines, [`Cut ${name} to at most 1024 KB.`,
+      `  ${name} has ${most + 1} bytes.`, `Checked ${type} (no file): nothing; 1 finding.`]);
+  }
 });
 
 test('every finding prints while the findings fit in 200 lines', () => {
@@ -16179,33 +16197,38 @@ test('end --offline: exit 4 through the start of the script when the crash repor
   assert.deepEqual(outFiles(run), []);
 });
 
-test('end --offline: a top questions.json above 256 KB is one finding, of the questions draft', () => {
+test('end --offline: a top questions.json above 1 MiB is one finding, of the questions draft', () => {
   const run = offlineRun();
   fs.writeFileSync(path.join(run.artifacts, '.reports', 'questions-reviewer-1.md'), CLEAN);
   const file = path.join(run.artifacts, 'questions.json');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\}\s*$/,
-    `, "pad": "${'x'.repeat(300 * 1024)}"}`));
+    `, "pad": "${'x'.repeat(1024 * 1024)}"}`));
   const result = offline(run);
   assert.equal(result.status, 1, result.out);
   // The decision record and the replies read the questions too, and add no finding.
   assert.equal(result.lines.length, 5, result.out);
   assert.deepEqual(result.lines.slice(0, 2), ['Fix the 1 finding of the questions draft in ' +
     'the lines after this one:', '  The questions draft has 1 file: questions.json.']);
-  assert.match(result.lines[2], /^Cut questions\.json to at most 256 KB/);
+  assert.match(result.lines[2], /^Cut questions\.json to at most 1024 KB/);
+  // One of 300 KB is read, and has no finding.
+  const fits = offlineRun();
+  const top = path.join(fits.artifacts, 'questions.json');
+  fs.writeFileSync(top, `${fs.readFileSync(top, 'utf8')}${' '.repeat(300 * 1024)}`);
+  assert.doesNotMatch(offline(fits).out, /questions\.json/);
 });
 
 test('end --offline: a bad questions.json with the bytes of the base is still a finding', () => {
-  // The base questions version is above 256 KB, and the top copy has its bytes. The decision
+  // The base questions version is above 1 MiB, and the top copy has its bytes. The decision
   // record cites a question that does not exist, which no check reports then.
   const run = offlineRun({ edits: [['decision-record.md', '- Question: `q6`.', '- Question: `q999`.']] });
   fs.writeFileSync(path.join(run.artifacts, '.reports', 'questions-reviewer-1.md'), CLEAN);
   const file = path.join(run.artifacts, 'questions.json');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\}\s*$/,
-    `, "pad": "${'x'.repeat(300 * 1024)}"}`));
+    `, "pad": "${'x'.repeat(1024 * 1024)}"}`));
   fs.copyFileSync(file, path.join(run.store, 'questions', 'main', 'v1', 'questions.json'));
   const result = offline(run);
   assert.equal(result.status, 1, result.out);
-  fails(result, /^Cut questions\.json to at most 256 KB/);
+  fails(result, /^Cut questions\.json to at most 1024 KB/);
   assert.equal(result.lines.filter((line) => /questions\.json/.test(line)).length, 3, result.out);
 });
 

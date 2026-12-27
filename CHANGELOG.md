@@ -5054,6 +5054,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The checks take a JSON draft, such as `questions.json`, `review-comments.json` or
+  `acceptance-criteria.json`, of up to 1 MiB, as Qory Apiary does. Before, a run stopped once
+  its questions passed 256 KB. A Markdown draft still has at most 256 KB.
 - A change of words on a screen no longer opens the technical decision record, and under
   Shape the run looks only at the choices that the reason of the run or a change since the
   record concerns. A reviewer of a later version of a document reports no problem that the

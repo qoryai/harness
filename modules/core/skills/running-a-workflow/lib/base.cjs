@@ -29,8 +29,15 @@ const QUOTE = 80;
 // the first line keeps the fix within 100 characters. The lines after it have the whole value.
 const SHORT = 40;
 
-// A draft above this size is refused, so that no check runs long on it.
+// A draft above its limit is refused, so that no check runs long on it: MAX_JSON_BYTES for a
+// .json file, the most that Qory Apiary takes for a JSON document, and MAX_BYTES for any other.
 const MAX_BYTES = 256 * 1024;
+const MAX_JSON_BYTES = 1024 * 1024;
+
+// mostBytes returns the most bytes of the draft file name of def, a type of the registry:
+// def.maxBytes, when it is set, else the limit of the file's kind.
+const mostBytes = (name, def = {}) =>
+  def.maxBytes || (name.endsWith('.json') ? MAX_JSON_BYTES : MAX_BYTES);
 
 // At most this many lines of findings are printed, the line of how many are left out
 // included: qory keeps at most 200 lines that are not blank of the stdout of a push check,
@@ -534,7 +541,7 @@ function sameContent(one, two) {
 }
 
 module.exports = {
-  ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, LOCAL, PLACES,
+  ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, mostBytes, LOCAL, PLACES,
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, cleanLine, plainLine,
   findingLines, quote, quoteBoth, fullQuote, plural, inside, lexists,
