@@ -1,4 +1,4 @@
-// The check of the standard type screenshot. The artifact pages of the fast track has the
+// The check of the standard type screenshot. The artifact pages of Build has the
 // pictures that film pages takes: pages-<N>-<width>.png for the Nth page, at each width of
 // PAGE_WIDTHS of lib/capture.cjs, for at most MOST_PAGES pages, so that the version fits the
 // file limit of the type. The artifact checks has the pictures that the locked checks took in

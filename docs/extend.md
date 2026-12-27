@@ -311,6 +311,11 @@ A changed file that the rules map to a screen counts at four places:
    the rules only when no criterion has the check Demo or Person: a page of such a criterion
    needs no screen rule. Verify shows them as the proof of each Demo criterion.
 
+The reviewers `interface-reviewer` and `accessibility-reviewer` of `browser-screens` read no
+surface rule. They start by the file types in their `paths`, such as `**/*.css`. On the
+standard track, `film pages --due` reads the `paths` of each reviewer that the module of the
+demo surface provides, and `implement-plan` takes pictures of the changed pages for them.
+
 At the first two places, a screen file with no demo ends the run with a question to a
 member: add a `Demo:` criterion and its demo scenario, or undo the change to the screen.
 [Commands and surfaces of a module](modules.md#commands-and-surfaces-of-a-module) and
@@ -348,7 +353,7 @@ for nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). `browser-screens`
   - `none`: no App address and no `address` of a `serve` row. `serveOf` of
     `lib/preflight.cjs`, which `preflight`, `demo run` and `film` read the serve command with,
     gives the replay program the serve command with `url` null, and the program starts the
-    app. `film pages` on the fast track does the same, and takes any path as a page.
+    app. `film pages` does the same, and takes any path as a page.
   - `pattern`: an App address, in backticks or not, that `pattern` matches whole. The verbs
     that start the app still read it as an http or https URL.
 

@@ -4361,7 +4361,7 @@ function serveCalls() {
   return { here, calls: [['preflight', ['preflight', '--artifacts', pinned], 'Build'],
     ['demo run', ['demo', 'run', 'scenario-1', '--artifacts', pinned], 'Build'],
     ['film', ['film', 'scenario-1', '--artifacts', pinned], 'record-demos'],
-    ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'record-demos']] };
+    ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'implement-plan']] };
 }
 
 test('preflight, demo run and film pages put back a tracked file that the app changes', () => {
@@ -4387,8 +4387,12 @@ test('preflight, demo run and film pages put back a tracked file that the app ch
     const got = call([...argv, '--artifacts', pinned], deps);
     assert.equal(got.status, 0, `${argv}: ${got.out}${got.err}`);
     const lines = got.out.trim().split('\n');
-    assert.deepEqual(lines.slice(-4, -2), ['Leave this file as it is: it changed during this ' +
-      'check and was put back.', '  "AGENTS.md"'], `${argv}: ${got.out}`);
+    if (argv[0] === 'film') {
+      assert.equal(lines.at(-2), 'Restored 1 path that the app changed: "AGENTS.md".');
+    } else {
+      assert.deepEqual(lines.slice(-4, -2), ['Leave this file as it is: it changed during this ' +
+        'check and was put back.', '  "AGENTS.md"'], `${argv}: ${got.out}`);
+    }
     assert.equal(fs.readFileSync(path.join(here.dir, 'AGENTS.md'), 'utf8'), 'one\n');
     assert.equal(git('status', '--porcelain', 'AGENTS.md'), '');
   }

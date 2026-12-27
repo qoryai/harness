@@ -36,8 +36,12 @@ const fresh = (name) => {
 };
 
 const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
-const skill = (name) => read(SOFTWARE, 'skills', name, 'SKILL.md');
-const agent = (name) => read(SOFTWARE, 'agents', `${name}.md`);
+// The two reviewers of the screens and their skills are in the module browser-screens.
+const SCREENS = ['interface-reviewer', 'accessibility-reviewer'];
+const moduleOf = (name) => ([...SCREENS, 'checking-interfaces', 'checking-accessibility']
+  .includes(name) ? 'browser-screens' : 'software-factory');
+const skill = (name) => read(MODULES, moduleOf(name), 'skills', name, 'SKILL.md');
+const agent = (name) => read(MODULES, moduleOf(name), 'agents', `${name}.md`);
 const WORKFLOW = skill('workflow-review-implementation');
 
 // section returns the text of the ## section of text with that title, up to the next ## heading.
@@ -69,7 +73,7 @@ const SESSION_VALUES = 'Read each value from `qory.review_session`, which qory w
   '`build_report` and `outputs`.';
 // The members of the group role reviewers with paths; REVIEWERS have none, so they start for
 // every change.
-const GROUP = ['security-reviewer', 'data-reviewer', 'failure-reviewer'];
+const GROUP = ['security-reviewer', 'data-reviewer', 'failure-reviewer', ...SCREENS];
 
 // ---- The skill, the agents and the stack ----------------------------------------------------
 
@@ -84,9 +88,10 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Take the path of each file from the header lines',
     'Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`',
     'Start each member of a `Start:` line in turn');
-  says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the lines of step ' +
-    '2, which `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which ' +
-    '`test-reviewer` gets after it, in that order, when they exist.');
+  says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the line "Pictures ' +
+    'of the changed pages: <pictures>", which each reviewer gets after it when there are ' +
+    'pictures, the lines of step 2, which `acceptance-reviewer` gets after it, and `<lock>` ' +
+    'and `<criteria>`, which `test-reviewer` gets after it, in that order, when they exist.');
   says(reviewers, 'Read no report, start no reviewer again, and fix no report.');
 });
 
@@ -129,6 +134,8 @@ test('the stack lists review-implementation read only, with its review group and
   assert.match(manifest, /\n {2}agents:\n {4}reviewers: many\n/);
   assert.ok(manifest.includes('\n    reviewers: [code-reviewer, test-reviewer, ' +
     'acceptance-reviewer, security-reviewer,\n      data-reviewer, failure-reviewer]\n'));
+  assert.match(read(MODULES, 'browser-screens/qory-module.yaml'),
+    /\n {4}reviewers: \[interface-reviewer, accessibility-reviewer\]\n/);
   // A member with no paths key counts for every change; qory refuses paths: [].
   for (const name of REVIEWERS) assert.doesNotMatch(agent(name), /\npaths:/, name);
   for (const name of GROUP) assert.match(agent(name), /\npaths: \[\n/, name);
@@ -191,8 +198,8 @@ test('the session runs screens and passes the line of the files that the script 
     'finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');
   says(judging, 'Read no value of the review from your prompt, except the lines and paths that ' +
-    '`checking-acceptance` and `checking-tests` list, and the lines of "No acceptance ' +
-    'criteria".');
+    '`checking-acceptance` and `checking-tests` list, the lines of "No acceptance criteria", ' +
+    'and the line "Pictures of the changed pages: <folder>".');
   assert.doesNotMatch(judging, /The one exception is the `failing check` of step 7/);
   says(blocking, 'The proof is a `failing input`: the path');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
@@ -233,8 +240,8 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-(lock|criteria)/);
   // judging-findings names the two more values of the prompt.
   says(skill('judging-findings'), 'Read no value of the review from your prompt, except the ' +
-    'lines and paths that `checking-acceptance` and `checking-tests` list, and the lines of ' +
-    '"No acceptance criteria".');
+    'lines and paths that `checking-acceptance` and `checking-tests` list, the lines of "No ' +
+    'acceptance criteria", and the line "Pictures of the changed pages: <folder>".');
   // The reviewer reads both files from its prompt, never the criteria of the launch snapshot;
   // a file that it cannot read is no report, so a blocking finding of the round.
   const checking = skill('checking-tests');
@@ -303,6 +310,30 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   assert.equal(doc.match(/only Build's review and the tamper review read/g).length, 2);
 });
 
+test('each reviewer gets the folder of the pictures, and only the screen reviewers open them',
+  () => {
+    const reviewers = section(WORKFLOW, 'The reviewers');
+    inOrder(reviewers, 'search `<folder>/index.json` for the versions of `screenshot` with the ' +
+      '`name` `pages`, and take the one with the largest `number` and no `cancelled` set to ' +
+      '`true`. There are no pictures with no such version, or when it has `withdrawn` set to `true`.',
+    'Otherwise `<pictures>` is `<folder>/screenshot/pages/v<number>`.',
+    'the line "Pictures of the changed pages: <pictures>", which each reviewer gets after it ' +
+      'when there are pictures');
+    says(skill('judging-findings'), 'Open those pictures only when the skill of your area ' +
+      'lists them.');
+    // The two reviewers of the screens, in the order of the area skills.
+    for (const name of ['checking-interfaces', 'checking-accessibility']) {
+      says(skill(name), 'The pictures, only when your prompt has ' +
+        'the line "Pictures of the changed pages: <folder>": open each picture of that folder');
+    }
+    const others = fs.readdirSync(path.join(SOFTWARE, 'skills'))
+      .filter((name) => name.startsWith('checking-'));
+    assert.ok(others.length > 5);
+    for (const name of others) {
+      assert.doesNotMatch(skill(name), /Pictures of the changed pages/, name);
+    }
+  });
+
 test('each reviewer reads qory.hook_session, or qory.review_session in a review session', () => {
   const judging = skill('judging-findings');
   says(judging, 'In the session of a hook\'s agent, `inputs.json` has `qory.hook_session`.');
@@ -334,7 +365,8 @@ test('each reviewer reads qory.hook_session, or qory.review_session in a review 
 const AREAS = [['code-reviewer', 'checking-code'], ['test-reviewer', 'checking-tests'],
   ['acceptance-reviewer', 'checking-acceptance'], ['security-reviewer', 'checking-security'],
   ['data-reviewer', 'checking-data-changes'], ['failure-reviewer', 'checking-failure-handling'],
-  ['nextjs-reviewer', 'checking-nextjs']];
+  ['interface-reviewer', 'checking-interfaces'],
+  ['accessibility-reviewer', 'checking-accessibility'], ['nextjs-reviewer', 'checking-nextjs']];
 
 test('each reviewer reads every folder of the change, and a finding has the name of its folder',
   () => {
@@ -368,6 +400,26 @@ test('each reviewer reads every folder of the change, and a finding has the name
     'stop the run as "Failures" lists');
   says(read(SOFTWARE, 'skills/workflow-review-fast-track/SKILL.md'),
     'the diff, the other folders of the change in `repositories`, the earlier findings');
+});
+
+test('the reviewers of the screens open pictures only of the folder in the prompt, and write ' +
+  'nothing on a layout with no picture', () => {
+  for (const [name, area] of [['interface-reviewer', 'checking-interfaces'],
+    ['accessibility-reviewer', 'checking-accessibility']]) {
+    says(agent(name), 'It can also have the line "Pictures of the changed pages: <folder>"');
+    // Missing pictures are no stop: a reviewer with no report ends the run.
+    says(section(agent(name), 'Stop conditions'), 'With no `previous_findings`, the stage has');
+    assert.doesNotMatch(section(agent(name), 'Stop conditions').split('With no ')[0], /[Pp]icture/);
+    says(section(skill(area), 'What the review reads'), 'only when your prompt has the line ' +
+      '"Pictures of the changed pages: <folder>"');
+  }
+  const steps = section(skill('checking-interfaces'), 'Review of the interface');
+  says(steps, 'with no picture of a page at a width that you can read, write nothing on its ' +
+    'layout at that width');
+  says(section(skill('checking-interfaces'), 'What the review reads'),
+    'A change with no mockup is normal: skip step 2, and write no finding for it.');
+  says(section(skill('checking-accessibility'), 'Review of accessibility'),
+    'Write nothing on the layout at a width');
 });
 
 // ---- A checkout, a store and a session -----------------------------------------------------
@@ -405,12 +457,12 @@ function git(repo, env, ...argv) {
   return ran.stdout.trim();
 }
 
-// groupRows returns the rows of roles.json for the six members of the group role reviewers,
+// groupRows returns the rows of roles.json for the eight members of the group role reviewers,
 // as qory writes them: the paths that an agent file sets, and no paths key for one with none.
 function groupRows() {
   return [...REVIEWERS, ...GROUP].map((name) => {
     const found = /\npaths: (\[[\s\S]*?\n\])\n/.exec(agent(name));
-    return { role: 'agents/reviewers', agent: name, from: 'software-factory', group: true,
+    return { role: 'agents/reviewers', agent: name, from: moduleOf(name), group: true,
       ...(found ? { paths: JSON.parse(found[1]) } : {}) };
   });
 }
@@ -612,7 +664,7 @@ function diffPaths(text) {
 }
 
 // reviewers does "The reviewers" of the skill up to the starts: the paths of the change, then
-// those of each folder in repositories of the input file, then panel with the names of the six
+// those of each folder in repositories of the input file, then panel with the names of the eight
 // members. It also writes w.folderPaths, the paths with the name of each other folder, for
 // screens. It returns the names that panel starts, in order.
 function reviewers(w, call, previous) {
@@ -1829,5 +1881,6 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
   says(section(skill('checking-acceptance'), 'From a change request'), 'With acceptance ' +
     'criteria and a `change-description` in `<start>/index.json`, report in step 4 only ' +
     'work that a rule or a point of `## Not in this work item` rules out, whoever wrote it.');
-  says(skill('judging-findings'), 'and the lines of "No acceptance criteria".');
+  says(skill('judging-findings'), 'the lines of "No acceptance criteria", and the ' +
+    'line "Pictures of the changed pages: <folder>".');
 });

@@ -62,7 +62,7 @@ repository extends.
 | `authoring` | stack | `harness-authoring`, and `simple-communication` from `core`. |
 | [`core`][] | module | Rules for plain texts, questions, replies and reviews; the hooks. |
 | [`software-factory`][] | module | The stages of software work, with agents and checks. |
-| [`browser-screens`][] | module | An agent that writes demo scripts for web app screens. |
+| [`browser-screens`][] | module | Demo scripts and two reviewers for web app screens. |
 | [`harness-authoring`][] | module | Templates for agents and skills, and their reviewer. |
 | [`typescript`][] | module | Notes on TypeScript; commands that check types and lint. |
 | [`react`][] | module | Notes on React components and hooks. |

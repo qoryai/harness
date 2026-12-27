@@ -4867,15 +4867,16 @@ test('panel: a member starts only when its paths match a file of the change', ()
 // them from the real files, so a change to a glob in a file changes these tests. The value of
 // paths is a list of JSON strings, which JSON.parse reads.
 const GROUP = ['security-reviewer', 'data-reviewer', 'failure-reviewer'];
-const groupPaths = (agent) => {
-  const text = fs.readFileSync(path.join(MODULES, 'software-factory', 'agents', `${agent}.md`), 'utf8');
+const groupPaths = (agent, module = 'software-factory') => {
+  const text = fs.readFileSync(path.join(MODULES, module, 'agents', `${agent}.md`), 'utf8');
   const list = /^paths: (\[[^\]]*\n\])$/m.exec(text.split('\n---\n')[0]);
   assert.ok(list, `${agent}: paths is a list of JSON strings in the front matter`);
   return JSON.parse(list[1]);
 };
-const groupStarts = (files) => {
-  const { deps } = panelSetup({ members: GROUP.map((agent) => [agent, groupPaths(agent)]), files });
-  const result = panelCall(deps, GROUP);
+const groupStarts = (files, group = GROUP, module = 'software-factory') => {
+  const { deps } = panelSetup({
+    members: group.map((agent) => [agent, groupPaths(agent, module)]), files });
+  const result = panelCall(deps, group);
   assert.equal(result.status, 0, result.out);
   return result.lines.filter((line) => line.startsWith('Start: '))
     .map((line) => /^Start: ([a-z-]+),/.exec(line)[1]);
@@ -4949,6 +4950,55 @@ test('panel: the group of the security, data and failure reviewers starts only f
     [['src/auth/login.js', 'db/migrate/20261119120000_add_orders.rb', 'src/jobs/send_receipt.js', 'README.md'],
       GROUP],
   ]) assert.deepEqual(groupStarts(files), started, files.join(', '));
+});
+
+// The two reviewers of the screens, of the module browser-screens. Both have one list of paths.
+const SCREENS = ['interface-reviewer', 'accessibility-reviewer'];
+
+test('panel: a screen file of any language starts both reviewers of the screens', () => {
+  assert.deepEqual(...SCREENS.map((agent) => groupPaths(agent, 'browser-screens')));
+  for (const file of [
+    'public/index.html', 'assets/app.css', 'styles/theme.scss', 'src/orders/List.tsx',
+    'src/orders/List.jsx', 'src/orders/List.vue', 'src/routes/+page.svelte', 'src/pages/index.astro',
+    'app/views/orders/show.html.erb', 'app/views/orders/show.haml',
+    'lib/shop_web/live/order_live.ex', 'lib/shop_web/components/core_components.ex',
+    'lib/shop_web/controllers/order_html/show.html.heex', 'templates/orders/show.html.twig',
+    'resources/views/orders/show.blade.php', 'shop/templates/orders/show.jinja2',
+    'Views/Orders/Show.cshtml', 'Components/Order.razor', 'src/main/webapp/order.jsp',
+    'src/main/resources/templates/order.ftl', 'views/order.ejs', 'views/order.hbs', 'views/order.pug',
+    'web/templates/order.gohtml', 'internal/web/order.templ', 'snippets/order.liquid',
+  ]) assert.deepEqual(groupStarts([file], SCREENS, 'browser-screens'), SCREENS, file);
+});
+
+test('panel: a change with no screen file starts neither reviewer of the screens', () => {
+  for (const file of [
+    'cmd/server/main.go', 'app/orders.py', 'db/migrate/20261119120000_add_orders.rb',
+    'migrations/0002_add_orders.sql', 'src/server.ts', 'app/orders/route.ts', 'src/Order.java',
+    'src/Orders.php', 'lib/shop/orders.ex', 'charts/app/templates/deployment.yaml',
+    'locales/en.json', 'package.json', 'Dockerfile', 'README.md',
+    // shortcut: the paths read no file, so a screen in a file of code starts neither reviewer.
+    // Replace the globs when a change shows that this misses a screen.
+    'src/components/order-list.ts',
+  ]) assert.deepEqual(groupStarts([file], SCREENS, 'browser-screens'), [], file);
+});
+
+test('panel: the eight reviewers of the software stack start in two batches of four', () => {
+  const members = [['code-reviewer'], ['test-reviewer'], ['acceptance-reviewer'],
+    ...GROUP.map((agent) => [agent, groupPaths(agent)]),
+    ...SCREENS.map((agent) => [agent, groupPaths(agent, 'browser-screens')])];
+  const { deps } = panelSetup({ members, files: ['src/auth/login.tsx', 'db/migrate/1_orders.sql',
+    'src/jobs/send_receipt.js'] });
+  const names = members.map(([agent]) => agent);
+  const starts = (result) => result.lines.filter((line) => line.startsWith('Start: '))
+    .map((line) => /^Start: ([a-z-]+),/.exec(line)[1]);
+  const first = panelCall(deps, names);
+  assert.equal(first.status, 0, first.out);
+  assert.deepEqual(starts(first), names.slice(0, 4));
+  assert.match(first.out, /^Run panel again with --after 4 /m);
+  const second = panelCall(deps, names, '--after', '4');
+  assert.equal(second.status, 0, second.out);
+  assert.deepEqual(starts(second), names.slice(4));
+  assert.doesNotMatch(second.out, /^(?:Wait: |Run panel again )/m);
 });
 
 test('panel: a change of text files only starts none of the three reviewers', () => {
@@ -5780,9 +5830,13 @@ test('each reviewer of a change has an Expected output that passes qory\'s repor
     schema: JSON.parse(fs.readFileSync(REPORT_SCHEMA_FILE, 'utf8')) };
   loaded.patterns = schema.compile(loaded.schema, REPORT_SCHEMA_FILE);
   let reviewers = 0;
-  for (const file of fs.readdirSync(path.join(PLUGIN, 'agents'))) {
-    const agent = file.replace(/\.md$/, '');
-    const text = fs.readFileSync(path.join(PLUGIN, 'agents', file), 'utf8');
+  const files = ['software-factory', 'browser-screens'].flatMap((module) => {
+    const folder = path.join(MODULES, module, 'agents');
+    return fs.readdirSync(folder).map((name) => path.join(folder, name));
+  });
+  for (const file of files) {
+    const agent = path.basename(file, '.md');
+    const text = fs.readFileSync(file, 'utf8');
     if (!text.includes('${qory:skills/reviewing-changes}')) continue;
     reviewers += 1;
     const output = /^## Expected output\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text);
@@ -5793,9 +5847,9 @@ test('each reviewer of a change has an Expected output that passes qory\'s repor
     assert.deepEqual(schema.errors(loaded, example, 'report.json'), [], agent);
     assert.equal(example.reviewer, agent);
   }
-  assert.equal(reviewers, 8, 'code-reviewer, test-reviewer, acceptance-reviewer, ' +
-    'security-reviewer, data-reviewer, failure-reviewer, tamper-reviewer and ' +
-    'verification-reviewer');
+  assert.equal(reviewers, 10, 'code-reviewer, test-reviewer, acceptance-reviewer, ' +
+    'security-reviewer, data-reviewer, failure-reviewer, tamper-reviewer, ' +
+    'verification-reviewer, interface-reviewer and accessibility-reviewer');
 });
 
 // A skill or agent that writes `<skill folder>/` means the folder of running-a-workflow. In a

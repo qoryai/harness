@@ -102,37 +102,64 @@ module.exports = (lib) => {
   const list = (files) => files.slice(0, SHOWN).map((one) => `"${cut(plainLine(one), 58)}"`)
     .join(', ') + (files.length > SHOWN ? ', ...' : '');
 
-  // putBack puts each path of the checkout top that the app changed since before, what
-  // changes returned before the run, back as it was. Each path is restored apart, and a
-  // failure goes on with the rest. A folder on both sides, with no file or link, is left as
-  // it is. It throws nothing, and returns the lines "Restored <n> paths that the app changed:
-  // <paths>." and "Could not restore: <paths>.", joined, or null with no changed path.
-  function putBack(env, top, root, before) {
-    let after;
-    try {
-      after = changes(env, top, root, true);
-    } catch (error) {
-      return 'Could not restore the files that the app changed: ' +
-        `${cut(plainLine(String(error.message).split('\n')[0]), 80)}`;
-    }
-    const sign = (one) => (one ? `${one.kind} ${one.id} ${one.mode}` : 'clean');
-    const moved = [...new Set([...before.keys(), ...after.keys()])].sort().filter((file) => {
+  const sign = (one) => (one ? `${one.kind} ${one.id} ${one.mode}` : 'clean');
+
+  // moved returns the paths that differ between before and after, two results of changes, in
+  // order. A folder on both sides, with no file or link, is left out.
+  const moved = (before, after) => [...new Set([...before.keys(), ...after.keys()])].sort()
+    .filter((file) => {
       const was = before.get(file);
       const now = after.get(file);
       if (!content(was) && !content(now) &&
         [was, now].some((one) => one && one.kind === 'folder')) return false;
       return sign(was) !== sign(now);
     });
+
+  // putBack puts each path of the checkout top that the app changed since before, what
+  // changes returned before the run, back as it was. Each .gitignore goes first, as git lists
+  // the other paths by it: with the .gitignore of the app, an ignored file from before the run
+  // would look new and go, and a new file that the app ignores would stay. With a .gitignore
+  // that it cannot restore, it leaves the other paths as they are. Else each path is restored
+  // apart, and a failure goes on with the rest. A folder on both sides, with no file or link,
+  // is left as it is. It throws nothing, and returns the lines "Restored <n> paths that the
+  // app changed: <paths>." and "Could not restore: <paths>.", joined, or null with no changed
+  // path.
+  function putBack(env, top, root, before) {
     const done = [];
     const failed = [];
-    for (const file of moved) {
-      try {
-        restore(env, top, file, before.get(file), after.get(file));
-        done.push(file);
-      } catch {
-        failed.push(file);
+    const put = (files, after) => {
+      for (const file of files) {
+        try {
+          restore(env, top, file, before.get(file), after.get(file));
+          done.push(file);
+        } catch {
+          failed.push(file);
+        }
       }
+    };
+    try {
+      // One restored .gitignore can show another one. An ignored file is not stored here.
+      while (!failed.length) {
+        const after = changes(env, top, root, false);
+        const rules = moved(before, after).filter((file) =>
+          path.basename(file) === '.gitignore' && !done.includes(file));
+        if (!rules.length) break;
+        const files = rules.filter((file) => (after.get(file) || {}).kind === 'file');
+        if (files.length) {
+          git.ok(Missing, top, ['hash-object', '-w', '--no-filters', '--', ...files], FIX,
+            { env });
+        }
+        put(rules, after);
+      }
+      const after = changes(env, top, root, !failed.length);
+      const rest = moved(before, after).filter((file) => ![...done, ...failed].includes(file));
+      if (failed.length) failed.push(...rest);
+      else put(rest, after);
+    } catch (error) {
+      return 'Could not restore the files that the app changed: ' +
+        `${cut(plainLine(String(error.message).split('\n')[0]), 80)}`;
     }
+    done.sort();
     const lines = [
       ...(done.length ? [`Restored ${plural(done.length, 'path')} that the app changed: ` +
         `${list(done)}.`] : []),

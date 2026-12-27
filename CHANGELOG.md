@@ -8,6 +8,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A change with a screen file, such as `.html`, `.css`, `.tsx`, `.vue`, `.erb` or
+  `.blade.php`, starts two more reviewers in `review-implementation`: `interface-reviewer` and
+  `accessibility-reviewer` of the module `browser-screens`, with the skills
+  `checking-interfaces` and `checking-accessibility`. The first compares the built screen with
+  the approved mockup and the nearest existing screen, and looks for missing loading, empty
+  and error states. The second checks names, labels, keyboard, focus, contrast and headings by
+  WCAG 2.2 AA. A control, text or state that differs from the approved mockup is a blocking
+  finding, and so is a screen on which a person cannot do what a criterion asks. A screen in a
+  plain `.ts`, `.js`, `.py` or `.go` file starts neither. The `software` stack has both, and
+  a change with no such file starts neither. Before, no reviewer compared the built screen
+  with the mockup or checked whether a keyboard reaches it.
+- `implement-plan` takes pictures of at most 3 changed pages for these two reviewers, 360, 768
+  and 1280 px wide, and pushes them as `screenshot` `pages`, an output of Build. `film pages
+  --due` lists the pages on the standard track too: those that the developer reports, then those
+  that the demo scripts open. No failure of the pictures ends the run. The log has the pages
+  past the limit, the pages that failed, and the changed screen files for which no report has
+  a page. A later session takes new pictures only after a change to a screen file. A
+  change with no screen file starts no app. On the standard track too, `film pages` now puts
+  back each file that the app changed or added in the checkout and that git does not ignore.
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
   members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
   criterion, and on an output with a name of its own. `feedback open` prints its review comment

@@ -43,7 +43,8 @@ function flags(tokens) {
 }
 
 // members returns the rows of the group in the roles file of home, in their order, each
-// checked: an agent name and, when given, a list of globs.
+// checked: an agent name and, when given, a list of globs. from is the layer that set the row,
+// such as "provides <module>".
 function members(home, group) {
   const file = path.join(home, 'roles.json');
   let text;
@@ -68,7 +69,8 @@ function members(home, group) {
         'roles.json are not a list of globs.',
         [`The paths of ${row.agent} in ${file} are not a list of globs.`]);
     }
-    rows.push({ agent: row.agent, patterns: globs === undefined ? null : compileGlobs(globs) });
+    rows.push({ agent: row.agent, from: row.from,
+      patterns: globs === undefined ? null : compileGlobs(globs) });
   });
   if (rows.length === 0) {
     throw new Missing('Compose the harness with qory again: roles.json has no member of the ' +
@@ -328,6 +330,7 @@ module.exports = {
   folderTest,
   workingTop,
   folderBytes,
+  members,
   verbs: {
     panel: {
       usage: ['panel --names <names> --files <file> [--group <group>] [--after <count>] ' +

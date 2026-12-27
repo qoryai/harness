@@ -381,6 +381,34 @@ needs a change to the answer of <question id>: <what blocks it>`:
 3. Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`. End
    with "The build stopped at the step <id>, because the plan must change first."
 
+## Pictures
+
+These pictures are for the review of the screens. No exit of a call of this section ends the
+run.
+
+1. Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`.
+   - With 0 and no line that starts with "Picture due:", end this section.
+   - With 0 otherwise, write each of its lines that starts with "No picture of" or "No page
+     known for" in your output. When its last line starts with "Pages: none", go on with
+     step 4.
+   - With another exit, write "The run took no picture of the changed pages: " and its first
+     line in your output, and go on with step 4.
+2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
+   that last line, such as `film pages /orders /settings --inputs <inputs>`, and with a tool
+   timeout of at least 600 s. With any exit, write any line that starts with "Could not
+   restore" in your output. With 0, also write each line on a page that answered with an
+   error. With another exit, also write "No picture of <the paths>: " and its first line, and
+   go on with step 4.
+3. Push the pictures with
+   `<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png`. With 0,
+   end this section. With 4, push no more; with another failure, push again, at most twice
+   more. When no push exits with 0, write "The run took pictures of the changed pages and
+   could not push them: " and the first line of the push in your output.
+4. Run `<qory> artifact push screenshot --name pages --withdraw`, so that the review opens no
+   older pictures. With 4, there are none to withdraw. With another failure, run it again, at
+   most twice more. When no call exits with 0 or 4, write "The run could not withdraw the
+   older pictures of the changed pages: " and its first line in your output.
+
 ## The submission
 
 Skip this section where another says so and at an end as "Failures" lists. Do only step 5
@@ -428,19 +456,20 @@ skip it by `qory.start_commits` once qory writes it. -->
 
 ## The end
 
-Do "The submission", then "The end" of `running-a-workflow`, and end with "The change is
-ready for review: <k> planned changes built, <m> findings fixed, <d> disputed." `<k>` counts
-the steps `deliverable:` that this session ended done, and `<m>` and `<d>` the steps `fix:`
-that it ended done whose report has the line `Reply: fixed:` or `Reply: disputed:`. Write "1
-planned change" and "1 finding" for one. A step `fix:p<N>` counts in neither `<m>` nor
-`<d>`. When this session ended such a step done, write ", and <p> points of feedback fixed"
-before the full stop, and "1 point of feedback fixed" for one. With no step of these kinds,
-and a line "Start no developer for" in step 4 of "Demo scripts", end with "The change is
-ready for review: the script of 1 demo was corrected.", or "the scripts of 2 demos were
-corrected" for 2 such lines. With neither, end with "The change is ready for review: each
-planned change was built before this run, and no finding is open.", or, when the last line of
-`findings open` counts answered findings, "The change is ready for review: each planned change
-was built before this run.", or, with no deliverable, "The change already does what was asked."
+Do "Pictures", then "The submission", then "The end" of `running-a-workflow`, and end with
+"The change is ready for review: <k> planned changes built, <m> findings fixed, <d>
+disputed." `<k>` counts the steps `deliverable:` that this session ended done, and `<m>` and
+`<d>` the steps `fix:` that it ended done whose report has the line `Reply: fixed:` or
+`Reply: disputed:`. Write "1 planned change" and "1 finding" for one. A step `fix:p<N>`
+counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ", and <p>
+points of feedback fixed" before the full stop, and "1 point of feedback fixed" for one. With
+no step of these kinds, and a line "Start no developer for" in step 4 of "Demo scripts", end
+with "The change is ready for review: the script of 1 demo was corrected.", or "the scripts
+of 2 demos were corrected" for 2 such lines. With neither, end with "The change is ready for
+review: each planned change was built before this run, and no finding is open.", or, when the
+last line of `findings open` counts answered findings, "The change is ready for review: each
+planned change was built before this run.", or, with no deliverable, "The change already does
+what was asked."
 
 `<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 of
 "A change to the build plan" lists. When `<f>` is 1 or more, add "<f> non-blocking findings
@@ -462,9 +491,9 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 
 ## Failures
 
-A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
-"Failures" of `running-a-workflow` lists. For a deliverable, the work is `Change "<its
-title>"`, with the Change cell of the deliverable as its title, such as `Change "Send the
-refund"`. For a fix, the work is `<the step>` of "A step that fails", with a capital first
-letter, and outside a step it is "The change". The step of `report-build` is "the build
+A failure of an agent and an exit of the checks script with 2, 3 or 4, but in "Pictures", end
+the run as "Failures" of `running-a-workflow` lists. For a deliverable, the work is `Change
+"<its title>"`, with the Change cell of the deliverable as its title, such as `Change "Send
+the refund"`. For a fix, the work is `<the step>` of "A step that fails", with a capital
+first letter, and outside a step it is "The change". The step of `report-build` is "the build
 report". After `step begin` and before `step end`, run `step end <id> failed` first.

@@ -211,14 +211,14 @@ function composed() {
 
 const home = () => path.join(composed(), '.qory/harness');
 
-test('a compose with the ten modules has 7 reviewers and 12 role notes', () => {
+test('a compose with the ten modules has 9 reviewers and 12 role notes', () => {
   assert.ok(fs.existsSync(path.join(home(), 'modules/images/change-commands.json')),
     'the software stack composes images');
   const rows = readJson(path.join(home(), 'roles.json')).roles;
   const reviewers = rows.filter((row) => row.role === 'agents/reviewers');
   assert.deepEqual(reviewers.map((row) => row.agent), ['code-reviewer', 'test-reviewer',
     'acceptance-reviewer', 'security-reviewer', 'data-reviewer', 'failure-reviewer',
-    'nextjs-reviewer']);
+    'interface-reviewer', 'accessibility-reviewer', 'nextjs-reviewer']);
   assert.deepEqual(reviewers.at(-1).paths, ['**/app/**', '**/actions/**', '**/proxy.ts',
     '**/middleware.ts', '**/next.config.*', '**/env.ts']);
   const notes = readJson(path.join(home(), 'role-notes.json')).notes;
