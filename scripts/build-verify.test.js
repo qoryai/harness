@@ -2672,7 +2672,7 @@ test('build-plan: at most 7 deliverables, each with a different id d-<N>', () =>
   const md = PLAN.replace(/\| d-1 .*\n\| d-2 .*\n\| d-3 .*\n/, `${rows.join('\n')}\n`);
   fails(push(fixture(), 'build-plan', planFile(md)),
     new RegExp('^Plan at most 7 separate changes, or ask a member whether to build all 8: ' +
-      "the plan has 8, and no member's answer allows more than 7\\. "));
+      "the plan has 8 to build, and no member's answer allows more than 7\\. "));
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| d-2 |', '| d-1 |'))),
     /^Give each deliverable of build-plan.md a different id\. d-1 is there twice\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| d-2 |', '| 2 |'))),
