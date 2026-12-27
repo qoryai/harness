@@ -3498,15 +3498,15 @@ test('film pages: a picture of each page at each width, after the sign-in of the
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/orders', '/clock', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.equal(done.out.trim(), 'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, 1280 ' +
-    'px: pages-<N>-<width>.png is the Nth path.');
+  assert.equal(done.out.split('\n')[0], 'Took 6 pictures of 2 pages in .film/pages/ at 360, ' +
+    '768, 1280 px.');
   const names = fs.readdirSync(path.join(here.root, '.film', 'pages')).sort();
-  assert.deepEqual(names, ['pages-1-1280.png', 'pages-1-360.png', 'pages-1-768.png',
-    'pages-2-1280.png', 'pages-2-360.png', 'pages-2-768.png']);
+  assert.deepEqual(names, ['page-clock-1280.png', 'page-clock-360.png', 'page-clock-768.png',
+    'page-orders-1280.png', 'page-orders-360.png', 'page-orders-768.png', 'pages.json']);
   // The width of a PNG is at bytes 16 to 19 of its header.
   const width = (name) => fs.readFileSync(path.join(here.root, '.film', 'pages', name))
     .readUInt32BE(16);
-  assert.deepEqual(['pages-1-360.png', 'pages-1-768.png', 'pages-1-1280.png'].map(width),
+  assert.deepEqual(['page-orders-360.png', 'page-orders-768.png', 'page-orders-1280.png'].map(width),
     [360, 768, 1280]);
 });
 
@@ -3515,15 +3515,14 @@ test('film pages: a picture shows the text below the window, and a page with an 
   const done = call(['film', 'pages', '/gone', '/long-Old', '/long-New', '--artifacts',
     here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.deepEqual(done.out.trim().split('\n'), [
+  assert.deepEqual(done.out.trim().split('\n').slice(0, 2), [
     'Check "/gone" against the app: it answered 404.',
-    'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, 1280 px: pages-<N>-<width>.png ' +
-      'is the Nth path of /long-Old /long-New.']);
+    'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, 1280 px.']);
   const folder = path.join(here.root, '.film', 'pages');
-  assert.equal(fs.readdirSync(folder).length, 6);
+  assert.equal(fs.readdirSync(folder).length, 7);
   for (const width of [360, 768, 1280]) {
-    const [old, next] = [1, 2].map((page) =>
-      fs.readFileSync(path.join(folder, `pages-${page}-${width}.png`)));
+    const [old, next] = ['old', 'new'].map((page) =>
+      fs.readFileSync(path.join(folder, `page-long-${page}-${width}.png`)));
     // The width and the height of a PNG are at bytes 16 to 23 of its header.
     assert.equal(old.readUInt32BE(16), width);
     assert.ok(old.readUInt32BE(20) > 3000);
@@ -3534,7 +3533,8 @@ test('film pages: a picture shows the text below the window, and a page with an 
   assert.equal(gone.status, 1, gone.out + gone.err);
   assert.deepEqual(gone.out.trim().split('\n'), [
     'Check "/gone" against the app: it answered 404.', 'Took no pictures of pages.']);
-  assert.equal(fs.existsSync(folder), false);
+  // The pictures of an earlier call stay, as the calls take the pages that are due in turn.
+  assert.equal(fs.readdirSync(folder).length, 7);
 });
 
 // The y of a line through each image of a page /images-<kind> of APP.
@@ -3568,11 +3568,11 @@ function pixels(file) {
   return { height, at: (x, y) => out.toString('hex', y * row + x * size, y * row + x * size + 3) };
 }
 
-// shownAt returns, for the picture of page number at width, the colours of its three images and
-// of its header, and its height.
-function shownAt(here, number, width) {
+// shownAt returns, for the picture of the page /images-<name> at width, the colours of its three
+// images and of its header, and its height.
+function shownAt(here, name, width) {
   const { height, at } = pixels(path.join(here.root, '.film', 'pages',
-    `pages-${number}-${width}.png`));
+    `page-images-${name}-${width}.png`));
   return { images: IMAGE_LINES.map((y) => at(150, y)), header: at(150, 20), height };
 }
 
@@ -3581,11 +3581,11 @@ test('film pages: a picture shows the images far down the page, which load late 
   const done = call(['film', 'pages', '/images-lazy', '/images-script', '/images-slow',
     '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
-  for (const number of [1, 2, 3]) {
+  for (const name of ['lazy', 'script', 'slow']) {
     for (const width of [360, 768, 1280]) {
       // The header, which left the window during the scroll, is back at the top.
-      assert.deepEqual(shownAt(here, number, width), { images: ['ff0000', 'ff0000', 'ff0000'],
-        header: '0000ff', height: 5800 }, `page ${number} at ${width} px`);
+      assert.deepEqual(shownAt(here, name, width), { images: ['ff0000', 'ff0000', 'ff0000'],
+        header: '0000ff', height: 5800 }, `${name} at ${width} px`);
     }
   }
 });
@@ -3595,7 +3595,7 @@ test('film pages: a picture shows each image of a page that images with no size 
   const done = call(['film', 'pages', '/images-bare', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   for (const width of [360, 768, 1280]) {
-    const { at } = pixels(path.join(here.root, '.film', 'pages', `pages-1-${width}.png`));
+    const { at } = pixels(path.join(here.root, '.film', 'pages', `page-images-bare-${width}.png`));
     assert.deepEqual(Array.from({ length: 11 }, (_, n) => at(150, 1000 + 1400 * n)),
       Array(11).fill('ff0000'), `${width} px`);
   }
@@ -3606,7 +3606,7 @@ test('film pages: a page that is busy for over 1 s as it scrolls still shows its
   const done = call(['film', 'pages', '/images-busy', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   for (const width of [360, 768, 1280]) {
-    assert.deepEqual(shownAt(here, 1, width), { images: ['ff0000', 'ff0000', 'ff0000'],
+    assert.deepEqual(shownAt(here, 'busy', width), { images: ['ff0000', 'ff0000', 'ff0000'],
       header: '0000ff', height: 5800 }, `${width} px`);
   }
 });
@@ -3617,13 +3617,13 @@ test('film pages: an image that never answers and a page that grows as it scroll
     { ...here.deps, preflight: { ...here.deps.preflight, imagesMs: 9000 } });
   assert.equal(never.status, 0, never.out + never.err);
   for (const width of [360, 768, 1280]) {
-    assert.deepEqual(shownAt(here, 1, width), { images: ['ff0000', 'ffffff', 'ff0000'],
+    assert.deepEqual(shownAt(here, 'never', width), { images: ['ff0000', 'ffffff', 'ff0000'],
       header: '0000ff', height: 5800 });
   }
   const grow = call(['film', 'pages', '/images-grow', '--artifacts', here.plan], here.deps);
   assert.equal(grow.status, 0, grow.out + grow.err);
   for (const width of [360, 768, 1280]) {
-    const { images, height } = shownAt(here, 1, width);
+    const { images, height } = shownAt(here, 'grow', width);
     assert.deepEqual(images, ['ff0000', 'ff0000', 'ff0000']);
     // The scroll stops at 4 times the first height, 23,200 px, and a scroll there adds the last
     // part: no width goes further.
@@ -3638,7 +3638,7 @@ test('film pages: a page whose first answer takes 12 s gets its picture', { skip
   assert.match(done.out, /^Took 3 pictures of 1 page in \.film\/pages\/ /);
 });
 
-test('film pages: a page that never answers, or pages past the limit of the call, end with their cause', { skip: NO_BROWSER }, async () => {
+test('film pages: a page that never answers ends with its cause, and one past the limit is still due', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const pages = (more, ...paths) => call(['film', 'pages', ...paths, '--artifacts', here.plan],
     { ...here.deps, preflight: { ...here.deps.preflight, ...more } });
@@ -3648,11 +3648,13 @@ test('film pages: a page that never answers, or pages past the limit of the call
     'Check step 2 against the app, then run film pages again.',
     '  action 1 (open /never) failed: the page did not answer within 2 s.',
     'Stored no pictures of pages: it failed in step 2.']);
-  const late = pages({ maxMs: 8000 }, '/orders', '/never');
+  const next = pages({ maxMs: 40000 }, '/orders', '/never');
+  assert.equal(next.status, 0, next.out + next.err);
+  assert.equal(next.out.trim().split('\n').at(-1), 'Still due: /never');
+  const late = pages({ maxMs: 8000 }, '/never');
   assert.equal(late.status, 3, late.out + late.err);
   assert.deepEqual(late.out.split('\n').slice(0, 2), ['Open fewer pages, then run film pages ' +
     'again.', '  The pictures ran past their limit of 8 s.']);
-  assert.equal(fs.existsSync(path.join(here.root, '.film', 'pages')), false);
 });
 
 test('film pages: a path outside the App address is refused before any run', async () => {
@@ -4357,7 +4359,7 @@ test('capture: pages take the page after each step at each width', async () => {
   const other = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const wide = fakePage();
   const pages = await capture(wide, { kind: 'pages', dir: other,
-    widths: [360, 1280], imagesMs: 8000 });
+    widths: [360, 1280], imagesMs: 8000, pageMs: 60000, until: Date.now() + 90000 });
   await pages.begin(0);
   await pages.end(0);
   assert.deepEqual(wide.calls, ['watch images', 'resize 360', 'show images 8000',
@@ -4370,7 +4372,14 @@ test('capture: pages take the page after each step at each width', async () => {
   await pages.end(2);
   assert.deepEqual(await pages.finish(), { kind: 'pages', files: ['pages-1-360.png',
     'pages-1-1280.png', 'pages-2-360.png', 'pages-2-1280.png'],
-  refused: [{ step: 2, status: 404 }] });
+  refused: [{ step: 2, status: 404 }], reached: 1 });
+  // A page after the first is begun only when the time has room for the longest page.
+  assert.equal(await pages.begin(1), true);
+  const late = await capture(fakePage(), { kind: 'pages', dir: other, widths: [360], imagesMs: 1,
+    pageMs: 60000, until: Date.now() + 30000 });
+  assert.equal(await late.begin(0), true);
+  assert.equal(await late.begin(1), false);
+  assert.equal((await late.finish()).reached, 1);
 });
 
 // serveHome writes inputs.json with qory in a new home, and returns the env of a session in it.
@@ -4415,14 +4424,18 @@ test('preflight, demo run and film pages put back a tracked file that the app ch
     if (spec.serve) fs.appendFileSync(spec.serve.cwd + '/AGENTS.md', 'two\\n');
     fs.writeFileSync(spec.resultFile, JSON.stringify({ part: 'the browser', app: { started: true },
       signIns: (spec.setups || []).map(() => ({ ok: true })),
-      runs: (spec.runs || []).map(() => ({ ok: true, capture: { files: ['a'], sizes: [] } })) }));`);
+      runs: (spec.runs || []).map(({ capture }) => {
+        const files = capture ? capture.widths.map((width) => 'pages-1-' + width + '.png') : [];
+        for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
+        return { ok: true, capture: { files, sizes: [], reached: 1 } };
+      }) }));`);
   const deps = { cwd: here.dir, artifacts: [here.root], preflight: { runner } };
   for (const argv of [['preflight'], ['demo', 'run', 'scenario-1'], ['film', 'pages', '/']]) {
     const got = call([...argv, '--artifacts', pinned], deps);
     assert.equal(got.status, 0, `${argv}: ${got.out}${got.err}`);
     const lines = got.out.trim().split('\n');
     if (argv[0] === 'film') {
-      assert.equal(lines.at(-2), 'Restored 1 path that the app changed: "AGENTS.md".');
+      assert.equal(lines[0], 'Restored 1 path that the app changed: "AGENTS.md".');
     } else {
       assert.deepEqual(lines.slice(-4, -2), ['Leave this file as it is: it changed during this ' +
         'check and was put back.', '  "AGENTS.md"'], `${argv}: ${got.out}`);

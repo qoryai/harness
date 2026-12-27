@@ -16,7 +16,9 @@
 //   its top to its end, at each width, then at the width of the window again. Before each, the
 //   images of the page get up to imagesMs to load (showImages of lib/browser.cjs). A page whose
 //   HTTP status is REFUSED or more gets no picture and no number <N>: finish returns it in
-//   refused, as { step, status }.
+//   refused, as { step, status }. A page after the first that may not end by until, a time as
+//   Date.now returns it, is not begun: begin then returns false, and reached of finish has the
+//   number of the pages begun.
 // A capture throws for a file that cannot be written, or for a page that cannot take a picture.
 'use strict';
 
@@ -26,14 +28,13 @@ const path = require('node:path');
 const WIDTH = 1280;
 // The widths in px of the pictures of pages, narrowest first: a phone, a tablet and the window.
 const PAGE_WIDTHS = [360, 768, WIDTH];
-// The file of film pages beside the pictures of pages: { paths }, the Nth path for page N.
+// The file beside the pictures of pages: { pages }, the { path, name } of each page to film, as
+// namedPages of lib/page-names.cjs names them.
 const PAGES_FILE = 'pages.json';
-// The most files of one version of the standard type screenshot in Qory Apiary, and so the
-// most pages whose pictures at every width of PAGE_WIDTHS fit one version.
+// The most files of one version of the standard type screenshot in Qory Apiary.
 const SCREENSHOT_MOST_FILES = 10;
 // The most bytes of all files of one version of screenshot together.
 const SCREENSHOT_MOST_BYTES = 10 * 1024 * 1024;
-const MOST_PAGES = Math.floor(SCREENSHOT_MOST_FILES / PAGE_WIDTHS.length);
 const HOLD_MS = 1000;
 // Four frames of the film: at of before is the second, so a film that is a frame off still
 // shows the page there.
@@ -97,12 +98,16 @@ async function startFilm(page, dir, { highlight }) {
   };
 }
 
-function startPages(page, dir, { widths, imagesMs }) {
+function startPages(page, dir, { widths, imagesMs, pageMs, until }) {
   const files = [];
   const refused = [];
+  let reached = 0;
   return {
-    async begin() {
+    async begin(place) {
+      if (place > 0 && Date.now() + pageMs > until) return false;
+      reached = place + 1;
       await page.watchImages();
+      return true;
     },
     async end(place) {
       const status = await page.status();
@@ -122,22 +127,23 @@ function startPages(page, dir, { widths, imagesMs }) {
     },
     async stop() {},
     async finish() {
-      return { kind: 'pages', files, refused };
+      return { kind: 'pages', files, refused, reached };
     },
   };
 }
 
 // capture returns { begin(place), end(place), stop(), finish() } for page. begin runs before
 // the actions of step place + 1, end after them, and stop ends a film that did not finish.
-// spec is { kind: 'film' | 'pages', dir, widths, imagesMs, highlight }: widths are the widths of
-// pages, imagesMs the most time for the images of one picture of a page, and highlight the
-// colour of the click rings of a film.
+// spec is { kind: 'film' | 'pages', dir, widths, imagesMs, pageMs, until, highlight }: widths are
+// the widths of pages, imagesMs the most time for the images of one picture of a page, pageMs the
+// most time of a page, until the end of the time for pages, and highlight the colour of the click
+// rings of a film.
 function capture(page, spec) {
   return spec.kind === 'film' ? startFilm(page, spec.dir, spec)
     : startPages(page, spec.dir, spec);
 }
 
 module.exports = {
-  HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES, SCREENSHOT_MOST_FILES,
+  HOLD_MS, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES, SCREENSHOT_MOST_FILES,
   capture,
 };

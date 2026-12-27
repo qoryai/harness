@@ -24,6 +24,8 @@ const composed = require('./composed-home.js');
 const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
 const { LIBRARY } = require(path.join(MODULES,
   'core/skills/running-a-workflow/lib/registry.cjs'));
+const { gathered } = require(path.join(FACTORY,
+  'skills/running-a-software-workflow/lib/picture-parts.cjs'));
 const { familyOf } = require(path.join(FACTORY,
   'skills/running-a-software-workflow/verbs/matrix.cjs'));
 
@@ -2608,6 +2610,33 @@ test('matrix: on the fast track, a Demo criterion is met with the pictures of th
   }
 });
 
+test('matrix: on the fast track, the pictures of each page that the step pushed are the proof', () => {
+  const wk = fastWork({ listed: false });
+  for (const store of [wk.store, wk.server]) {
+    const file = path.join(store, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const writer = { kind: 'run', run_id: 'run_b', workflow: 'implement-fast-track' };
+    // The step pushed the pictures of two pages; those of the third are of an earlier step.
+    for (const name of ['page-orders', 'page-settings', 'page-old']) {
+      index.artifacts.push(listing('screenshot', name, [stored(`av_${name}`, 1, { writer,
+        files: [{ filename: `${name}-360.png`, sha256: 'd'.repeat(64) }] })]));
+    }
+    write(file, index);
+    const ledger = path.join(store, 'build-ledger', 'main', 'v1', 'build-ledger.json');
+    const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+    data.steps[0].pushed = ['page-orders', 'page-settings'].map((name) => (
+      { type: 'screenshot', name, version: 1 }));
+    write(ledger, data);
+  }
+  assert.equal(noLock(wk).status, 0);
+  const proof = ['page-orders-360.png', 'page-settings-360.png'].map((file) => (
+    { type: 'screenshot', file }));
+  assert.deepEqual(rows(verification(wk)).map((one) => one[3]), [proof, proof, proof, proof]);
+  const pushed = call({ ...wk, dir: wk.server }, ['push', 'verification',
+    path.join(wk.store, 'verification.json')]);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+});
+
 test('verification push: the pictures of the pages of a met row are judged again', () => {
   const wk = fastWork();
   assert.equal(noLock(wk).status, 0);
@@ -2744,7 +2773,7 @@ test('with no lock, Verify runs matrix --no-lock; the fast track writes its crit
     'With the line "No criterion with the check Tests.", a missing `qory.step_results` is no ' +
     'reason to end in step 2 either');
   inOrder(read('skills', 'workflow-implement-fast-track', 'SKILL.md'),
-    '`--pushed screenshot/pages/<N>`, with the version that the push printed');
+    '`--pushed screenshot/<name>/<N>`, with the name and the version that the push printed');
   inOrder(read('skills', 'workflow-analyze-request', 'SKILL.md'),
     'and on the fast track `acceptance-criteria.json`', 'start ${qory:agents/spec-review}',
     'the line "Fast track: no spec"',
@@ -2925,6 +2954,7 @@ const evidenceFile = (wk, name, number) =>
   path.join(wk.store, 'demo-evidence', name, `v${number}`, `${name}.json`);
 const HEAD = 'Evidence of this commit:';
 const NO_EVIDENCE = 'no demo evidence of this commit';
+const NO_PAGES = 'No current pictures of the changed pages.';
 
 test('evidence: the path of each scenario in the pulled folder, and it changes nothing', () => {
   const wk = reviewing();
@@ -2933,8 +2963,8 @@ test('evidence: the path of each scenario in the pulled folder, and it changes n
   const got = call(wk, ['evidence']);
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(got.lines, [HEAD, `- scenario-1: ${evidenceFile(wk, 'scenario-1', 1)}`,
-    `- scenario-2: ${evidenceFile(wk, 'scenario-2', 1)}`]);
-  for (const line of got.lines.slice(1)) {
+    `- scenario-2: ${evidenceFile(wk, 'scenario-2', 1)}`, NO_PAGES]);
+  for (const line of got.lines.slice(1, -1)) {
     assert.equal(JSON.parse(fs.readFileSync(line.split(': ')[1], 'utf8')).commit, wk.commit);
   }
   // The end check of the session finds no new file.
@@ -2963,7 +2993,7 @@ test('evidence: the newest version that counts, of Record demos and of the commi
     assert.equal(got.status, 0, what + got.out + got.err);
     assert.deepEqual(got.lines, [HEAD, `- scenario-1: ${number === null ? NO_EVIDENCE
       : evidenceFile(wk, 'scenario-1', number)}`,
-    `- scenario-2: ${evidenceFile(wk, 'scenario-2', 1)}`], what);
+    `- scenario-2: ${evidenceFile(wk, 'scenario-2', 1)}`, NO_PAGES], what);
   }
 });
 
@@ -2971,10 +3001,10 @@ test('evidence: a scenario with none has a line, and a work item with no scenari
   const none = call(reviewing({ evidence: {}, forge: approve }), ['evidence']);
   assert.equal(none.status, 0, none.out + none.err);
   assert.deepEqual(none.lines, [HEAD, `- scenario-1: ${NO_EVIDENCE}`,
-    `- scenario-2: ${NO_EVIDENCE}`]);
+    `- scenario-2: ${NO_EVIDENCE}`, NO_PAGES]);
   const without = call(reviewing({ evidence: {} }), ['evidence']);
   assert.equal(without.status, 0, without.out + without.err);
-  assert.deepEqual(without.lines, ['Evidence of this commit: none.']);
+  assert.deepEqual(without.lines, ['Evidence of this commit: none.', NO_PAGES]);
 });
 
 // pictured gives the store a verification of the run run_1 and the commit, and the pictures of
@@ -3006,9 +3036,9 @@ test('evidence: the pictures of the checks, with their criterion, after the scen
   const both = reviewing({ forge: pictured() });
   assert.deepEqual(evidenceOf(both), [HEAD,
     `- scenario-1: ${evidenceFile(both, 'scenario-1', 1)}`,
-    `- scenario-2: ${evidenceFile(both, 'scenario-2', 1)}`, ...pictureLines(both)]);
+    `- scenario-2: ${evidenceFile(both, 'scenario-2', 1)}`, ...pictureLines(both), NO_PAGES]);
   const alone = reviewing({ evidence: {}, forge: pictured() });
-  assert.deepEqual(evidenceOf(alone), [HEAD, ...pictureLines(alone)]);
+  assert.deepEqual(evidenceOf(alone), [HEAD, ...pictureLines(alone), NO_PAGES]);
 });
 
 test('evidence: no picture but those of the run whose verification is reviewed', () => {
@@ -3018,7 +3048,7 @@ test('evidence: no picture but those of the run whose verification is reviewed',
       workflow: 'implement-plan' } } })],
     ['a verification of another commit', pictured({ target: 'b'.repeat(40) })]]) {
     assert.deepEqual(evidenceOf(reviewing({ evidence: {}, forge })),
-      ['Evidence of this commit: none.'], what);
+      ['Evidence of this commit: none.', NO_PAGES], what);
   }
 });
 
@@ -3067,49 +3097,47 @@ function rowsOf(file, channels) {
 const pictureRows = (height, channels) => Array.from({ length: height }, (_, y) =>
   Array.from({ length: 5 * channels }, (__, x) => (y * 7 + x * x * 31 + (y >> 3)) & 255));
 
-test('pictures: a long picture in parts of its full width, and a short one as it is', () => {
+test('the pictures of several artifacts in one folder: a long one in parts of its full width, and ' +
+  'a short one as it is', () => {
   // Catches: a page of 11,000 px that arrives 64 px wide, and a part with wrong pixels.
   const wk = reviewing();
-  const source = path.join(wk.store, 'screenshot', 'pages', 'v3');
-  fs.mkdirSync(source, { recursive: true });
-  const long = { 'pages-1-360': [pictureRows(4000, 3), 3],
-    'pages-1-768': [pictureRows(2001, 4), 4] };
+  const source = path.join(wk.store, 'screenshot', 'page-orders', 'v3');
+  const other = path.join(wk.store, 'screenshot', 'page-help', 'v1');
+  for (const folder of [source, other]) fs.mkdirSync(folder, { recursive: true });
+  const long = { 'page-orders-360': [pictureRows(4000, 3), 3],
+    'page-orders-768': [pictureRows(2001, 4), 4] };
   for (const [name, [rows, channels]] of Object.entries(long)) {
     fs.writeFileSync(path.join(source, `${name}.png`), png(rows, channels));
   }
   const short = png(pictureRows(2000, 3), 3);
-  fs.writeFileSync(path.join(source, 'pages-2-360.png'), short);
+  fs.writeFileSync(path.join(other, 'page-help-360.png'), short);
   // A form that no browser writes stays whole.
   const deep = png(pictureRows(2002, 4), 4, [0], 16);
-  fs.writeFileSync(path.join(source, 'pages-2-768.png'), deep);
-  const got = call(wk, ['pictures', source]);
-  assert.equal(got.status, 0, got.out + got.err);
-  const folder = path.join(wk.store, '.notes', 'pictures-pages-v3');
-  assert.deepEqual(got.lines, [folder]);
-  assert.deepEqual(fs.readdirSync(folder).sort(), ['pages-1-360-part-1.png',
-    'pages-1-360-part-2.png', 'pages-1-360-part-3.png', 'pages-1-768-part-1.png',
-    'pages-1-768-part-2.png', 'pages-2-360.png', 'pages-2-768.png']);
+  fs.writeFileSync(path.join(source, 'page-orders-1280.png'), deep);
+  const folder = path.join(wk.store, '.notes', 'pictures-pages');
+  // A picture of an earlier call goes.
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'page-old-360.png'), short);
+  assert.equal(gathered(wk.store, [source, other]), folder);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['page-help-360.png',
+    'page-orders-1280.png', 'page-orders-360-part-1.png',
+    'page-orders-360-part-2.png', 'page-orders-360-part-3.png', 'page-orders-768-part-1.png',
+    'page-orders-768-part-2.png']);
   // The parts share 100 rows, so a line of text at a cut is whole in one of them.
-  for (const [name, part, from, to] of [['pages-1-360', 1, 0, 2000], ['pages-1-360', 2, 1900, 3900],
-    ['pages-1-360', 3, 3800, 4000], ['pages-1-768', 1, 0, 2000], ['pages-1-768', 2, 1900, 2001]]) {
+  for (const [name, part, from, to] of [['page-orders-360', 1, 0, 2000], ['page-orders-360', 2, 1900, 3900],
+    ['page-orders-360', 3, 3800, 4000], ['page-orders-768', 1, 0, 2000], ['page-orders-768', 2, 1900, 2001]]) {
     const [rows, channels] = long[name];
     assert.deepEqual(rowsOf(path.join(folder, `${name}-part-${part}.png`), channels),
       rows.slice(from, to), `${name} ${part}`);
   }
-  assert.deepEqual(fs.readFileSync(path.join(folder, 'pages-2-360.png')), short);
-  assert.deepEqual(fs.readFileSync(path.join(folder, 'pages-2-768.png')), deep);
+  assert.deepEqual(fs.readFileSync(path.join(folder, 'page-help-360.png')), short);
+  assert.deepEqual(fs.readFileSync(path.join(folder, 'page-orders-1280.png')), deep);
 });
 
-test('pictures: a folder with no long picture is printed as it is, and gets no copy', () => {
+test('the pictures of no artifact, and of one that cannot be read, give no folder', () => {
   const wk = reviewing();
-  const source = path.join(wk.store, 'screenshot', 'pages', 'v1');
-  fs.mkdirSync(source, { recursive: true });
-  fs.writeFileSync(path.join(source, 'pages-1-360.png'), png(pictureRows(20, 3), 3));
-  fs.writeFileSync(path.join(source, 'pages-1-768.png'), 'no picture');
-  for (const folder of [source, path.join(wk.store, 'screenshot', 'pages', 'v9')]) {
-    const got = call(wk, ['pictures', folder]);
-    assert.equal(got.status, 0, got.out + got.err);
-    assert.deepEqual(got.lines, [folder]);
+  for (const sources of [[], [path.join(wk.store, 'screenshot', 'page-orders', 'v9')]]) {
+    assert.equal(gathered(wk.store, sources), null);
   }
   assert.ok(!fs.existsSync(path.join(wk.store, '.notes')));
   assert.equal(call(wk, ['pictures']).status, 2);
@@ -3132,7 +3160,17 @@ test('evidence: a long picture of a check in parts, and the folder of the pages 
   const cut = path.join(wk.store, '.notes', 'pictures-checks-v2');
   assert.deepEqual(evidenceOf(wk), [HEAD, `- ac-4: ${path.join(cut, 'ac-4-2-part-1.png')}`,
     `- ac-4: ${path.join(cut, 'ac-4-2-part-2.png')}`, ...pictureLines(wk).slice(1),
-    `Pictures of the changed pages: ${path.join(wk.store, '.notes', 'pictures-pages-v2')}`]);
+    `Pictures of the changed pages: ${path.join(wk.store, '.notes', 'pictures-pages')}`]);
+  // A step that ended after the pictures with a new commit makes them older ones, and a step
+  // with no new commit does not.
+  index.artifacts.push(listing('build-ledger', 'main', [stored('av_l', 1, {})]));
+  write(file, index);
+  const row = { id: 'deliverable:d-1', state: 'done', ended_at: '2099-01-01T00:00:00Z' };
+  for (const [commit, line] of [['a', /^Pictures of the changed pages: /], ['b', NO_PAGES]]) {
+    write(path.join(start, 'build-ledger', 'main', 'v1', 'build-ledger.json'), { steps: [
+      { ...row, base: 'a'.repeat(40), commit: commit.repeat(40) }] });
+    assert.match(evidenceOf(wk).at(-1), new RegExp(line), commit);
+  }
 });
 
 test('judging-criteria: the reviewer opens the pictures of the checks and judges them', () => {

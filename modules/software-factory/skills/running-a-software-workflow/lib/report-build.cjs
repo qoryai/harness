@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { PAGE_WIDTHS, PAGES_FILE } = require('./capture.cjs');
+const { PAGES_NAME, listed, pictureFile } = require('./page-names.cjs');
 const git = require('./git.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
@@ -57,10 +58,6 @@ const WHY_LINES = 20;
 const PAGES_FOLDER = path.join('.film', 'pages');
 const PAGES_BYTES = 64 * 1024;
 const PAGE_PATH = /^\/[A-Za-z0-9._~%/?=&#:@+,;!$'()*-]{0,200}$/;
-// Where a member finds the pictures of pages in Qory Apiary: the stage tab of Build lists
-// each output under the heading Outputs, a version of a named artifact as its type and name,
-// such as "screenshot pages v1".
-const PICTURES_PLACE = 'screenshot pages under Outputs of Build';
 
 module.exports = (lib) => {
   const {
@@ -498,13 +495,13 @@ module.exports = (lib) => {
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
   }
 
-  // picturedPages returns the address paths of the pages that film pages took pictures of, in
-  // the order of its list: each path of PAGES_FILE in .film/pages/ of the artifact folder root
-  // whose picture pages-<N>-<width>.png is a regular file there at each width of PAGE_WIDTHS.
+  // picturedPages returns { path, name, widths } of each page that film pages took pictures of,
+  // in the order of its list: each page of PAGES_FILE in .film/pages/ of the artifact folder root
+  // with a picture that is a regular file there, and the widths of its pictures.
   // A missing or unreadable list, and a path that PAGE_PATH does not match, give no page.
   // shortcut: the list shows the pictures that film pages took in this session, not those that
-  // the push stored: the session removes the folder at its start and when the push fails.
-  // Replace it with the pushed version of screenshot pages when the session pulls it before
+  // the push stored: the session removes the folder at its start, and the pictures of a page
+  // whose push fails. Replace it with the pushed versions when the session pulls them before
   // report-build.
   function picturedPages(root) {
     const folder = path.join(root, PAGES_FOLDER);
@@ -516,25 +513,32 @@ module.exports = (lib) => {
       }
     };
     const file = path.join(folder, PAGES_FILE);
-    let paths;
+    let pages;
     try {
       if (!regular(file) || fs.statSync(file).size > PAGES_BYTES) return [];
-      ({ paths } = JSON.parse(fs.readFileSync(file, 'utf8')));
+      ({ pages } = JSON.parse(fs.readFileSync(file, 'utf8')));
     } catch {
       return [];
     }
-    if (!Array.isArray(paths)) return [];
-    return paths.filter((one, at) => typeof one === 'string' && PAGE_PATH.test(one) &&
-      PAGE_WIDTHS.every((width) => regular(path.join(folder, `pages-${at + 1}-${width}.png`))));
+    if (!Array.isArray(pages)) return [];
+    return pages.filter((one) => isObject(one) && PAGE_PATH.test(one.path) &&
+      PAGES_NAME.test(one.name)).map((one) => ({ path: one.path, name: one.name,
+      widths: PAGE_WIDTHS.filter((width) =>
+        regular(path.join(folder, pictureFile(one.name, width)))) }))
+      .filter((one) => one.widths.length);
   }
 
+  // Where a member finds the pictures of a page in Qory Apiary: the stage tab of Build lists
+  // each output under the heading Outputs, a version of a named artifact as its type and name,
+  // such as "screenshot page-orders v1".
+  //
   // pageLines returns the line of the build report of the fast track for each page of pages,
   // and leaves out each line that the check of the report refuses, such as one with a path of
   // the machine or a link, with machine as the pattern of context.machine.
   function pageLines(pages, machine) {
-    const widths = `${PAGE_WIDTHS.slice(0, -1).join(', ')} and ${PAGE_WIDTHS.at(-1)}`;
-    return pages.map((one) => `Check the pictures of the changed page ${one} at ${widths} ` +
-      `pixels wide, in ${PICTURES_PLACE}.`).filter((line) => !refused(line, machine));
+    return pages.map((one) => `Check the pictures of the changed page ${one.path} at ` +
+      `${listed(one.widths)} pixels wide, in screenshot ${one.name} under Outputs of Build.`)
+      .filter((line) => !refused(line, machine));
   }
 
   // outsideLines returns the lines of ## Left out of the fast track for points, as

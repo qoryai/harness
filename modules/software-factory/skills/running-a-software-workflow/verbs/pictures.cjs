@@ -1,27 +1,96 @@
-// pictures: prints the folder with the pictures of <folder>, a version of a screenshot
-// artifact, for an agent that opens them. Each picture higher than 2,000 px is there in parts,
-// as lib/picture-parts.cjs cuts them, in a folder under .notes/ of the artifact folder. With no
-// such picture, or when none can be cut, it prints <folder>.
+// pictures: prints the folder with the current pictures of the changed pages, for the reviewers
+// of the change (currentPages of lib/demo-evidence.cjs). Each picture higher than 2,000 px is
+// there in parts, as lib/picture-parts.cjs cuts them, in a folder under .notes/ of the artifact
+// folder. With no such picture, it says so.
 'use strict';
 
 const path = require('node:path');
 
-const { readable } = require('../lib/picture-parts.cjs');
+const { takeInputs } = require('../lib/limits.cjs');
+const { namedPages } = require('../lib/page-names.cjs');
+const { gathered } = require('../lib/picture-parts.cjs');
+const { INPUTS_USAGE } = require('./run.cjs');
+
+function facts(lib) {
+  const { Context, Missing, artifactFolder, within } = lib;
+  const checks = require('../lib/preflight.cjs')(lib);
+  const starts = require('../lib/start.cjs')(lib);
+  const { pull } = lib.lockReader;
+  const { changedFiles } = require('./screens.cjs').facts(lib);
+
+  // insideApp returns the test of a page that is under address(), the App address, as a page
+  // outside it would fail the whole film. With no address, each page passes, and film pages
+  // gives the cause.
+  function insideApp(address) {
+    let url = null;
+    try {
+      url = address();
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    return (page) => url === null || within(page, url);
+  }
+
+  // changedPages returns the changed pages of the standard track, whose pictures the reviewers of
+  // the screens open, for verb: { why } with none, as the change has no screen file or no
+  // reviewer reads pictures, else { screens, steps, heads, pages }. screens is the entries of
+  // the changed screen files, and pages has { path, name, files } of each page of screenPages,
+  // with files the names of its current pictures. The pictures of a work item from before each
+  // page had its own artifact show every page.
+  function changedPages(io, inputs, verb) {
+    const start = starts.readStart(io.cwd, inputs, io.env);
+    const surface = lib.readDemoSurface(io.plugin, verb);
+    const patterns = surface ? lib.groupMembers(lib.pluginHome(io.plugin), 'reviewers').rows
+      .filter((one) => one.patterns && one.from === `provides ${surface.module}`)
+      .flatMap((one) => one.patterns) : [];
+    if (!patterns.length) return { why: 'no reviewer of the harness reads pictures of pages' };
+    const context = new Context(pull(io, 'build-ledger', null, verb), 'check', io.home);
+    const steps = lib.stepsOf(context);
+    const heads = starts.headsOf(io, verb);
+    const screens = changedFiles(io, inputs, steps, start.commits, verb,
+      (file) => lib.globs.matchesAny(patterns, file));
+    if (!screens.length) return { why: 'no screen file among the changed files' };
+    const address = () => (lib.demoAddress(io.plugin, verb).kind === 'none' ? null
+      : lib.readPlan(starts.planIo(io, undefined, start)).address);
+    const current = new Map(lib.currentPages(context, steps).map((one) => [one.name, one.files]));
+    const pages = namedPages(lib.screenPages(steps, heads,
+      checks.demoScripts(artifactFolder(io), io), insideApp(address)))
+      .map((one) => ({ ...one, files: current.get(one.name) || [], all: current.has('pages') }));
+    return { why: null, screens, steps, heads, pages };
+  }
+
+  // pagesLine returns the line with the folder of the current pictures of the changed pages in
+  // the store of context, readable for an agent below the artifact folder root.
+  function pagesLine(root, context) {
+    const folder = gathered(root, lib.currentPages(context, lib.stepsOf(context))
+      .map(({ name, version }) => path.join(context.store, 'screenshot', name,
+        `v${version.number}`)));
+    return folder ? `Pictures of the changed pages: ${folder}\n`
+      : 'No current pictures of the changed pages.\n';
+  }
+
+  return { changedPages, insideApp, pagesLine };
+}
 
 module.exports = (lib) => {
-  const { artifactFolder } = lib;
+  const { pagesLine } = facts(lib);
+  const options = (what, rest) => takeInputs([what, ...rest].filter((one) => one !== undefined));
 
-  function run(io, folder) {
-    io.out.write(`${readable(artifactFolder(io), path.resolve(io.cwd, folder))}\n`);
+  function run(io) {
+    const root = lib.artifactFolder(io);
+    io.out.write(pagesLine(root, new lib.Context(root, 'check', io.home)));
     return 0;
   }
 
   return {
     pictures: {
-      usage: ['pictures <folder>'],
-      args: (io, folder, rest) => (folder && !folder.startsWith('-') && !rest.length ? null
-        : 'Give pictures one folder.'),
-      run,
+      usage: ['pictures --inputs <path>'],
+      args: (io, what, rest) => {
+        const given = options(what, rest);
+        return given.inputs && !given.rest.length ? null : INPUTS_USAGE;
+      },
+      run: (io) => run(io),
     },
   };
 };
+module.exports.facts = facts;

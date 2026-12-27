@@ -92,12 +92,19 @@
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
 //                         takes pictures of the pages that the paths open, each from its top to
 //                         its end, for the two screen reviewers and for the build report of the
-//                         fast track: pages-<N>-<width>.png in <folder>/.film/pages/ for the
-//                         Nth path, at the widths PAGE_WIDTHS of lib/capture.cjs. A page that
-//                         answers with a status of 400 or more gets no picture and a line with
-//                         its path and status, and the others are numbered without it; with no
-//                         other, the call exits 1. The setup of the first demo script that
-//                         counts is the sign-in, if there is one. Each path of the checkout
+//                         fast track: page-<words>-<width>.png in <folder>/.film/pages/, with
+//                         the name of the page that namedPages of lib/page-names.cjs gives, at
+//                         the widths PAGE_WIDTHS of lib/capture.cjs, beside the pictures of
+//                         earlier calls. A page that answers with a status of 400 or more gets
+//                         no picture and a line with its path and status; with no other, the
+//                         call exits 1. A page whose pictures are too large for one version
+//                         loses its largest, with a line for each. A line "Push: <arguments of
+//                         qory>" pushes the pictures of one page. The pages that the time of the
+//                         call has no room for are on a last line "Still due: <path>...", for
+//                         another call. With none, a line "Withdraw: <arguments of qory>" is for
+//                         each stored artifact that shows an older change and gets no push.
+//                         The setup of the first demo script that counts is the sign-in, if
+//                         there is one. Each path of the checkout
 //                         that the app changed while it ran is put back as it was before the
 //                         call, as the commit of the change comes after it: a changed file gets
 //                         its content again, and a new file goes (lib/restore.cjs). Only the
@@ -106,25 +113,25 @@
 //                         line "Could not restore: <paths>." for those that failed. The
 //                         artifact folder and .qory are left as they are. On the fast track,
 //                         which has no build plan, the serve row and the line "App address:
-//                         <url>" come from ## Commands of the approved proposal, and the call
-//                         also writes pages.json, the list { paths } that report-build --fast
-//                         reads. With --folder <name>, on the fast track only, the app is that
-//                         of ## Commands in <name>, started in the checkout of that folder,
-//                         which is put back.
+//                         <url>" come from ## Commands of the approved proposal. With
+//                         --folder <name>, on the fast track only, the app is that of ##
+//                         Commands in <name>, started in the checkout of that folder, which is
+//                         put back.
 //   film pages --due --inputs <path> [--report <file>]
 //                         takes no picture. Its last line decides: "Pages: /orders /settings"
 //                         lists the pages to film, and "Pages: none: <reason>." says that there
 //                         is none. With pictures due, a line "Picture due: " before it has the
-//                         cause.
+//                         cause, and the call empties <folder>/.film/pages/ and writes the pages
+//                         to pages.json there, which film pages and report-build --fast read.
 //                         On the standard track, the pictures are for the two screen reviewers
 //                         (screensDue): due when the whole change has a file in the paths of a
 //                         member of the group reviewers that the module of the demo surface
-//                         provides, unless the pictures of the stage show each such file. The
-//                         pages are those of screenPages of lib/demo-evidence.cjs. A line "No
-//                         picture of <pages or files>: <reason>." has those past the limit, or
-//                         with no address the changed files. A line "No page known for <files>:
-//                         the report of <step> has no address." has the screen files of a step
-//                         whose report has no address (unpaged).
+//                         provides. The pages are those of screenPages of lib/demo-evidence.cjs
+//                         with no current picture, as currentPages there finds them. A line "No
+//                         picture of <files>: <reason>." has the changed files of a change with
+//                         no address. A line "No page known for <files>: the report of <step>
+//                         has no address." has the screen files of a step whose report has no
+//                         address (unpaged).
 //                         On the fast track, the pages are those of pagesDue there. A picture
 //                         is due for the approved criteria with the check Demo or Person: with
 //                         no picture for the commit of HEAD, with a change that no commit has,
@@ -164,10 +171,11 @@ const path = require('node:path');
 const { HEIGHT, findBrowser, highlightOf } = require('../lib/browser.cjs');
 const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
-const { PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
+const { PAGE_WIDTHS: WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES } = require('../lib/capture.cjs');
 const { cut: cutFilm } = require('../lib/film-cut.cjs');
 const { screenHtml, screenMs } = require('../lib/film-screens.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
+const { namedPages, pictureFile } = require('../lib/page-names.cjs');
 const { variablesOf } = require('../lib/replay.cjs');
 const runLists = require('../lib/run-lists.cjs');
 const { appEnd, appStart } = require('../lib/runner.cjs');
@@ -178,6 +186,8 @@ const { INPUTS_USAGE } = require('./run.cjs');
 
 const SCREENS = require.resolve('../lib/film-screens.cjs');
 const FOLDER = '.film';
+// The folder of the pictures of pages in FOLDER.
+const PAGES = 'pages';
 const ID = /^scenario-[1-9][0-9]?$/;
 const FRAME = /^f[0-9]{6}\.jpg$/;
 const USAGE = 'Give film a scenario id, or frames, todo, record, steps, result or pages with ' +
@@ -352,8 +362,8 @@ module.exports = (lib) => {
   const starts = startOf(lib);
   const { pull } = lib.lockReader;
   const { fetcher } = require('../lib/stored-locks.cjs')(lib);
-  const { changeScreens, changedEntries, changedFiles, rowEntries } =
-    require('./screens.cjs').facts(lib);
+  const { changeScreens, rowEntries } = require('./screens.cjs').facts(lib);
+  const { changedPages, insideApp } = require('./pictures.cjs').facts(lib);
   const restorer = require('../lib/restore.cjs')(lib);
 
   // options returns { inputs, artifacts, folder, highlight, rest } of the arguments, each
@@ -547,6 +557,9 @@ module.exports = (lib) => {
       `${after}${run.step === 0 ? '\nKind: setup' : ''}`], last);
     return 1;
   }
+
+  // quoted returns text as one word of a shell line.
+  const quoted = (text) => `'${text.replaceAll('\'', '\'\\\'\'')}'`;
 
   // place moves file, written in the same folder, to its final name, as writeJson does.
   const place = (temporary, file) => fs.renameSync(temporary, file);
@@ -1371,23 +1384,15 @@ module.exports = (lib) => {
       report: report === undefined ? null
         : readFile(path.resolve(io.cwd, report), 'the report of the developer'),
       heads, findings: round ? round.findings : [], run: lib.runId(io, verb),
-      inside: insideApp(() => fastServe(io, given, verb)) });
+      inside: insideApp(() => (fastServe(io, given, verb) || { url: null }).url) });
     return { ...pages, steps: lib.stepsOf(context), heads, round, commit,
       commits: read.commits };
   }
 
-  // insideApp returns the test of a page that is under the App address of serve(), as a page
-  // outside it would fail the whole film. With no serve row or no address, each page passes,
-  // and film pages gives the cause.
-  function insideApp(serve) {
-    let address = null;
-    try {
-      address = (serve() || { url: null }).url;
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
-    return (page) => address === null || within(page, address);
-  }
+  // filmList empties .film/pages/ of the artifact folder and writes pages, { path, name } of each
+  // page to film, to PAGES_FILE there.
+  const filmList = (io, pages) => writeJson(path.join(freshFolder(artifactFolder(io), PAGES),
+    PAGES_FILE), { pages: pages.map(({ path: page, name }) => ({ path: page, name })) });
 
   // unpaged returns the lines "No page known for <files>: the report of <step> has no address."
   // of rows, built rows of the build ledger: one for each row whose report has no address and
@@ -1415,41 +1420,20 @@ module.exports = (lib) => {
       io.print([], `Pages: none: ${why}.`);
       return 0;
     };
-    const { commits } = starts.readStart(io.cwd, given.inputs, io.env);
-    const surface = lib.readDemoSurface(io.plugin, verb);
-    const patterns = surface ? lib.groupMembers(lib.pluginHome(io.plugin), 'reviewers').rows
-      .filter((one) => one.patterns && one.from === `provides ${surface.module}`)
-      .flatMap((one) => one.patterns) : [];
-    if (!patterns.length) return none('no reviewer of the harness reads pictures of pages');
-    const context = new Context(pull(io, 'build-ledger', null, verb), 'check', io.home);
-    const steps = lib.stepsOf(context);
-    const heads = starts.headsOf(io, verb);
-    const isScreen = (file) => lib.globs.matchesAny(patterns, file);
-    const screens = changedFiles(io, given.inputs, steps, commits, verb, isScreen);
-    if (!screens.length) return none('no screen file among the changed files');
-    // The files that changed since the pictures: those since the newest row of each folder that
-    // the pictures show, and in a folder with none, since its first row. A file that equals the
-    // base again counts here, as the pictures show it with its change.
-    const pictured = lib.picturedRows(context, steps, heads);
-    if (pictured && !changedEntries(io, [...pictured.map(({ folder, commit }) =>
-      ({ folder, base: commit })), ...steps], commits, verb)
-      .some(({ inside }) => isScreen(inside))) {
-      return none('the stage has the pictures of the change');
-    }
-    const { paths, more } = lib.screenPages(steps, heads,
-      checks.demoScripts(artifactFolder(io), io),
-      insideApp(() => serveOf(io, given, verb)));
+    const { why, screens, steps, heads, pages } = changedPages(io, given.inputs, verb);
+    if (why) return none(why);
+    const due = pages.filter((one) => !one.all && !one.files.length);
+    if (pages.length && !due.length) return none('the stage has the pictures of the change');
     io.out.write(`Picture due: ${plural(screens.length, 'changed screen file')}.\n`);
-    if (!paths.length) {
+    if (!due.length) {
       io.out.write(`No picture of ${names(screens)}: no report and no demo script has the ` +
         'address of a page.\n');
       return none('no page has an address');
     }
-    if (more.length) {
-      io.out.write(`No picture of ${more.join(' ')}: the limit is ${paths.length} pages.\n`);
-    }
+    filmList(io, due);
     io.out.write(unpaged(io, lib.builtRows(steps, heads), screens, verb).join(''));
-    io.print([], `Pages: ${paths.join(' ')}`);
+    // io.print cuts a long line, so a line that the session runs or reads whole is written here.
+    io.out.write(`Pages: ${due.map((one) => one.path).join(' ')}\n`);
     return 0;
   }
 
@@ -1469,8 +1453,11 @@ module.exports = (lib) => {
       why = `the change has the pictures of ${ids(shown)}`;
     }
     if (!why && !paths.length) why = 'no criterion and no report has the address of a page';
-    if (!why) io.out.write(`Picture due: ${cause}.\n`);
-    io.print([], `Pages: ${why ? `none: ${why}.` : paths.join(' ')}`);
+    if (!why) {
+      io.out.write(`Picture due: ${cause}.\n`);
+      filmList(io, namedPages(paths));
+    }
+    io.out.write(`Pages: ${why ? `none: ${why}.` : paths.join(' ')}\n`);
     return 0;
   }
 
@@ -1520,7 +1507,7 @@ module.exports = (lib) => {
     const last = steps.findLast((one) => one.workflow === 'implement-fast-track' &&
       one.state === 'done');
     const missed = last && last.run !== run && last.commit === commit &&
-      !(last.pushed || []).some(({ type, name }) => type === 'screenshot' && name === 'pages');
+      !lib.pushedPages(last).length;
     return tell(pictures && !missed && findings.some(onDue) && findings.every((one) => onDue(one) ||
       one.from.startsWith('report-')) ? 'pictures' : 'build');
   }
@@ -1550,7 +1537,7 @@ module.exports = (lib) => {
     checks.typedKey(io, script, keyFix);
     const { replay } = lib.surfaceOf(io.plugin, 'film pages');
     toolOf(io, replay);
-    const dir = freshFolder(root, 'pages');
+    const dir = freshFolder(root, 'new-pages');
     // The commit of the change comes after the pictures, so what the app writes in the checkout
     // is put back; the line of those paths follows the other lines.
     const top = serve.cwd;
@@ -1586,28 +1573,82 @@ module.exports = (lib) => {
         return failure(io, run, 'pictures of pages', 'film pages', restored);
       }
       // A page that answers with an error is no proof: it has no picture and one line.
-      const refused = run.capture.refused || [];
+      const { files, refused = [], reached = paths.length } = run.capture;
       const errors = refused.map((one) => `Check ${short(paths[one.step - 1], 50)} against the ` +
         `app: it answered ${one.status}.`);
-      const taken = paths.filter((one, at) => !refused.some(({ step }) => step === at + 1));
-      if (!taken.length) {
+      const taken = paths.slice(0, reached)
+        .filter((one, at) => !refused.some(({ step }) => step === at + 1));
+      const left = paths.slice(reached);
+      if (!taken.length && !left.length) {
         fs.rmSync(dir, { recursive: true, force: true });
         if (restored) errors.push(`${errors.pop()}\n${restored}`);
         io.print(errors, 'Took no pictures of pages.');
         return 1;
       }
-      // On the fast track, report-build --fast lists the pages of this file whose pictures
-      // exist.
-      if (serve.fast) writeJson(path.join(dir, PAGES_FILE), { paths: taken });
-      const took = `Took ${plural(run.capture.files.length, 'picture')} of ` +
-        `${plural(taken.length, 'page')} in ${path.join(FOLDER, 'pages')}/ at ` +
-        `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path` +
-        `${errors.length ? ` of ${taken.join(' ')}` : ''}.`;
-      io.out.write(errors.map((line) => `${line}\n`).join(''));
-      if (restored) io.out.write(`${restored}\n`);
-      io.print([], took);
+      const lines = [...errors, ...(restored ? [restored] : []),
+        `Took ${plural(files.length, 'picture')} of ${plural(taken.length, 'page')} in ` +
+          `${path.join(FOLDER, PAGES)}/ at ${WIDTHS.join(', ')} px.`,
+        ...kept(root, dir, taken), ...(left.length ? [`Still due: ${left.join(' ')}`]
+          : withdrawals(io, root, serve.fast))];
+      io.out.write(`${lines.join('\n')}\n`);
       return 0;
     });
+  }
+
+  // listOf returns the pages of PAGES_FILE in folder, or none for a list that cannot be read.
+  function listOf(folder) {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(folder, PAGES_FILE), 'utf8')).pages;
+    } catch {
+      return [];
+    }
+  }
+
+  // kept moves the pictures pages-<N>-<width>.png of dir, of the Nth path of taken, to
+  // .film/pages/ of root under the name of the page, adds a page that the list there lacks to it,
+  // and removes dir. It returns the lines of film pages for them: "No picture of" for the largest
+  // ones of a page that one version has no room for, which it removes, and "Push:".
+  function kept(root, dir, taken) {
+    const folder = path.join(root, FOLDER, PAGES);
+    const old = listOf(folder);
+    if (!old.length) freshFolder(root, PAGES);
+    const pages = [...old, ...namedPages([...old.map((one) => one.path), ...taken])
+      .filter((one) => !old.some(({ path: page }) => page === one.path))];
+    writeJson(path.join(folder, PAGES_FILE), { pages });
+    const lines = taken.flatMap((page, at) => {
+      const { name } = pages.find((one) => one.path === page);
+      const shots = WIDTHS.map((width) => {
+        const file = path.join(folder, pictureFile(name, width));
+        place(path.join(dir, `pages-${at + 1}-${width}.png`), file);
+        return { width, file, bytes: fs.statSync(file).size };
+      });
+      const fits = [...shots].sort((a, b) => a.bytes - b.bytes);
+      const large = [];
+      while (fits.reduce((sum, one) => sum + one.bytes, 0) > SCREENSHOT_MOST_BYTES) {
+        large.push(fits.pop());
+      }
+      for (const { file } of large) fs.rmSync(file);
+      const push = shots.filter((one) => fits.includes(one)).map((one) => quoted(one.file));
+      return [...large.map(({ width }) => `No picture of ${page} at ${width} px: it is too large ` +
+        'to store.'), ...(push.length ? [`Push: artifact push screenshot --name ${name} --note ` +
+        `${quoted(page)} ${push.join(' ')}`] : [])];
+    });
+    fs.rmSync(dir, { recursive: true, force: true });
+    return lines;
+  }
+
+  // withdrawals returns the line "Withdraw:" of each stored artifact with pictures of pages that
+  // neither shows the change as it is nor gets a push of the pictures in .film/pages/ of root. On
+  // the fast track, where the change is not committed yet, each stored picture is an older one.
+  function withdrawals(io, root, fast) {
+    const context = new Context(root, 'check', io.home);
+    const folder = path.join(root, FOLDER, PAGES);
+    const current = fast ? [] : lib.currentPages(context, lib.stepsOf(context));
+    const pushed = listOf(folder).filter(({ name }) =>
+      WIDTHS.some((width) => regular(path.join(folder, pictureFile(name, width)))));
+    return lib.storedPages(context).filter(({ name }) =>
+      ![...current, ...pushed].some((one) => one.name === name))
+      .map(({ name }) => `Withdraw: artifact push screenshot --name ${name} --withdraw`);
   }
 
   return {
