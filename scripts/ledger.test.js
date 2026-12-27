@@ -2399,11 +2399,13 @@ test('ledger: with --notes, no pass replays after a failed pass that left its wo
 });
 
 test('ledger: a review comment is a note, unless the skill of the workflow reads them', () => {
-  const comment = { ...noteOf('rc_a', 'answer'), comment: 'c1' };
-  // An answer and a comment that no Qory Apiary gave the member comment count for nothing.
-  const others = [{ ...noteOf('an_b', 'answer'), comment: 'c2' }, noteOf('rc_c', 'answer'),
-    { ...noteOf(null, 'answer'), comment: 'c3' }];
-  const passes = (line) => {
+  const sent = { ...noteOf('rc_a', 'answer'), comment: 'c1' };
+  // Qory Apiary gives a reply on a comment no id: its id is the one of its source in feedback.
+  const reply = { ...noteOf(null, 'answer', 'Not yet.\r\n'), comment: 'c1' };
+  const key = `cm_${sha(`${reply.at}\nNot yet.\n`).slice(0, 16)}`;
+  // An answer to a question, and a note of an older Qory Apiary, have no member comment.
+  const others = [noteOf('an_b', 'answer'), noteOf('rc_c', 'answer'), noteOf(null, 'answer')];
+  const passes = (comment, line) => {
     const w = work();
     const { plugin, own } = ownHome([SKILL, DEVELOPER, DEBUGGER]);
     if (line) fs.appendFileSync(own(SKILL), `\n${line}\n`);
@@ -2416,12 +2418,14 @@ test('ledger: a review comment is a note, unless the skill of the workflow reads
     got.push(passOf(noted(call, w)));
     return [got, stored(w).ledger.steps.at(-1).notes];
   };
-  assert.deepEqual(passes(), [['Run 1', 'Run 2'], ['rc_a']]);
-  assert.deepEqual(passes('Review comments: read.'), [['Run 1', 'Replay 1'], []]);
+  assert.deepEqual(passes(sent), [['Run 1', 'Run 2'], ['rc_a']]);
+  assert.deepEqual(passes(reply), [['Run 1', 'Run 2'], [key]]);
+  assert.deepEqual(passes(sent, 'Review comments: read.'), [['Run 1', 'Replay 1'], []]);
+  assert.deepEqual(passes(reply, 'Review comments: read.'), [['Run 1', 'Replay 1'], []]);
   // The rule is in the skill, and each workflow whose writers reply has the line.
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8');
   assert.match(read('core/skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' '),
-    /each `answer` with an `rc_` id and a `comment`, unless your workflow's skill has the line "Review comments: read\."/);
+    /each `answer` with a `comment`, unless your workflow's skill has the line "Review comments: read\."/);
   for (const name of ['write-specification', 'write-requirements', 'draw-mockups',
     'record-technical-decisions', 'write-demo-scenarios']) {
     assert.match(read(`software-factory/skills/workflow-${name}/SKILL.md`),

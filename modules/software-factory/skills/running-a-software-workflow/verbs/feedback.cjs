@@ -32,10 +32,14 @@
 // of the notes that a reply of this session closes. Both Analyze feedback and Build run it, so
 // one reply closes each comment, whichever session writes it. The first line that fits counts:
 // - asked <question>: a question about it is in the newest questions;
-// - none, and the comment stays open: a point of it is not built, or no run sorted it;
-// - changed: each fix is built, and each criterion change has its version;
-// - declined: each point is outside the fast track;
-// - answered or declined: no point is left.
+// - none, and the comment stays open: a point of it is not built, or no run sorted it. A
+//   criterion change is built when Build planned after its version and built each deliverable
+//   of the newest build plan; one of the demo scenarios, when its version is stored;
+// - changed: each fix and each criterion change is built;
+// - declined: each point is outside the fast track, which changes no criteria;
+// - answered: the criteria had each change already;
+// - answered or declined: it has no point.
+// The implement-plan session that builds the last deliverable finds a criterion change built.
 // Only the notes after the last reply of a run count, so a member's reply that opens a comment
 // again gets one reply too.
 //
@@ -58,8 +62,9 @@
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const { docOf, fetcher } = require('../lib/stored-locks.cjs')(lib);
-  const { Context, FEEDBACK_OUTPUTS, OUTSIDE_SORT, aboutPoint, amended, changeEnded, commentsOf,
-    artifactFolder, criterionGroups, isObject, Missing, lists, madeVersions,
+  const { Context, FEEDBACK_OUTPUTS, OUTSIDE_SORT, aboutPoint, amended, builtRows, changeEnded,
+    commentsOf, artifactFolder, criterionGroups, deliverablesOf, isObject, ledgerSteps, Missing,
+    lists, madeVersions,
     openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, readOutputs, restoreOf,
     sourcesOf, storedFeedback, wordsOf, workItemNotes } = lib;
 
@@ -214,10 +219,43 @@ module.exports = (lib) => {
     return print(io, [], `Build: ${needed ? 'needed' : 'not needed'}`);
   }
 
+  // unmade returns the versions of made, those of criterion changes, that Build has not built:
+  // the ones that the last done step plan does not follow, or all while a deliverable of the
+  // newest build plan has no row in builtRows. A new version always makes a new pass of plan,
+  // since the criteria are its input, also when the plan stays as it is.
+  function unmade(context, made, heads) {
+    const steps = ledgerSteps(context);
+    const planned = Math.max(...steps.filter((row) => row.id === 'plan' && row.state === 'done')
+      .map((row) => Date.parse(row.ended_at)));
+    const plan = context.newest('build-plan', 'build-plan.md');
+    const done = new Set(builtRows(steps, heads).map((row) => row.id));
+    const whole = plan && deliverablesOf(plan.text).every(({ id }) =>
+      done.has(`deliverable:${id}`));
+    return made.filter(({ at }) => !whole || !(planned > Date.parse(at)));
+  }
+
+  // changesOf returns the state of changes, the criterion changes of one comment: open while
+  // Build has work of them, made when it built one, else same, when the outputs had each
+  // already, or outside on the fast track, which builds none.
+  function changesOf(context, changes, heads, fast) {
+    if (!changes.length) return null;
+    if (!changes.every((point) => changeEnded(context, point))) return fast ? 'outside' : 'open';
+    const sources = new Set(changes.map((point) => point.source));
+    // A version that only links the source stands for the earlier one with its bytes.
+    const made = madeVersions(context, { points: changes })
+      .filter((version) => sources.has(version.decision));
+    if (!made.length) return 'same';
+    if (fast) return 'outside';
+    const criteria = context.counts('acceptance-criteria').map((version) => version.id);
+    return unmade(context, made.filter((version) => criteria.includes(version.id)), heads).length
+      ? 'open' : 'made';
+  }
+
   // outcomeOf returns the outcome of the reply that comment, an entry of review-comments, gets
   // now, and its points, or null for none. sources are those of its notes, and unbuilt has the
   // ids of the fixes that openFixes returns.
-  function outcomeOf(context, comment, sources, { data, questions, groups, unbuilt }) {
+  function outcomeOf(context, comment, sources, state) {
+    const { data, questions, groups, unbuilt, heads, fast } = state;
     const second = (one) => Math.floor(Date.parse(one.at) / 1000);
     const last = Math.max(...(Array.isArray(comment.replies) ? comment.replies : [])
       .filter((reply) => isObject(reply) && isObject(reply.by) && reply.by.run !== undefined)
@@ -234,13 +272,17 @@ module.exports = (lib) => {
     const question = asked.find((one) => one.state === 'open') ||
       asked.find((one) => one.state !== 'withdrawn');
     if (question) return { its, outcome: `asked ${question.id}` };
-    if (open.length || its.some((point) => unbuilt.has(point.id) ||
-      (point.sort === 'criterion-change' && !changeEnded(context, point)))) return null;
-    if (its.some((point) => ['fix', 'criterion-change'].includes(point.sort))) {
+    if (open.length || its.some((point) => unbuilt.has(point.id))) return null;
+    const changes = changesOf(context, its.filter((point) => point.sort === 'criterion-change'),
+      heads, fast);
+    if (changes === 'open') return null;
+    if (changes === 'made' || its.some((point) => point.sort === 'fix')) {
       return { its, outcome: 'changed' };
     }
-    return { its, outcome: its.some((point) => point.sort === OUTSIDE_SORT) ? 'declined'
-      : 'answered or declined' };
+    if (changes === 'outside' || its.some((point) => point.sort === OUTSIDE_SORT)) {
+      return { its, outcome: 'declined' };
+    }
+    return { its, outcome: changes === 'same' ? 'answered' : 'answered or declined' };
   }
 
   function replies(io, context, rest, fast) {
@@ -253,10 +295,10 @@ module.exports = (lib) => {
     const lines = [];
     if (open.length) {
       const data = storedFeedback(context);
-      const state = { data, questions: stored(context, 'questions', 'questions'),
+      const heads = starts.headsOf(io, 'feedback replies');
+      const state = { data, heads, fast, questions: stored(context, 'questions', 'questions'),
         groups: criterionGroups(context, data, fast),
-        unbuilt: new Set(openFixes(context, data, starts.headsOf(io, 'feedback replies'))
-          .map((point) => point.id)) };
+        unbuilt: new Set(openFixes(context, data, heads).map((point) => point.id)) };
       for (const comment of open) {
         const found = outcomeOf(context, comment, all.filter((source) => sent.has(source.id) &&
           sent.get(source.id).comment === comment.id), state);

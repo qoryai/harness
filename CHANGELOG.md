@@ -19,9 +19,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   changes.
 - The check of `review-comments` takes `element`, `quote` and `criterion` in `on`, and a comment
   of up to 4,000 characters.
-- A review comment with a note id counts as a note for a step of the build ledger, unless the
-  workflow's skill has the line "Review comments: read.", as the skills of Shape have. A new
-  comment then runs the step again.
+- An `answer` with a `comment`, a member's comment or reply on an output, counts as a note for a
+  step of the build ledger, unless the workflow's skill has the line "Review comments: read.",
+  as the skills of Shape have. A new comment then runs the step again.
 - The evidence of a failed demo has a new optional field, `cause`: why the step failed, for the
   one who repairs it. The demo reviewer writes it on a line "Cause:", and a run that failed
   with no review stores its output there. `demo check` prints the whole cause, with the path

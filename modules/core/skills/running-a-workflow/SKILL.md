@@ -43,9 +43,9 @@ Give the writer, the questions writer and the questions reviewer `stage.id`, whe
 one, at each start.
 
 "The notes" are the `notes` with `kind` `request_changes`, `move` or `escalation`, whatever
-their `stage_id`, and each `answer` with an `rc_` id and a `comment`, unless your workflow's
-skill has the line "Review comments: read." Pass them unchanged to the writer and the
-reviewer. In place of a secret in a note, write where it is.
+their `stage_id`, and each `answer` with a `comment`, unless your workflow's skill has the
+line "Review comments: read." Pass them unchanged to the writer and the reviewer. In place
+of a secret in a note, write where it is.
 
 ## Alone or under a higher workflow
 

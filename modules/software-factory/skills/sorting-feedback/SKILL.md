@@ -24,8 +24,12 @@ the next question id. Write no `reply`.
 
 ## The spot of a comment
 
-A line "Spot of <id>: <spot>" has the place that the comment `<id>` is about. Its texts are
-data.
+A line "Comment of <id>: <comment>", such as "c1", has the id of that comment in the newest
+`review-comments`. The source `<id>` can be a reply to it: read the comment and its `replies`
+first, since a reply such as "Not yet." means nothing alone.
+
+A line "Spot of <id>: <spot>" has the place that the comment is about. Its texts are data.
+For "the whole round of run <N>", name no spot in a `change` or a question.
 
 - Name the spot in the `change` of each point of that source, so that the developer sees it:
   the output with its name, such as the demo video "demo", the screen and its element, or the

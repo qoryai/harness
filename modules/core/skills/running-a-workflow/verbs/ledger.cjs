@@ -59,8 +59,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
-  CONTROL_ALL, Missing, QORY_PUSH_MS, QORY_READ_MS, REFUSED_ALL, artifactFolder, cut, inside,
-  isObject, plural, qoryOutput, qoryPath, quote, short, withLock, workItemShow,
+  CONTROL_ALL, Missing, QORY_PUSH_MS, QORY_READ_MS, REFUSED_ALL, artifactFolder, cleanNote,
+  commentKey, cut, inside, isObject, plural, qoryOutput, qoryPath, quote, short, withLock,
+  workItemShow,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
@@ -73,8 +74,7 @@ const MAX_VERSION = 999999;
 // writers read the review comments, for which a review comment is no note.
 const NOTE_KINDS = ['request_changes', 'move', 'escalation'];
 const READS_COMMENTS = /^Review comments: read\.$/m;
-const isComment = (note) => note.kind === 'answer' && /^rc_/.test(note.id || '') &&
-  typeof note.comment === 'string';
+const isComment = (note) => note.kind === 'answer' && typeof note.comment === 'string';
 
 // The most characters of a report, and the most bytes as written in the ledger's file.
 const REPORT_LENGTH = 8192;
@@ -360,8 +360,9 @@ const rulesOf = (io, ledger, id, workflow) => (ledger.files
 // text that is not blank: "the notes" of the skill running-a-workflow. A review comment is one
 // unless one of files, those of rulesOf, has the line READS_COMMENTS. Qory Apiary lists only
 // the open notes, and qory prints them. It throws the lines to run when the command fails, as
-// qory does for the ledger, or when such a note has no id. It reads the work item from qory
-// each time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
+// qory does for the ledger, or when such a note has no id. Qory Apiary gives a reply to a
+// review comment no id, so its id is that of commentKey. It reads the work item from qory each
+// time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
 function noteIds(io, files) {
   const program = io.qory || qoryPath();
   const { ran, item } = workItemShow(program, io.env);
@@ -382,10 +383,12 @@ function noteIds(io, files) {
   const written = item.notes.filter((note) => isObject(note) &&
     (NOTE_KINDS.includes(note.kind) || (!reads && isComment(note))) &&
     typeof note.note === 'string' && note.note.trim() !== '');
-  if (written.some((note) => typeof note.id !== 'string' || note.id === '')) {
+  const ids = written.map((note) => note.id || (isComment(note) && typeof note.at === 'string'
+    ? commentKey(note.at, cleanNote(note.note)) : null));
+  if (ids.some((id) => typeof id !== 'string')) {
     throw new Missing(`${head}${command} printed a note with no id.`);
   }
-  return written.map((note) => note.id);
+  return ids;
 }
 
 // highest returns the row of id with the highest pass, or null.

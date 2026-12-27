@@ -5,7 +5,8 @@
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { CONTROL_ALL, Missing, bareId, isObject, readFile, sentenceParts, sha256 } = lib;
+  const { CONTROL_ALL, Missing, bareId, cleanNote: clean, commentKey, isObject, readFile,
+    sentenceParts } = lib;
 
   const FILE = 'feedback.json';
   // The sort of a point of the fast track that asks for more than the kind of the proposal: no
@@ -23,15 +24,6 @@ module.exports = (lib) => {
 
   // The most words of wordsOf.
   const MAX_WORDS = 20;
-
-  // clean returns text with the line breaks and the characters that the schema takes.
-  const clean = (text) => text.replace(/\r\n?/g, '\n')
-    .replace(/[^\P{Cc}\t\n]|[\u2028\u2029]|(?![\u200c\u200d])\p{Cf}/gu, '');
-
-  // commentKey returns the id of the source of a comment or a reply with no id in Qory Apiary:
-  // cm_ and the first 16 hexadecimal digits of the SHA-256 of its time, a line feed and its
-  // text. Two comments with one time and one text are one source.
-  const commentKey = (at, text) => `cm_${sha256(Buffer.from(`${at}\n${text}`)).slice(0, 16)}`;
 
   // kindOf returns the kind of the source with id.
   const kindOf = (id) => KINDS[id.slice(0, 2)];
@@ -250,13 +242,17 @@ module.exports = (lib) => {
   const builtRows = (steps, heads) => standing(steps, heads).filter((row) =>
     row.state === 'done' && !lost(row, steps, heads));
 
+  // ledgerSteps returns the rows of the newest build ledger, or none.
+  function ledgerSteps(context) {
+    const newest = context.newest('build-ledger', 'build-ledger.json');
+    return newest ? lib.parseJson(newest.text, `build-ledger version ${newest.number}`,
+      'steps').steps.filter(isObject) : [];
+  }
+
   // openFixes returns the fix points of data, a feedback, that Build has not built: each with
   // no row fix:<id> among builtRows of the newest build ledger with heads.
   function openFixes(context, data, heads) {
-    const newest = context.newest('build-ledger', 'build-ledger.json');
-    const steps = newest ? lib.parseJson(newest.text, `build-ledger version ${newest.number}`,
-      'steps').steps.filter(isObject) : [];
-    const done = new Set(builtRows(steps, heads).map((step) => step.id));
+    const done = new Set(builtRows(ledgerSteps(context), heads).map((step) => step.id));
     return data.points.filter((point) => point.sort === 'fix' && !done.has(`fix:${point.id}`));
   }
 
@@ -341,7 +337,7 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { OUTSIDE_SORT, attemptBase, commentKey, commentsOf, builtRows, kindOf, lists, openFixes,
+  return { OUTSIDE_SORT, attemptBase, commentsOf, builtRows, kindOf, ledgerSteps, lists, openFixes,
     pairingOrder, pointQuestion, questionsOf, pointNumber, readableFeedback, revertAt,
     revertCounts, sourcesOf, standing, storedFeedback, wordsOf };
 };

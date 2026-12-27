@@ -1339,6 +1339,15 @@ test('a note of a member after the session that went to a member for a finding r
   assert.equal(asked(w, prefixFinding(w, 3)).none, false);
 });
 
+test('a member\'s reply on a comment, which has no id, runs the developer again too', () => {
+  const { w, open } = firstRound();
+  toMember(w, open);
+  writeNotes(w, [{ ...REQUEST, id: null, kind: 'answer', comment: 'c1', on: { run: 2 } }]);
+  const { none, out } = asked(w, open);
+  assert.equal(none, true, out);
+  assert.match(lastRow(w).notes[0], /^cm_[0-9a-f]{16}$/);
+});
+
 test('after the reviewer wrote the finding again, a further note runs the developer again', () => {
   const { w, open } = firstRound();
   toMember(w, open);

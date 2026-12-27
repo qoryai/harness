@@ -20,7 +20,8 @@ const homes = require('./composed-home.js');
 const registry = require(path.join(CORE, 'lib/registry.cjs'));
 const base = require(path.join(CORE, 'lib/base.cjs'));
 const markdown = require(path.join(CORE, 'lib/markdown.cjs'));
-const { wordsOf, commentKey } = require(path.join(SKILL, 'lib/feedback.cjs'))(
+const { commentKey } = base;
+const { wordsOf } = require(path.join(SKILL, 'lib/feedback.cjs'))(
   { ...base, ...markdown, itemIds: ['ac', 'd', 'step', 'scenario', 'decision'] });
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'analyze-feedback-test-')));
@@ -68,7 +69,8 @@ function store(types = {}) {
       (one.cancelled === true ? [] : [place + 1]))) || null,
     versions: versions.map(({ data, ...members }, place) => {
       if (data !== undefined) {
-        write(path.join(root, type, 'main', `v${place + 1}`, `${type}.json`), data);
+        write(path.join(root, type, 'main', `v${place + 1}`,
+          type === 'build-plan' ? 'build-plan.md' : `${type}.json`), data);
       }
       // A person approved version 1 of the criteria: the undo of a record takes as its base
       // only a version that a person approved or that Qory Apiary served as approved.
@@ -3350,6 +3352,13 @@ const due = (list, types = {}, { notes = [ONE], comments = notes.map((one) => co
 const built = (...ids) => ({ 'build-ledger': ledger(...ids.map((id) =>
   ({ id: `fix:${id}`, state: 'done' }))) });
 
+const CHANGE = { ...P2, id: 'p1', source: 'rc_1' };
+const fileOf = (hash, filename = 'acceptance-criteria.json') =>
+  [{ filename, sha256: hash.repeat(64) }];
+// The version of the criteria that Analyze feedback wrote for CHANGE.
+const NEW_CRITERIA = { 'acceptance-criteria': [{ data: CRITERIA, files: fileOf('a') },
+  { data: `${CRITERIA}\n`, decision: 'rc_1', at: MADE_AT, files: fileOf('b') }] };
+
 test('feedback replies: a comment is due when none of its points is left', () => {
   // A fix goes to Build. With one of two built, the comment stays open; with both, it is due.
   const two = [fixOf('p1'), fixOf('p2')];
@@ -3366,22 +3375,63 @@ test('feedback replies: a comment is due when none of its points is left', () =>
   assert.deepEqual(due(asks, questions('answered')), ['Reply to c1: asked q5; p1, p2']);
   assert.deepEqual(due(asks, { ...questions('withdrawn'), ...built('p1') }),
     ['Reply to c1: changed; p1, p2']);
-  // A criterion change is due with the version that is linked to the comment, or with the
-  // question that its writer asked.
-  const change = [{ ...P2, id: 'p1', source: 'rc_1' }];
+  // A criterion change waits for its version and for Build, or gets the question that its
+  // writer asked.
+  const change = [CHANGE];
   assert.deepEqual(due(change), []);
-  assert.deepEqual(due(change, { 'acceptance-criteria': [{ data: CRITERIA },
-    { data: `${CRITERIA}\n`, decision: 'rc_1', at: MADE_AT }] }), ['Reply to c1: changed; p1']);
+  assert.deepEqual(due(change, NEW_CRITERIA), []);
   assert.deepEqual(due(change, { questions: [{ data: { questions: [{ id: 'q1', state: 'open',
     about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' } }] } }] }),
   ['Reply to c1: asked q1; p1']);
-  // On the fast track, a request outside it is declined, and an old criterion change is left.
+  // On the fast track, a request outside it is declined, and so is an old criterion change.
   const fast = { plugin: trackHome('fast-track') };
   assert.deepEqual(due([{ ...fixOf('p1'), sort: 'outside' }], {}, fast),
     ['Reply to c1: declined; p1']);
-  assert.deepEqual(due(change, {}, fast), []);
+  assert.deepEqual(due(change, {}, fast), ['Reply to c1: declined; p1']);
+  assert.deepEqual(due(change, NEW_CRITERIA, fast), ['Reply to c1: declined; p1']);
   // A comment with no point, such as a question or one that asks for what is there.
   assert.deepEqual(due([]), ['Reply to c1: answered or declined; no point']);
+});
+
+test('feedback replies: a criterion change is due once Build has built its version', () => {
+  const plan = (...ids) => ({ 'build-plan': [{ data: ['# Build plan', '', '## Deliverables', '',
+    '| Id | Change | Criteria | Files | Check |', '|---|---|---|---|---|',
+    ...ids.map((id) => `| ${id} | Raise the limit. | ac-2 | src/${id}.js | none |`), '']
+    .join('\n') }] });
+  const before = { id: 'plan', state: 'done', ended_at: '2026-11-25T09:30:00Z' };
+  const after = { ...before, ended_at: '2026-11-25T10:30:00Z' };
+  const row = (id, state = 'done') => ({ id: `deliverable:${id}`, state });
+  const state = (rows, ids = ['d-1', 'd-2'], list = [CHANGE]) => due(list, { ...NEW_CRITERIA,
+    ...plan(...ids), 'build-ledger': ledger(...rows) });
+  const reply = ['Reply to c1: changed; p1'];
+  // Analyze feedback, also inside Build: the plan and the deliverables are of the old words.
+  assert.deepEqual(state([before, row('d-1'), row('d-2')]), []);
+  // A plan pass that is not done, then the new plan, then a session with a step that failed.
+  assert.deepEqual(state([before, row('d-1'), { id: 'plan', state: 'failed' }], ['d-1']), []);
+  assert.deepEqual(state([before, row('d-1'), after]), []);
+  assert.deepEqual(state([before, row('d-1'), after, row('d-2', 'failed')]), []);
+  // The implement-plan session that builds the last deliverable replies.
+  assert.deepEqual(state([before, row('d-1'), after, row('d-2')]), reply);
+  // So does the first one, when the planner found nothing to build or change.
+  assert.deepEqual(state([before, row('d-1'), after], ['d-1']), reply);
+  assert.deepEqual(state([after], []), reply);
+  // A fix of the same comment waits too.
+  const mixed = [CHANGE, { ...fixOf('p2') }];
+  assert.deepEqual(state([after, row('d-1')], ['d-1'], mixed), []);
+  assert.deepEqual(state([after, row('d-1'), { id: 'fix:p2', state: 'done' }], ['d-1'], mixed),
+    ['Reply to c1: changed; p1, p2']);
+});
+
+test('feedback replies: what the outputs have already, and a change of the demo scenarios', () => {
+  // The push that only links the comment stores the bytes of the version before it.
+  assert.deepEqual(due([CHANGE], { 'acceptance-criteria': [{ data: CRITERIA, files: fileOf('a') },
+    { data: CRITERIA, decision: 'rc_1', at: MADE_AT, files: fileOf('a') }] }),
+  ['Reply to c1: answered; p1']);
+  // The scenarios are the output of the comment, and no deliverable builds them.
+  const scenario = { ...CHANGE, output: 'demo-scenarios', item: 'scenario-1' };
+  assert.deepEqual(due([scenario], { 'demo-scenarios': [{ at: AT },
+    { decision: 'rc_1', at: MADE_AT, files: fileOf('b', 'demo-scenarios.md') }] }),
+  ['Reply to c1: changed; p1']);
 });
 
 test('feedback replies: each comment gets one reply, also in a second round', () => {
@@ -3446,6 +3496,16 @@ test('a refused push of the replies: the next pull has the new comment, and none
     'to 3 once more.', 'This never ends the run or changes its last line']) {
     assert.ok(rules.includes(line), line);
   }
+});
+
+test('sorting-feedback reads the comment of a reply, and names no spot for a whole round', () => {
+  for (const line of ['has the id of that comment in the newest `review-comments`.',
+    'The source `<id>` can be a reply to it: read the comment and its `replies` first',
+    'For "the whole round of run <N>", name no spot in a `change` or a question.']) {
+    assert.ok(flat(SORTING).includes(line), line);
+  }
+  assert.doesNotMatch(read('software-factory/skills/running-a-software-workflow/SKILL.md'),
+    /the next run replies/);
 });
 
 test('each workflow that sorts or builds a comment writes the replies that are due', () => {

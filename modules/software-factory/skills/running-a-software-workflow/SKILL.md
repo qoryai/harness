@@ -339,7 +339,7 @@ none of its points left to build.
 4. When a finding stays, the second push fails, or another call or start of this section
    fails, pull, run `<skill folder>/versions.cjs copy review-comments <N>` with the newest
    version, and go on. This never ends the run or changes its last line: the comments stay
-   open, and the next run replies.
+   open.
 
 ## Back to the plan
 

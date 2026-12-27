@@ -69,7 +69,7 @@ the work" in `skills/workflow-analyze-feedback/SKILL.md`):
   `--stage` and `--stage-reason`. With no pick, the run ends with `escalate` and one
   `run_again` point.
 - A note of a take in has the kind `comment` or `take_in` and no id, so its source has the
-  id of a comment (`commentKey` in `skills/running-a-software-workflow/lib/feedback.cjs`).
+  id of a comment (`commentKey` in `modules/core/skills/running-a-workflow/lib/base.cjs`).
   At the stage that makes the change, each change that a note asks for is a fix. Elsewhere
   the note is a source with no point, so no later run sorts it again.
 - While the work item has that description and no acceptance criteria, every request is a
@@ -282,9 +282,11 @@ left (`feedback replies` in `skills/running-a-software-workflow/verbs/feedback.c
 |---|---|---|
 | no point | `answered` or `declined` | `analyze-feedback` |
 | a question | `asked` | `analyze-feedback` |
-| a criterion change | `changed`, once its version is stored | `analyze-feedback` |
-| a request outside the fast track | `declined` | `analyze-feedback` |
-| a fix, perhaps with a criterion change | `changed`, once each fix is built | `implement-plan` or `implement-fast-track` |
+| a change that the criteria have already | `answered` | `analyze-feedback` |
+| a request or a criterion change outside the fast track | `declined` | `analyze-feedback` |
+| a change of the demo scenarios | `changed`, once its version is stored | `analyze-feedback` |
+| a criterion change, perhaps with a fix | `changed`, once Build planned it and built each deliverable of the plan | `implement-plan` |
+| a fix | `changed`, once it is built | `implement-plan` or `implement-fast-track` |
 
 A comment with a question and a fix gets `asked`, and no second reply. A session that stopped
 before its replies leaves the comments open, and the next session of one of these workflows
