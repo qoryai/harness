@@ -672,7 +672,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1477-1526`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1449-1498`).
 
 ## The fast track
 
@@ -752,7 +752,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:147-159`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:178-190`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -796,7 +796,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:122-145`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:153-176`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

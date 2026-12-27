@@ -118,7 +118,7 @@ refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:238-249`,
 `skills/running-a-software-workflow/lib/feedback.cjs:170-197`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
-track (`skills/running-a-software-workflow/verbs/scope.cjs:207-223`, `:383-387`). So
+track (`skills/running-a-software-workflow/verbs/scope.cjs:208-224`, `:402-406`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
 `small-change` and `fix:p<N>` of `implement-fast-track` have no folder: `step begin` records
 the head of each other folder of the run in their member `folder_bases`, a list of `folder`
@@ -142,7 +142,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:488`, `:535-536`, `:570-571`, `:739-749`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:507`, `:554-555`, `:589-590`, `:758-768`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:19`). `probe` prints it as its last
@@ -375,10 +375,10 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:727-728`, `:1549-1550`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:699-700`, `:1521-1522`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:617-620`,
-`skills/running-a-software-workflow/lib/preflight.cjs:728-730`).
+(`skills/running-a-software-workflow/verbs/demo.cjs:660-663`,
+`skills/running-a-software-workflow/lib/preflight.cjs:729-731`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`). The command can still
@@ -472,9 +472,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1203-1249`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1175-1221`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1272-1329`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1244-1301`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -505,7 +505,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:186-202`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:187-203`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -673,15 +673,15 @@ reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
 judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:163-165`, `:339-346`, `:381-382`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:164-166`, `:355-362`, `:397-400`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:524-532`). In a run of
+(`skills/running-a-software-workflow/verbs/scope.cjs:543-551`). In a run of
 `write-acceptance-checks` on the fast track, they take only each new regular file outside
 the sensitive areas that a `targeted` row of the proposal matches: its commits become the
 run's start, which that proof never reads
-(`skills/running-a-software-workflow/verbs/scope.cjs:284-321`). In a session the verb runs
+(`skills/running-a-software-workflow/verbs/scope.cjs:300-337`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
 folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:526-547`).
@@ -777,7 +777,7 @@ a criterion with a demo check, `proof` is the moment in the one film that shows 
 `{"type": "demo-video", "file": "demo.mp4", "at": 72.4}`. `at` is the start of the step that
 `shows` of the demo evidence names, else of the scenario's screen. A demo that failed has no
 proof. It is in seconds with at most one decimal, rounded up, so that the link never lands
-on the step before (`skills/running-a-software-workflow/lib/demo-evidence.cjs:146-192`).
+on the step before (`skills/running-a-software-workflow/lib/demo-evidence.cjs:148-194`).
 `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`. The `evidence` of a demo that
 failed is for the member: "The demo "<title>" failed in step <N>: <finding>.", with the
@@ -794,7 +794,7 @@ verified commit. With no such file, its `evidence` is "No picture or film
 shows it." Only demo scenarios that a member approved count: `matrix` pulls their approved version
 from the run for such a criterion. Its last line counts these rows, as "<m> met, <n> not
 met, <p> for a person to judge at <commit>.", with no person part when there are none
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:194-224`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:196-226`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:362-377`, `:417-421`, `:460-464`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
@@ -809,7 +809,7 @@ scenario with that title. It counts only when a Record demos session pushed it, 
 `writer.workflow` of `index.json` records it, and `matrix` never reads an older version. A
 film or pictures count only when the evidence's `media` version is in `index.json`, neither
 withdrawn nor cancelled, and a Record demos session pushed it too
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:28-62`, `:117-192`). The push
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:28-62`, `:119-194`). The push
 check of `verification` reads `demo-evidence` and judges each met row of such a criterion
 again, with its proof, so that a met row that the evidence does not show is refused outside
 the session. On a row of a criterion with the check `Tests`, it refuses `proof` other than
@@ -867,9 +867,9 @@ A line "No picture of <pages or files>: <reason>." has the pages past the limit,
 address the changed files. A line "No page known for <files>: the report of <step> has no
 address." has the screen files that a step changed, unless another step with an address
 changed them. These pictures are no proof of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1411-1454`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1383-1426`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
-`skills/running-a-software-workflow/lib/demo-evidence.cjs:322-345`).
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:324-347`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `pages-<N>-<width>.png` of the screenshot
@@ -900,8 +900,8 @@ judges a row whose proof is such a picture the same way, and refuses a `Person` 
 the pictures that Build took. It takes such a picture as proof only for a work item with a
 build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads
 the build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:239-320`,
-`skills/running-a-software-workflow/verbs/film.cjs:1331-1377`, `:1456-1475`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:241-322`,
+`skills/running-a-software-workflow/verbs/film.cjs:1303-1349`, `:1428-1447`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:412-422`,
 `skills/running-a-software-workflow/types/verification.cjs:132-145`, `:152-155`).
