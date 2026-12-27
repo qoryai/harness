@@ -124,10 +124,11 @@ not escalate.
   (`skills/running-a-software-workflow/workflow-checks.cjs:214-221`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
-- Every other end escalates at once: a failure of the setup of the run, such as a pull, a
-  copy of a destination or a push that fails, a start that fails, an agent that stopped
-  with a "Blocked:" line, and a finding that only a person can settle. Open questions wait
-  for answers as before.
+- Every other end escalates at once when a member can repair it: a copy of a destination
+  that is refused, a "Blocked:" line with a point, and a finding that only a person can
+  settle. A problem of Qory, such as a pull or a push that fails, a start that fails or
+  destination ids that are refused twice, stops the run with `fault.json`. Open questions
+  wait for answers as before.
 
 ## Shape
 
@@ -293,6 +294,8 @@ finished." (`skills/running-a-software-workflow/workflow-checks.cjs`, `unfinishe
 when the session recorded no verdict, the workflow judges and no round follows:
 
 - A verdict that the session recorded stands.
+- A review session never escalates there: the end check removes the reports of the reviewers,
+  and qory stops the run (`modules/core/docs/end-check.md`).
 - `implement-plan`, `implement-fast-track` and `verify-implementation` have `judges: false`
   in the stack, so their lines never go out: the review session after them judges.
 - No round follows the last round of a loop or a later one, a stage with no loop, where Qory

@@ -1363,32 +1363,17 @@ function refusalLines() {
   });
 }
 
-test('end: ids refused twice end Explore with escalate and the first line of the refusal', () => {
+test('end: ids refused twice stop Explore with the first line of the refusal', () => {
   const workflow = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-analyze-request/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.doesNotMatch(workflow, /could not name the destinations/);
-  const sample = new RegExp('second start for the destinations, .*?: the first line that ' +
-    'the second call printed, unchanged, such as "([^"]+)"').exec(workflow);
+  const sample = new RegExp('second start for the destinations, .*?: stop the run with the ' +
+    'first line that the second call printed, unchanged, such as "([^"]+)"').exec(workflow);
   assert.ok(sample, 'the Explore skill lists no line for ids refused twice');
   const lines = refusalLines();
   assert.equal(lines[0], sample[1]);
-  const root = fixture();
-  started(root, {});
-  passes(reportIn(root, 'code-explorer', 'code-explorer-1.md', PICKED));
-  const points = path.join(root, 'points.json');
-  // The first line of each kind of refusal passes as the text of the first point.
-  for (const text of lines) {
-    write(root, 'points.json', [{ text, action: 'run_again' }]);
-    passes(check(root, 'points', points));
-  }
-  write(root, 'points.json', [{ text: lines[0], action: 'run_again' }]);
-  older(root);
-  const { args, env } = stub();
-  const ended = end(root, env);
-  passes(ended);
-  assert.deepEqual(verdicts(args), [`run verdict escalate --points ${points}`]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')),
-    [{ text: lines[0], action: 'run_again' }]);
+  // The first line of each kind of refusal reaches the outbox.
+  for (const text of lines) stopsOnFault(text);
 });
 
 test('destinations: one refusal, then a list that passes; end runs no verdict', () => {
@@ -8400,9 +8385,10 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
 // list of screens of the session.
 // mark is the session of the mark of the list of screens and of the points of go-back, which
 // the verbs write beside them: 2 is this session, and null writes none. more has further
-// members of qory.
+// members of qory. end runs times times, and the result is the last one, with args, the file of
+// the calls of qory, when verdict is null.
 const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, mark = 2,
-  lock = undefined, sha = null, more = {} }) => {
+  lock = undefined, sha = null, more = {}, times = 1 }) => {
   const marked = (root, name) => {
     if (mark !== null) write(root, `${name}.session`, { run: 'run_9f4n2', session: mark });
   };
@@ -8423,8 +8409,8 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
     write(root, '.reports/go-back.json', []);
     marked(root, '.reports/go-back.json');
   }
-  const env = { ...(verdict ? trackQory(verdict) : stub(0, { runId: 'run_9f4n2' })).env,
-    QORY_HARNESS_HOME: DECOY_ROLES(), QORY_SESSION: '2' };
+  const qory = verdict ? trackQory(verdict) : stub(0, { runId: 'run_9f4n2' });
+  const env = { ...qory.env, QORY_HARNESS_HOME: DECOY_ROLES(), QORY_SESSION: '2' };
   if (lock !== undefined) {
     // A fake qory placed before the stub returns root for the pull of the criteria.
     const bin = path.join(tmp, `criteria-bin-${++folders}`);
@@ -8435,7 +8421,10 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
     { mode: 0o755 });
     env.PATH = `${bin}${path.delimiter}${env.PATH}`;
   }
-  return call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'), env }, ['end', root]);
+  const run = () => call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'), env },
+    ['end', root, ...(more.review_session ? ['--inputs', path.join(home, 'inputs.json')] : [])]);
+  for (let at = 1; at < times; at += 1) assert.equal(run().status, 1);
+  return { ...run(), args: qory.args };
 };
 // approvedLock approves version 1 of the acceptance criteria of root, whose ac-4 is planned as
 // Tests, with sha as the SHA-256 of its file in index.json, or else that of the file, and,
@@ -8551,6 +8540,33 @@ test('blocked-criterion: the end check of a review-implementation session asks f
     [STOPPED_ROW, { ...STOPPED_ROW, state: 'done' }]]) {
     assert.ok(!reviewEnd({ rows }).lines.includes(RUN_GO_BACK), JSON.stringify(rows));
   }
+});
+
+test('blocked-criterion: a review session that never went back ends with no report and no ' +
+  'verdict at the third check', () => {
+  // Catches: a point for a member, and clean reports from which qory sends passed, so that the
+  // change of the plan is lost.
+  const reports = path.join(tmp, `review-reports-${++folders}`);
+  fs.mkdirSync(path.join(reports, 'session'), { recursive: true });
+  for (const name of ['code-reviewer', 'test-reviewer']) {
+    write(reports, `${name}.json`, { findings: [] });
+  }
+  write(reports, 'other.json', {});
+  fs.writeFileSync(path.join(reports, 'changed-files.txt'), 'src/orders.cjs\n');
+  const owed = { rows: [STOPPED_ROW], more: { review_session: { reports } } };
+  const second = reviewEnd({ ...owed, times: 2 });
+  assert.equal(second.status, 1, second.out);
+  assert.match(second.lines.at(-1), /At check 3, the run stops\.$/);
+  assert.equal(fs.existsSync(path.join(reports, 'code-reviewer.json')), true);
+  const third = reviewEnd({ ...owed, times: 3 });
+  assert.equal(third.status, 0, third.out);
+  assert.ok(third.lines.includes(RUN_GO_BACK), third.out);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: removed 2 reports of the reviewers, and the session ends with no verdict\.$/);
+  // Only the reports of the agents go, and session/ has no points.json.
+  assert.deepEqual(fs.readdirSync(reports).sort(), ['changed-files.txt', 'other.json',
+    'session']);
+  assert.deepEqual(fs.readdirSync(path.join(reports, 'session')), []);
+  assert.deepEqual(verdicts(third.args), []);
 });
 
 test('blocked-criterion: the end check of a review-implementation session asks for go-back ' +
@@ -13288,14 +13304,33 @@ test('end: a review session ends with points.json in session/ of its reports fol
   assert.deepEqual(topJson(reports), []);
 });
 
-test('end: at its third failed check in a review session, end writes points.json in session/ ' +
-  'of the reports folder and no report of a reviewer', () => {
+test('end: at its third failed check in a review session, end writes no points.json and sends ' +
+  'no verdict', () => {
+  // Catches: a problem of the factory that a member gets as a point to decide.
   const { inputs, reports, points } = reviewInputs();
-  const { third, args } = endThrice(inputs);
+  const { third, args, root } = endThrice(inputs);
   assert.equal(third.status, 0, third.out);
-  assert.ok(fs.existsSync(points), third.out);
-  assert.deepEqual(verdicts(args), [`run verdict escalate --points ${points}`]);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: removed 0 reports of the reviewers, and the session ends with no verdict\.$/);
+  assert.equal(fs.existsSync(points), false);
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  assert.deepEqual(verdicts(args), []);
   assert.deepEqual(topJson(reports), []);
+});
+
+test('end: a review session that stops before its reviewers report ends at the first check', () => {
+  // The refusal of the settings of the run, after Build and after Verify: the session writes
+  // nothing and ends with the line, and the end hook does not send it back.
+  for (const name of ['review-implementation-1-code-reviewer',
+    'review-verification-1-tamper-reviewer']) {
+    const { inputs, reports, points } = reviewInputs();
+    const root = fixture();
+    started(root, { [name]: 1 });
+    const { args, env } = stub();
+    passes(call({ cwd: tmp, plugin: RUN_PLUGIN, env }, ['end', root, '--inputs', inputs]));
+    assert.equal(fs.existsSync(points), false);
+    assert.deepEqual(topJson(reports), []);
+    assert.deepEqual(verdicts(args), []);
+  }
 });
 
 test('check points: in a review session, it checks points.json in session/ of the reports ' +
@@ -13438,9 +13473,23 @@ function stopsOnFault(reason) {
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
 }
 
-// No test here reaches a refusal of the checks script by the settings of the run: the settings
-// of Claude Code allow every call of the script (settings/claude/settings.json). Its line ends
-// the run on the path of the three tests below.
+test('end: a checks script that the settings refuse stops the run with fault.json, and no ' +
+  'verdict', () => {
+  // Catches: the refused check of a report, sent to a member as a point to decide. The session
+  // takes the line from "Failures".
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  const rule = 'When the checks script exits with 2 or 3, cannot run or is refused, except for ' +
+    '`fixes`, `findings open` and an exit with 3 that another skill of your workflow names, ' +
+    'push nothing more, and stop the run with "The run stopped at <the step>, because <the ' +
+    'cause>."';
+  const refused = 'the settings of the run do not allow its format checks';
+  assert.ok(text.includes(rule));
+  assert.ok(text.includes(`- refused: "${refused}";`));
+  stopsOnFault(rule.match(/"([^"]+)"$/)[1]
+    .replace('<the step>', 'the check of the report of the demo review')
+    .replace('<the cause>', refused));
+});
 
 test('end: a checks script that cannot run stops the run with fault.json, and no verdict', () => {
   const { spawnSync } = require('node:child_process');
@@ -13694,8 +13743,16 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   // it to the outbox, as stopsOnFault shows: points.json and an escalate would stop that.
   assert.ok(text.includes('Then, also when `end` is refused or fails, write no `points.json`, ' +
     'run no verdict command, and end the session with the line of the stop'));
-  assert.ok(text.includes('When `qory.outbox` is no absolute path, end as "Points" lists, with ' +
-    'the line of the stop and no more calls.'));
+  // A review session has no outbox: qory stops the run when a report is missing.
+  assert.ok(text.includes('In a review session, where the input file has ' +
+    '`qory.review_session`, a stop writes no `fault.json`, `points.json` or report, and runs ' +
+    'no `end` and no verdict command: end the session with the line of the stop. When each ' +
+    'reviewer has written its report, qory judges from the reports, and the run goes on.'));
+  // A session with neither, such as a run by hand, has no one else to tell.
+  assert.ok(text.includes('In any other session where `qory.outbox` is no absolute path, end ' +
+    'as "Points" lists, with the line of the stop and no more calls.'));
+  assert.ok(text.includes('stop the run as "Failures" lists, with "The run could not read its ' +
+    'work item."'));
 });
 
 test('Failures: a push still refused and rules that cannot load stop the run in each workflow',
@@ -13728,6 +13785,45 @@ test('Failures: a push still refused and rules that cannot load stop the run in 
   assert.ok(read('workflow-review-implementation').includes('When the pull fails, or the file ' +
     'still does not exist, ' + STOP + '"The review didn\'t start: the acceptance criteria ' +
     'couldn\'t be read."'));
+});
+
+test('Failures: an end that only Qory can fix stops the run in each workflow', () => {
+  // Catches: a defect of the harness, qory or the store that a member gets as a decision.
+  const read = (file) => fs.readFileSync(path.join(MODULES, file, 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const STOP = 'top the run as "Failures" lists, with ';
+  const OF = 'stop the run as "Failures" of `running-a-workflow` lists, with ';
+  const change = '"The change is not ready, because ';
+  for (const [name, ...lines] of [
+    ['workflow-implement-plan', `${STOP}"The run got two inputs of one type`,
+      `${STOP}"The run could not withdraw the demo script of a removed demo scenario."`,
+      `${OF}${change}the text of the change still breaks`,
+      `${OF}${change}the build report differs from`],
+    ['workflow-implement-fast-track', `${OF}${change}the text of the change still breaks`,
+      `${OF}${change}the build report differs from`],
+    ['workflow-verify-implementation', `${STOP}"The change was not verified, because the run ` +
+      'has no id', `${STOP}"The change was not verified, because the step results name`,
+    `${STOP}"The run stopped at the check of the verification before its push`],
+    ['workflow-write-specification', 'stop the run, with "An agent the run needs did not'],
+    ['workflow-draw-mockups', 'stop the run with "The design step listed files',
+      '`no browser`: stop the run with ', '`pictures`: stop the run with '],
+    ['workflow-review-implementation', `${STOP}"The review of the change did not start, ` +
+      'because the input file', `${STOP}"The review of the change did not start, because the ` +
+      'build ledger', `${STOP}"The review didn't start: the locked checks`,
+    `${STOP}"The review of the change did not start, because its diff`,
+    `${OF}"The review of the change did not start, because the build plan`,
+    // The work item with no build plan has a member's fix.
+    'end as "Points" lists, with one `run_again` point. Its text is "The work item has no ' +
+      'build plan'],
+    ['workflow-review-fast-track', `${STOP}"The review of the change did not start`],
+    ['workflow-review-verification', `${STOP}"The verification was not reviewed`],
+    ['running-checks', 'If you cannot fix it, stop the run with the line.',
+      'did not finish: <reason>": stop the run with the line.']]) {
+    const text = read(`software-factory/skills/${name}`);
+    for (const line of lines) assert.ok(text.includes(line), `${name}: ${line}`);
+  }
+  assert.ok(read('browser-screens/skills/scripting-demos').includes(
+    `${STOP}"The run could not push the demo script of `));
 });
 
 test('Failures: rules or a checks script that cannot load write fault.json to the outbox',
@@ -14009,7 +14105,7 @@ test('Failures: an exit 1 of the checks script writes fault.json to the outbox, 
   'a review session', () => {
   // An exit 1 is a script that cannot load or a disk with no room: Qory's to fix, not a
   // member's, and the session writes the stop where qory reads it. A review session has no
-  // outbox folder, so its exit 1 stays a point.
+  // outbox folder, so it stops as "Failures" lists.
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const WRITE = ', after you write it as `{"reason": "<the line>", "module": ' +
@@ -14019,9 +14115,9 @@ test('Failures: an exit 1 of the checks script writes fault.json to the outbox, 
     ['running-a-software-workflow', 'When `changes` exits with 1, end the session with "The ' +
       'run stopped at the comparison of the criteria with the acceptance lock, because its ' +
       'format checks could not load."' + WRITE],
-    ['workflow-review-implementation', 'With 1, start no member, and end as "Points" lists, with ' +
-      '"The run stopped at the start of the reviewers, because the disk has no room for their ' +
-      'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
+    ['workflow-review-implementation', 'With 1, start no member, and stop the run as "Failures" ' +
+      'lists, with "The run stopped at the start of the reviewers, because the disk has no ' +
+      'room for their copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
       'script.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);

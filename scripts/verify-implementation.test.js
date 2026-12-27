@@ -2753,18 +2753,18 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   assert.deepEqual(runs, ['`<skill folder>/checks.cjs lock --verify --version <V>`']);
   assert.ok(oneLine(steps).includes('`<V>` is the `version` of `source.json` in the folder of ' +
     '`qory.step_results`.'));
-  assert.ok(oneLine(steps).includes('end as "Failures" lists, with "The change was not ' +
+  assert.ok(oneLine(steps).includes('stop the run as "Failures" lists, with "The change was not ' +
     'verified, because the step results name no lock version."'));
   // Step results with no lock version end the run here, before run locked.
   assert.ok(oneLine(steps).includes('When the file cannot be read, or its `version` is no ' +
-    'whole number from 1, end as "Failures"'));
+    'whole number from 1, stop the run as "Failures"'));
   // No run id, no step results: nothing starts. The session is no review session.
   assert.ok(oneLine(steps).includes('printed no `run.id`, or the input file has no ' +
-    '`qory.step_results` or no `qory.start_artifacts`, start nothing and end as "Failures" ' +
+    '`qory.step_results` or no `qory.start_artifacts`, start nothing and stop the run as "Failures" ' +
     'lists, with "The change was not verified, because the run has no id or the input file ' +
     'has no step results."'));
   assert.doesNotMatch(WORKFLOW, /qory\.review_session/);
-  assert.ok(oneLine(steps).includes('start nothing and end as "Failures" lists'));
+  assert.ok(oneLine(steps).includes('start nothing and stop the run as "Failures" lists'));
   // N is the approved version of the lock, and an unapproved lock is a point.
   assert.ok(oneLine(steps).includes('`<N>` is its `number`'));
   const flat = oneLine(steps);
@@ -3023,8 +3023,8 @@ test('review-verification: no review session or no step results starts nothing',
     '2. When the input file has no `qory.review_session`',
     '3. Do "The reviewers", then "The round".');
   assert.ok(oneLine(steps).includes('`qory.step_results` or `qory.start_artifacts` is missing, ' +
-    'start nothing and end as "Failures" lists, with "The verification was not reviewed, ' +
-    'because the input file has no review session or no step results."'));
+    'start nothing and stop the run as "Failures" lists, with "The verification was not ' +
+    'reviewed, because the input file has no review session or no step results."'));
   // With no verification of the commit the review still runs, and qory's finding is the one
   // finding: verification-reviewer writes a report with none, so no missing report raises
   // another. A verification of an earlier commit, which qory gives in a later round, is none.

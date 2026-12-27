@@ -244,9 +244,9 @@ Before the first push, push nothing and end with one of these lines:
 - The first pull fails: stop the run with "The run could not pull the artifacts of the work
   item."
 - The checks script still has findings on the ids of the code explorer's second start for
-  the destinations, as the section "Destinations" lists: the first line that the second
-  call printed, unchanged, such as "Give only ids from destinations in the inputs:
-  tg_8k2m4n6p8q0r2s4t is not one of them."
+  the destinations, as the section "Destinations" lists: stop the run with the first line
+  that the second call printed, unchanged, such as "Give only ids from destinations in the
+  inputs: tg_8k2m4n6p8q0r2s4t is not one of them."
 - `<qory> destination clone` fails twice in a row, as the section "Destinations" lists: the
   error line of the second call, the line that starts with `✗ `, without that mark and
   otherwise unchanged, such as "Check the connection of tg_8k2m4n6p8q0r2s4t in Qory Apiary:

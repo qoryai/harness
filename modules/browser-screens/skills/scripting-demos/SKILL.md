@@ -112,8 +112,8 @@ each start; with exit 1, give none.
    ```
 
    When the push exits with 4 or fails, run step 6 again, then push again, at most twice
-   more. When the third push also fails, run `step end <step> failed`, and end as
-   "Failures" lists, with the cause "the push of the demo script failed".
+   more. When the third push also fails, run `step end <step> failed`, and stop the run as
+   "Failures" lists, with "The run could not push the demo script of <id>, <the title>."
 10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>` with the
     sha256 of step 8, `--report` with the path of the demo author's last report, and one
     `--attempt browser-demo-author,demo-author,balanced` per start of the author. With a

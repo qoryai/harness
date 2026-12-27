@@ -131,5 +131,5 @@ Keep in the log what it pushed, as its report.
 ## Failures
 
 A failure of an agent that this skill starts, a finding with a missing or unknown
-"Workflow:" line, and a third "Pull:" in a row end the run as "Points" lists, with "An agent
-the run needs did not finish its work, so the run stopped before its last read."
+"Workflow:" line, and a third "Pull:" in a row stop the run, with "An agent the run needs
+did not finish its work, so the run stopped before its last read."

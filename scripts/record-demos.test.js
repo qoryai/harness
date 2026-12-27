@@ -1980,7 +1980,7 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   // with the points that Build reads.
   const POINTS = '--points <folder>/points.json';
   assert.ok(section('The order of the run').includes('When a call of the checks script exits ' +
-    'with 2, or with 3 and no other rule here, stop the run as step 3 of "The review" lists, ' +
+    'with 2, is refused, or exits with 3 and no other rule here, stop the run as step 3 of "The review" lists, ' +
     'with the line of "Failures" for it.'));
   // The report has the lines that film record reads, and the rule of not-reached is below them.
   const reviewer = fs.readFileSync(path.join(MODULES,

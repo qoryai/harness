@@ -32,9 +32,9 @@ file.
    `sort` is `fix` is a point of feedback. Do not take them from `feedback points`: it lists
    only a point that no step has built yet.
 2. When the input file has no `qory.review_session`, or `<reports>`,
-   `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end
-   as "Failures" lists, with "The review of the change did not start, because the input
-   file has no review session."
+   `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and stop
+   the run as "Failures" lists, with "The review of the change did not start, because the
+   input file has no review session."
 3. Do "The reviewer", then "The round".
 
 ## The reviewer
