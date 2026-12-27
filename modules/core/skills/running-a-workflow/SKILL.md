@@ -279,10 +279,10 @@ that file, and start the reply writer again.
 
 When the run is alone and `<qory> work-item show` exited with 0, run
 `<skill folder>/checks.cjs fixes` before the first agent starts: once per session, and again
-only when you lost its output. It prints
-a line "Fix first:" for each point that the last round left. After a return to the start of
-the stage, it prints the lines of the returning verdict, the line "Went back: <path>", then
-those of the newest verdict. Pass no line above "Went back:" to an agent unless your
+only when you lost its output. It prints a line "Fix first:" for each point that the last
+round left for a run, and none for a point that waits for a person. After a return to the
+start of the stage, it prints the lines of the returning verdict, the line "Went back:
+<path>", then those of the newest verdict. Pass no line above "Went back:" to an agent unless your
 workflow says what to do with it. When `fixes` exits
 with 3 and prints "The verdict that returned the work item", run `<qory> artifact pull` and
 `fixes` once more; when it prints that again, end as "Failures" lists for the checks script.

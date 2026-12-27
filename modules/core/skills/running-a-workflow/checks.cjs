@@ -263,12 +263,14 @@
 // work item's newest verdict, which may come from an earlier run or stage. When a workflow of
 // keeps_points of the registry wrote it, fixes takes the newest one before it that no such
 // workflow wrote, from index.json, and pulls it when needed. When that verdict
-// is changes-requested, and index.json of the artifact folder lists its version under the
-// type verdict with the `stage.id` of the work item, it prints each point with the action
-// run_again as "Fix first: <text>", in the order of the verdict. A verdict that is null or
-// absent, passed or escalate, one from another stage or with no entry in index.json, and
-// one with no such point print no point. The first artifact folder that exists is the one
-// of the session's pull, as for starts; fixes writes nothing.
+// is changes-requested or escalate, and index.json of the artifact folder lists its version
+// under the type verdict with the `stage.id` of the work item, it prints each point with the
+// action run_again as "Fix first: <text>", in the order of the verdict. Of an escalate
+// verdict, it leaves out each point with a fix or variables, which waits for a person, and
+// each point when a member accepted the escalation. A verdict that is null, absent or passed,
+// one from another stage or with no entry in index.json, and one with no such point print no
+// point. The first artifact folder that exists is the one of the session's pull, as for
+// starts; fixes writes nothing.
 //
 // destinations checks the ids of the destinations that a session reads against the list
 // destinations of the inputs.json at --inputs: each id is tg_ and 16 characters, listed there

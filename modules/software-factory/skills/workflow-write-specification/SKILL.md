@@ -39,9 +39,11 @@ proposal writer, the questions writer, the questions reviewer and the reply writ
    With an entry of `inputs` whose `type` is `build-report` and whose `from` is `move`, run
    `<qory> artifact pull build-report --version <N>` for its largest `version.number`, and
    give the line "Moved build report: <folder>/build-report/main/v<N>/build-report.md" at
-   each start of the planner and, with the notes, to `write-requirements` alone.
+   each start of the planner and, with the notes, to `write-requirements` alone. Then run
+   `<skill folder>/checks.cjs fixes`, once.
 2. Pull, except right after step 1, and start ${qory:agents/shape-planner} with the input
-   file's path, the artifact folder, `run.id`, the newest verdict, the notes, and the log:
+   file's path, the artifact folder, `run.id`, the newest verdict, the notes, each "Fix
+   first:" line that `fixes` printed, quoted, and the log:
    each small workflow you followed, with its report, and each start of `shape-reviewer`.
    A lost log starts again with the entry `lost`. For each version under "Pull:", run
    `<qory> artifact pull <type> --version <N>`, then start the planner again.

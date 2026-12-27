@@ -33,7 +33,7 @@ check read the newest such answer as the limit (`skills/planning-builds/SKILL.md
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
 (`skills/workflow-plan-implementation/SKILL.md:62-63`,
-`skills/workflow-implement-plan/SKILL.md:298-302`). The planner follows each answer
+`skills/workflow-implement-plan/SKILL.md:302-306`). The planner follows each answer
 (`agents/build-planner.md:42-43`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:14-20`). An answered question is settled, also where
@@ -137,8 +137,8 @@ begin` gets the feedback as one more file, so a done plan does not replay.
 `plan-implementation` also runs `checks.cjs fixes` before its first agent and gives each
 "Fix first:" line to the planner and the plan reviewer
 (`skills/workflow-plan-implementation/SKILL.md`, step 1). Those lines are the `run_again`
-points of the newest verdict when it is `changes-requested` of Build, such as the review
-findings that stopped the push of the plan. `fixes` and `changes` leave out the verdicts of
+points of the newest verdict when it is `changes-requested` or `escalate` of Build, such as
+the review findings that stopped the push of the plan, without those that wait for a person. `fixes` and `changes` leave out the verdicts of
 `analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`, which build none of those
 points. `analyze-feedback` ends `passed` in Build, so a point of the feedback reaches the
 planner through `changes`, not through `fixes`.

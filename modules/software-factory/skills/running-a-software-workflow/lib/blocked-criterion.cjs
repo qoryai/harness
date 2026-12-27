@@ -158,7 +158,8 @@ module.exports = (lib) => {
   // lib/stored-locks.cjs): Verify ran its checks. Both locks are
   // read from pulls of this call in a run. A lock of an earlier round of the same Build,
   // which no verification ran on, is no baseline, and a fix of it is the run's own redo,
-  // with no record. at is the time at which the lock that counts was stored.
+  // with no record. at is the time at which the check last changed: that of the oldest lock,
+  // going back from the lock that counts, that still has the same check.
   // With no verification, with no lock stored since the baseline, or with a lock that a
   // person wrote as the one that counts, no change is due.
   const relocked = (io, verb) => faulted(() => {
@@ -166,15 +167,23 @@ module.exports = (lib) => {
     if (!lock || !(isObject(lock.entry.writer) && lock.entry.writer.kind === 'run')) return [];
     const base = locks.baseline(io, lock, verb, true);
     if (!base || base.number === lock.number) return [];
-    const at = Date.parse(lock.entry.at);
+    // same reports whether data, an older lock, has each check of id of the lock that counts.
+    const same = (data, id) => lock.data.checks
+      .filter((one) => isObject(one) && one.criterion === id)
+      .every((check) => data.checks.some((one) => isObject(one) && one.criterion === id &&
+        (keeps(one, check) || sameTests(io, data, lock.data, one, check))));
+    const changedAt = (id) => {
+      let { at } = lock.entry;
+      for (const one of locks.between(io, lock, base, verb)) {
+        if (!same(one.data, id)) break;
+        ({ at } = one);
+      }
+      return Date.parse(at);
+    };
     // rewritten gives criteria of both lists alone, so each list has checks from there on.
-    const same = (check) => base.data.checks.some((one) => isObject(one) &&
-      one.criterion === check.criterion &&
-      (keeps(one, check) || sameTests(io, base.data, lock.data, one, check)));
     return rewritten(base.data.checks, lock.data.checks)
-      .filter((id) => !lock.data.checks.filter((one) => isObject(one) && one.criterion === id)
-        .every(same))
-      .map((id) => ({ id: String(id).toLowerCase(), at, kind: 'check' }));
+      .filter((id) => !same(base.data, id))
+      .map((id) => ({ id: String(id).toLowerCase(), at: changedAt(id), kind: 'check' }));
   });
 
   // ledgerRows returns the rows of the build ledger of the session of io: those of
@@ -249,13 +258,18 @@ module.exports = (lib) => {
   // covers reports whether record is the record of change, an item of relocked or claims: a
   // record that follows the question id, or whose about.item is the criterion id, with the
   // kind of the change in decision.changed: a record that a criterion is met another way is no
-  // word on a changed check, nor on a criterion already met. A withdrawn record covers no
-  // change. A record that a member answered with its second option, such as "Undo this
-  // change", covers only a change made before that answer: a later one made it again. kinds
-  // are the kinds of the registry.
+  // word on a changed check, nor on a criterion already met. A record of a check covers no
+  // change made after it was asked: a check that changes again needs a new record. A draft
+  // record with `pending` in place of that time is one of this session, so it counts. The
+  // record of a criterion already met is written before its step ends, so its time tells
+  // nothing. A withdrawn record covers no change. A record that a member answered with its
+  // second option, such as "Undo this change", covers only a change made before that answer: a
+  // later one made it again. kinds are the kinds of the registry.
   const covers = (record, change, kinds) => {
     if (record.state === 'withdrawn') return false;
     if (!(isObject(record.decision) && record.decision.changed === change.kind)) return false;
+    if (change.kind === 'check' && isObject(record.asked) &&
+      Date.parse(record.asked.at) < change.at) return false;
     const own = (Array.isArray(record.follows) && record.follows.includes(change.id)) ||
       (isObject(record.about) && record.about.item === change.id);
     if (!own || record.state !== 'answered' || !isObject(record.answer)) return own;
@@ -275,7 +289,7 @@ module.exports = (lib) => {
         `start commit, and ${lacks}`;
     }
     return `Record the change of the check of ${id} in the questions.\nThe run changed ` +
-      `that check since the lock that Verify ran, and ${lacks}`;
+      `that check since the lock that Verify ran, and ${lacks} An older record does not count.`;
   }
 
   // review returns a result for a session of review-implementation that did not send the stage
@@ -388,9 +402,6 @@ module.exports = (lib) => {
   // points of the other results, and with no point at all the session ends with no verdict.
   // A review session gets no result of unrecorded: it has no checkout to compare the checks in
   // and may not write the questions.
-  // shortcut: a record of an earlier change of the same criterion counts too, since a record
-  // has no round, unless a member undid it after the change; replace it when a check can tell
-  // the session of a record.
   function end(io) {
     const home = homeOf(io.plugin);
     // All pulls of the stored locks, the verification and the build ledger share one time. A

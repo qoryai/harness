@@ -22,6 +22,7 @@ newest verdict `passed`, unless that is `run.id`.
 Judge by the newest spec and criteria, else the ticket and the proposal. A workflow runs
 when a word concerns its output, when "A stop in the log" routes a stop to it, and also:
 
+- Each workflow: when "A point of the last run" lists it.
 - `write-requirements`: when no spec exists, and for a word on a screen (rule 2 of "Which
   workflow a person's word concerns").
 - `record-technical-decisions`: when the newest record leaves a choice of how to build open,
@@ -46,6 +47,13 @@ no follow of the workflow that writes the type settled it.
    `draw-mockups` only when the newest spec lists the screen and the mockup lacks it.
 3. Give each listed workflow a fact that quotes the word. When the words stay unclear, list
    `write-requirements`.
+
+## A point of the last run
+
+Each "Fix first:" line is a point that the last run left. List the workflow that writes the
+output that the line concerns, with the line as its fact, unless a later version of that
+output, a follow of the workflow in the log or a person's later word settled it. A line that
+concerns no output lists no workflow.
 
 ## What changed
 

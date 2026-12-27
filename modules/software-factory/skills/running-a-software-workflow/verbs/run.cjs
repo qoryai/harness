@@ -36,7 +36,9 @@
 // and after a merge of the base with the base of the branch (skipBase): a test that is skipped
 // there too is no red test, and a line names its file (skippedAtStart). A run in which every test
 // is such a test has the state none, which is neither green nor red. Every skipped test stays red
-// with --start, in the step checks, for lock (io.everySkip), and with none of these commits.
+// with --start, in the step checks, for lock (io.everySkip), and with none of these commits. In a
+// step of Build, a comparison that gave no answer is not tried again, and the finding asks for
+// the reason of each skip in the report, which the session reads (buildStep).
 //
 // In a Build session, a check that is green on the same state does not run again (reuse). It
 // always runs with --start, with --second-run, in the step checks and for lock.
@@ -548,13 +550,15 @@ module.exports = (lib) => {
             minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin })),
         work.top, limit.minutes[FULL]);
         if (!all.some((one) => one.skips.length)) return all;
+        const step = buildStep(io);
         const known = skippedAtStart(io, { top: work.top, commit: base, name: place.name, record,
-          minutes, full: limit.minutes[FULL], ran: all, paths, allowed, shown, app,
+          step, minutes, full: limit.minutes[FULL], ran: all, paths, allowed, shown, app,
           appTop: folder === undefined ? null : top,
           rows: groups.map((one, at) => ({ ...one.row, resultFile: files[at] })) });
         extra.start_skips = known.runs;
         return all.map((one, at) => withSkips(one, known.skipped[at], words,
-          known.unsure[at]));
+          known.unsure[at], step ? { added: known.added[at],
+            named: (skips) => namesOf(skips, shown).map((name) => quote(name)) } : null));
       });
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
@@ -600,8 +604,7 @@ module.exports = (lib) => {
     // oldNames lists the file of each test that is skipped on the start commit too, or the name
     // of a test whose file the result file does not name.
     const old = result.old || [];
-    const oldNames = [...new Set(old.map((one) => one.file || one.key.trim().replace('\n', ' ')))]
-      .map(shown);
+    const oldNames = namesOf(old, shown);
     const oldUnit = old.every((one) => one.file) ? 'file' : 'test';
     const oldLine = old.length ? [`Name ${oldNames.length === 1 ? `this ${oldUnit}`
       : `these ${oldUnit}s`} in your report: ${plural(old.length, 'test')} ` +
@@ -686,13 +689,19 @@ module.exports = (lib) => {
   // path of the run when the result file does not name a file for each, until the deadline of the
   // row. Only a run that exits 0 with no failed test counts: a test tool also skips tests after a
   // failure, in any file. A run that a record of the session has, with the same commit, folder and
-  // command, does not run again. It returns { skipped, runs, unsure }: skipped has for each row the
-  // testId of each test skipped at commit, runs the entries for the record, and unsure for each
-  // row 'late' when no time was left, 'red' when the run gave no answer, else null. app and
-  // appTop start the app as for the checkout, in the copy when appTop is null.
+  // command, does not run again. It returns { skipped, runs, unsure, added }: skipped has for each
+  // row the testId of each test skipped at commit, runs the entries for the record, unsure for
+  // each row 'late' when no time was left, 'red' when the run gave no answer, else null, and
+  // added for each row the files of its skipped tests that commit does not have. app and appTop
+  // start the app as for the checkout, in the copy when appTop is null.
+  // With step set, as buildStep returns it, a run with no answer is in runs too, with skipped
+  // null, and is not tried again: with finished false, after a time-out or with no app, no run
+  // starts at that commit for the folder; with finished true, none of the same command. A
+  // session with no such step cannot explain a skip, so there each call tries again.
   // shortcut: a session can edit a record of .reports/runs/, as checksRunning says of the ledger.
-  function skippedAtStart(io, { top, commit, name, record, minutes, full, ran, rows, paths,
+  function skippedAtStart(io, { top, commit, name, record, step, minutes, full, ran, rows, paths,
     allowed, shown, app, appTop }) {
+    const added = ran.map(() => []);
     const wanted = ran.map((one, at) => {
       if (!one.skips.length) return null;
       const files = [...new Set(one.skips.map((test) => test.file))];
@@ -701,6 +710,7 @@ module.exports = (lib) => {
         '--', ...only.map((file) => file.replace(/\/$/, ''))], 'Run the verb in the checkout of ' +
         'the work', { env: io.env }).split('\0').filter(Boolean) : [];
       if (only.length && !there.length) return null;
+      if (only === files) added[at] = files.filter((file) => !there.includes(file));
       const values = lib.valuesOf(rows[at].command, there);
       return { at, there, values, command: shown(lib.fill(rows[at].command, values)) };
     }).filter(Boolean);
@@ -709,15 +719,17 @@ module.exports = (lib) => {
     const known = lib.readRecords(lib.artifactFolder(io)).flatMap((one) =>
       (Array.isArray(one.start_skips) ? one.start_skips.filter(isObject) : []));
     const runs = [];
+    const here = known.filter((old) => old.commit === commit && old.name === name);
     const missing = wanted.filter((one) => {
-      const got = known.find((old) => old.commit === commit && old.name === name &&
-        old.command === one.command && Array.isArray(old.skipped));
+      const got = here.find((old) => old.command === one.command && Array.isArray(old.skipped));
       if (got) skipped[one.at] = got.skipped;
       const late = Date.now() >= ran[one.at].deadline;
       if (!got) unsure[one.at] = late ? 'late' : 'red';
-      return !got && !late;
+      const tried = step && here.some((old) => old.finished === false ||
+        (old.finished === true && old.command === one.command));
+      return !got && !late && !tried;
     });
-    if (!missing.length) return { skipped, runs, unsure };
+    if (!missing.length) return { skipped, runs, unsure, added };
     let copy = null;
     try {
       copy = startCopy(io, top, commit);
@@ -731,6 +743,8 @@ module.exports = (lib) => {
             skipsLater: true });
           if (!got.counts || got.counts.mismatch || got.counts.failed || got.result.exit !== 0) {
             if (got.timedOut) unsure[at] = 'late';
+            if (step) runs.push({ commit, name, command, skipped: null, finished: !got.timedOut });
+            if (step && got.timedOut) break;
             continue;
           }
           skipped[at] = got.skips.map(testId);
@@ -741,11 +755,12 @@ module.exports = (lib) => {
     } catch (error) {
       // With no copy or no app, no test is known as skipped at commit, so each stays red.
       if (!(error instanceof Missing)) throw error;
+      if (step) runs.push({ commit, name, skipped: null, finished: false });
     } finally {
       const left = copy && secondRuns.removeCopy(copy, 'run targeted');
       if (left) io.err.write(`${left}\n`);
     }
-    return { skipped, runs, unsure };
+    return { skipped, runs, unsure, added };
   }
 
   // testId returns the SHA-256 of the file and the key of test, an entry of skips, as a record
@@ -753,21 +768,34 @@ module.exports = (lib) => {
   const testId = (test) => crypto.createHash('sha256')
     .update(JSON.stringify([test.file, test.key])).digest('hex');
 
+  // namesOf returns the file of each test of skips once, or the name of a test whose file the
+  // result file does not name, as shown shows it.
+  const namesOf = (skips, shown) => [...new Set(skips.map((one) => one.file ||
+    one.key.trim().replace('\n', ' ')))].map(shown);
+
   // withSkips returns one, the result of a row, judged with its skipped tests: old lists those
   // that known, the testIds at the start commit, has, each entry of known for one test. Every
   // other skipped test makes the row red, with the finding of unsure, as skippedAtStart returns
-  // it. With every test in old, the state is none.
-  function withSkips(one, known, words, unsure) {
+  // it. step is null, or in a step of Build { added, named }: a test of a file of added is new, so
+  // it gets the finding of a new skip, and named returns the names of the other tests for theirs.
+  // With every test in old, the state is none.
+  function withSkips(one, known, words, unsure, step) {
     const left = [...known];
     const old = one.skips.filter((test) => {
       const at = left.indexOf(testId(test));
       if (at >= 0) left.splice(at, 1);
       return at >= 0;
     });
-    const fresh = one.skips.length - old.length;
-    if (fresh) {
-      const findings = [unsure ? words.uncompared(fresh, unsure === 'late')
-        : words.skipped(fresh), ...one.findings];
+    const fresh = one.skips.filter((test) => !old.includes(test));
+    if (fresh.length) {
+      const isNew = (test) => !unsure || Boolean(step) && step.added.includes(test.file);
+      const added = fresh.filter(isNew);
+      const others = fresh.filter((test) => !isNew(test));
+      const findings = [
+        ...(added.length ? [words.skipped(added.length)] : []),
+        ...(others.length ? [step ? words.unexplained(others.length, step.named(others))
+          : words.uncompared(others.length, unsure === 'late')] : []),
+        ...one.findings];
       return { ...one, old, state: 'red', findings, reasons: findings.flat(),
         unknown: one.unknown || one.counts.failed === 0 };
     }
@@ -815,11 +843,16 @@ module.exports = (lib) => {
   // commit, where it must fail. A ledger that cannot be read has none.
   // shortcut: a session can edit .reports/build-ledger.json, so a forged row changes the last
   // line of a red run; the record stays red. Replace it when run reads the stored ledger.
-  function checksRunning(io) {
+  const checksRunning = (io) => rowRunning(io, (row) => row.kind === 'checks');
+
+  // buildStep reports whether that ledger has a running step that changes the code, whose
+  // report can explain a skipped test.
+  const buildStep = (io) => rowRunning(io, (row) => lib.STEP.test(row.id));
+
+  function rowRunning(io, fits) {
     try {
       const ledger = lib.readLedger(lib.artifactFolder(io));
-      return Boolean(ledger) && ledger.steps.some((row) => row.kind === 'checks' &&
-        row.state === 'running');
+      return Boolean(ledger) && ledger.steps.some((row) => row.state === 'running' && fits(row));
     } catch (error) {
       if (error instanceof Missing) return false;
       throw error;

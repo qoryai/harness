@@ -84,8 +84,10 @@ Then decide, in this order, and go no further when a case ends the run:
     the refund"`. With one, write "1 of <n> planned changes is not built". While the line
     has more than 500 characters, cut each Change cell to its first 8 words and "...", then
     leave out the last item and end with "and <m> more".
-  - When the open step is not `deliverable:d-<N>` of the plan: the line "The build stopped
-    at the step <id>, which did not finish.", such as `fix:f1`.
+  - When the open step is not `deliverable:d-<N>` of the plan, the line for it:
+    - `fix:f<N>`: "The build stopped while it fixed a finding."
+    - `fix:p<N>`: "The build stopped while it worked on a comment."
+    - `script:<scenario>`: "The build stopped while it prepared a demo video."
 - When one or more points of feedback are not built, end as "Changes requested" lists,
   with the line "<k> of <n> points of feedback are not built: <list>." `<n>` counts the
   points of `<folder>/feedback/main/v<F>/feedback.json` whose `sort` is `fix`, and `<k>`

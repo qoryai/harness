@@ -201,11 +201,15 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       variable is not set, such as `Missing required env var: SITE_URL`, goes to "A variable
       that is not set" before any later call. When the report of the agent quotes such lines
       of such a `run`, do that section in place of that `run`.
-   6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
-      With exit 1, or a last line that starts with "Froze nothing", the attempt is red; with
-      exit 0 and another last line, it is green. When the last line of a `run targeted`
-      says ": not run", the attempt is green only when the newest report of the agent names
-      each file that this run lists.
+   6. A `run targeted` counts as not red when each finding is that skipped tests could not
+      be compared with the start commit, also beside a line "Name these files in your
+      report", and the newest report of the agent has each file that they list, with the
+      reason of its skip. A reason excuses no other skipped test. When no call is red, run
+      `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`. With exit 1, or a last
+      line that starts with "Froze nothing", the attempt is red; with exit 0 and another
+      last line, it is green. When the last line of a `run targeted` says ": not run", the
+      attempt is green only when the newest report of the agent names each file that this
+      run lists.
 3. After a green attempt, run `step end <id> done --report <file>`, with the newest report
    of the agent that made it, and one `--attempt <agent>,<role>,thinking` per start of an
    attempt, where `<role>` is `developer` or `debugger`. Then go on to the next step.
@@ -420,7 +424,9 @@ skip it by `qory.start_commits` once qory writes it. -->
 
 1. Start ${qory:agents/submission-writer} in the foreground, with the input file's path,
    `<folder>`, the path of the build plan, and the ids of the built deliverables: those on the
-   line `Built:` and those that this session ended done. Check its report,
+   line `Built:` and those that this session ended done. When `feedback` has a version with no
+   `cancelled` set to `true`, also pass the path of the newest such one,
+   `<folder>/feedback/main/v<F>/feedback.json`. Check its report,
    `<folder>/.reports/submission-writer-1.md`. A failed start or a `blocked` report ends
    the run as "Failures" lists, with "The run wrote no text of the change, because <the
    cause>." in place of the line of its case "Any other case".

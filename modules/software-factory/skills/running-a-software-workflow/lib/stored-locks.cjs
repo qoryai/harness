@@ -194,6 +194,19 @@ module.exports = (lib) => {
     return null;
   }
 
+  // between returns { at, data } of each live lock that counts (fits) with a number above that
+  // of base, of baseline, and below that of lock, of counted, the newest first: at as index.json
+  // of the pull of lock lists it, and data its parsed file. Each costs a pull in a run.
+  function* between(io, lock, base, verb) {
+    const numbers = versionsOf(lock.store, LOCK, verb)
+      .filter((one) => live(one) && one.number > base.number && one.number < lock.number)
+      .sort((a, b) => b.number - a.number);
+    for (const { at, number } of numbers) {
+      const data = older(io, lock, number, verb);
+      if (data) yield { at, data };
+    }
+  }
+
   // lost reports whether the acceptance checks of the work item were lost: index.json lists
   // no live lock, such as when the only lock is of a cancelled run, and the approved criteria
   // version has a live criterion planned as Tests, for which write-acceptance-checks writes a
@@ -229,5 +242,5 @@ module.exports = (lib) => {
     return newest ? docOf(io, type, file, newest.number, verb).data : null;
   }
 
-  return { counted, docOf, fetcher, older, baseline, lost, newestDoc, fits };
+  return { counted, docOf, fetcher, older, baseline, between, lost, newestDoc, fits };
 };

@@ -27,8 +27,8 @@ file. Start no agent but the two reviewers.
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`, then `<skill folder>/checks.cjs resume` once. Run
-   no `step begin` and no `step end`. For a work item with acceptance criteria, also run
-   `<skill folder>/checks.cjs matrix --tests`.
+   no `step begin`, no `step end` and no `checks.cjs fixes`. For a work item
+   with acceptance criteria, also run `<skill folder>/checks.cjs matrix --tests`.
 2. When the input file has no `qory.review_session`, or `<reports>`,
    `qory.review_session.commit`, `qory.review_session.diff`, `qory.step_results` or
    `qory.start_artifacts` is missing, start nothing and stop the run as "Failures" lists,

@@ -9212,10 +9212,15 @@ test('a changed check: the end check compares the lock of the run with the one V
     const none = endedWith([], changed);
     assert.equal(none.status, 1, none.out);
     assert.ok(none.out.includes(`${LOCK_LINE}\n  The run changed that check since the lock ` +
-      'that Verify ran, and no record of a change of the kind check in the questions has it.'),
+      'that Verify ran, and no record of a change of the kind check in the questions has it. ' +
+      'An older record does not count.'),
     none.out);
+    // told returns the record of the kind check that a run asked at time.
+    const told = (time, more = {}) => record((one) => ({ ...onCriterion('check')(one),
+      asked: { ...one.asked, at: time }, ...more }));
+    const NOON = '2026-11-18T12:00:00Z';
     // A record of the kind check covers it, and a record of another kind does not.
-    unasked(endedWith([record(onCriterion('check'))], changed));
+    unasked(endedWith([told(NOON)], changed));
     assert.ok(endedWith([record(onCriterion('criterion'))], changed).out.includes(LOCK_LINE));
     assert.ok(endedWith([metRecord()], changed).out.includes(LOCK_LINE));
     // With no verification, lock 1 is of the same unfinished Build: its fix is the run's own
@@ -9305,15 +9310,26 @@ test('a changed check: the end check compares the lock of the run with the one V
     assert.equal(listed.out.split('of ac-4 in the questions.').length, 2, listed.out);
     // A check that a member undid, and that a later lock changed again, needs a new record:
     // the time of the lock is the one of its line in index.json.
-    const undone = (time) => endedWith([record((one) => ({ ...onCriterion('check')(one),
-      state: 'answered', answer: { option: UNDO.title, by: { name: 'Sam Example' },
-        at: time } }))], changed);
+    const undone = (time) => endedWith([told(NOON, { state: 'answered',
+      answer: { option: UNDO.title, by: { name: 'Sam Example' }, at: time } })], changed);
     unasked(undone('2099-01-01T00:00:00Z'));
     unasked(undone('2026-11-18T12:00:01Z'));
     assert.ok(undone('2001-01-01T00:00:00Z').out.includes(LOCK_LINE));
     // A withdrawn record covers nothing.
-    assert.ok(endedWith([record((one) => ({ ...onCriterion('check')(one), state: 'withdrawn' }))],
-      changed).out.includes(LOCK_LINE));
+    assert.ok(endedWith([told(NOON, { state: 'withdrawn' })], changed).out.includes(LOCK_LINE));
+    // A check that changes again needs a new record, before and after a new verification, and
+    // the old record then stays beside it.
+    const again = all(locks([check('a'), at(10)], [check('b'), at(12)], [check('d'), at(14)]),
+      seen(at(11)));
+    const old = endedWith([told(NOON)], again);
+    assert.ok(old.out.includes(LOCK_LINE), old.out);
+    unasked(endedWith([told(NOON), told('2026-11-18T14:00:00Z', { id: 'q8' })], again));
+    assert.ok(endedWith([told(NOON)], all(again, seen(at(13), 2))).out.includes(LOCK_LINE));
+    // A later lock that keeps the changed check is no change of it: nobody is told twice.
+    unasked(endedWith([told(NOON)], all(locks([check('a'), at(10)], [check('b'), at(12)],
+      [check('b'), at(14)], [check('b'), at(16)]), seen(at(11)))));
+    // The draft record of this session has no time yet.
+    unasked(endedWith([told('pending')], again));
   });
 
 test('a changed check: the end check of a review session asks for no record', () => {
@@ -11485,8 +11501,6 @@ test('fixes prints no point for any other verdict, and the round goes on as befo
   none(null, 'it has none, so no point comes first.');
   none({ verdict: 'passed', points: null, version: { id: 'av_1', number: 1 } },
     'passed, so no point comes first.');
-  none({ verdict: 'escalate', points: [{ text: END_FAILED, action: 'run_again' }],
-    version: { id: 'av_2', number: 2 } }, 'escalate, so no point comes first.');
   const withNone = 'changes-requested with no point run_again, so no point comes first.';
   const version = { id: 'av_3', number: 3 };
   none({ verdict: 'changes-requested', points: null, version }, withNone);
@@ -11502,6 +11516,66 @@ test('fixes prints no point for any other verdict, and the round goes on as befo
   assert.equal(result.status, 0);
   assert.deepEqual(result.lines,
     ['Checked the newest verdict of the work item: it has none, so no point comes first.']);
+});
+
+// A run that stops for a person records escalate, also with points that only need another run.
+test('fixes prints the points of an escalate verdict that wait for no person', () => {
+  const at = (hour) => `2026-11-18T${hour}:00:00Z`;
+  // escalated runs fixes after an escalate verdict of points, stored in stage at 10:00.
+  const escalated = (points, notes = [], stage = SHAPE) => {
+    const root = pulled([['av_1', stage]]);
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts[1].versions[0].at = at(10);
+    fs.writeFileSync(file, JSON.stringify(index));
+    const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE }, notes,
+      verdict: { verdict: 'escalate', points, version: { id: 'av_1', number: 1 } } });
+    const got = call({ cwd: tmp, env: qory.env, artifacts: [root], spawn: shSpawn(tmp) },
+      ['fixes']);
+    assert.equal(got.status, 0, got.out);
+    return got.lines;
+  };
+  const what = 'Checked the newest verdict of the work item: escalate';
+  const left = { text: END_FAILED, action: 'run_again' };
+  const first = [`Fix first: ${END_FAILED}`, `${what}, so the round fixes 1 point first.`];
+  const waits = [{ ...left, fix: 'Set the test command.' },
+    { ...left, variables: [{ name: 'SITE_URL' }] },
+    { text: 'Who may cancel a booking?', action: 'answer', question: 'q4' }];
+  assert.deepEqual(escalated([left, ...waits]), first);
+  const none = [`${what} with no point run_again for the round, so no point comes first.`];
+  assert.deepEqual(escalated(waits), none);
+  assert.deepEqual(escalated(null), none);
+  assert.match(escalated([left], [], EXPLORE)[0], /from no version of verdict in index\.json/);
+  // The first escalation of the stage that a member resolved after the verdict is the one of it.
+  const note = (hour, resolution, stage = SHAPE) => ({ kind: 'escalation', stage_id: stage,
+    at: at(hour), resolution });
+  assert.deepEqual(escalated([left], [note(12, 'rerun'), note(11, 'accepted')]),
+    [`${what}, which a member accepted, so no point comes first.`]);
+  for (const notes of [[note(11, 'rerun'), note(12, 'accepted')], [note('09', 'accepted')],
+    [note(11, 'accepted', EXPLORE)]]) {
+    assert.deepEqual(escalated([left], notes), first);
+  }
+});
+
+test('a point that the last run left: Shape plans it at the start, and Verify takes none', () => {
+  const read = (...file) => fs.readFileSync(path.join(MODULES, 'software-factory', ...file),
+    'utf8').replace(/\s+/g, ' ');
+  const shape = read('skills', 'workflow-write-specification', 'SKILL.md');
+  assert.ok(shape.includes('Then run `<skill folder>/checks.cjs fixes`, once.'));
+  assert.ok(shape.includes('the notes, each "Fix first:" line that `fixes` printed, quoted, ' +
+    'and the log:'));
+  assert.ok(read('agents', 'shape-planner.md').includes('the "Fix first:" lines of the last run'));
+  const planning = read('skills', 'planning-shape', 'SKILL.md');
+  assert.ok(planning.includes('- Each workflow: when "A point of the last run" lists it.'));
+  assert.ok(planning.includes('List the workflow that writes the output that the line ' +
+    'concerns, with the line as its fact, unless a later version of that output, a follow of ' +
+    'the workflow in the log or a person\'s later word settled it.'));
+  for (const workflow of ['workflow-verify-implementation', 'workflow-review-verification']) {
+    assert.ok(read('skills', workflow, 'SKILL.md').includes('Run no `step begin`, no `step end` ' +
+      'and no `checks.cjs fixes`.'), workflow);
+  }
+  assert.ok(read('skills', 'workflow-record-demos', 'SKILL.md').includes('1. Pull, then run ' +
+    '`<qory> work-item show`, and no `checks.cjs fixes`.'));
 });
 
 test('fixes exits 3 when it cannot read the work item, and 2 with an argument', () => {

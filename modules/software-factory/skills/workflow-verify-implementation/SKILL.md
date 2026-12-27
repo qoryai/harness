@@ -37,7 +37,7 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`, then `<skill folder>/checks.cjs resume` once. Run
-   no `step begin` and no `step end`.
+   no `step begin`, no `step end` and no `checks.cjs fixes`.
 2. When `work-item show` printed no `run.id`, or the input file has no `qory.step_results`
    or no `qory.start_artifacts`, start nothing and stop the run as "Failures" lists, with
    "The change was not verified, because the run has no id or the input file has no step

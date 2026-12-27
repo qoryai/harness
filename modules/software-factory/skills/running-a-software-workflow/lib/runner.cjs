@@ -215,6 +215,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
         : 'Remove each skip that the work added, or end the step as failed.\n' +
         `${what}: the run there was not green. A skipped test is red.`];
     },
+    // The same in a step of Build, whose report can explain a skip: names are the files.
+    unexplained: (count, names) => ['Remove each skip that the work added, and give each other ' +
+      `file with its reason in your report.\n${count === 1 ? '1 skipped test' :
+        `${count} skipped tests`} could not be compared with the start commit:\n` +
+      names.join('\n')],
     notRun: (file, count, why) => [`Fix the failure in ${file}, then run ${name} again.\n` +
       `${count === 1 ? 'Its skipped test' : `Its ${count} skipped tests`} did not run after a ` +
       `failure in the file${why ? `: ${why}` : ''}.`],

@@ -3057,6 +3057,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- When a build stopped outside a planned change, the review of the change says at what, in
+  place of the id of a step: "The build stopped while it fixed a finding.", "The build stopped
+  while it worked on a comment." or "The build stopped while it prepared a demo video."
 - In Shape, a rule that follows the recommended option of an open question has its acceptance
   criterion, and so its demo scenario. Before, both came only after the answer. A rule still
   waits when its question has no recommended option.
@@ -5104,6 +5107,26 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A point of the last run that only needs another run is planned at the start of the next one,
+  beside the other work. `checks.cjs fixes` now prints the points of an `escalate` verdict too,
+  but none that waits for a person and none of an escalation that a member accepted, and Shape
+  gives them to its planner. Before, such a point came back only when a review of the next run
+  found it again. The workflows of Verify, which do all their work again, run no `fixes`.
+- On the standard track, the title and description of the pull request give a value as a
+  member's comment changed it. Before, they gave the value of the build plan.
+- In a step of Build, `run targeted` tries once to compare its skipped tests with the start
+  commit. After a time-out, or when the app of that commit did not start, no other comparison
+  starts there in the run; after a red result, none of the same command. The finding then lists
+  the files, and the step can end when the report gives the reason of each skip that the work
+  did not add. Before, each call tried again, which could take minutes each time, and the
+  finding left only two ways: remove a skip of another person, or fail the step. A skip that
+  the start commit does not have, one in a new file that the result file names and one of a
+  locked check stay red.
+  `fix-failed-checks` and `resolve-conflicts` compare again at each call, as before.
+- When Build changes an acceptance check again, the person is told of the newer change too:
+  a record from before the check's last change no longer counts. Before, the first record
+  covered each later change. A later lock that keeps the check needs no record, so no change
+  is told twice.
 - The limit of 7 deliverables of a build plan counts only those that Build still has to make.
   A deliverable that the build ledger has as built and whose row did not change no longer
   counts, neither in `check build-plan` nor in the numbers and lists of the question, nor for
