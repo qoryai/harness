@@ -1598,9 +1598,10 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
         answer ? 'Recorded nothing.' : `Checked the step ${id}: the ledger is unchanged.`]);
       assert.equal(JSON.stringify(stored(w).ledger), before, id);
     };
+    const most = name.endsWith('.json') ? 1048576 : 262144;
     const gone = [`Write ${name} in the artifact folder, then end the step again.`,
       `  ${path.join(call.artifacts, name)} is missing, is a link, or is not a ` +
-        `regular file of at most ${name.endsWith('.json') ? 1048576 : 262144} bytes.`];
+        `regular file of at most ${most} bytes.`];
     stopped(...gone);
     const { file, reported } = reviewedFile(call, id);
     const at = `.step-reports/${reviewer}/${path.basename(reported)}`;
@@ -1613,7 +1614,7 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
     stopped(...gone);
     fs.rmSync(file);
     // A file of more bytes, and a folder at the path.
-    fs.writeFileSync(file, 'x'.repeat(262145));
+    fs.writeFileSync(file, 'x'.repeat(most + 1));
     stopped(...gone);
     fs.rmSync(file);
     fs.mkdirSync(file);
