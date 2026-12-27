@@ -2062,6 +2062,19 @@ test('demo check: the author corrects the script of an answered dispute, once', 
     CORRECTED);
 });
 
+test('demo check: a dispute after a repair whose reply was not posted leaves the script', () => {
+  // Catches: a correction of a right script. The session of the repair ended before qory posted
+  // its reply, so the finding is repaired again, and the developer finds the app right by then.
+  const pass = (kind, time) => ({ ...replied('f9', kind), started_at: time });
+  const findings = [{ ...verified('f9', 'scenario', 'scenario-2', EARLY), answered: false }];
+  const first = (time) => early({ findings,
+    rows: [SCRIPTED[0], pass('fixed', time), pass('disputed', AFTER)] }).lines;
+  assert.doesNotMatch(first('2026-11-22T13:00:00Z').join('\n'), /Fix the actions/);
+  // A repair from before the return did not hold, so the dispute counts.
+  assert.equal(first(BEFORE)[0],
+    'Fix the actions of scenario-2: the developer found the app right.');
+});
+
 test('demo check: two failed scenarios and a failed check, one of them disputed', () => {
   const one = JSON.stringify({ ...scriptTwo('text=Delayed order'), scenario: 'scenario-1',
     title: 'Read the new hours', intro: 'Support is now open longer. The saved reply for ' +

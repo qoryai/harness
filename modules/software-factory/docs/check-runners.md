@@ -377,7 +377,7 @@ the verb:
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:714-715`, `:1467-1468`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:598-601`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:605-608`,
 `skills/running-a-software-workflow/lib/preflight.cjs:724-726`).
 
 The credential list keeps its variables only from the environment of the serve command

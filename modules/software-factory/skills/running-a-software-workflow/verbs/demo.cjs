@@ -323,14 +323,19 @@ module.exports = (lib) => {
 
   // disputeOf returns { at, reason } of the newest step fix:<id> of ledger, which may be null,
   // for one of findings, those of a failure of failuresOf, when that step ended done with the
-  // reply disputed. at is its place in the ledger. It returns null for no such step.
-  function disputeOf(ledger, findings) {
+  // reply disputed. at is its place in the ledger. It returns null for no such step. A dispute
+  // after a pass that replied fixed, both since back, the newest return or null, does not count:
+  // the session of that pass ended before qory posted the reply, and the pass repaired the app.
+  function disputeOf(ledger, findings, back) {
     const steps = ledger ? ledger.steps : [];
     const disputed = (row) => row.state === 'done' && isObject(row.reply) &&
       row.reply.kind === 'disputed';
     const newest = new Map(steps.map((row, at) => [row.id, { row, at }]));
-    return findings
-      .map((one) => newest.get(`fix:${one.id}`)).filter((one) => one && disputed(one.row))
+    const repaired = ({ row, at }) => back !== null && steps.slice(0, at).some((one) =>
+      one.id === row.id && one.state === 'done' && isObject(one.reply) &&
+      one.reply.kind === 'fixed' && Date.parse(one.started_at) > back.at);
+    return findings.map((one) => newest.get(`fix:${one.id}`))
+      .filter((one) => one && disputed(one.row) && !repaired(one))
       .map(({ row, at }) => ({ at, reason: row.reply.reason }))
       .sort((a, b) => b.at - a.at)[0] || null;
   }
@@ -341,7 +346,8 @@ module.exports = (lib) => {
   // posts a dispute when the session ends, also when no author corrected the script yet.
   function unanswered(root, io, id, { ledger, open, last }) {
     for (const { findings, klass, step, corrected, lines } of failuresOf(root, io, id, open)) {
-      const dispute = klass !== 'product' || corrected ? null : disputeOf(ledger, findings);
+      const dispute = klass !== 'product' || corrected ? null
+        : disputeOf(ledger, findings, open().back);
       if (dispute && dispute.at > ledger.steps.indexOf(last)) {
         return [`Fix the actions of ${id}: the developer found the app right` +
           `${step ? ` in step ${step.step}` : ''}.`, ...wrapped('Reason', dispute.reason),
@@ -361,7 +367,8 @@ module.exports = (lib) => {
       .flatMap(({ findings, klass, corrected, lines }) => {
         const ids = findings.filter((one) => !one.answered).map((one) => one.id).join(', ');
         if (!ids) return [];
-        if (!faulty.has(id) && corrected && (klass === 'script' || disputeOf(ledger, findings))) {
+        if (!faulty.has(id) && corrected &&
+          (klass === 'script' || disputeOf(ledger, findings, open().back))) {
           return [`Start no developer for ${ids}: the script of ${id} was corrected.`];
         }
         return klass === 'product'
