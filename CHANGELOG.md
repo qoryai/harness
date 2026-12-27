@@ -86,6 +86,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   film and no ffmpeg, and `demo-reviewer` compares them with the scenario. A fault of the
   script goes to the demo author before the script is pushed, so it uses up none of the 2
   corrections. A defect of the app goes to the developer as a new pass of the planned change.
+  Until such a pass repairs it, the change counts as not built, also in the next run, and
+  `checks.cjs resume` prints the defect.
   Before, `demo run` proved only that each action works, and each script whose frames did not
   show the result cost a filming and one more Build.
 - `demo-reviewer` gives the cause of each failed step, not only of the first, and the demo
