@@ -1849,11 +1849,11 @@ test('Analyze feedback on a qory stub: its stage and the first entry of Build ea
   assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`, and no `checks.cjs ' +
     'fixes`. When its `stage.id` is null and `<skill folder>/checks.cjs stage-ids` prints a ' +
     'line "Stage:", do "The start of the work" in place of steps 2 to 10. 2.'));
-  assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more, and end as ' +
-    '"Points" lists, with one `run_again` point. `<words>` is the text after "Words of <id>: " ' +
-    'of the first source. From step 4, its text ' +
-    'is "The feedback could not be sorted." From step 5, its text is "The feedback could not ' +
-    'be sorted: <why>." `<why>` is what in the feedback is unclear'));
+  assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more. From step 4, ' +
+    'stop the run as "Failures" lists, with "The feedback could not be sorted." From step 5, ' +
+    'end as "Points" lists, with one `run_again` point: "The feedback could not be sorted: ' +
+    '<why>." `<words>` is the text after "Words of <id>: " of the first source. `<why>` is ' +
+    'what in the feedback is unclear'));
   assert.ok(skill.includes('When `check` still has findings after the writer\'s second start, ' +
     'push nothing and do "Feedback that cannot be sorted".'));
   assert.ok(skill.includes('`<qory> run verdict changes-requested` for its line "Build: ' +

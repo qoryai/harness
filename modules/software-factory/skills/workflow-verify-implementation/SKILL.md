@@ -39,8 +39,9 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
 1. Pull, then run `<qory> work-item show`, then `<skill folder>/checks.cjs resume` once. Run
    no `step begin` and no `step end`.
 2. When `work-item show` printed no `run.id`, or the input file has no `qory.step_results`
-   or no `qory.start_artifacts`, start nothing and end as "Failures" lists, with "The change
-   was not verified, because the run has no id or the input file has no step results."
+   or no `qory.start_artifacts`, start nothing and stop the run as "Failures" lists, with
+   "The change was not verified, because the run has no id or the input file has no step
+   results."
 3. In `<start>/index.json`, the entry of `artifacts` whose `type` is `acceptance-lock` has
    `approved_version`, the `id` of a version of `versions`: `<N>` is its `number`.
    Otherwise start nothing and end as "Points" lists, with one `run_again` point:
@@ -52,9 +53,9 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
      "Approve the acceptance lock, then run Verify again."
 4. Run `<skill folder>/checks.cjs lock --verify --version <V>`.
    `<V>` is the `version` of `source.json` in the folder of `qory.step_results`. When the
-   file cannot be read, or its `version` is no whole number from 1, end as "Failures"
-   lists, with "The change was not verified, because the step results name no lock
-   version."
+   file cannot be read, or its `version` is no whole number from 1, stop the run as
+   "Failures" lists, with "The change was not verified, because the step results name no
+   lock version."
    - With 0, go on.
    - With 1, start no agent, push nothing, and run no verdict command. End with the line
      "<k> locked files differ from the acceptance lock, so the change was not verified:
@@ -98,10 +99,10 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
    <folder>/verification.json`. With findings and a first line that starts with "Pull
    version", run `<qory> artifact pull acceptance-criteria` and the check once more. With
    findings and a first line that starts with "Write the verification after", end as
-   "Points" lists, with that line. With any other findings, end as "Points" lists, with
-   "The run stopped at the check of the verification before its push, because the
-   verification that the run wrote breaks its format rules." When `matrix` printed "Push the
-   pictures of the checks before the verification.", push them now with `<qory> artifact
+   "Points" lists, with that line. With any other findings, stop the run as "Failures"
+   lists, with "The run stopped at the check of the verification before its push, because
+   the verification that the run wrote breaks its format rules." When `matrix` printed "Push
+   the pictures of the checks before the verification.", push them now with `<qory> artifact
    push screenshot --name checks <folder>/.reports/checks/*.png`. When the push is still
    refused after the third attempt, end as step 8 does.
 8. Push with `<qory> artifact push verification <folder>/verification.json` in every round,

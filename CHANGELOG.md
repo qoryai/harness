@@ -5041,6 +5041,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A problem that only Qory can fix no longer reaches a member as a decision. When the checks
+  script exits with 2 or 3, cannot run or is refused, a workflow stops the run with
+  `fault.json` in place of a point. So do the ends of the workflow skills that a member can
+  do nothing about, such as a build report that differs from the records of the run, a draft
+  that still breaks its format rules in the last round, or a red lint or build check of a
+  Fast track change. A review session has no outbox folder: it writes no `points.json` and
+  no report and sends no verdict, so qory stops the run. At its third failed end check, it
+  also removes the reports of the reviewers. This needs a qory that stops the run for a
+  missing report.
+- When the change makes the app end while the locked checks run, Verify sends the work back to
+  Build with the cause, and no longer stops as a fault of the run. Each criterion with a check
+  that the end of the app stopped is not met, with "The app stopped during the checks.", in
+  the first and the second run. A check that passed before keeps its result. `film result`
+  of a scenario that had not started or had no result when the app ended is a setup fault. A
+  scenario that failed while the app ended keeps its step and its reason, and its cause for
+  Build also names the end of the app. This needs a qory that writes `ended` to
+  `start.json`; with another, nothing changes.
 - An agent can call `checks.cjs` by a variable of one letter that the same command sets, as in
   `S=<folder>; $S/checks.cjs report ...; echo "exit=$?"`. Before, the guard denied the call when
   it named `.reports/`, and told the agent to use `cat` or `jq`. The deny of a `checks.cjs`
@@ -5057,18 +5074,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `record-demos` stops the run when a review of a demo ends `blocked` or no start of
   `demo-reviewer` is left, with the line "The review of the demo of "<title>" did not finish:
   <the cause>." in `fault.json`, and records no verdict. It stops the same way when the run
-  has no id, or when it cannot withdraw, read or record evidence. Evidence that it pushed
-  stays, and the next run reviews only the other scenarios. Before, the run could end with
-  `changes-requested`, which returned the work item to Build with nothing to repair there.
-- `demo-reviewer` gets the frames of the film also for a scenario with the evidence
-  `pictures`, and judges each step from both. When a frame shows a part of a result that the
-  picture does not, or the result is a change over time, `record-demos` pushes the film in
-  place of the pictures and records it from the same report. `film record` refuses such a
-  report without `--film`. Before, the reviewer gave such a step `not-reached`, and started a
-  second time on the film.
+  has no id, or when it cannot withdraw, read or record evidence. The next run films and
+  reviews all scenarios again. Before, the run could end with `changes-requested`, which
+  returned the work item to Build with nothing to repair there.
 - `demo-reviewer` gives a step whose frames show another screen than the one it needs
-  `failed`, and `not-reached` only after the step that stopped the run. Before, such a step of
-  a completed run was `not-reached`, and `film record` refused the report each time.
+  `failed`. Before, such a step of a completed run was `not-reached`, and `film record`
+  refused the report each time.
 - The action `scroll` of a demo script passes only when the page leaves the element where the
   scroll put it: a move of more than a quarter of the window, or out of a window that had the
   element whole, makes it scroll again within its time. When the page moves the element each

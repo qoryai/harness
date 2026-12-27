@@ -77,8 +77,9 @@ Follow `write-requirements` at most three times and each other workflow twice, a
 `<skill folder>/checks.cjs starts <run> <name> <limit>`. When it exits with 1, a finding
 that needs that start ends the run as a finding left.
 A planner's fact that names the points of a stop ends it as a "Stop:" line does in step 3.
-Any other planner's fact, and a line of a `check` of step 4, that needs that start ends it
-with a `run_again` point: "This run had no round left for a needed change to the <output>."
+Any other planner's fact that needs that start ends it with a `run_again` point: "This run
+had no round left for a needed change to the <output>." A line of a `check` of step 4 that
+needs that start stops the run with this line, as "Failures" of `running-a-workflow` lists.
 There, `<output>` names that workflow's types in plain words. For a line of a `check`, start
 no `shape-reviewer` and push nothing more first.
 
@@ -131,5 +132,5 @@ Keep in the log what it pushed, as its report.
 ## Failures
 
 A failure of an agent that this skill starts, a finding with a missing or unknown
-"Workflow:" line, and a third "Pull:" in a row end the run as "Points" lists, with "An agent
-the run needs did not finish its work, so the run stopped before its last read."
+"Workflow:" line, and a third "Pull:" in a row stop the run, with "An agent the run needs
+did not finish its work, so the run stopped before its last read."

@@ -192,7 +192,8 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   // inputs lists the newest return of each stage: one of each later stage, and the go-back
   // of Build beside them. Two of one stage are refused.
   contains(section(WORKFLOW, 'The order of the run'), 'With two of one type whose versions ' +
-    'have one `stage_id`, end as "Failures" lists.');
+    'have one `stage_id`, stop the run as "Failures" lists, with "The run got two inputs of ' +
+    'one type, so it built nothing."');
   contains(facts, 'Each point of `points` in the verdict is one finding');
   // qory raises the finding of each criterion that is not met, with its cause as the proof,
   // and findings open prints it: a row of the verification is no second finding.
@@ -263,9 +264,14 @@ test('the session writes the text of the change after the last step, and not on 
   contains(submission, 'Skip this section where another says so, at an end as "Failures" ' +
     'lists, and when this session ran no `step end <id> done`, unless the build plan has no ' +
     'deliverable.');
-  contains(submission, 'with one `run_again` point: "The change is not ready, because the ' +
-    'text of the change still breaks the rules for it."');
-  contains(submission, 'With exit 3 and the first line `Build the change in fewer commits`');
+  for (const cause of ['the text of the change still breaks the rules for it',
+    'the build report differs from the records of the run']) {
+    contains(submission, 'stop the run as "Failures" of `running-a-workflow` lists, with ' +
+      `"The change is not ready, because ${cause}."`);
+  }
+  contains(submission, 'With exit 3 and the first line `Build the change in fewer commits`, ' +
+    'start no agent, and stop the run with the line of "Any other case" of "Failures" and ' +
+    'that line as the cause.');
   // The last line after a failure of the writer names its cause, and no claim of what qory
   // does next.
   contains(submission, 'with "The run wrote no text of the change, because <the cause>." in ' +
@@ -300,8 +306,8 @@ test('the session withdraws the demo script of a removed scenario, approved ones
   const removed = section(WORKFLOW, 'Removed demo scenarios');
   contains(removed, 'For each `demo-script` named as a removed scenario whose newest version ' +
     'is not withdrawn and whose `writer` has not the `kind` `person`, run `<qory> artifact ' +
-    'push demo-script --name <scenario> --withdraw`. With a failure other than 4, end as ' +
-    '"Failures" lists');
+    'push demo-script --name <scenario> --withdraw`. With a failure other than 4, stop ' +
+    'the run as "Failures" lists');
   contains(removed, 'For each entry that a member uploaded and each push that exited with 4, ' +
     'write the line "<scenario>: removed by Shape, still on the gate"');
 });

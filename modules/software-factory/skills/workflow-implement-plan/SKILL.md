@@ -32,9 +32,9 @@ the planner and the plan reviewer.
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`, and take each entry of `inputs` whose `from` is
-   `return`. With two of one type whose versions have one `stage_id`, end as "Failures"
-   lists. Run the `find` of "Further repositories", then `<skill folder>/checks.cjs resume`
-   once.
+   `return`. With two of one type whose versions have one `stage_id`, stop the run as
+   "Failures" lists, with "The run got two inputs of one type, so it built nothing." Run the
+   `find` of "Further repositories", then `<skill folder>/checks.cjs resume` once.
 2. Take `<N>`, the `newest_version` of `build-plan` in `<start>/index.json`, and read
    `<start>/build-plan/main/v<N>/build-plan.md`. Take the Id, Change, Criteria, Files and
    Check cells of each row of `## Deliverables`. With no version, start no agent, and end
@@ -85,8 +85,8 @@ the planner and the plan reviewer.
 2. For each `demo-script` named as a removed scenario whose newest version is not withdrawn
    and whose `writer` has not the `kind` `person`, run
    `<qory> artifact push demo-script --name <scenario> --withdraw`. With a failure
-   other than 4, end as "Failures" lists, with "The run
-   could not withdraw the demo script of a removed demo scenario."
+   other than 4, stop the run as "Failures" lists, with "The run could not withdraw the demo
+   script of a removed demo scenario."
 3. For each entry that a member uploaded and each push that exited with 4, write the line
    "<scenario>: removed by Shape, still on the gate", such as "scenario-2: removed by Shape,
    still on the gate", in your output before the last line.
@@ -399,21 +399,22 @@ skip it by `qory.start_commits` once qory writes it. -->
 2. Run `<skill folder>/checks.cjs report-build --inputs <inputs>`.
    - With 0 and a last line that starts with "Wrote no file", start the submission writer
      again with its lines quoted, and run `report-build` again, at most twice. When its last
-     line still starts with "Wrote no file", end as "Points" of `running-a-workflow` lists,
-     with one `run_again` point: "The change is not ready, because the text of the change
-     still breaks the rules for it." Print the first line of `report-build` in your output.
+     line still starts with "Wrote no file", stop the run as "Failures" of
+     `running-a-workflow` lists, with "The change is not ready, because the text of the
+     change still breaks the rules for it." Print the first line of `report-build` in your
+     output.
    - With 0 and any other last line, go on with step 3.
-   - With exit 3 and the first line `Build the change in fewer commits`, start no agent:
-     end as "Failures" lists, with that line as the cause.
+   - With exit 3 and the first line `Build the change in fewer commits`, start no agent, and
+     stop the run with the line of "Any other case" of "Failures" and that line as the
+     cause.
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
    <folder>/build-report.md`.
    - With findings, run `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`,
-     then end as "Points"
-     of `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
-     because the build report differs from the records of the run." Print the first line
-     of the check in your output. When `--drop` exits with 3, end as "Failures" lists for
-     the checks script instead.
+     then stop the run as "Failures" of `running-a-workflow` lists, with "The change is not
+     ready, because the build report differs from the records of the run." Print the first
+     line of the check in your output. When `--drop` exits with 3, end as "Failures" lists
+     for the checks script instead.
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 4. Push with `<qory> artifact push build-report <folder>/build-report.md`, as "Push only
    what changed" lists. When it fails, do steps 2 to 4 again, at most twice more. When the

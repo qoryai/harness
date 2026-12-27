@@ -1064,26 +1064,40 @@ test('a changed button label in a code file passes with the short report and the
 });
 
 // failedEnd does "A step that fails" of the skill for the red call with cause: step end failed,
-// no text of the change, and one run_again point with the line of "Failures" of
-// running-a-workflow. It asserts that the points check and the end check pass, that escalate
-// runs once in this session, and that the session has no output file. Unless an earlier session
-// of w pushed a build report, it asserts that the work item has none.
-function failedEnd(w, call, written, cause, earlier = false) {
+// no text of the change, and the line of "Failures" of running-a-workflow, as one run_again
+// point, or with stops as the reason of fault.json, which no person reads. It asserts that the
+// end check passes, that escalate runs once in this session, or with stops no verdict, and that
+// the session has no output file. Unless earlier, when a session before pushed a build report,
+// it asserts that the work item has none.
+function failedEnd(w, call, written, cause, { earlier = false, stops = false } = {}) {
   const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
   const before = verdicts().length;
   const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
     DEVELOPER);
   assert.equal(failed.status, 0, failed.out + failed.err);
   assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state, 'failed');
-  contains(section(WORKFLOW, 'A step that fails'), `"${cause}"`);
+  const [stop, member] = section(WORKFLOW, 'A step that fails').split('End as "Points" of ' +
+    '`running-a-workflow` lists, with the line, for:');
+  contains(stops ? stop : member, `"${cause}"`);
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: `The change did not finish: ${cause}.`,
-    action: 'run_again' }]));
-  const checked = call('check', 'points', points);
-  assert.equal(checked.status, 0, checked.out + checked.err);
+  const text = `The change did not finish: ${cause}.`;
+  if (stops) {
+    fs.writeFileSync(path.join(w.artifacts, 'fault.json'), JSON.stringify({ reason: text,
+      module: 'software-factory' }));
+  } else {
+    fs.writeFileSync(points, JSON.stringify([{ text, action: 'run_again' }]));
+    const checked = call('check', 'points', points);
+    assert.equal(checked.status, 0, checked.out + checked.err);
+  }
   const ended = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ended.status, 0, ended.out + ended.err);
-  assert.deepEqual(verdicts().slice(before), [`run verdict escalate --points ${points}`]);
+  assert.deepEqual(verdicts().slice(before), stops ? []
+    : [`run verdict escalate --points ${points}`]);
+  assert.equal(fs.existsSync(points), !stops);
+  if (stops) {
+    assert.equal(JSON.parse(fs.readFileSync(path.join(call.outbox, 'fault.json'), 'utf8'))
+      .reason, text);
+  }
   assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
   if (earlier) return;
   assert.equal(fs.existsSync(path.join(w.artifacts, 'build-report.md')), false);
@@ -1546,7 +1560,7 @@ test('a red lint check ends the session after the proof passed', () => {
   commitChange(w, 'Change the label "Go" to "OK"');
   const ran = checks(w, call);
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0]]);
-  failedEnd(w, call, written, 'its lint check failed');
+  failedEnd(w, call, written, 'its lint check failed', { stops: true });
 });
 
 test('a red build check ends the session after lint passed', () => {
@@ -1560,7 +1574,7 @@ test('a red build check ends the session after lint passed', () => {
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
     ['run build', 0]]);
   assert.match(ran[2][1].lines.at(-1), /^Ran build on [0-9a-f]{12}: red\.$/);
-  failedEnd(w, call, written, 'its build check failed');
+  failedEnd(w, call, written, 'its build check failed', { stops: true });
 });
 
 // buildsOn returns the commits of the records of run build in the artifact folder.
@@ -1669,7 +1683,8 @@ test('a red freeze ends the session with the cause of its lines', () => {
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
     ['run build', 0], ['freeze small-change', 0]]);
   assert.equal(ran[3][1].lines[0], 'Commit the change, then freeze again.');
-  failedEnd(stray, call, written, 'a check changed the code after the run committed it');
+  failedEnd(stray, call, written, 'a check changed the code after the run committed it',
+    { stops: true });
   // A key in a text that the product shows passes the proof, and the scan of freeze finds it.
   const key = work();
   call = session(key);
@@ -1683,7 +1698,8 @@ test('a red freeze ends the session with the cause of its lines', () => {
   assert.match(ran[3][1].lines.find((line) => line.startsWith('Scanned ')),
     /^Scanned 1 commit since [0-9a-f]{12} for keys: 2 findings\.$/);
   assert.match(ran[3][1].lines.at(-1), /: 0 findings\.$/);
-  failedEnd(key, call, written, 'a commit of the change did not pass the scan for keys');
+  failedEnd(key, call, written, 'a commit of the change did not pass the scan for keys',
+    { stops: true });
 });
 
 // screenPlugin returns the plugin of PLUGIN in a harness home with the modules core and
@@ -2242,7 +2258,7 @@ test('a later session with no commit and no open finding fails its step: the run
   const ran = checks(w, call);
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0]]);
   assert.equal(ran[0][1].lines[0], NO_COMMIT);
-  failedEnd(w, call, written, 'the run changed nothing', true);
+  failedEnd(w, call, written, 'the run changed nothing', { earlier: true, stops: true });
   assert.equal(versions(w, 'build-report'), 1);
 });
 
@@ -3038,7 +3054,8 @@ test('a note that asks for more than the kind fails the step before any change, 
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), first.commit);
   contains(section(WORKFLOW, 'The step'), 'ends the step as "A step that fails" lists');
   // The point of this cause has no fix: the buttons of the escalation are the steps.
-  failedEnd(w, call, written, 'your note asks for more than the Fast track allows', true);
+  failedEnd(w, call, written, 'your note asks for more than the Fast track allows',
+    { earlier: true });
   assert.equal(versions(w, 'build-report'), 1);
 });
 

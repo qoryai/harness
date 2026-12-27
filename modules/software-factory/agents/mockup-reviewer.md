@@ -44,9 +44,9 @@ in `mockup-render/`, and the designer's pages in `mockup-pages/`. Read the newes
 - If a skill, the input file, the artifact folder, a page in `mockup-pages/`,
   `mockup-draft/screens.json`, or a file of a version cannot be read, report `blocked` with
   its name or path. Go on when a version has no folder.
-- If the picture of a packed page is missing in `mockup-render/`, or your runtime returns
-  it as anything but an image, report `blocked` with a "Blocked:" line that starts with
-  `pictures`. Review no picture you did not see.
+- If the picture of a packed page is missing in `mockup-render/`, report `blocked` with a
+  "Blocked:" line that starts with `pictures`. If your runtime returns it as anything but an
+  image, the line starts with `no images`. Review no picture you did not see.
 
 ## Expected output
 

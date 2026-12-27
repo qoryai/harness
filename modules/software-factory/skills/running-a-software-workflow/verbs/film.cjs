@@ -78,13 +78,15 @@
 //   film result <scenario>
 //                         prints what the step film printed for the scenario, and exits with
 //                         its status. It reads first/film/ of qory.step_results in
-//                         $QORY_HARNESS_HOME/inputs.json. An app that did not start exits 3
-//                         with qory's line and "Kind: setup". With no step film, it exits 3
-//                         with the line of a build plan with no serve command. When each
-//                         scenario passed and the join made no film, it exits 3 with the cause and
-//                         "Kind: outside", as no change to the work repairs it. For a scenario
-//                         that passed, it also prints the lines
-//                         "What the scenario shows:", with each criterion and its words.
+//                         $QORY_HARNESS_HOME/inputs.json. An app that did not start, or that
+//                         ended before the scenario started or had a result, exits 3 with
+//                         qory's line and "Kind: setup". For an app that ended, a scenario that
+//                         failed also has qory's line, after its cause. With no step film, it
+//                         exits 3 with the line of a build plan with no serve command. When
+//                         each scenario passed and the join made no film, it exits 3 with the
+//                         cause and "Kind: outside", as no change to the work repairs it. For a
+//                         scenario that passed, it also prints the lines "What the scenario
+//                         shows:", with each criterion and its words.
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
 //                         takes pictures of the pages that the paths open, each from its top
 //                         to its end, for the two screen reviewers and for the build report of
@@ -156,7 +158,7 @@ const { screenHtml, screenMs } = require('../lib/film-screens.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const { variablesOf } = require('../lib/replay.cjs');
 const runLists = require('../lib/run-lists.cjs');
-const { appStart } = require('../lib/runner.cjs');
+const { appEnd, appStart } = require('../lib/runner.cjs');
 const startOf = require('../lib/start.cjs');
 const { ARTIFACTS_USAGE } = startOf;
 const { SCHEMAS } = require('../lib/template.cjs');
@@ -1246,7 +1248,9 @@ module.exports = (lib) => {
         'has no qory.step_results.');
     }
     // An app that did not start is a setup fault, as for film <scenario>.
-    const app = appStart(path.dirname(path.dirname(folder)), 'first');
+    const steps = path.dirname(path.dirname(folder));
+    const ended = appEnd(steps, 'first');
+    const app = appStart(steps, 'first');
     if (app) {
       throw caused('setup', app, 'The app did not start, so nothing was filmed.');
     }
@@ -1264,7 +1268,14 @@ module.exports = (lib) => {
     }
     const one = isObject(data) && Array.isArray(data.scenarios)
       ? data.scenarios.find((each) => isObject(each) && each.scenario === id) : null;
-    if (!one || !Number.isInteger(one.status) || typeof one.output !== 'string') {
+    const none = !one || !Number.isInteger(one.status) || typeof one.output !== 'string';
+    const kind = none ? null : (/^\s*Kind: (\S+)$/m.exec(one.output) || [])[1];
+    // Status 3 with "Kind: setup" is a scenario that started after the app ended: no app
+    // answered it.
+    if (ended && (none || (one.status === 3 && kind === 'setup'))) {
+      throw caused('setup', ended, `The app stopped during the checks, so ${id} has no film.`);
+    }
+    if (none) {
       throw new Missing(`End the run: the step film left no result for ${id}.\nIts log is ` +
         `${path.join(folder, 'log')}.`);
     }
@@ -1278,7 +1289,13 @@ module.exports = (lib) => {
         'End the run: the step film made no film of the work item.').split('\n');
       throw caused('outside', first, why.trim());
     }
-    io.out.write(one.output);
+    // The second line of a scenario that failed is its cause for Build. A step can fail only
+    // because the app ended, so that line gets the cause of the app too, after its own.
+    const lines = one.output.split('\n');
+    if (ended && one.status !== 0 && kind !== 'outside') {
+      lines[1] = `${lines[1]} ${ended}`;
+    }
+    io.out.write(lines.join('\n'));
     if (one.status === 0) io.out.write(showsLines(io, id));
     return one.status;
   }

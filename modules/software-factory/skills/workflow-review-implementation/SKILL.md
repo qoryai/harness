@@ -27,9 +27,9 @@ Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lo
 
 1. Pull, then run `<qory> work-item show`, then `<skill folder>/checks.cjs resume` once.
 2. When the input file has no `qory.review_session`, or `<reports>`,
-   `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end
-   as "Failures" lists, with "The review of the change did not start, because the input
-   file has no review session."
+   `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and stop
+   the run as "Failures" lists, with "The review of the change did not start, because the
+   input file has no review session."
 3. When `work-item show` printed a `run.id`, run
    `<skill folder>/checks.cjs go-back --inputs <inputs>` from the working folder:
    - With 1, or a last line that starts with "Start no reviewer", run no `built`, start no
@@ -48,8 +48,8 @@ Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lo
    `build-plan`, leave out each whose newest version with no `cancelled` set to `true` has
    `withdrawn` set to `true`. Take the entry left whose `name` is `main` or missing, else
    the one entry left. `<N>` is its `newest_version`, and `<name>` its `name`, or `main`.
-   When more than one entry is left and none is `main`, or `<name>` is no folder name, end
-   as "Failures" lists for a build plan that cannot be read. A folder name has only
+   When more than one entry is left and none is `main`, or `<name>` is no folder name, stop
+   the run as "Failures" lists for a build plan that cannot be read. A folder name has only
    letters, digits, `.`, `_` and `-`, and is not `.` or `..`. Otherwise take the Id and the
    Change cell of each row of `## Deliverables` of
    `<start>/build-plan/<name>/v<N>/build-plan.md`.
@@ -74,8 +74,8 @@ Then decide, in this order, and go no further when a case ends the run:
   end as "Points" lists, with one `run_again` point. Its text is "The work item has no
   build plan, so the change was not reviewed." and its `fix` is "Run Plan implementation,
   so that a run pushes the build plan."
-- When the ledger exists and cannot be read, end as "Failures" lists, with "The review of
-  the change did not start, because the build ledger could not be read."
+- When the ledger exists and cannot be read, stop the run as "Failures" lists, with "The
+  review of the change did not start, because the build ledger could not be read."
 - When one or more deliverables are not built, or the build has an open step, end as
   "Changes requested" lists, with the line of each case that applies, on separate lines:
   - The line "<k> of <n> planned changes are not built: <list>." `<n>` counts the rows of
@@ -99,8 +99,8 @@ Then decide, in this order, and go no further when a case ends the run:
    `<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`. With none,
    there is no `<lock>` and no `<criteria>`.
 2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does not
-   exist, is no JSON or has no whole number `criteria.version`, end as "Failures" lists,
-   with "The review didn't start: the locked checks couldn't be read."
+   exist, is no JSON or has no whole number `criteria.version`, stop the run as "Failures"
+   lists, with "The review didn't start: the locked checks couldn't be read."
 3. `<criteria>` is `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`, with
    `criteria.version` of `<lock>` as `<V>`. When it does not exist, run
    `<qory> artifact pull acceptance-criteria --version <V>`. When the pull fails, or the
@@ -130,8 +130,8 @@ ${qory:agents/acceptance-reviewer}.
    `<paths>`. Also write them to `<reports>/folder-paths.txt`, which is `<folder
    paths>`: a path of the diff at `qory.review_session.diff` as it is, and a path of an
    entry as `<name>: <path>`. When a diff cannot be
-   read, end as "Failures" lists, with "The review of the change did not start, because its
-   diff could not be read."
+   read, stop the run as "Failures" lists, with "The review of the change did not start,
+   because its diff could not be read."
 2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <folder paths> --list
    <folder>/.notes/screen-files.txt`. With 0, pass the line that starts with `Check the
    review for screen changes: ` unchanged to `acceptance-reviewer`, and, when it ends with
@@ -141,15 +141,15 @@ ${qory:agents/acceptance-reviewer}.
    line that starts with "Start no reviewer", start no reviewer, run no verdict, and end with
    the first line that it printed. With another last line of it, 2 or 3 of it, or 2 or 3 of
    `screens`, end as "Failures" lists for the checks script.
-   When `screens` exits with 1, end as "Points" lists, with "The run stopped at the check
-   of the screen changes, because its format checks could not load."
+   When `screens` exits with 1, stop the run as "Failures" lists, with "The run stopped at
+   the check of the screen changes, because its format checks could not load."
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. Start each member of a `Start:` line in turn, each in the
    foreground. After "Run panel again with --after <n>", run it again so once those members
-   returned, and start the members of its `Start:` lines. With 1, start no member, and end
-   as "Points" lists, with "The run stopped at the start of the reviewers, because the disk
-   has no room for their copies of the working folder." With 2 or more, end as "Failures"
-   lists for the checks script.
+   returned, and start the members of its `Start:` lines. With 1, start no member, and stop
+   the run as "Failures" lists, with "The run stopped at the start of the reviewers, because
+   the disk has no room for their copies of the working folder." With 2 or more, end as
+   "Failures" lists for the checks script.
 
 Before each start, run `notes <agent> --files <paths>` and count the start with
 `review-implementation-1-<agent>` as `<name>`. When `starts` exits with 1, start no
@@ -177,5 +177,6 @@ case lists, also when the command fails.
 
 ## Failures
 
-For a build plan that cannot be read, end as "Failures" of `running-a-workflow` lists, with
-"The review of the change did not start, because the build plan could not be read."
+For a build plan that cannot be read, stop the run as "Failures" of `running-a-workflow`
+lists, with "The review of the change did not start, because the build plan could not be
+read."

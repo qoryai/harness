@@ -76,23 +76,38 @@ function qoryLine(line) {
   return chars.length <= 100 ? chars.join('') : `${chars.slice(0, 97).join('')}...`;
 }
 
-// appStart returns the cause of the app start of pass, first or second, in steps, the folder
-// of the step results, when the app did not start: the cause of the start.json that qory
-// wrote there, which starts with its fix, as qoryLine cuts it. It returns null when the app
-// started, and when qory wrote no start.json, as for a step manifest with no start.
-function appStart(steps, pass) {
+// startOf returns the start.json of pass, first or second, in steps, the folder of the step
+// results: undefined when qory wrote none, as for a step manifest with no start, and null when
+// it is no JSON.
+function startOf(steps, pass) {
   const bytes = regular(path.join(steps, pass, 'start.json'), MAX_STEP_BYTES);
-  if (!bytes) return null;
-  let data = null;
+  if (!bytes) return undefined;
   try {
-    data = JSON.parse(bytes.toString('utf8'));
+    return JSON.parse(bytes.toString('utf8'));
   } catch {
-    // A start.json that is no JSON has no cause, below.
+    return null;
   }
-  if (data && data.result === 'started') return null;
+}
+
+// appStart returns the cause of the app start of pass in steps, as startOf reads it, when the
+// app did not start: the cause that qory wrote, which starts with its fix, as qoryLine cuts
+// it. It returns null when the app started, and when qory wrote no start.json.
+function appStart(steps, pass) {
+  const data = startOf(steps, pass);
+  if (data === undefined || (data && data.result === 'started')) return null;
   return data && typeof data.cause === 'string' && data.cause.trim() ? qoryLine(data.cause)
     : 'Report a qory bug at github.com/qoryai/qory/issues: the app did not start, and qory ' +
       'gave no cause.';
+}
+
+// appEnd returns the cause of the end of the app of pass in steps, as startOf reads it, when
+// the app started and then ended during the checks: the cause of its member ended, which starts
+// with its fix, as qoryLine cuts it. It returns null with no such member. qory stopped each
+// step that then had no result, so such a step shows a fault of the change, not of the run.
+function appEnd(steps, pass) {
+  const data = startOf(steps, pass);
+  const cause = data && data.result === 'started' && data.ended && data.ended.cause;
+  return typeof cause === 'string' && cause.trim() ? qoryLine(cause) : null;
 }
 
 // readers is the registry of lib/result-readers.cjs, which only a test replaces.
@@ -943,3 +958,4 @@ module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;
 module.exports.regular = regular;
 module.exports.printable = printable;
 module.exports.appStart = appStart;
+module.exports.appEnd = appEnd;
