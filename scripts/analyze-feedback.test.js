@@ -3567,15 +3567,29 @@ test('a refused push of the replies: the next pull has the new comment, and none
   assert.deepEqual(replies(root, [ONE, during]).lines, again);
   const rules = flat(read('software-factory/skills/running-a-software-workflow/SKILL.md'));
   for (const line of ['Run `<qory> artifact pull`, then `<skill folder>/checks.cjs feedback ' +
-    'replies`.', 'When the push fails, a member may have commented since the pull: do steps 1 ' +
-    'to 3 once more.', 'This never ends the run or changes its last line']) {
+    'replies`.', '2. Copy `review-comments` as "Copy the newest version" of ' +
+    '`running-a-workflow` lists.', 'When the push fails, do steps 1 to 3 once more, with a new ' +
+    'copy over that file.', 'This never ends the run or changes its last line']) {
     assert.ok(rules.includes(line), line);
+  }
+});
+
+// Qory Apiary stores the review comments on one line after a member's comment, and Read shows
+// only the start of a long line.
+test('the search of sorting-feedback finds a comment and its replies, also on one line', () => {
+  const [, pattern] = /`replies` with Grep[^:]*: "content"[^:]*: 0`: `([^`]+)`/.exec(SORTING);
+  const texts = ['Say "no" here.', 'Not [yet].'];
+  const list = { review_comments: [{ ...commentOf(ONE), text: texts[0],
+    replies: [{ ...byRun('changed'), text: texts[1] }] }] };
+  for (const file of [JSON.stringify(list), JSON.stringify(list, null, 2)]) {
+    assert.deepEqual(file.match(new RegExp(pattern, 'g')).map((one) =>
+      JSON.parse(`{${one}}`)), [{ id: 'c1' }, { text: texts[0] }, { text: texts[1] }]);
   }
 });
 
 test('sorting-feedback reads the comment of a reply, and names no spot for a whole round', () => {
   for (const line of ['has the id of that comment in the newest `review-comments`.',
-    'The source `<id>` can be a reply to it: read the comment and its `replies` first',
+    'So first find the comment and its `replies` with Grep, `-o`,',
     'For "the whole round of run <N>", name no spot in a `change` or a question.']) {
     assert.ok(flat(SORTING).includes(line), line);
   }
