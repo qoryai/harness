@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { PAGE_WIDTHS, PAGES_FILE } = require('./capture.cjs');
-const { PAGES_NAME, listed, pictureFile } = require('./page-names.cjs');
+const { PAGES_NAME, lacking, listed, pictureFile, unseenLine } = require('./page-names.cjs');
 const git = require('./git.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
@@ -30,6 +30,8 @@ const NO_CRITERIA = 'No acceptance checks: the work item has no acceptance crite
 const NO_CHECKS = 'No acceptance check.';
 const ALL_DONE = 'Every step is done.';
 const NOTHING_LEFT = 'Nothing.';
+// The section of the pages that lack a picture, which the report has only with such a page.
+const UNSEEN = 'Changed pages with no picture';
 // The text of an item of ## Left out that the check of the report refuses.
 const REPLACED = "an item that the report cannot contain; see the row's report in the ledger";
 // The item of ## Left out for a row with a list `Left out:` that leftOut cannot read.
@@ -275,7 +277,7 @@ module.exports = (lib) => {
       machine: context.machine, points: pointRows(context, ledger.steps, heads),
       outside: outsidePoints(context, ledger.steps, heads),
       described: lib.changeDescription(context) !== null,
-      taken: lib.takenIn(context) !== null,
+      taken: lib.takenIn(context) !== null, unseen: unseenPages(context.root),
     };
   }
 
@@ -492,18 +494,20 @@ module.exports = (lib) => {
       `${lost.includes(row) ? 'not on the branch' : row.state}`) : [ALL_DONE]]);
     const left = leftLines(rows, data.machine, heads);
     out.push(['Left out', left.length ? left : [NOTHING_LEFT]]);
+    const unseen = unseenLines(data.unseen || [], data.machine);
+    if (unseen.length) out.push([UNSEEN, unseen]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
   }
 
-  // picturedPages returns { path, name, widths } of each page that film pages took pictures of,
-  // in the order of its list: each page of PAGES_FILE in .film/pages/ of the artifact folder root
-  // with a picture that is a regular file there, and the widths of its pictures.
+  // filmedPages returns { path, name, files } of each page that film pages had to take pictures
+  // of, in the order of its list, PAGES_FILE in .film/pages/ of the artifact folder root, with
+  // files the names of its pictures that are regular files there.
   // A missing or unreadable list, and a path that PAGE_PATH does not match, give no page.
   // shortcut: the list shows the pictures that film pages took in this session, not those that
   // the push stored: the session removes the folder at its start, and the pictures of a page
   // whose push fails. Replace it with the pushed versions when the session pulls them before
   // report-build.
-  function picturedPages(root) {
+  function filmedPages(root) {
     const folder = path.join(root, PAGES_FOLDER);
     const regular = (file) => {
       try {
@@ -523,9 +527,27 @@ module.exports = (lib) => {
     if (!Array.isArray(pages)) return [];
     return pages.filter((one) => isObject(one) && PAGE_PATH.test(one.path) &&
       PAGES_NAME.test(one.name)).map((one) => ({ path: one.path, name: one.name,
-      widths: PAGE_WIDTHS.filter((width) =>
-        regular(path.join(folder, pictureFile(one.name, width)))) }))
-      .filter((one) => one.widths.length);
+      files: PAGE_WIDTHS.map((width) => pictureFile(one.name, width))
+        .filter((name) => regular(path.join(folder, name))) }));
+  }
+
+  // picturedPages returns { path, name, widths } of each page of filmedPages with a picture, with
+  // the widths of its pictures.
+  const picturedPages = (root) => filmedPages(root).filter((one) => one.files.length)
+    .map(({ path: page, name, files }) => ({ path: page, name, widths: PAGE_WIDTHS
+      .filter((width) => files.includes(pictureFile(name, width))) }));
+
+  // unseenPages returns what lacking of lib/page-names.cjs returns for each page of filmedPages
+  // that lacks a picture.
+  const unseenPages = (root) => filmedPages(root).map((one) => lacking(one, one.files))
+    .filter(Boolean);
+
+  // unseenLines returns the lines of the section UNSEEN for words, what unseenPages returned:
+  // one for each page, and the sentence on their layout. It leaves out each line that the check
+  // of the report refuses, with machine as the pattern of context.machine.
+  function unseenLines(words, machine) {
+    const shown = words.filter((one) => !refused(`- ${one}`, machine));
+    return shown.length ? [...shown.map((one) => `- ${one}`), '', unseenLine(shown)] : [];
   }
 
   // Where a member finds the pictures of a page in Qory Apiary: the stage tab of Build lists
@@ -558,10 +580,10 @@ module.exports = (lib) => {
   // renderFast returns the text of build-report.md of the fast track for what gather returned
   // and the kind words of the change, as `a document`: an opening, then ## Checks that the
   // change is <kind>, ## Not run and ## Left out, which lists the outsideLines after the items
-  // of the ledger rows. The caller has proved the kind, so each check passed. Its short commit
-  // id has 12 characters, as the lines of the proof print it. After the table of the checks, a
-  // line for each page of pages, what picturedPages returns, asks the member to check its
-  // pictures.
+  // of the ledger rows, and the section UNSEEN when a page lacks a picture. The caller has
+  // proved the kind, so each check passed. Its short commit id has 12 characters, as the lines
+  // of the proof print it. After the table of the checks, a line for each page of pages, what
+  // picturedPages returns, asks the member to check its pictures.
   // With escalated, what escalation returned, the report is that of a session that went to a
   // member: its title says so, it has no opening, each check has its result, and
   // ## Escalation is the last section.
@@ -576,6 +598,7 @@ module.exports = (lib) => {
     const left = [...leftLines(data.ledger.steps, data.machine, data.heads),
       ...outsideLines(data.outside || [], kind, data.machine)];
     const shots = pageLines(pages, data.machine);
+    const unseen = unseenLines(data.unseen || [], data.machine);
     return [
       ...(escalated ? [escalationTitle(), '']
         : ['# Build report: Fast track', '',
@@ -591,6 +614,7 @@ module.exports = (lib) => {
       '',
       '## Left out', '',
       ...(left.length ? left : [NOTHING_LEFT]), '',
+      ...(unseen.length ? [`## ${UNSEEN}`, '', ...unseen, ''] : []),
       ...(escalated ? ['## Escalation', '', escalated.text,
         `${NOT_SENT}${escalated.pushed ? " Its commits are on the work item's branch; the " +
           `last one is ${data.head.slice(0, 12)}.` : ''}`, '',
@@ -723,7 +747,7 @@ module.exports = (lib) => {
     return out;
   }
 
-  return { BUILD_REPORT_FILE: FILE, NOT_SENT, answered, escalation,
+  return { BUILD_REPORT_FILE: FILE, NOT_SENT, UNSEEN, answered, escalation,
     escalationTitle,
     gatherReport: gather, leftOut, newOutside, picturedPages, readLedger, readRecords, renderFast,
     readRound, renderReport: render,

@@ -529,7 +529,8 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     const text = flat('agents', `${name}.md`);
     for (const words of ['For `look-at.json`, read also each of these files that `<start>/index.json` ' +
       'lists. Here `<name>` and `<N>` are the `name` and `newest_version` of its entry there:',
-    '- `<start>/build-report/<name>/v<N>/build-report.md`: `## Left out`.',
+    '- `<start>/build-report/<name>/v<N>/build-report.md`: `## Left out`, and `## Changed pages with ' +
+      'no picture` when it has one.',
     '- `<start>/pull-request/<name>/v<N>/pull-request.json`: `text`,',
     '- `<start>/questions/<name>/v<N>/questions.json`: what a person answered.']) {
       assert.ok(text.includes(words), `${name}: ${words}`);
@@ -548,7 +549,8 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
   for (const words of [
     `a JSON list of at most ${maxItems} sentences on what a person looks at before they accept ` +
       'the work, the most important first, or `[]` when there is nothing: a choice that they ' +
-      'may want otherwise, a part that is left out or not tested, or a risk.',
+      'may want otherwise, a part that is left out or not tested, a page that nobody looked ' +
+      'at, or a risk.',
     `on one line, in ${items.minLength} to ${items.maxLength} characters and at most 25 words.`,
     'no file path, command, check name or run number. Write "accept the work", not "merge".',
     // Catches: a sentence on a point that a person settled, on a part that is built, or on the

@@ -11092,6 +11092,42 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
   assert.ok(reportOf(plain.dir).endsWith('## Left out\n\nNothing.\n'));
 });
 
+test('report-build: the pages with no picture, and what nobody looked at, follow Left out on each track', () => {
+  // Catches: a layout that no picture shows and that no person hears of before they accept.
+  const section = (words, them) => ['## Left out', '', 'Nothing.', '',
+    '## Changed pages with no picture', '', ...words.map((one) => `- ${one}`), '',
+    `Nobody looked at the layout of ${words.join(' and ')}: the run has no picture of ${them}.`,
+    ''].join('\n');
+  for (const [repo, ...fast] of [[() => buildRepo('Built it.\n\nLeft out: none\n')],
+    [fastRepo, '--fast']]) {
+    const { dir } = repo();
+    const film = (...parts) => ['.qory/artifacts/.film/pages', ...parts].join('/');
+    // checked returns what the check of the report prints, which is nothing with no finding.
+    const checked = () => {
+      const got = call(dir, ['check', 'build-report', '--inputs',
+        path.join(dir, '.qory/in/inputs.json'), path.join(dir, '.qory/artifacts/build-report.md')]);
+      assert.equal(got.status, 0, got.out + got.err);
+      return got.out;
+    };
+    const built = () => {
+      const got = bcall(dir, ['report-build', ...fast]);
+      assert.equal(got.status, 0, got.out + got.err);
+      assert.equal(checked(), '');
+      return reportOf(dir);
+    };
+    write(dir, film('pages.json'), JSON.stringify({ pages: [
+      { path: '/orders', name: 'page-orders' }, { path: '/settings', name: 'page-settings' }] }));
+    for (const width of [360, 768]) write(dir, film(`page-orders-${width}.png`), 'png');
+    assert.ok(built().endsWith(section(['/orders at 1280 px', '/settings'], 'them')), reportOf(dir));
+    write(dir, film('page-orders-1280.png'), 'png');
+    assert.ok(built().endsWith(section(['/settings'], 'it')), reportOf(dir));
+    // The check finds a section that the records no longer give.
+    for (const width of [360, 768, 1280]) write(dir, film(`page-settings-${width}.png`), 'png');
+    assert.match(checked(), /The records give the report no section with that heading\./);
+    assert.doesNotMatch(built(), /with no picture/);
+  }
+});
+
 // The feedback of a fast-track run with a point outside the fast track for each [source,
 // time], in the artifact folder of dir.
 function outsideFeedback(dir, notes) {

@@ -313,7 +313,7 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:190-193`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:80-90`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:82-92`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:250-253`).
@@ -528,7 +528,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:421-496`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:423-500`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -536,7 +536,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:421-496`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:403-419`, `:435-468`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:405-421`, `:437-470`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
@@ -555,20 +555,25 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:421-496`):
 - A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:424-430`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:426-432`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 An indented line after an item belongs to that item. Another line after the items makes the
 list unreadable, and `## Left out` then shows a placeholder line for that row and none of the
 items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:215-230`, `:384-401`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:217-232`, `:386-403`).
+
+When a page that `film pages --due` listed in the session lacks a picture, the report of each
+track ends with `## Changed pages with no picture`, one line for each page, such as
+`- /settings` or `- /orders at 1280 px`, and the sentence on their layout. The walkthrough
+writer reads it for `look-at.json`.
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
 approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
-report of the fast track that went to a member has only `## Not run` and `## Left out`
+report of the fast track that went to a member has only `## Not run` and the sections after it
 compared: the check runs no proof of the kind
-(`skills/running-a-software-workflow/types/build-report.cjs:46-98`, `:100-147`).
+(`skills/running-a-software-workflow/types/build-report.cjs:50-106`, `:108-155`).
 
 The text of `pull-request.json` is the text of `submission.md`, whose parts no script checks.
 The schema of the type judges the whole text
