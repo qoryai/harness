@@ -112,7 +112,7 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
     '`step begin revert plan-implementation --inputs <input file> ' +
     '<folder>/.reports/build-ledger.json`',
     'Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.',
-    'run `step end revert done`', 'Run no `git push`.',
+    'run `step end revert done`, then `<qory> artifact pull build-ledger`', 'Run no `git push`.',
     'run `step end revert failed`, start no agent, push nothing',
     'one `run_again` point and no `fix`: "The Fast track change is still on the ' +
       'branch: the commit where the branch started was not found."']) {
