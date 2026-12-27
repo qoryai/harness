@@ -3446,5 +3446,5 @@ test('each workflow that sorts or builds a comment writes the replies that are d
   assert.match(flat(WORKFLOW), /Before each command that records a verdict, do "Replies to/);
   // A session that built nothing still replies, after one that stopped before its replies.
   assert.match(flat(read('software-factory/skills/workflow-implement-plan/SKILL.md')),
-    /When this session ran no `step end <id> done`, do only step 5/);
+    /Do only step 5 when this session ran no `step end <id> done`/);
 });

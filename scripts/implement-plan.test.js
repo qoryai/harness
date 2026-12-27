@@ -259,7 +259,8 @@ test('the session writes the text of the change after the last step, and not on 
     'When it fails, do steps 2 to 4 again, at most twice more.',
     'run `report-build --drop` as in step 3',
     'The run could not push its build report.',
-    '5. Go back to the section that started this one.');
+    '5. Do "Replies to comments" of `running-a-software-workflow`',
+    'Go back to the section that started this one.');
   // The skip list, and the two ends that "The submission" writes.
   contains(submission, 'Skip this section where another says so, at an end as "Failures" ' +
     'lists, and when this session ran no `step end <id> done`, unless the build plan has no ' +

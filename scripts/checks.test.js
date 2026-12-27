@@ -3321,7 +3321,7 @@ test('review comments: on of an output comment can have one spot, and a text 400
     { quote: '\u{1F600}'.repeat(2000) }]) passes(on(spot));
   fails(on({ quote: 'q'.repeat(2001) }), /its quote is not 1 to 2000 characters\.$/);
   fails(on({ criterion: '' }), /its criterion is not 1 to 32 characters\.$/);
-  fails(on({ screen: 'cart', quote: 'A total.' }), /it has more than one of screen, quote and criterion\.$/);
+  fails(on({ screen: 'cart', quote: 'A total.' }), /it has more than one spot\.$/);
   fails(on({ element }), /it has an element and no screen\.$/);
   for (const wrong of [{ words: 'Pay' }, { ...element, words: 'w'.repeat(201) }, 'Pay']) {
     fails(on({ screen: 'cart', element: wrong }), /its element has not words of 1 to 200 and a selector/);
