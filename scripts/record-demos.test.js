@@ -1242,8 +1242,9 @@ test('an app that ended while the scenarios ran: the cause for Build of each fai
   // The app ended in step 2 of scenario-2, so no app answered scenario-3 and scenario-4.
   const lost = 'action 1 (click text=Order 1042) failed: no element';
   const unanswered = (id) => ({ scenario: id, status: 3, output: 'Make the app answer at ' +
-    `http://127.0.0.1:4100, then run film ${id} again.\n  The app did not answer: no response ` +
-    'within 60 s.\n  Kind: setup\nChecked nothing: the film could not read its input.\n' });
+    `http://127.0.0.1:4100, then run film ${id} again.\n  The app did not answer: the address ` +
+    'returned no response within 60 s.\n  Kind: setup\n' +
+    'Checked nothing: the film could not read its input.\n' });
   const outputs = [{ scenario: 'scenario-1', status: 0, output: 'Filmed scenario-1.\n' },
     { scenario: 'scenario-2', status: 1, output: 'Check step 2 against the app, then run film ' +
       `scenario-2 again.\n  ${lost}.\nStored no film: it failed in step 2.\n` },

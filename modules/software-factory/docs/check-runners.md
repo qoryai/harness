@@ -472,8 +472,9 @@ of each scenario that passed, for demo-reviewer. The command writes the status a
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
 (`skills/running-a-software-workflow/verbs/film.cjs:1178-1221`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1244-1301`). With `ended` in the `start.json` of the pass, the cause of a
-scenario that failed also names the end of the app. `film record` reads the times from
+that status (`:1244-1301`). With `ended` in the `start.json` of the pass, a scenario that
+had not started when the app ended is a setup fault with the cause of the app, and the cause
+of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
 failed, `film result` exits 3 with the cause and "Kind: outside" for each scenario. The run
 then ends with a fault of Qory, and nothing goes back to Build.
