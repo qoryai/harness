@@ -694,6 +694,19 @@ test('preflight: a sign-in opens only the address of the app, and types nothing 
     'type #password', 'press Enter', 'goto http://127.0.0.1:4100/orders']);
 });
 
+test('replay: a picture that the disk does not take ends the run, and is no failure of the action', async () => {
+  // Catches: a full disk that Verify returns to Build as a fault of the app.
+  const failing = (error) => ({ outside: null, locate: async () => {}, quiet: async () => true,
+    click: async () => {}, before: async () => { throw error; } });
+  const clicks = [{ do: 'click', target: 'text=A' }, { do: 'click', target: 'text=B' }];
+  const run = (error) => replay.replay(failing(error), clicks, { base: 'http://127.0.0.1:4100/' });
+  for (const code of ['ENOSPC', 'EIO', 'EDQUOT', 'EROFS', 'EFBIG']) {
+    await assert.rejects(run(Object.assign(new Error(`${code}: write`), { code })), { code });
+  }
+  const { failure } = await run(new Error('Target closed'));
+  assert.equal(failure.words, 'action 2 (click text=B) failed: Target closed');
+});
+
 // signIn runs the preflight on the app with the setup of the demo scripts, with the value of
 // DEMO_PASSWORD, or none when value is undefined, and the variables of more. The other origin
 // of the app listens on the port other, and its log of requests is the file otherLog.

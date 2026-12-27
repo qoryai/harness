@@ -9,6 +9,8 @@ const { LOAD_MS, originOf } = require('./browser.cjs');
 // The time that click and type wait for their target, and wait for its text when the action
 // sets no timeout_ms.
 const ACTION_MS = 5000;
+// The codes of a write that failed for the disk of the machine, not for the page or the script.
+const DISK_CODES = ['ENOSPC', 'EIO', 'EDQUOT', 'EROFS', 'EFBIG'];
 // The time after the last action of a sign-in for the fields of the variables to go.
 const SIGNED_IN_MS = 10000;
 
@@ -61,7 +63,8 @@ const leftOf = (page, until) => (until === undefined ? Infinity
 // An open waits openMs at most for its page to answer and load. With page.before, which a film
 // sets, a click, a scroll and an open after the first action call it with their number just
 // before they act: a click and a scroll once their target shows, a click also once the page is
-// quiet, and before the page scrolls.
+// quiet, and before the page scrolls. A picture of page.before that the disk does not take is no
+// fault of the action, so replay throws its error.
 async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, openMs = LOAD_MS,
   origin, until } = {}) {
   if (origin && page.guard) await page.guard(origin);
@@ -126,6 +129,7 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
           'scroll');
       }
     } catch (error) {
+      if (error && DISK_CODES.includes(error.code)) throw error;
       if (origin && page.outside) return left();
       return fail(String((error && error.message) || error).split('\n')[0]);
     }

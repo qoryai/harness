@@ -1878,10 +1878,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   an ffmpeg that does not finish and a full disk are outside, and a sign-in that fails with
   every variable set is setup. A full disk or an ffmpeg timeout gets one retry, then the
   session escalates.
-  A rerun films only the scenarios with no `demo-evidence`
-  for the commit and the script version, or with evidence that they failed, and `film todo`
-  lists the `demo-evidence`, `demo-video` and `screenshot` of removed scenarios, which the
-  session withdraws. The stack entry is `record-demos: {tier: light, access: write-no-push}`,
+  A rerun films all scenarios again when one has no `demo-evidence` for the commit and the
+  script version, or evidence that it failed, and `film todo` lists the `demo-evidence`,
+  `demo-video` and `screenshot` of removed scenarios, which the session withdraws. The stack entry is `record-demos: {tier: light, access: write-no-push}`,
   with no `plan`: `film`, `preflight` and `demo run` read the approved `build-plan` from
   `qory.start_artifacts` only in a run, whose `inputs.json` in the harness home has
   `qory.run_id`. They exit 3 without `--inputs`, or with an `--artifacts` that is another
@@ -3037,8 +3036,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     scenario that failed, and ran its later sessions first.
   - In Build, `demo check` reads these points as it reads the findings of Verify, so each failed
     scenario gets one repair: by the author of the script for the class `script`, else by the
-    developer, with the cause. When the developer disputes a failed demo, the author corrects
-    the script. A second return repairs again: the ids of the points have the number of the
+    developer, with the cause. When the developer disputes a failed demo, `demo check` asks for
+    a correction of the script, also in a later run of Build. A second return repairs again: the ids of the points have the number of the
     verdict, such as `f12003`.
   - The proof of a Demo or Person criterion has `at`, the second in the film at which the step
     that shows it starts.

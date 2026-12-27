@@ -114,9 +114,8 @@ the planner and the plan reviewer.
      `fix:<id>` for these findings. The next verification closes them.
    - "Give the developer of <ids> the cause of the failed demo of <scenario>.": in the step
      `fix:<id>` of each, give `<agent>` the lines under it too, quoted. When that step ends
-     done with the line `Reply: disputed: <why>`, start no other developer: load the skill
-     that the last line of `demo surface` names, and follow it for `<scenario>` as a
-     correction, with `<why>` as the line that asks for it.
+     done with the line `Reply: disputed: <why>`, start no other developer for these ids, and
+     do steps 1 to 4 again: `demo check` then asks for a correction of the script.
 
 ## The folder of a step
 

@@ -545,8 +545,8 @@ or the finding of a criterion with the sentence of this demo. A finding with ano
 a developer. So do the findings of a script that is no newer than the one of the failed demo,
 or that still has a fault. With the class `product`, the developer gets the point or finding,
 with the cause and the path of the evidence. When the app does what the step expects, the
-developer changes nothing and disputes it, and the demo author then corrects the script with
-that reply.
+developer changes nothing and disputes it. `demo check` then reads the reply in the build
+ledger and faults the script, also in a later run of Build, until the demo author corrects it.
 
 A point of the verdict has the id `f<N>`, with `<N>` 1000 times the number of the verdict plus
 its place, such as `f12003`. So a second return has other steps in the build ledger, and a later

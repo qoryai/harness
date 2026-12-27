@@ -1779,6 +1779,41 @@ test('demo check: a point of the verdict that returned the work item gets one re
     ['Start no developer for f7, f8, f12002: the script of scenario-2 was corrected.']);
 });
 
+test('demo check: a failed demo that the developer disputed asks for a correction of the script', () => {
+  // Catches: a session that ends after the dispute, after which the step replays, nobody corrects
+  // the script, and Verify fails the same way.
+  const versions = ['text=Delayed order', 'text=Delayed order reply']
+    .map((target) => JSON.stringify(scriptTwo(target)));
+  const [first, second] = [done('script:scenario-2', versions[0]),
+    done('script:scenario-2#2', versions[1])];
+  const fix = (id, kind) => ({ ...done(`fix:${id}`, ''), kind: 'fix', script_sha256: undefined,
+    reply: { kind, reason: 'The closed day shows after the click on the month.' } });
+  const data = { ...FAILED, class: 'product' };
+  const checked = (more) => answering({ versions: versions.slice(0, 1), findings: [], data,
+    rows: [first, fix('f12001', 'disputed')], returned: { number: 12, points: [pointOf()] },
+    ...more });
+  const { lines, evidence: file } = checked({});
+  assert.deepEqual(lines.slice(0, 5), [
+    'Fix the actions of scenario-2: the developer found the app right in step 1.',
+    '  Reason: The closed day shows after the click on the month.',
+    '  Cause: The click opens another reply.', `  Evidence: ${file}`,
+    'Write scenario-2 again as the step script:scenario-2#2, then run demo check scenario-2.']);
+  // The author's own check asks for the same.
+  assert.deepEqual(checked({ argv: ['scenario-2'] }).lines[0], lines[0]);
+  // After the correction, no developer starts for the point, nor for a finding of the same demo.
+  const corrected = { versions, rows: [first, fix('f12001', 'disputed'), second] };
+  assert.deepEqual(checked({ ...corrected, findings: OPEN }).lines[0],
+    'Start no developer for f7, f8, f12001: the script of scenario-2 was corrected.');
+  // The developer gets the point when the reply is another, and when the corrected script
+  // failed again: that dispute was answered.
+  const GIVE = /^Give the developer of /;
+  assert.match(checked({ rows: [first, fix('f12001', 'fixed')] }).lines[0], GIVE);
+  assert.match(checked({ rows: [first, fix('f12001', 'disputed'), fix('f12001', 'fixed')] })
+    .lines[0], GIVE);
+  assert.match(checked({ versions, rows: [first, fix('f7', 'disputed'), second], findings: OPEN,
+    data: { ...data, script: { ...data.script, version: 2 } } }).lines[0], GIVE);
+});
+
 test('demo check: a second return is judged by the evidence of that return', () => {
   // Catches: the evidence of the first return, a fault of the script that Build corrected, that
   // takes the second return from the developer, and an id that both returns have.

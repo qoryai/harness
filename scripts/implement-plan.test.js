@@ -343,8 +343,8 @@ test('the session starts no developer for a finding that a corrected demo script
     'in the step `fix:<id>` of each, give `<agent>` the lines under it too, quoted.');
   // Catches: a developer who finds the app right, after which nobody repairs the script.
   contains(demos, 'When that step ends done with the line `Reply: disputed: <why>`, start no ' +
-    'other developer: load the skill that the last line of `demo surface` names, and follow it ' +
-    'for `<scenario>` as a correction, with `<why>` as the line that asks for it.');
+    'other developer for these ids, and do steps 1 to 4 again: `demo check` then asks for a ' +
+    'correction of the script.');
   contains(read(MODULES, 'software-factory/skills/changing-code/SKILL.md'), 'A failed demo is ' +
     'not true when the app does what the step expects: the reason is what its script must do ' +
     'instead.');
