@@ -90,7 +90,7 @@ const USAGE = 'Give demo check or demo surface, or demo write or demo run with a
 module.exports = (lib) => {
   const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, NO_SURFACE,
     acceptedScenarios, artifactFolder, boundedText, cleanLine, cut, doneRows, draftScript,
-    failedStart, failedStep, isObject, newestNamed, plural, readLedger,
+    failedStart, failedStep, failedSteps, isObject, newestNamed, plural, readLedger,
     runVariables, scenarios, scriptErrors, scriptFindings, sha256, short, stepRows, surfaceOf,
     within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
@@ -262,15 +262,18 @@ module.exports = (lib) => {
 
   // faulted returns the finding for a script that Verify found at fault: the newest demo
   // evidence of id is failed with the class script, for the version of the script that counts.
+  // It has the finding of each failed step.
   // It returns null for no such evidence.
   function faulted(root, io, id) {
     const failed = failedDemo(root, io, id);
     if (!failed || failed.data.class !== 'script' ||
       failed.data.script.version !== failed.version) return null;
-    const step = failedStep(failed.data);
+    const steps = failedSteps(failed.data);
+    const named = steps.map((one) => one.step).join(', ');
     return [`Fix the actions of ${id}: Verify found the script at fault` +
-      `${step ? ` in step ${step.step}` : ''}.`,
-    ...(step && step.finding ? wrapped('Finding', step.finding) : []), ...failed.lines].join('\n');
+      `${named ? ` in step${steps.length > 1 ? 's' : ''} ${named}` : ''}.`,
+    ...steps.flatMap((one) => wrapped(`Step ${one.step}`, one.finding || '')),
+    ...failed.lines].join('\n');
   }
 
   // causedBy reports whether finding, an open finding of readRound or a point of a return, has

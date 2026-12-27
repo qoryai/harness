@@ -61,9 +61,11 @@ module.exports = (lib) => {
     });
   }
 
-  // failedStep returns the first failed step of data, a demo evidence, or undefined.
-  const failedStep = (data) => (Array.isArray(data.steps) ? data.steps : [])
-    .find((one) => isObject(one) && one.verdict === 'failed');
+  // failedSteps returns the failed steps of data, a demo evidence, and failedStep the first of
+  // them, or undefined.
+  const failedSteps = (data) => (Array.isArray(data.steps) ? data.steps : [])
+    .filter((one) => isObject(one) && one.verdict === 'failed');
+  const failedStep = (data) => failedSteps(data)[0];
 
   // failedStart returns the start of the sentence for the failed demo of data, up to its step.
   function failedStart(data) {
@@ -345,6 +347,6 @@ module.exports = (lib) => {
   }
 
   return { DEMO_FILM: FILM, MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles,
-    failedScenarios, failedStart, failedStep, failedText, forPerson, pagesDue, personPages,
+    failedScenarios, failedStart, failedStep, failedSteps, failedText, forPerson, pagesDue, personPages,
     picturedRows, reportPages, screenPages, stepsOf };
 };

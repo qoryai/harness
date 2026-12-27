@@ -243,7 +243,7 @@ const PLAIN_BYTES = 16 * 1024;
 // The name of the files of the one film of a work item.
 const DEMO = 'demo';
 const CLASSES = ['product', 'script', 'setup'];
-// The line of a report of demo-reviewer with the cause of the first failed step, and the most
+// The line of a report of demo-reviewer with the causes of the failed steps, and the most
 // characters of the cause in the evidence, as its schema has it: a longer one is cut.
 const CAUSE_LINE = /^(?:\*\*)?Cause:(?:\*\*)?[ \t]+(\S.*)$/;
 const MAX_CAUSE = 2000;
