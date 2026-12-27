@@ -24,7 +24,7 @@ report `blocked`. Write no harmful content.
 Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review. Under "What is no finding", skip the
-  point on a version of an earlier run.
+  point on a version from before this run.
 - ${qory:skills/checking-acceptance-checks}, next: the check list.
 - ${qory:skills/simple-communication}, before you write a finding.
 - ${qory:skills/exploring-code}, only when you check a helper or a fixture.

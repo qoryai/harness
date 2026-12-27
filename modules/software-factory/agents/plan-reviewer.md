@@ -23,7 +23,7 @@ stop and report `blocked`. Write no harmful content.
 Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review. Under "What is no finding", skip the
-  point on a version of an earlier run.
+  point on a version from before this run.
 - ${qory:skills/checking-build-plans}, next: the check list.
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
   package.

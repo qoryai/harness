@@ -25,14 +25,16 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review. Skip its
   `artifact-text`, its load of `simple-communication` before step 3, and its section
-  "Sentence rules".
+  "Sentence rules". Under "What is no finding", the point on a version from before this run
+  holds only for versions older than the time on your line "Passed:", and for none when that
+  line has `none`: nobody read the later ones together.
 - ${qory:skills/checking-shape}, next: the read across the outputs.
 - ${qory:skills/simple-communication}, before you write the first `Point:` line.
 - ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
   or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes and
-the planner's list "Not run". Read no file of the target and no web page.
+the planner's list "Not run" and line "Passed:". Read no file of the target and no web page.
 
 ## Stop conditions
 

@@ -54,6 +54,8 @@ Run:
 Not run:
 - <workflow>: <the reason, with its source>
 
+Passed: <the `at` of the newest verdict `passed` that you read, or none>
+
 Stop: <the line that no workflow can settle>
 
 Blocked: <the path or skill, and why>

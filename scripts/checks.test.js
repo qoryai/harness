@@ -5803,8 +5803,8 @@ test('each module file that uses <skill folder>/ says once that it is running-a-
 // questions.json written on one line and got only "[Omitted long matching line]".
 test('reading-the-work and reviewing-drafts read a file with Read when a search shows no text',
   () => {
-    const large = 'Never read a large file whole, such as `index.json` or a packed ' +
-      'HTML page: search it with Grep and `-o`.';
+    const large = 'Never read `index.json` or a packed HTML page whole: search it with Grep ' +
+      'and `-o`.';
     const rule = 'When a search of another file shows no text for a match, the line of that ' +
       'match is too long to print, as in a JSON file written on one line: read that file with ' +
       'Read instead.';
@@ -13192,9 +13192,12 @@ test('an unchanged copy of the questions, the review comments and the feedback i
     assert.equal(out.at(-1), `Same as ${type} version 2.\n`);
   }
   passes(end(root));
+  // So is a copy of a version on one line, which copy gives line breaks.
+  assert.ok(!fs.readFileSync(top('questions')).equals(
+    fs.readFileSync(path.join(root, 'questions', 'main', 'v2', 'questions.json'))));
   // A changed copy is a draft of the run: the end check reads it.
   for (const type of ['questions', 'review-comments']) {
-    fs.appendFileSync(top(type), '\n');
+    fs.writeFileSync(top(type), fs.readFileSync(top(type), 'utf8').replace(/1"/, '9"'));
     const result = end(root);
     assert.ok(result.lines.some((line) =>
       line.includes(`of the ${type} draft in the lines after this one:`)), result.out);
@@ -13245,80 +13248,92 @@ test('the questions reviewer reads the new, the changed and the open questions w
   assert.ok(review.includes('Read no version of the questions.'));
   assert.ok(!read('core/agents/questions-reviewer.md').includes('earlier versions'));
   // The search of the answers finds each id, state, option and note, also with a quote in it.
-  const pattern = /answer, with Grep, `-o` and `output_mode: "content"`: `([^`]+)`/.exec(review)[1];
+  const pattern = /answer, with Grep, `-o`, `output_mode: "content"` and `head_limit: 0`: `([^`]+)`/.exec(review)[1];
   const text = JSON.stringify({ questions: [{ id: 'q1', question: 'Which "day"?', options: [],
     state: 'answered', answer: { option: null, note: 'The "last" \\ day.' } }] });
   assert.deepEqual(text.match(new RegExp(pattern, 'g')), ['"id":"q1"', '"state":"answered"',
     '"option":null', String.raw`"note":"The \"last\" \\ day."`]);
 });
 
-// index.json was one line of 145 KB, and agents read it whole, 42,000 tokens each time. The
-// patterns of run-artifacts find its facts in that form, and in the form with the head of each
-// artifact and each version on a line, and print the same.
-test('the patterns of run-artifacts find the facts of both forms of index.json', () => {
+// index.json was one long line, and agents read it whole. The patterns of run-artifacts find
+// its facts in each form that qory writes: as `qory artifact pull` writes it and, with the
+// members of an artifact in the order of the alphabet, as the start artifacts of a session
+// have it, each on one line and with a line for each artifact and version. qory's own
+// snapshotIndex and indexLines, at commit 66c4795f, made three files of the four in
+// testdata/index-forms from pulled-one-line.json.
+test('the patterns of run-artifacts find the facts of each form of index.json', () => {
   const skill = fs.readFileSync(path.join(MODULES, 'core/skills/run-artifacts/SKILL.md'), 'utf8');
   const section = skill.split('\n## Search index.json\n')[1].split('\n## ')[0];
-  const patterns = [...section.matchAll(/`("(?:type|number|id|automatic|at|note)": [^`]+)`/g)]
+  assert.ok(section.includes('`head_limit: 0`'));
+  const patterns = [...section.matchAll(/`((?:\[\{\]|"(?:number|id|automatic|at|note)": )[^`]+)`/g)]
     .map(([, pattern]) => pattern);
-  const one = (number, writer, approvals = [], note = null) => ({ id: `av_${number}`, number,
-    writer, cancelled: false, withdrawn: false, stage_id: 'st_1', note, decision: null,
-    decision_at: null, at: `2026-10-1${number}T08:00:00Z`,
-    files: [{ filename: 'a.json', content_type: 'application/json', size: 1, sha256: 'ab' }],
-    approvals });
-  const ada = { kind: 'person', name: 'Ada, of "Orders"' };
-  const bot = { kind: 'run', run_id: 'run_1', workflow: null };
-  const head = (type, approved, newest) => ({ type, name: 'main', stage_id: null,
-    approved_version: approved, newest_version: newest, changed_after_approval: false });
-  const artifacts = [
-    { ...head('questions', null, 2), versions: [one(2, ada), one(1, bot, [], 'A "number": 9.')] },
-    { ...head('proposal', 'av_3', 3), versions: [one(3, bot, [
-      { by: null, automatic: true, stage_id: 'st_1', at: '2026-10-18T08:00:00Z' },
-      { by: { name: 'Ada' }, automatic: false, stage_id: 'st_1', at: '2026-10-18T09:00:00Z' }])] },
-  ];
-  const line = JSON.stringify({ version: 1, artifacts });
-  const lines = `{"version":1,"artifacts":[\n${artifacts.map(({ versions, ...rest }) =>
-    `${JSON.stringify(rest).slice(0, -1)},"versions":[\n${versions.map((version) =>
-      JSON.stringify(version)).join(',\n')}]}`).join(',\n')}]}\n`;
-  assert.deepEqual(JSON.parse(lines), JSON.parse(line));
-  const dir = path.join(tmp, `index-${++folders}`);
-  fs.mkdirSync(dir);
-  const found = (pattern) => [line, lines].map((text, at) => {
-    const file = path.join(dir, `${at}.json`);
-    fs.writeFileSync(file, text);
-    const { stdout, stderr } = spawnSync('grep', ['-a', '-o', '-E', '--', pattern, file],
-      { encoding: 'utf8' });
+  assert.equal(patterns.length, 8, patterns.join('\n'));
+  const dir = path.join(__dirname, 'testdata', 'index-forms');
+  const found = (name, pattern) => {
+    const { stdout, stderr } = spawnSync('grep', ['-a', '-o', '-E', '--', pattern,
+      path.join(dir, name)], { encoding: 'utf8' });
     assert.equal(stderr, '');
-    const out = stdout.split('\n').filter(Boolean);
-    assert.deepEqual(out, text.match(new RegExp(pattern, 'g')));
-    return out;
-  });
+    return stdout.split('\n').filter(Boolean);
+  };
   const print = (...members) => JSON.stringify(Object.assign({}, ...members)).slice(1, -1);
-  const until = (object, last) => Object.fromEntries(Object.entries(object)
-    .slice(0, Object.keys(object).indexOf(last) + 1));
-  const all = artifacts.flatMap(({ versions }) => versions);
-  const heads = artifacts.map((artifact) => print(until(artifact, 'newest_version')));
-  const numbers = all.map(({ number }) => print({ number }));
-  const expected = [heads,
-    all.map((version) => print(until(version, 'stage_id')).replace(/^"id":"[^"]+",/, '')),
-    numbers, all.map(({ id, number }) => print({ id, number })),
-    ['"automatic":true', '"automatic":false'],
-    all.map(({ at }) => `${print({ at })},"files"`), [print({ note: 'A "number": 9.' })]];
-  assert.equal(patterns.length, expected.length, patterns.join('\n'));
-  patterns.forEach((pattern, at) => assert.deepEqual(found(pattern),
-    [expected[at], expected[at]], pattern));
-  // Joined, the matches keep the order of the file; one type alone gives its head.
-  const joined = [heads[0], ...numbers.slice(0, 2), heads[1], numbers[2], ...expected[4]];
-  assert.deepEqual(found([patterns[0], patterns[2], patterns[4]].join('|')), [joined, joined]);
-  const single = patterns[0].replace('[^"]+', 'proposal');
-  assert.deepEqual(found(single), [[heads[1]], [heads[1]]]);
+  for (const kind of ['pulled', 'start']) {
+    const text = fs.readFileSync(path.join(dir, `${kind}.json`), 'utf8');
+    const { artifacts } = JSON.parse(text);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, `${kind}-one-line.json`), 'utf8')),
+      JSON.parse(text));
+    const all = artifacts.flatMap(({ versions }) => versions);
+    // Each head is that of its artifact, up to the first version.
+    const heads = artifacts.map(({ versions, ...rest }) =>
+      `${JSON.stringify(rest).slice(0, -1)},"versions":[`);
+    // The notes as the file spells them, with \u003c for < in the start artifacts.
+    const notes = text.match(/"note":"(?:[^"\\]|\\.)*"/g);
+    const versions = all.map((one) => print({ number: one.number, writer: one.writer,
+      cancelled: one.cancelled, withdrawn: one.withdrawn, stage_id: one.stage_id }));
+    const numbers = all.map(({ number }) => print({ number }));
+    const expected = [heads, heads.filter((head) => head.includes('"type":"proposal"')), versions,
+      numbers, all.map(({ id, number }) => print({ id, number })),
+      all.flatMap(({ approvals }) => approvals.map(({ automatic }) => print({ automatic }))),
+      all.map(({ at }) => `${print({ at })},"files"`), notes];
+    assert.equal(heads.length, 3);
+    assert.equal(notes.length, all.filter(({ note }) => note !== null).length);
+    for (const name of [`${kind}-one-line.json`, `${kind}.json`]) {
+      patterns.forEach((pattern, at) => assert.deepEqual(
+        found(name, pattern.replace('<type>', 'proposal')), expected[at], `${name}: ${pattern}`));
+      // Joined, the matches keep the order of the file: each version after its type.
+      assert.deepEqual(found(name, `${patterns[0]}|${patterns[3]}`), artifacts.flatMap((one, at) =>
+        [heads[at], ...one.versions.map(({ number }) => print({ number }))]), name);
+    }
+  }
+});
+
+// A version of index.json names only the run_id of its writer, and shape-reviewer reads
+// outputs together that no run may have read so before.
+test('a reviewer gets what tells a version from before the run', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(read('core/skills/reviewing-drafts/SKILL.md').includes('version from before this ' +
+    'run already has, one whose `run_id` in `index.json` is not the `run.id` that you got'));
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('at each start, and each ' +
+    'reviewer `run.id`.'));
+  assert.ok(read('software-factory/skills/workflow-analyze-request/SKILL.md').includes('the ' +
+    "run's number, `run.id` and any message"));
+  assert.ok(read('software-factory/agents/shape-planner.md').includes('Passed: <the `at` of ' +
+    'the newest verdict `passed` that you read, or none>'));
+  assert.ok(read('software-factory/skills/workflow-write-specification/SKILL.md').includes(
+    'the planner\'s newest "Not run" and "Passed:".'));
+  assert.ok(read('software-factory/agents/shape-reviewer.md').includes('holds only for ' +
+    'versions older than the time on your line "Passed:", and for none when that line has ' +
+    '`none`'));
+  for (const agent of ['plan', 'check']) {
+    assert.ok(read(`software-factory/agents/${agent}-reviewer.md`).includes('skip the point on ' +
+      'a version from before this run.'));
+  }
 });
 
 test('no skill and no agent reads index.json whole', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   // The two skills that the agents load first, and the skill of the session, send to the rule.
   for (const file of ['reading-the-work', 'reviewing-drafts']) {
-    assert.ok(read(`core/skills/${file}/SKILL.md`).includes('Never read a large file whole, ' +
-      'such as `index.json`'));
+    assert.ok(read(`core/skills/${file}/SKILL.md`).includes('Never read `index.json` or a '));
     assert.ok(read(`core/skills/${file}/SKILL.md`).includes('${qory:skills/run-artifacts}'));
   }
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('but search `index.json` ' +
@@ -13328,7 +13343,7 @@ test('no skill and no agent reads index.json whole', () => {
       for (const name of fs.readdirSync(path.join(MODULES, module, kind))) {
         const file = path.join(module, kind, name, ...(kind === 'skills' ? ['SKILL.md'] : []));
         if (!fs.existsSync(path.join(MODULES, file))) continue;
-        assert.doesNotMatch(read(file), /\bread `(?:<start>\/|<folder>\/)?index\.json`(?! whole)/i,
+        assert.doesNotMatch(read(file), /\bread `(?:<start>\/|<folder>\/)?index\.json`(?! whole| or a packed)/i,
           file);
       }
     }

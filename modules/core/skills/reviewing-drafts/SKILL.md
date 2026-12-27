@@ -15,9 +15,8 @@ nothing, review the draft at the top of the artifact folder.
 
 1. Read the person's words first: the ticket, the instruction, the comments, the answers
    and the review comments. Do what the section on review of your skill lists first.
-2. Read the draft, then each source it cites and what that section lists. Never read a
-   large file whole, such as `index.json` or a packed HTML page: search it with Grep and
-   `-o`. When a search of another file shows no text for a match, the line of that match is
+2. Read the draft, then each source it cites and what that section lists. Never read
+   `index.json` or a packed HTML page whole: search it with Grep and `-o`. When a search of another file shows no text for a match, the line of that match is
    too long to print, as in a JSON file written on one line: read that file with Read
    instead.
 3. Work through every line of the skill's check list and of `artifact-text`, then "A
@@ -90,9 +89,10 @@ Each finding contains:
     with `kind` `escalation` and `resolution` `accepted`;
   - the track of the work item, `track` of the input file.
 - Outside a review of a change: a problem, also a missing part, that the document's newest
-  version of an earlier run already has. It is a finding when it is marked `break`, or when
-  the fact of a higher workflow, a point of a stop, or a change since that version, of the
-  document or of what it rests on, concerns it.
+  version from before this run already has, one whose `run_id` in `index.json` is not the
+  `run.id` that you got. It is a finding when it is marked `break`, or when the fact of a
+  higher workflow, a point of a stop, or a change since that version, of the document or of
+  what it rests on, concerns it.
 - A break of a format or a template, in a draft of any type.
 - A wish for more detail than the person's words and the check list ask for.
 - A preference for other words or another order.

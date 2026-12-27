@@ -54,11 +54,12 @@ If the pull fails, push nothing, and end with its error line.
 ## Search index.json
 
 Never read `index.json` whole: it can be one line of more than 100 KB, and a read cuts it.
-Search it with Grep, `-o` and `output_mode: "content"`, or with no Grep, with
-`grep -a -n -o -E -- '<pattern>' '<path>'`. Join the patterns that you need with `|`:
+Search it with Grep, `-o`, `output_mode: "content"` and `head_limit: 0`, which gives every
+match, or with no Grep, with `grep -a -n -o -E -- '<pattern>' '<path>'`. Join the patterns that you need with `|`:
 
 - each artifact: its type, name, approved and newest version:
-  `"type": ?"[^"]+"[^{}]*"newest_version": ?[a-z0-9]+`
+  `[{][^{}]*"newest_version"[^{}]*`
+- the same of one type: `[{][^{}]*"type": ?"<type>"[^{}]*`
 - each version: its number, writer, `cancelled`, `withdrawn` and stage:
   `"number": ?[0-9]+, ?"writer": ?[{][^{}]*[}][^{}]*"stage_id": ?[^,]+`
 - the number alone: `"number": ?[0-9]+`
@@ -68,8 +69,7 @@ Search it with Grep, `-o` and `output_mode: "content"`, or with no Grep, with
   `"note": ?"([^"\\]|\\.)*"`
 
 The matches keep the order of the file: a version belongs to the type before it, and an
-approval to the number before it. For one type alone, write its name in place of the first
-`[^"]+`.
+approval to the number before it.
 
 ## The run's number
 
