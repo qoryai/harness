@@ -273,6 +273,10 @@ test('the answer "Build all 9" allows 9 deliverables, in a session and as a push
   for (const result of both(8, [answer(ALL(9))])) passes(result);
 });
 
+test('the answer "Build all 9" counts without its full stop', () => {
+  for (const result of both(9, [answer(ALL(9).slice(0, -1))])) passes(result);
+});
+
 test('10 deliverables with "Build all 9" fail with the limit 9', () => {
   for (const result of both(10, [answer(ALL(9))])) readable(limit(result, 9, 10));
 });

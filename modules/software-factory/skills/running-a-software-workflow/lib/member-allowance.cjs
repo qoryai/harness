@@ -79,7 +79,8 @@ module.exports = (lib) => {
   // sets: the n of the newest note of the kind answer whose text is "Build all <n> changes
   // in this work item." with n a whole number of 8 or more, else 7. Qory Apiary writes a
   // member's pick of an option, a typed answer, a review comment and a reply as notes of
-  // the kind answer, so each of them counts when its text is exactly that option. Option 1
+  // the kind answer, so each of them counts when its text is exactly that option, with or
+  // without its full stop: the questions writer may store the title without it. Option 1
   // changes nothing: of the first question it keeps 7, and of the question after an
   // allowance it keeps the <m> that the member allowed. The fields id and
   // artifact_version_id of a note may be null, and the check reads neither.
@@ -87,7 +88,7 @@ module.exports = (lib) => {
     for (let place = notes.length - 1; place >= 0; place -= 1) {
       const note = notes[place];
       if (!isObject(note) || note.kind !== 'answer' || typeof note.note !== 'string') continue;
-      const all = ALL(note.note);
+      const all = ALL(note.note) || ALL(`${note.note}.`);
       if (all) {
         const count = Number(all[0]);
         if (/^[1-9][0-9]*$/.test(all[0]) && Number.isSafeInteger(count) &&

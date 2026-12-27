@@ -5087,6 +5087,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   counts, neither in `check build-plan` nor in the numbers and lists of the question, nor for
   the number that a member allowed. Before, a work item with built deliverables asked a member
   about a build that was within the limit.
+- The answer "Build all <n> changes in this work item." sets the limit of a build plan also
+  when the stored option has no full stop at its end. Before, that answer counted for nothing,
+  so the next run asked the same question again.
 - The checks take a JSON draft, such as `questions.json`, `review-comments.json` or
   `acceptance-criteria.json`, of up to 1 MiB, as Qory Apiary does. Before, a run stopped once
   its questions passed 256 KB. A Markdown draft still has at most 256 KB.
