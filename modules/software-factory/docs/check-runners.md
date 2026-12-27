@@ -716,7 +716,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:348-350`, `:458-459`,
-`skills/running-a-software-workflow/lib/build.cjs:1164-1272`, `:1277-1302`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1164-1272`, `:1274-1299`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
 proof of each matrix row, the cause of each criterion with the check `Tests` that is not
 met, and the failed scenarios
