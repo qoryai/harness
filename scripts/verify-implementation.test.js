@@ -3403,8 +3403,8 @@ test('the skill stores what to look at after the review, in a second verificatio
     'finished the removal.',
     'ends this section, and the stored verification stands.',
     // Catches: new words that the reviewer did not write.
-    '1. When the last `look-at` had a finding, or a Fix that the writer had to put in place ' +
-    'is not, word for word, a sentence of `look-at.json`, keep the reason "the check still ' +
+    '1. When the last `look-at` had a finding, or a Fix that 6b puts in `look-at.json` is ' +
+    'not there word for word (JSON writes `"` as `\\"`), keep the reason "the check still ' +
     'failed".',
     '2. Run the check of step 7 of "The order of the run" once.',
     '3. Push with `<qory> artifact push verification <folder>/verification.json`, with no ' +

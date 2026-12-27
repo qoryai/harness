@@ -572,7 +572,9 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     'is missing.',
   // Catches: a review that ends with `clean` and a sentence that nobody checked.
   'A sentence that you cannot check is a finding, not `Unverified:`.',
-  'The Fix of a finding marked `sentence` is the whole new sentence and nothing else.']) {
+  // Catches: two new sentences for one, of which the writer can put in only one.
+  'The Fix of a finding marked `sentence` is the whole new sentence and nothing else. Findings ' +
+    'with this mark on one sentence have the same Fix.']) {
     assert.ok(checking.includes(words), words);
   }
 });

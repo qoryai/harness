@@ -45,7 +45,8 @@ tells an agent what to do is no part.
 
 Mark each finding `writer`, as `reviewing-drafts` lists; none is `blocking`. Report a claim
 that you disproved with the fact that disproves it, as a `path:line`. The Fix of a finding
-marked `sentence` is the whole new sentence and nothing else.
+marked `sentence` is the whole new sentence and nothing else. Findings with this mark on one
+sentence have the same Fix.
 
 ## After the findings of round 2
 
