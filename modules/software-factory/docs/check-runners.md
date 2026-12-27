@@ -84,7 +84,7 @@ with only its head commit, a done step counts as built.
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
 folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
-`modules/core/skills/running-a-workflow/verbs/ledger.cjs:479`, `:638-642`). The row then has
+`modules/core/skills/running-a-workflow/verbs/ledger.cjs:489`, `:648-652`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
 (`skills/running-a-software-workflow/lib/ledger.cjs:297-301`, `:311-323`, `:455`, `:724`).
@@ -93,8 +93,8 @@ of its folder, else on the head of that folder that `resume` recorded, and a `re
 back the rows of its folder only (`:337-358`, `:422`, `:455-456`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:146-222`,
-`skills/running-a-software-workflow/verbs/feedback.cjs:190`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:171-247`,
+`skills/running-a-software-workflow/verbs/feedback.cjs:210`,
 `skills/running-a-software-workflow/lib/start.cjs:565-600`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
@@ -114,7 +114,7 @@ take back the commits of the change request; a folder where the attempt has no r
 head is still that base, stays as it is, and a base that is no ancestor of the head is
 refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:238-249`,
-`skills/running-a-software-workflow/lib/feedback.cjs:149-176`). The scope check of the
+`skills/running-a-software-workflow/lib/feedback.cjs:174-201`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
 track (`skills/running-a-software-workflow/verbs/scope.cjs:207-223`, `:383-387`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps

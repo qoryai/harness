@@ -298,7 +298,7 @@ but a member's accept of its escalation handles the comments that no member clic
 
 In Analyze feedback, `analyze-feedback` records `changes-requested` when `checks.cjs
 feedback build` prints "Build: needed", and `passed` otherwise
-(`skills/workflow-analyze-feedback/SKILL.md:40-43`, `:80-83`). Build has work when a fix
+(`skills/workflow-analyze-feedback/SKILL.md:45-48`, `:85-88`). Build has work when a fix
 has no done row in the build ledger, a criterion change has no version, or a version
 that a criterion change made has no `passed` of `review-implementation` after it
 (`skills/running-a-software-workflow/verbs/feedback.cjs`, `build`). `then` moves Deliver
