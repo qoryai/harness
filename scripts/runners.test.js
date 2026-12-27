@@ -10209,6 +10209,42 @@ test('scope and freeze with --inputs: a step after a frozen step passes, a commi
     'Froze nothing: 2 changed paths are outside the files of d-2.');
 });
 
+test('scope and freeze: a later pass of d-1 takes the commit of d-2 that its session froze', () => {
+  // Catches: a deliverable that no later pass can repair once a deliverable after it is frozen.
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const inputs = started(dir, start);
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs]).status, 0);
+  write(dir, 'qory.yaml', 'harness: {modules: []}\n');
+  assert.equal(call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs]).status, 0);
+  const base = sh(dir, 'rev-parse', 'HEAD');
+  const row = (id, pass, state, session) => ({ id: `deliverable:${id}`, pass, run: 'r', session,
+    kind: 'deliverable', workflow: 'implement-plan', inputs: 'a'.repeat(64), state, base,
+    ...(state === 'done' ? { commit: base, ended_at: '2026-11-15T10:00:00Z' } : {}),
+    attempts: [], replays: 0, started_at: '2026-11-15T10:00:00Z' });
+  const ledger = (session) => write(dir, '.qory/artifacts/.reports/build-ledger.json',
+    JSON.stringify({ steps: [row('d-1', 1, 'done', 2), row('d-2', 1, 'done', session),
+      row('d-1', 2, 'running', 2)], escalations: [] }));
+  write(dir, 'src/a.js', 'exports.add = (a, b) => a + b + 0;\n');
+  // A deliverable that another session froze is no commit of this one.
+  ledger(1);
+  assert.match(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]).lines[0],
+    /^Take "qory\.yaml" out of the commits since the base/);
+  ledger(2);
+  const checked = call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]);
+  assert.equal(checked.lines.at(-1), 'Passed: 2 changed paths in the files of d-1 (commits: d-1 ' +
+    'and d-2), 2 commits with no key.');
+  // The pass itself still changes only the Files of d-1.
+  write(dir, 'qory.yaml', 'harness: {}\n');
+  assert.match(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]).lines[0],
+    /^Undo the change to "qory\.yaml"/);
+  sh(dir, 'checkout', '--', 'qory.yaml');
+  const frozen = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs]);
+  assert.doesNotMatch(frozen.lines.at(-1), /^Froze n/, frozen.out);
+  assert.equal(sh(dir, 'rev-list', '--count', `${start}..HEAD`), '3');
+});
+
 test('scope and freeze with --inputs: a commit in d-1 with a file of d-2 is refused, and d-2 takes it', () => {
   const dir = checkout();
   const start = sh(dir, 'rev-parse', 'HEAD');
