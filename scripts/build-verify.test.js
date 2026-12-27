@@ -2182,8 +2182,8 @@ test('Verify on a qory stub: the fast track verifies its criteria as the standar
     ['verify-implementation', 'escalated', 'run_stopped']);
   const third = runStage(stage, unmet, requested);
   assert.deepEqual([third.end, third.cause], ['escalated', 'return_limit']);
-  // record-demos has the same return key. A setup fault, its changes-requested, returns the
-  // work item to Build before verify-implementation runs, and passed goes on to
+  // record-demos has the same return key. A scenario that failed, its changes-requested, returns
+  // the work item to Build before verify-implementation runs, and passed goes on to
   // verify-implementation.
   assert.deepEqual(verify.sequence[0].return, back);
   const filmed = workItem({ ...types, 'demo-scenarios': 1 }, 'standard');
@@ -5551,15 +5551,17 @@ test('verification: a push judges each met demo row again from the demo evidence
   }))), 'Remove the proof of ac-4 from verification.json, or run matrix again.\nIts ' +
     'criterion has no demo check, and the proof is no picture of its checks in the newest ' +
     'screenshot checks of this run.');
-  // A demo row that is not met keeps only the proof of its failed demo.
-  // Catches: another moment of the film put on a row that is not met.
+  // A demo row that is not met has no proof, as no film shows a failure.
+  // Catches: a moment of a film put on a row that is not met.
   const notMet = (proof) => verificationFile(oneDemo((doc) => {
     doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The demo "Read the new ' +
-      'hours" failed in step 2: The hours are missing.', proof };
+      'hours" failed in step 2: The hours are missing.', ...(proof ? { proof } : {}) };
   }));
-  passes(push(failed, 'verification', notMet(filmAt(9.5))), 'verification');
-  exactly(push(failed, 'verification', notMet(FILM_1)),
-    refused('The proof of ac-1 in verification.json is not the film or picture of its demo.'));
+  passes(push(failed, 'verification', notMet()), 'verification');
+  for (const proof of [filmAt(9.5), FILM_1]) {
+    exactly(push(failed, 'verification', notMet(proof)),
+      refused('The proof of ac-1 in verification.json is not the film or picture of its demo.'));
+  }
   // A demo row that is not met needs no evidence of the push store.
   passes(push(bare(), 'verification', verificationFile(oneDemo((doc) => {
     doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The film did not record.' };
