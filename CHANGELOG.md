@@ -3063,7 +3063,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the questions that Build asks with fixed options, and options with a `proposal` stay as they
   are.
 - The last review of Shape checks that each output does the recommended option of each open
-  question in full, also an output that an earlier run wrote.
+  question in full, also an output that an earlier run wrote. Its finding on the option itself
+  reaches the questions writer, which can take the recommendation off.
 - When Explore ends with a review finding that the proposal does not do a recommended option in
   full, or that the option asks more of a person or a run, that option loses its
   recommendation. A question that Explore makes from a finding left recommends no option,

@@ -3490,10 +3490,11 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   // Each small workflow of Shape gives the points of a stop to the questions writer and
   // reviewer, and starts them also when the lists did not change (F1, F8): running-a-workflow,
   // which the four load, states it once.
-  assert.ok(running.includes('When a higher workflow gives the points of a stop, quote them to ' +
-    'the questions writer and the questions reviewer at each start. If `questions.json` is at ' +
-    'the top of the artifact folder, and `compare` does not print that it is the same as the ' +
-    'newest version, start the two also when the lists did not change, the writer first.'));
+  assert.ok(running.includes('When a higher workflow gives the points of a stop, or a finding on ' +
+    'an option of a question, quote them to the questions writer and the questions reviewer at ' +
+    'each start. With such a finding, or if `questions.json` is at the top of the artifact ' +
+    'folder, and `compare` does not print that it is the same as the newest version, start the ' +
+    'two also when the lists did not change, the writer first.'));
   assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
     'finding that a higher workflow gives, such as the points of a stop'));
   assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
@@ -10412,6 +10413,29 @@ test('Shape ends with no recommended option that an output does not do in full',
     'marked `break`,'));
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('A finding marked `break` ' +
     'fails a push'));
+});
+
+// The writer of an output changes no question, so a finding on an option has to reach the
+// questions writer, or each round of Shape ends with the same finding.
+test('a finding of the last Shape review on an option reaches the questions writer', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(read('software-factory/skills/checking-shape/SKILL.md').includes('A finding on an ' +
+    'option of a question goes to the workflow that writes the output of the question\'s ' +
+    '`about`, else to `write-requirements`.'));
+  // Each small workflow does "Questions and replies", which starts the two with the finding, and
+  // pushes the questions after the push of the output, which counts as done when nothing changed.
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  assert.ok(running.includes('With such a finding, or if `questions.json`'));
+  assert.ok(running.includes('the writer first. The questions changed then.'));
+  assert.ok(running.includes('After the push of `<output>`, when the questions changed, take the ' +
+    'time,'));
+  assert.ok(running.includes('the push of `<output>` is then done,'));
+  for (const name of ['write-requirements', 'draw-mockups', 'record-technical-decisions',
+    'write-demo-scenarios']) {
+    const skill = read(`software-factory/skills/workflow-${name}/SKILL.md`);
+    assert.ok(skill.includes('Do the first item of "Questions and replies".'), name);
+    assert.ok(skill.includes('Do the other items of "Questions and replies"'), name);
+  }
 });
 
 test('Explore takes the recommendation off an option that the proposal does not do in full', () => {

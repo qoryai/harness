@@ -42,8 +42,9 @@ Read the newest `spec`, `acceptance-criteria`, `decision-record`, `mockup` and
 
 Each finding, in plain text with no backticks and no asterisks, has a "Workflow:" line with
 the one small workflow that changes the output. A finding that only a person can settle
-goes to the workflow whose output depends on the answer, marked `person`. A break that the
-checks script checks is no finding.
+goes to the workflow whose output depends on the answer, marked `person`. A finding on an
+option of a question goes to the workflow that writes the output of the question's `about`,
+else to `write-requirements`. A break that the checks script checks is no finding.
 
 ## A proposal that Shape writes
 
