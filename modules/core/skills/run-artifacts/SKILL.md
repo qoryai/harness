@@ -55,7 +55,8 @@ If the pull fails, push nothing, and end with its error line.
 
 Never read `index.json` whole: it can be one line of more than 100 KB, and a read cuts it.
 Search it with Grep, `-o`, `output_mode: "content"` and `head_limit: 0`, which gives every
-match, or with no Grep, with `grep -a -n -o -E -- '<pattern>' '<path>'`. Join the patterns that you need with `|`:
+match, or with no Grep, with `grep -a -n -o -E -- '<pattern>' '<path>'`. Join the patterns
+that you need with `|`:
 
 - each artifact: its type, name, approved and newest version:
   `[{][^{}]*"newest_version"[^{}]*`

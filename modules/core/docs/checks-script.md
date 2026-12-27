@@ -48,8 +48,8 @@ but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes f
 
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
 (`modules/core/skills/reading-the-work/SKILL.md:59-61`). Such a copy can differ from the
-version in a byte, such as a line end of a Markdown file, so the run may then push a version with no change
-that a member sees.
+version in a byte, such as a line end of a Markdown file, so the run may then push a version
+with no change that a member sees.
 
 A run cannot remove a whole artifact. The run API of Qory Apiary has calls that read and
 push artifacts, and no call that removes one.

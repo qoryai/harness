@@ -16,9 +16,9 @@ nothing, review the draft at the top of the artifact folder.
 1. Read the person's words first: the ticket, the instruction, the comments, the answers
    and the review comments. Do what the section on review of your skill lists first.
 2. Read the draft, then each source it cites and what that section lists. Never read
-   `index.json` or a packed HTML page whole: search it with Grep and `-o`. When a search of another file shows no text for a match, the line of that match is
-   too long to print, as in a JSON file written on one line: read that file with Read
-   instead.
+   `index.json` or a packed HTML page whole: search it with Grep and `-o`. When a
+   search of another file shows no text for a match, the line of that match is too long to
+   print, as in a JSON file written on one line: read that file with Read instead.
 3. Work through every line of the skill's check list and of `artifact-text`, then "A
    Markdown document" for a Markdown document, and last "Sentence rules".
 
