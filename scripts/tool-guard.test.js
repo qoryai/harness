@@ -4620,6 +4620,8 @@ const PAGE_SCRIPT = ['p = "src/app/(shop)/order/page.tsx"', 's = open(p).read()'
   'def r(a, b, n=1):', '    global s', '    assert s.count(a)==n,(s.count(a),a)',
   "r('''   * The opening hours of the shop.", "''','''   * The opening hours of the shop, as text", '   *',
   '   * with each day.', "''')", "r('''{/* Order */}''', '''{open ? <b>{hours} */}''')",
+  "r('''a''', '''  it(\"opens\", async () => {\n    expect(a).toEqual({ day, hour: 9 })''')",
+  "r('''b''', '''  open ? \"ml-auto flex\" : \"\"\n    </>''')",
   'open(p, "w").write(s)'].join('\n');
 const FIELD_SCRIPT = ['const s=require("order-list/schema.json")',
   'const t=n=>s.types.find(x=>x.name===n)',
@@ -4664,6 +4666,11 @@ test('text in quotes or in a here-document that a shell or a program can run sta
     // A quoted path of a write.
     `rm "${file}"`, `echo x > '${file}'`, 'echo x > ".qory/build/x"', "rm '.qory/build/x'",
     `cd src; cat > "../${file}" <<'EOF'\nx\nEOF`, `cd checks; cat > ./*.ts <<'EOF'\nx\nEOF`,
+    // A cd whose folder the shell expands, or that has two words, goes to a folder that the
+    // guard does not read, and a subscript of $? can run a command.
+    ...['check*', '{src,checks}', 'src checks'].map((dir) =>
+      `cd ${dir}; cat > ${path.basename(file)} <<'EOF'\nx\nEOF`),
+    `grep "$?[$(rm ${file})]|b" src`, `grep "$?[a|b]" ${file}`,
     // A redirect or a pipe outside the quotes.
     `grep "a|b" *.md > ${file}`, `grep "a|b" *.md | tee ${file}`, `echo "$?" > ${file}`,
     `sed 's/a\\/b/c/' a > ${file}`, `node - <<'E' > ${file}\n${star}\nE`,

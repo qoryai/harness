@@ -157,5 +157,5 @@ is mounted read-only, the guard reads no lock: no call can change a file there.
 
 - A bare `qory artifact push` inside a program that the guard can name, such as `node`,
   resets no cache, and the guard reads the new lock within 5 minutes
-  (`modules/core/hooks/tool-guard.cjs:981-983`). `lock` and `lock --verify` refresh the
+  (`modules/core/hooks/tool-guard.cjs:982-984`). `lock` and `lock --verify` refresh the
   cache themselves.

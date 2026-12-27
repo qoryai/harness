@@ -434,10 +434,11 @@ function quotedReads(command) {
 // A token of plainCalls: white space; a redirect to /dev/null or 2>&1; an operator, group 1; or
 // a word, group 2, of plain characters, wildcards and quotes. In double quotes, a $ that can
 // start an expansion and a backtick match nothing, and a backslash takes the next character.
-// Only $?, which the shell makes a number, is text there.
+// Only $?, which the shell makes a number, is text there, but not before a [: zsh runs a
+// command in a subscript.
 const PLAIN_TOKEN = new RegExp('[ \\t]+|(?:[12]?>[ \\t]*/dev/null|2>&1)(?=[ \\t;|&]|$)|' +
   '(;|&&|\\|\\|?)|((?:[\\w./,:=@%+*?[\\]-]|\'[^\']*\'|' +
-  '"(?:[^"\\\\$`]|\\\\.|\\$(?=["|) \\\\?]))*")+)', 'y');
+  '"(?:[^"\\\\$`]|\\\\.|\\$(?=["|) \\\\]|\\?(?!\\[)))*")+)', 'y');
 
 // Each part of a word of plainCalls that is in quotes.
 const QUOTED = /'[^']*'|"(?:[^"\\]|\\.)*"/g;
@@ -1811,9 +1812,9 @@ const RUNS = /exec|spawn|fork|system|popen|process|glob(?!al)|fnmatch|eval/i;
 
 // scriptOf returns { head, text } for a command that SCRIPT starts and that ends with the body,
 // when the body has no word of RUNS, else null. head is the command up to the body. text is the
-// command without what is shell only outside a program: each < > ( ) of the body, and each *
-// that starts a line or a text in three quotes, as in a comment. Each path of the body stays,
-// so a locked file in it counts.
+// command without what is shell only outside a program: each > ( ) of the body, as in => or a tag,
+// and each * that starts a line or a text in three quotes, as in a comment. Each path of the
+// body stays, so a locked file in it counts.
 function scriptOf(command) {
   const [head, end] = SCRIPT.exec(command) || [];
   if (head === undefined) return null;
@@ -1822,7 +1823,7 @@ function scriptOf(command) {
   const body = lines.slice(0, at).join('\n');
   if (at < 0 || lines.slice(at + 1).some((line) => line !== '') || RUNS.test(body)) return null;
   const plainBody = body.replace(/(?<!\\\n)(^|'''|""")[ \t]*\*(?=\s)/gm, '$1')
-    .replace(/[<>()]/g, ' ');
+    .replace(/[>()]/g, ' ');
   return { head, text: `${head}${plainBody}\n${end}` };
 }
 
@@ -1831,6 +1832,7 @@ function scriptOf(command) {
 function plain(text) {
   const all = text.trim().split(/\s+/).filter(Boolean);
   const { words } = commandWords(all);
+  if (words[0] === 'cd') return /^cd [\w./-]+$/.test(text.trim());
   if (words.length) return PLAIN.has(words[0]);
   return all.every((word) => GROUPS.has(unquote(word)) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(word));
 }
