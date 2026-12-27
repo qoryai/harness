@@ -1357,6 +1357,25 @@ test('a draft equal to a pushed script that the done row did not freeze ends wit
     'No demo script to write: each scenario has one.');
 });
 
+test('a pushed script whose first step never ended done runs again', () => {
+  // Catches: a script that Verify films though its frames showed a defect, because the session
+  // stopped between the push and the end of the step.
+  const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
+  ledger(root, ['script:scenario-1'], ['frozen']);
+  const file = path.join(root, '.reports', 'build-ledger.json');
+  const state = (value) => {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.steps[0].state = value;
+    fs.writeFileSync(file, JSON.stringify(data));
+    return call(root, ['demo', 'check']);
+  };
+  const got = state('failed');
+  assert.equal(got.lines[0], 'Push the frozen script of scenario-1 again as the step ' +
+    'script:scenario-1.', got.out);
+  assert.equal(got.lines.at(-1), 'Found 1 fault in the demo scripts.');
+  assert.equal(state('running').lines.at(-1), 'No demo script to write: each scenario has one.');
+});
+
 test('a stale draft that equals the done row does not hide a changed pushed script', () => {
   // The draft of the first pass stays in .demo. A later round pushes another script.
   const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
@@ -1650,7 +1669,7 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
   inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
     '"Start check-reviewer", do step 1, then go on from step 5.',
     'When it starts with "Push the frozen script", copy the pushed file',
-    'do step 1, and go on from step 5 on that copy, as a correction.');
+    'do step 1, and go on from step 5 on that copy, as the step that the line names.');
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
       '1`; with 1, and for any other review, `starts <run> implement-plan-<id>-check-reviewer ' +
@@ -1685,7 +1704,8 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'When it prints "The frames of each step are in <frames>.", do "The frames of a demo" of ' +
       '`workflow-implement-plan`', 'With each step passed, go on with step 9.',
     'With `Class: script`, do "Start the author again"',
-    'With `Class: product`, do steps 9 and 10, then "A defect that a demo shows"',
+    'With `Class: product`, do "A defect that a demo shows" of `workflow-implement-plan`, ' +
+      'which does steps 9 and 10.',
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more');
   // starts takes the name of those reviews seven times, one for each start of the author, and
   // an eighth is refused.

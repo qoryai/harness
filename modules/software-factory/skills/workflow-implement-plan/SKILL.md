@@ -44,9 +44,11 @@ the planner and the plan reviewer.
 3. Do "The facts of the steps", then "Removed demo scenarios".
 4. Do "A step" for each deliverable that is not built, in the order of the plan, as the step
    `deliverable:<id>`, such as `deliverable:d-2`, and after each one that ends done, run
-   `<skill folder>/checks.cjs hooks after-deliverable`; then do "Demo scripts"; then each
-   feedback point, then each `Fix first` finding, the findings of Verify, and each `open`
-   `Left unfixed` finding that you choose to fix, in the order printed, as the step
+   `<skill folder>/checks.cjs hooks after-deliverable`. For one that a line "Repair <id>: the
+   demo of <scenario> shows a defect." of `resume` names, do "A defect that a demo shows"
+   instead, from step 3 on, with the lines under it as the defect. Then do "Demo scripts";
+   then each feedback point, then each `Fix first` finding, the findings of Verify, and each
+   `open` `Left unfixed` finding that you choose to fix, in the order printed, as the step
    `fix:<id>`, such as `fix:p2` or `fix:f3`, but no finding that step 4 of "Demo scripts"
    leaves out. A step that ends otherwise than done ends the steps, unless it fixes a
    `non-blocking` finding and needs a change to the build plan.
@@ -135,20 +137,27 @@ open step, and end as "Failures" lists.
 
 ## A defect that a demo shows
 
-The script of `<id>` is pushed, and the review of its frames has `Class: product`.
+The review of the frames of `<id>` has `Class: product`. The defect is the lines of its failed
+steps and "Cause:". `<file>` is `<folder>/.reports/<id>-defect.md`.
 
-1. When an open finding or a finding of Verify is about the same defect, start no agent: its
-   step `fix:<id>` repairs it.
-2. Otherwise take the deliverable whose Check cell is `<id>`, else the first with a criterion
-   of the line `Shows:` of `<id>`. Do "A step" for it once more, with the report of
-   demo-reviewer as a further file of `step begin`, and the lines of the failed steps and
-   "Cause:", quoted, as the finding to fix.
-3. After the targeted checks of this step, run `demo run <id>`, and do "The frames of a demo".
-   A `demo run` that says "it failed in", `Class: product` and `Class: setup` are red.
-4. When the report of the agent has `Reply: disputed: <why>`, run `step end` with `done` at
-   once. Then, and after a step whose last review has `Class: script`, correct the script as
-   the skill of "Demo scripts" lists, with `<why>`, or the lines of the failed steps and
-   "Cause:", as the lines to fix.
+1. When this session still does a step `fix:<f>` for the same defect, that step repairs it:
+   push the script, end its step as the skill of "Demo scripts" lists, and go no further. It
+   does none for a finding that this correction of the script answers.
+2. Otherwise `<d>` is the deliverable whose Check cell is `<id>`, else the first with a
+   criterion of the line `Shows:` of `<id>`. Write the line `Repair: <d>`, such as `Repair:
+   d-1`, and the defect to `<file>`. Push the script, and end its step with `<file>` as the
+   `--report`, so that a later session knows the defect.
+3. Do "A step" for `<d>` once more, with `<file>`, written when it is missing, as a further
+   file of `step begin`, and the defect, quoted, as the finding to fix. When it ends done,
+   run `hooks after-deliverable`.
+4. After the targeted checks of this step, copy the pushed script with the largest `<N>`,
+   `<folder>/demo-script/<id>/v<N>/<id>.json`, to `<folder>/.demo/<id>.json`, run `demo run
+   <id>`, and do "The frames of a demo". A `demo run` that says "it failed in", `Class:
+   product` and `Class: setup` are red. With `Reply: disputed: <why>` in the newest report of
+   the agent, run none of this and count it as green.
+5. After a dispute, also one in a report that "Replay" printed, and after a last review with
+   `Class: script`, correct the script as the skill that `demo surface` names lists, with
+   `<why>`, or the lines of the failed steps and "Cause:", as the lines to fix.
 
 ## The folder of a step
 

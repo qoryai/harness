@@ -884,9 +884,14 @@ module.exports = (lib) => {
       already_met: [...states].filter(([, one]) => one).map(([id]) => id).sort() } };
   }
 
+  // The parts of a long line, as resume cuts a line at 200 characters.
+  const WRAPPED = /\S.{0,179}(?=\s|$)|\S{1,180}/gu;
+
   // built returns the lines of resume on the deliverables of steps, or none when steps has no
   // row of one: the ids that are built, and those whose newest pass is done with a commit that
-  // is not on the branch, as builtRows of lib/feedback.cjs reads them.
+  // is not on the branch, as builtRows of lib/feedback.cjs reads them. A deliverable with an open
+  // defect that a demo showed (openDefects of lib/demo-script.cjs) is not built, and the line
+  // "Repair <id>:" has the defect. A scenario that is removed counts for nothing.
   function built(io, { steps }) {
     const newest = new Map();
     for (const row of steps.filter((one) => one.kind === 'deliverable')) {
@@ -894,12 +899,22 @@ module.exports = (lib) => {
       if (!top || row.pass > top.pass) newest.set(row.id, row);
     }
     if (!newest.size) return [];
-    const kept = lib.builtRows(steps, starts.headsOf(io, 'resume'));
-    const done = [...newest.values()].filter((row) => row.state === 'done');
+    const heads = starts.headsOf(io, 'resume');
+    const kept = lib.builtRows(steps, heads);
+    const shown = lib.openDefects(steps, heads);
+    const accepted = shown.length ? lib.acceptedScenarios(io, 'resume') : null;
+    const live = new Set((accepted ? lib.scenarios(accepted.text) : [])
+      .filter((one) => !one.removed).map((one) => one.id));
+    const open = shown.filter((one) => live.has(one.scenario));
+    const done = [...newest.values()].filter((row) => row.state === 'done' &&
+      !open.some((one) => row.id === `deliverable:${one.deliverable}`));
     const ids = (rows) => rows.map((row) => row.id.slice('deliverable:'.length)).join(', ');
     const lost = done.filter((row) => !kept.includes(row));
     return [`Built: ${ids(done.filter((row) => kept.includes(row))) || 'none'}.`,
-      ...(lost.length ? [`Not on the branch: ${ids(lost)}.`] : [])];
+      ...(lost.length ? [`Not on the branch: ${ids(lost)}.`] : []),
+      ...open.map(({ deliverable, scenario, lines }) => [`Repair ${deliverable}: the demo of ` +
+        `${scenario} shows a defect.`, ...lines.flatMap((line) => line.match(WRAPPED))]
+        .join('\n'))];
   }
 
   return {

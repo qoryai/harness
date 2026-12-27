@@ -211,13 +211,20 @@ module.exports = (lib) => {
   // unrecorded returns a finding when the pushed script of id, the newest version that counts,
   // has another sha256 than the newest done row of the ledger, whatever the draft is: a session
   // that pushed a script and skipped `step end`, or that pushed a change to a frozen script.
+  // So is a pushed script whose step never ended done and whose newest pass failed: the session
+  // stopped between the push and `step end`, so its frames may have shown a defect.
   // The exception is a draft that is a copy of the pushed file, the correction path of
   // scripting-demos, which gets the line for check-reviewer. It returns null with no row.
-  function unrecorded(root, io, got, id, rows, done) {
-    if (!rows.length || !done.has(id)) return null;
+  function unrecorded(root, io, got, id, { rows, done, ledger }) {
+    const first = ledger && ledger.steps.findLast((row) => row.id === `script:${id}`);
+    if (!done.has(id) || !(rows.length || (first && first.state === 'failed'))) return null;
     const shown = got.drafted ? pushedFile(root, io, id) : got.shown;
     const pushed = got.drafted ? boundedText(path.join(root, shown)) : { text: got.text };
     const last = rows[rows.length - 1];
+    if (!last) {
+      return `Push the frozen script of ${id} again as the step script:${id}.\nThe session that ` +
+        'pushed it stopped before the step ended.';
+    }
     if (pushed.why || sha256(pushed.text) === last.script_sha256 ||
       (got.drafted && sha256(got.text) === sha256(pushed.text))) return null;
     return `Push the frozen script of ${id} again, or run the step script:${id}#` +
@@ -414,7 +421,7 @@ module.exports = (lib) => {
     const fault = rows.length > 0 && !changed ? faulted(root, io, id) ||
       unanswered(root, io, id, { ledger, open, last: rows[rows.length - 1] }) : null;
     if (fault) findings.push(fault);
-    const skipped = unrecorded(root, io, got, id, rows, done);
+    const skipped = unrecorded(root, io, got, id, { rows, done, ledger });
     if ((findings.length || changed || skipped) && rows.length >= MOST_ROWS) {
       return { findings: [`Keep the script of ${id} as it is: it has had 2 corrections, and a ` +
         `third is refused.\nThe build ledger has the done steps script:${id}, script:${id}#2 ` +

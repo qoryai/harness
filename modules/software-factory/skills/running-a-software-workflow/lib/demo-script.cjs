@@ -214,6 +214,31 @@ module.exports = (lib) => {
       Number(b.id.split('#')[1] || 1));
   }
 
+  // defectOf returns the deliverable that row, a done step script:, sends back, or null: its
+  // report has the line "Repair: d-<N>" when the frames of the demo showed a defect of the app.
+  const defectOf = (row) => (/^Repair: (d-[1-9][0-9]*)$/m.exec(row.report || '') || [])[1] || null;
+
+  // openDefects returns the defects of the app that a demo showed and that no step repaired,
+  // each { scenario, deliverable, lines }: lines is the report of the newest done script step of
+  // the scenario without its line Repair:. A later done pass of the deliverable that is on the
+  // branch repairs it, but one that disputed it does not: then a corrected script answers it.
+  // steps is the rows of the build ledger, and heads what headsOf of lib/start.cjs returns.
+  function openDefects(steps, heads) {
+    const newest = new Map();
+    for (const row of lib.standing(steps, heads)) {
+      if (row.kind !== 'script' || row.state !== 'done') continue;
+      newest.set(row.id.slice('script:'.length).split('#')[0], row);
+    }
+    const built = lib.builtRows(steps, heads);
+    return [...newest].map(([scenario, row]) => ({ scenario, row, deliverable: defectOf(row) }))
+      .filter(({ row, deliverable }) => deliverable && !built.some((one) =>
+        one.id === `deliverable:${deliverable}` && steps.indexOf(one) > steps.indexOf(row) &&
+        !/^(?:\*\*)?Reply:(?:\*\*)?[ \t]+disputed:/m.test(one.report || '')))
+      .map(({ scenario, row, deliverable }) => ({ scenario, deliverable,
+        lines: row.report.split(/\r?\n/).filter((line) => line.trim() &&
+          !line.startsWith('Repair: ')) }));
+  }
+
   // ledgerOf returns the data of the newest build-ledger version in the store of context, or
   // null when there is none or it is no ledger.
   function ledgerOf(context) {
@@ -261,7 +286,7 @@ module.exports = (lib) => {
     return accepted(read(store, pulled));
   }
 
-  return { DEMO_FOLDER: FOLDER, MOST_ROWS, NO_SURFACE, acceptedScenarios, boundedText, doneRows,
-    draftScript, draftScripts, ledgerOf, runVariables, scriptErrors, scriptFindings,
-    scriptSchema, surfaceOf, within };
+  return { DEMO_FOLDER: FOLDER, MOST_ROWS, NO_SURFACE, acceptedScenarios, boundedText, defectOf,
+    doneRows, draftScript, draftScripts, ledgerOf, openDefects, runVariables, scriptErrors,
+    scriptFindings, scriptSchema, surfaceOf, within };
 };

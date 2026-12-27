@@ -32,7 +32,8 @@ done steps `script:<id>`, `script:<id>#2` and `script:<id>#3` in
 When the line of `demo check` for `<id>` starts with "Start check-reviewer", do step 1, then
 go on from step 5. When it starts with "Push the frozen script", copy the pushed file
 `<folder>/demo-script/<id>/v<N>/<id>.json`, with the largest `<N>`, to
-`<folder>/.demo/<id>.json`, do step 1, and go on from step 5 on that copy, as a correction.
+`<folder>/.demo/<id>.json`, do step 1, and go on from step 5 on that copy, as the step that
+the line names.
 
 Before the first start of the demo author, run `<skill folder>/checks.cjs demo surface`
 once. Give the author its line "What a demo can show:" and the lines under it, unchanged, at
@@ -107,8 +108,8 @@ each start; with exit 1, give none.
    - With each step passed, go on with step 9.
    - With `Class: script`, do "Start the author again", with the lines of the failed steps and
      the line "Cause:" quoted.
-   - With `Class: product`, do steps 9 and 10, then "A defect that a demo shows" of
-     `workflow-implement-plan`.
+   - With `Class: product`, do "A defect that a demo shows" of `workflow-implement-plan`,
+     which does steps 9 and 10.
    - With `Class: setup`, run `step end <step> failed`, and end as "Points" lists, with the
      line of "Any other case" of "Failures" and the first finding as the cause.
 9. Run `<skill folder>/checks.cjs step end <step> done` once more. With a line that starts
@@ -123,7 +124,8 @@ each start; with exit 1, give none.
    more. When the third push also fails, run `step end <step> failed`, and stop the run as
    "Failures" lists, with "The run could not push the demo script of <id>, <the title>."
 10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>` with the
-    sha256 of step 8, `--report` with the path of the demo author's last report, and one
+    sha256 of step 8, `--report` with the path of the demo author's last report, or the file
+    that "A defect that a demo shows" names, and one
     `--attempt browser-demo-author,demo-author,balanced` per start of the author. With a
     line that starts with "Run demo run", do steps 8 to 10 again, once; with that line
     again, run `step end <step> failed`, and stop the run with the line of "Any other case"
