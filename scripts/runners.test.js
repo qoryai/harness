@@ -10931,6 +10931,16 @@ test('report-build: with the list of the submission writer, the report has only 
   assert.deepEqual(call(dir, ['left-out']).lines, ['Left out by the steps:',
     '- deliverable:d-1, pass 1, item 1: Left out: - Footer: it stays.']);
   assert.equal(list('- deliverable:d-1, pass 1, item 1: built\n'), undefined);
+  // It starts at its header, not at the words in a sentence before it, and nothing of it is cut.
+  const long = 'the buyer sees no total '.repeat(30).trim();
+  setReport(dir, `Nothing else was left out: see below.\n\nLeft out:\n- Footer: ${long}\n  at the end.\nMore.\n`);
+  assert.deepEqual(call(dir, ['left-out']).lines, ['Left out by the steps:',
+    `- deliverable:d-1, pass 1, item 1: Left out: - Footer: ${long} at the end. More.`]);
+  // An item that can be read is whole for them too; only the report cuts it.
+  setReport(dir, `Nothing else was left out: see below.\n\nLeft out:\n- Footer: ${long}\n  at the end.\n- Retry: it stays.\n`);
+  assert.deepEqual(call(dir, ['left-out']).lines, ['Left out by the steps:',
+    `- deliverable:d-1, pass 1, item 1: Footer: ${long} at the end.`,
+    '- deliverable:d-1, pass 1, item 2: Retry: it stays.']);
   setReport(dir, 'Built it.\n\nLeft out: none\n');
   assert.deepEqual(call(dir, ['left-out']).lines, ['Left out by the steps: none.']);
   assert.equal(call(dir, ['left-out', 'x']).status, 2);

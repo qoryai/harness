@@ -193,54 +193,54 @@ module.exports = (lib) => {
   const blockingRound = (text) => text.split('\n').filter((line) => /^\|/.test(line)).slice(2)
     .some((line) => cells(line)[2] === 'yes');
 
-  // leftOut reads each list `Left out:` of report as { items, problems }: the lines `- <item>:
+  // leftOut reads each list `Left out:` of report as { items, unread }: the lines `- <item>:
   // <risk>` or `* <item>: <risk>` after the header, blank lines skipped, up to the next
-  // heading or the end. An indented line after an item belongs to that item. A list that it
-  // cannot read adds a problem, the cause in words. A line that reads as a header in another
-  // spelling is a problem, not an absent list.
+  // heading or the end. An indented line after an item belongs to that item. unread is null, or
+  // the report from the header line of the first list that it cannot read to its end, as one
+  // line. A line that reads as a header in another spelling is such a list, not an absent one.
   function leftOut(report) {
     const rows = report.replace(/\r\n?/g, '\n').split('\n');
     const items = [];
-    const problems = [];
+    const flawed = [];
     const bullet = /^[-*] /;
     rows.forEach((row, at) => {
       const head = /^(?:\*\*)?Left out:(?:\*\*)?[ \t]*(.*)$/.exec(row.trimEnd());
       if (!head) {
         const bare = row.replace(/^[#*\s]+|[#*\s]+$/g, '');
         if (/^left out\**:?\**(?:\s*none\.?)?$/i.test(bare) || /^left out\**\s*:/i.test(bare)) {
-          problems.push('a header that is not `Left out:` or `**Left out:**` at column 0');
+          flawed.push(at);
         }
         return;
       }
       const none = /^(?:\*\*)?none\.?$/i.test(head[1]);
       if (head[1] && !none) {
-        problems.push('text after `Left out:` on its line that is not none');
+        flawed.push(at);
         return;
       }
       let next = at + 1;
       while (next < rows.length && rows[next].trim() === '') next += 1;
       if (/^\s+[-*] /.test(rows[next] || '')) {
-        problems.push('an indented list');
+        flawed.push(at);
         return;
       }
       const found = [];
-      let flaw = '';
+      let other = false;
       for (; next < rows.length && !rows[next].startsWith('#'); next += 1) {
         if (rows[next].trim() === '') continue;
         if (bullet.test(rows[next])) found.push(rows[next].slice(2).trim());
         else if (found.length && /^\s/.test(rows[next])) {
           found[found.length - 1] += ` ${rows[next].trim()}`;
         } else {
-          if (found.length) flaw = 'a line that is not an item in the list `Left out:`';
+          other = true;
           break;
         }
       }
-      if (none && found.length) problems.push('items after `Left out: none`');
-      else if (flaw && !none) problems.push(flaw);
-      else if (!none && !found.length) problems.push('no item and no none after `Left out:`');
+      // none with items, and no none with no item or with a line that is no item.
+      if (none ? found.length : other || !found.length) flawed.push(at);
       else items.push(...found);
     });
-    return { items, problems };
+    return { items, unread: flawed.length ? rows.slice(flawed[0]).join(' ')
+      .replace(/\s+/g, ' ') : null };
   }
 
   // stateAt returns the result, green or red, of the locked check on commit in the newest
@@ -398,19 +398,16 @@ module.exports = (lib) => {
   // the newest revert that counts left out, as standing of lib/feedback.cjs reads them with
   // heads. A done row that builtRows there leaves out has none. The key, `<step>, pass <N>, item
   // <n>`, names the part for good, as a row that ended never changes. A list that leftOut cannot
-  // read gives one entry with the text null and the words of the list as raw, for an agent
-  // alone, and the report goes on: a stop would loop.
+  // read gives one entry with the text null, and the report goes on: a stop would loop. raw is
+  // for an agent alone, so it has all words of the part or of that list, and text is cut.
   function leftItems(rows, heads) {
     const built = lib.builtRows(rows, heads);
     return lib.standing(rows, heads).flatMap((row) => {
       if (row.state === 'done' && !built.includes(row)) return [];
       const read = leftOut(row.report || '');
-      const short = (text) => cut(plainText(text), POINT_TEXT);
-      const parts = read.items.map(short).filter(Boolean).map((text) => ({ text, raw: text }));
-      if (read.problems.length) {
-        const from = Math.max(row.report.search(/left out/i), 0);
-        parts.push({ text: null, raw: short(row.report.slice(from).replace(/\s+/g, ' ')) });
-      }
+      const parts = read.items.map(plainText).filter(Boolean)
+        .map((raw) => ({ text: cut(raw, POINT_TEXT), raw }));
+      if (read.unread !== null) parts.push({ text: null, raw: plainText(read.unread) });
       return parts.map((part, at) => ({ id: row.id, ...part,
         key: `${row.id}, pass ${row.pass}, item ${at + 1}` }));
     });
