@@ -54,8 +54,10 @@ module.exports = (lib) => {
     if (Number.isInteger(on.run)) return `the whole round of run ${on.run}`;
     if (typeof on.artifact !== 'string' || !Number.isInteger(on.version)) return null;
     const { words, selector } = isObject(on.element) ? on.element : {};
-    return [`${clean(on.artifact).replace(/\s+/g, ' ')} version ${on.version}`, ...Object.entries({ screen: on.screen,
-      element: words, selector, sentence: on.quote, criterion: on.criterion })
+    const spot = { screen: on.screen, element: words, selector, sentence: on.quote,
+      criterion: on.criterion };
+    const artifact = clean(on.artifact).replace(/\s+/g, ' ');
+    return [`${artifact} version ${on.version}`, ...Object.entries(spot)
       .filter(([, value]) => typeof value === 'string')
       .map(([name, value]) => `${name} ${JSON.stringify(clean(value))}`)].join(', ');
   }
