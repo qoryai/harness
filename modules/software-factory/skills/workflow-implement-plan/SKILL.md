@@ -419,9 +419,10 @@ run.
 Skip this section where another says so and at an end as "Failures" lists. Do only step 5
 when this session ran no `step end <id> done`, unless the build plan has no deliverable.
 Do only step 5 too when each step that it ended done is a step `script:`, or a step `fix:`
-of a finding in a line "Start no developer for", and the `head` of the newest `pull-request`
-in `<folder>` is the commit that `git rev-parse HEAD` prints: that pull request and its
-build report stand.
+of a finding in a line "Start no developer for", and `head.address.path` in
+`<folder>/pull-request/<name>/v<N>/pull-request.json`, with the `name` and `newest_version`
+of its entry in `index.json`, is the commit that `git rev-parse HEAD` prints: that pull
+request and its build report stand.
 With a `change-description` in `index.json`, skip step 1: the change request is the record,
 and `report-build` writes `build-report.md` alone.
 <!-- shortcut: a session whose done steps froze no new commit still does "The submission";

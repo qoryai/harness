@@ -99,7 +99,7 @@ function submits(w) {
     mine.includes(`${one.id}\n${one.pass}`));
   const sent = JSON.parse(read(w.artifacts, 'index.json')).artifacts
     .find((one) => one.type === 'pull-request');
-  const head = sent && JSON.parse(read(w.artifacts, 'pull-request', 'main',
+  const head = sent && JSON.parse(read(w.artifacts, 'pull-request', sent.name,
     `v${sent.newest_version}`, 'pull-request.json')).head.address.path;
   return done.length > 0 && !(done.every((one) => one.id.startsWith('script:')) &&
     head === git(w.repo, w.env, 'rev-parse', 'HEAD'));
@@ -287,9 +287,11 @@ test('the session writes the text of the change after the last step, and not on 
   contains(submission, 'Skip this section where another says so and at an end as "Failures" ' +
     'lists. Do only step 5 when this session ran no `step end <id> done`, unless the build ' +
     'plan has no deliverable. Do only step 5 too when each step that it ended done is a step ' +
-    '`script:`, or a step `fix:` of a finding in a line "Start no developer for", and the ' +
-    '`head` of the newest `pull-request` in `<folder>` is the commit that `git rev-parse ' +
-    'HEAD` prints: that pull request and its build report stand.');
+    '`script:`, or a step `fix:` of a finding in a ' +
+    'line "Start no developer for", and `head.address.path` in ' +
+    '`<folder>/pull-request/<name>/v<N>/pull-request.json`, with the `name` and ' +
+    '`newest_version` of its entry in `index.json`, is the commit that `git rev-parse HEAD` ' +
+    'prints: that pull request and its build report stand.');
   for (const cause of ['the text of the change still breaks the rules for it',
     'the build report differs from the records of the run']) {
     contains(submission, 'stop the run as "Failures" of `running-a-workflow` lists, with ' +
@@ -1163,11 +1165,13 @@ test('a run that only corrected a demo script ends with its findings open and no
     // No step fix:f7 and no step fix:f8. Catches: a Build with no pull request, after a run that
     // built the plan and wrote no text, and an old pull request on a head that has the base
     // merged. With the pull request of this head, the run writes no text and ends.
+    // qory names a delivered output for its target, never main.
+    const name = `t-${'a'.repeat(32)}`;
     const sent = (number, head) => {
       version(w.store, 'pull-request', number, 'pull-request.json',
-        JSON.stringify({ head: { address: { path: head } } }));
+        JSON.stringify({ head: { address: { path: head } } }), name);
       listVersion(file, 'pull-request', number, 'run-0',
-        path.join(w.store, `pull-request/main/v${number}/pull-request.json`));
+        path.join(w.store, `pull-request/${name}/v${number}/pull-request.json`), name);
       fs.cpSync(w.store, w.artifacts, { recursive: true });
     };
     assert.equal(submits(w), true);
