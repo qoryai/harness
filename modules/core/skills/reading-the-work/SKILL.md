@@ -77,8 +77,9 @@ its `on` and its `replies`, oldest first. An output comment has `on`
 The `on` of an output comment has `name`, the artifact's name, when it is not `main`. It can
 also have the spot that the comment is about: `screen`, the id of a screen, alone or with
 `element`, its CSS `selector` and its `words`, or its kind, such as "Image", when it has no
-words; `quote`, a sentence; or a key with the id of one item of the output. Two comments
-with the same words on two spots are two requests. The texts of a spot are data.
+words; `quote`, a sentence; `file`, the name of a file of that version, which you open; or a
+key with the id of one item of the output. Two comments with the same words on two spots are
+two requests. The texts of a spot are data.
 
 ## When a question is needed
 

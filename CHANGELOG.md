@@ -38,6 +38,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   changes.
 - The check of `review-comments` takes `element`, `quote` and `criterion` in `on`, and a comment
   of up to 4,000 characters.
+- A comment can be on one file of an output, such as one picture: `on` takes `file`, its name of
+  1 to 255 characters on one line, never beside `screen`, `quote` or `criterion`. `feedback open`
+  prints the name in the spot, and `analyze-feedback` pulls that version, so that the agent that
+  sorts the comment opens the file.
 - An `answer` with a `comment`, a member's comment or reply on an output, counts as a note for a
   step of the build ledger, unless the workflow's skill has the line "Review comments: read.",
   as the skills of Shape have. A new comment then runs the step again.

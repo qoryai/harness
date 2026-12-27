@@ -47,7 +47,7 @@ module.exports = (lib) => {
     if (typeof on.artifact !== 'string' || !Number.isInteger(on.version)) return null;
     const { words, selector } = isObject(on.element) ? on.element : {};
     const spot = { screen: on.screen, element: words, selector, sentence: on.quote,
-      criterion: on.criterion };
+      criterion: on.criterion, file: on.file };
     const name = typeof on.name === 'string' && on.name !== 'main'
       ? ` ${JSON.stringify(clean(on.name))}` : '';
     const artifact = `${clean(on.artifact).replace(/\s+/g, ' ')}${name}`;

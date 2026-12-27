@@ -3266,6 +3266,7 @@ const SPOTS = {
   element: { screen: 'cart', element: { words: 'Pay now', selector: 'main > button:nth-of-type(2)' } },
   sentence: { quote: 'A person sees the total.' },
   criterion: { criterion: 'ac-2' },
+  file: { file: 'ac-4.png' },
 };
 const onOf = (spot) => ({ artifact: 'mockup', version: 2, ...spot });
 const sent = (n, text, spot = SPOTS.element, at = AT) => ({ ...note(`rc_${n}`, 'answer', text, at),
@@ -3295,6 +3296,7 @@ test('feedback open prints the comment and the spot of a comment after its sourc
     ['element', ', screen "cart", element "Pay now", selector "main > button:nth-of-type(2)"'],
     ['sentence', ', sentence "A person sees the total."'],
     ['criterion', ', criterion "ac-2"'],
+    ['file', ', file "ac-4.png"'],
   ]) {
     assert.deepEqual(spotIn(SPOTS[kind]), [...source, `Spot of rc_1: mockup version 2${spot}`]);
   }
@@ -3302,6 +3304,8 @@ test('feedback open prints the comment and the spot of a comment after its sourc
   // The name of an artifact that is not main, with and without a spot.
   for (const [on, spot] of [
     [{ artifact: 'demo-video', name: 'demo', version: 1 }, 'demo-video "demo" version 1'],
+    [{ artifact: 'screenshot', name: 'checks', version: 2, ...SPOTS.file },
+      'screenshot "checks" version 2, file "ac-4.png"'],
     [{ ...onOf(SPOTS.screen), name: 'main' }, 'mockup version 2, screen "cart"'],
     [{ ...onOf({ screen: 'cart', element: { words: 'Image', selector: 'img' } }), name: 'b\nc' },
       'mockup "b\\nc" version 2, screen "cart", element "Image", selector "img"']]) {
@@ -3309,6 +3313,12 @@ test('feedback open prints the comment and the spot of a comment after its sourc
       `Spot of rc_1: ${spot}`);
   }
   assert.match(flat(SORTING), /the output with its name.+The text of an element is its words, or its kind/);
+  // The run pulls the version of a file, which can be another than the approved one, and the
+  // triager opens the file there.
+  assert.ok(flat(WORKFLOW).includes('for each line "Spot of" with a `file`, run `<qory> ' +
+    'artifact pull <type> --version <N>`'));
+  assert.ok(flat(SORTING).includes('For a `file`, first open ' +
+    '`<type>/<name>/v<version>/<file>` in the artifact folder'));
   const round = open(store(), [{ ...sent(1, 'Make this bigger.'), on: { run: 2 } }]);
   assert.equal(round.lines[3], 'Spot of rc_1: the whole round of run 2');
   // With none of the new members, the output is the one of before, byte for byte.
