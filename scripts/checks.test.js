@@ -10414,15 +10414,16 @@ test('Shape ends with no recommended option that an output does not do in full',
     'fails a push'));
 });
 
-test('Explore takes the recommendation off an option with a finding left', () => {
+test('Explore takes the recommendation off an option that the proposal does not do in full', () => {
   const explore = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
     'workflow-analyze-request', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   // A question that no review read recommends nothing.
   assert.ok(explore.includes('with the finding quoted as its source, and "recommended: none". ' +
     'Start no review for these items.'));
-  assert.ok(explore.includes('Before step 7, when a finding not marked `sentence`, or a claim, ' +
-    'is kept or left on a recommended option of an open question, or on the part of the ' +
-    'proposal that follows it, tell the questions writer to take `recommended` off that option'));
+  // Any other finding left, and a claim that no review could check, takes nothing off.
+  assert.ok(explore.includes('Before step 7, when a kept or left finding says that the proposal ' +
+    'does not do the recommended option of an open question in full, or that the option asks ' +
+    'more of a person or a run, tell the questions writer to take `recommended` off that option'));
   assert.ok(explore.includes('The questions changed, so step 7 pushes them.'));
 });
 

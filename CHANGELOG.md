@@ -3062,9 +3062,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   that Build asks with fixed options, and options with a `proposal`, stay as they are.
 - The last review of Shape checks that each output does the recommended option of each open
   question in full, also an output that an earlier run wrote.
-- When Explore ends with a review finding left on a recommended option, or on the part of the
-  proposal that follows it, that option loses its recommendation. A question that Explore makes
-  from a finding left recommends no option, because no review reads that question.
+- When Explore ends with a review finding that the proposal does not do a recommended option in
+  full, or that the option asks more of a person or a run, that option loses its
+  recommendation. A question that Explore makes from a finding left recommends no option,
+  because no review reads that question.
 - Build, its planner, the plan reviewer and the writer of the checks read an answered question
   as settled, also where the approved spec still calls it open. No text said which one applies.
 - A run of Shape has fewer waits. The review of the technical decision record starts together

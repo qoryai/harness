@@ -227,8 +227,8 @@ as the last, start no writer of that artifact on a finding or a claim, except as
   keep its lists unchanged. Then skip steps 4 and 5, and start no reviewer.
 - Any other finding, and each claim: keep it with a reason.
 
-Before step 7, when a finding not marked `sentence`, or a claim, is kept or left on a
-recommended option of an open question, or on the part of the proposal that follows it, tell
+Before step 7, when a kept or left finding says that the proposal does not do the recommended
+option of an open question in full, or that the option asks more of a person or a run, tell
 the questions writer to take `recommended` off that option: in its last start of this
 section, or in one more start. Start no review for it. The questions changed, so step 7
 pushes them.
