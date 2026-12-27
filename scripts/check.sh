@@ -3505,7 +3505,7 @@ expect "the adapter conformance suite passes" 0 "$ROOT" node --test scripts/runt
 # the demo scripts, and of the verb film. The tests that open a page start a browser, and skip
 # when the machine has none; the tests of a film also skip with no ffmpeg and ffprobe.
 expect "the preflight tests pass" 0 "$ROOT" node --test scripts/preflight.test.js
-# The tests of the workflow record-demos: the verbs film, recode, todo and record on a fake
+# The tests of the workflow record-demos: the verbs film, todo and record on a fake
 # ffmpeg, the push check of demo-script on the build ledger, and the verdict of a run. The
 # tests that need frames skip when ffmpeg or ffprobe is missing.
 expect "the record-demos tests pass" 0 "$ROOT" node --test scripts/record-demos.test.js
@@ -3569,13 +3569,13 @@ decision-record:software-factory:acceptance-criteria,questions
 demo-evidence:software-factory:demo-script
 demo-scenarios:software-factory:acceptance-criteria
 demo-script:software-factory:demo-scenarios,build-ledger
-demo-video:software-factory:demo-script
+demo-video:software-factory:
 feedback:software-factory:acceptance-criteria,questions
 proposal:software-factory:
 pull-request:software-factory:
 questions:core:
 review-comments:core:questions
-screenshot:software-factory:demo-script
+screenshot:software-factory:
 spec:software-factory:
 verification:software-factory:acceptance-criteria,acceptance-lock,questions,demo-evidence,demo-scenarios,build-ledger,screenshot
 walkthrough:software-factory:'

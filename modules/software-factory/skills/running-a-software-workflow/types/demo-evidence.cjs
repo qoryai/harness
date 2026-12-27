@@ -5,8 +5,8 @@
 'use strict';
 
 module.exports = (lib) => {
-  const { MEDIA, RECORD_DEMOS, jsonFile, newestNamed, parseJson, plural, scenarioFile, short,
-    SCENARIO_JSON } = lib;
+  const { DEMO_FILM, MEDIA, RECORD_DEMOS, jsonFile, newestNamed, parseJson, plural, scenarioFile,
+    short, SCENARIO_JSON } = lib;
 
   function demoEvidence(run, files) {
     if (run.context.mode === 'push') {
@@ -32,12 +32,9 @@ module.exports = (lib) => {
       run.find(`Set /script of ${one.name} to a demo-script version named ${data.scenario}.\n` +
         `It is ${data.script.type} ${data.script.name}.`);
     }
-    if (data.media) {
-      const type = MEDIA[data.evidence];
-      if ((type && data.media.type !== type) || data.media.name !== data.scenario) {
-        run.find(`Set /media of ${one.name} to a ${type || 'demo-video or screenshot'} version ` +
-          `named ${data.scenario}.\nIt is ${data.media.type} ${data.media.name}.`);
-      }
+    if (data.media && (data.media.type !== MEDIA.film || data.media.name !== DEMO_FILM)) {
+      run.find(`Set /media of ${one.name} to a ${MEDIA.film} version named ${DEMO_FILM}.\n` +
+        `It is ${data.media.type} ${data.media.name}.`);
     }
     run.did('demo script');
     const newest = newestNamed(run.context, 'demo-script', data.scenario, one.name);

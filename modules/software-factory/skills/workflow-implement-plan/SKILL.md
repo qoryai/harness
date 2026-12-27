@@ -73,8 +73,8 @@ the planner and the plan reviewer.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took whose version does not
   have the `stage_id` of `stage.id`, read `<folder>/<type>/<name>/v<number>/<type>.json`.
   Each point of `points` in the verdict is one finding: its `text`, and its `fix` when it
-  has one. Number them `f<N>` on from the highest id in `open-findings.json`. Each counts as
-  `blocking`.
+  has one. Its id is `f<N>`, with `<N>` 1000 times `<number>` plus its place in `points`,
+  such as `f12003` for the third point of version 12. Each counts as `blocking`.
 
 ## Removed demo scenarios
 
@@ -113,7 +113,9 @@ the planner and the plan reviewer.
    - "Start no developer for <ids>: the script of <scenario> was corrected.": do no step
      `fix:<id>` for these findings. The next verification closes them.
    - "Give the developer of <ids> the cause of the failed demo of <scenario>.": in the step
-     `fix:<id>` of each, give `<agent>` the lines under it too, quoted.
+     `fix:<id>` of each, give `<agent>` the lines under it too, quoted. When that step ends
+     done with the line `Reply: disputed: <why>`, start no other developer for these ids, and
+     do steps 1 to 4 again: `demo check` then asks for a correction of the script.
 
 ## The folder of a step
 

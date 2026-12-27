@@ -1,5 +1,5 @@
-// Tests of the workflow record-demos: the size of a film and its second encode (verbs/film.cjs:
-// film and film recode), the frames of a film, the list of scenarios to film, the record of the
+// Tests of the workflow record-demos: the size of a film (verbs/film.cjs), the cut of a film
+// (lib/film-cut.cjs), the frames of a film, the list of scenarios to film, the record of the
 // demo evidence, the check of the build ledger when a demo script is pushed, and the newest
 // demo script that a check reads. The tests run no browser: a runner that returns frames
 // stands in for it, and an ffmpeg that writes files of a size stands in for ffmpeg. The tests
@@ -70,9 +70,9 @@ function pinnedPlan(summary, command) {
   return dir;
 }
 
-// A demo script of scenario id with the evidence, and one step.
-const script = (id, evidence = 'film') => ({
-  scenario: id, title: 'Two parcels, one date', evidence, source: { version: 1 },
+// A demo script of scenario id with one step.
+const script = (id) => ({
+  scenario: id, title: 'Two parcels, one date', source: { version: 1 },
   setup: [{ do: 'open', url: '/sign-in' }],
   steps: [{ step: 1, title: `Step 1 of ${id}.`, expected: 'Seen.',
     actions: [{ do: 'open', url: '/orders' }] }],
@@ -161,9 +161,6 @@ test('film: the cap is 300 kbit/s for 535 s, 274 for 586 s and 1,500 for 10 s', 
   assert.equal(filmVerb.rateCap(535), 300);
   assert.equal(filmVerb.rateCap(586), 274);
   assert.equal(filmVerb.rateCap(10), 1500);
-  // Pass 2 has half the cap, at 960 x 540 px and the CRF 32.
-  assert.deepEqual(filmVerb.passesOf(535), [{ crf: 28, kbit: 300, scale: '1280:720' },
-    { crf: 32, kbit: 150, scale: '960:540' }]);
   // A film at the cap of its length keeps the files within 80 % of what one version holds:
   // the bytes of 535 s at 300 kbit/s, as qory counts them, are under 32 MiB.
   assert.ok(filmVerb.encodedSize([300 * 1000 / 8 * 535]) < 32 * MIB);
@@ -171,152 +168,119 @@ test('film: the cap is 300 kbit/s for 535 s, 274 for 586 s and 1,500 for 10 s', 
   assert.equal(filmVerb.encodedSize([1, 3, 4]), 16384 + 4 + 4 + 8);
 });
 
-test('film: pass 1 has the CRF 28 and the cap, pass 2 the CRF 32, half the cap and 960 x 540 px', () => {
-  const [one, two] = filmVerb.passesOf(535);
-  const first = filmVerb.ffmpegArguments('scenario-1', '1.000', one).join(' ');
-  assert.match(first, /-crf 28 -maxrate 300k -bufsize 600k /);
-  assert.match(first, /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,/);
-  assert.match(first, /scale=1280:720,format=yuv420p/);
-  const second = filmVerb.ffmpegArguments('scenario-1', '1.000', two).join(' ');
-  assert.match(second, /-crf 32 -maxrate 150k -bufsize 300k /);
-  assert.match(second, /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,/);
-  assert.match(second, /scale=960:540,format=yuv420p/);
+test('film: the encode has the CRF 28 and the cap of the length of the film', () => {
+  assert.match(filmVerb.ffmpegArguments('scenario-1', '1.000', 300).join(' '),
+    /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,.* -crf 28 -maxrate 300k -bufsize 600k /);
 });
 
-test('film: a film over the limit exits 4 and keeps the frames, and film recode makes it fit and removes them', () => {
-  const ffmpeg = sized(2 * MIB, 100);
+// SHOTS are the files that film keeps for film frames in the folder of a film of FAKE_RUNNER.
+const SHOTS = ['f000001.jpg', 'f000002.jpg', 'shots.json'];
+
+test('film: a film keeps the frames of its pictures and no other', () => {
+  const ffmpeg = sized(100);
   const here = filming(ffmpeg, MIB);
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 4, done.out + done.err);
-  const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Run film recode scenario-1.');
-  assert.match(lines[1], /^ {2}The film of scenario-1 is 2\.7 MiB encoded, and the limit of one version is 1\.0 MiB\.$/);
-  assert.equal(lines.at(-1), 'Kept the frames of scenario-1: its film is over the size limit.');
-  assert.deepEqual(fs.readdirSync(here.film).sort(),
-    ['capture.json', 'f000001.jpg', 'f000002.jpg', 'scenario-1.vtt']);
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.deepEqual(fs.readdirSync(here.film).sort(), [...SHOTS.slice(0, 2), 'scenario-1.mp4',
+    'scenario-1.vtt', 'shots.json']);
   assert.equal(ffmpeg.calls().length, 1);
   assert.match(ffmpeg.calls()[0], /-crf 28 -maxrate 1500k -bufsize 3000k /);
-  const again = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(again.status, 0, again.out + again.err);
-  assert.match(again.out.trim(), /^Filmed scenario-1 again at 960 x 540 px, 0\.0 MiB encoded, in \.film\/scenario-1\/scenario-1\.mp4, with the captions scenario-1\.vtt\.$/);
-  assert.deepEqual(fs.readdirSync(here.film).sort(), ['scenario-1.mp4', 'scenario-1.vtt']);
-  assert.equal(ffmpeg.calls().length, 2);
-  assert.match(ffmpeg.calls()[1], /-crf 32 -maxrate 750k -bufsize 1500k /);
-  assert.match(ffmpeg.calls()[1], /scale=960:540,/);
+  // The end of the film is 2 s after that of the capture: the result of the step stays 3 s.
+  assert.deepEqual(filmVerb.cuesOf(fs.readFileSync(path.join(here.film, 'scenario-1.vtt'),
+    'utf8')), [{ start: 0, end: 3040 }]);
 });
 
-test('film: a film that fits after pass 1 keeps no frame and needs no recode', () => {
-  const ffmpeg = sized(100);
-  const here = filming(ffmpeg, MIB);
-  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 0, done.out + done.err);
-  assert.deepEqual(fs.readdirSync(here.film).sort(), ['scenario-1.mp4', 'scenario-1.vtt']);
-  assert.equal(ffmpeg.calls().length, 1);
-});
-
-test('film --film: a scenario with the evidence pictures is filmed, and the flag is for one scenario only', () => {
-  const ffmpeg = sized(100);
-  const here = checkout([script('scenario-1', 'pictures')]);
-  here.deps.preflight = { ...here.deps.preflight, runner: FAKE_RUNNER, ffmpegs: [ffmpeg.file],
-    filmLimit: MIB };
-  const done = call(['film', 'scenario-1', '--film', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 0, done.out + done.err);
-  assert.deepEqual(fs.readdirSync(path.join(here.root, '.film', 'scenario-1')).sort(),
-    ['scenario-1.mp4', 'scenario-1.vtt']);
-  assert.equal(call(['film', 'pages', '/a', '--film'], here.deps).status, 2);
-  assert.equal(call(['film', 'todo', '--film'], here.deps).status, 2);
-});
-
-test('film: a film that is over the limit after both passes exits 1, with the size and the limit, and removes the folder', () => {
-  const ffmpeg = sized(2 * MIB, 2 * MIB);
-  const here = filming(ffmpeg, MIB);
-  assert.equal(call(['film', 'scenario-1', '--artifacts', here.plan], here.deps).status, 4);
-  const done = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(done.status, 1, done.out + done.err);
-  const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Shorten the waits of scenario-1 or split it in Shape.');
-  assert.equal(lines[1], '  The film of scenario-1 is 2.7 MiB encoded after pass 2, and the ' +
-    'limit of one version is 1.0 MiB.');
-  assert.equal(lines.at(-1), 'Stored no film: it is over the size limit.');
-  assert.equal(fs.existsSync(here.film), false);
-  assert.equal(ffmpeg.calls().length, 2);
-});
-
-// sleepy returns an ffmpeg that runs for 5 s, and the file of its log of calls.
+// sleepy returns an ffmpeg that runs for 5 s.
 function sleepy() {
   const file = next('ffmpeg');
   fs.writeFileSync(file, '#!/bin/sh\nexec sleep 5\n', { mode: 0o755 });
   return file;
 }
 
-test('film recode: with no kept frames it exits 3, and a pass 2 that runs out of time is a cause outside', () => {
-  const ffmpeg = sized(2 * MIB, 100);
-  const here = filming(ffmpeg, MIB);
-  const none = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(none.status, 3, none.out + none.err);
-  assert.equal(none.out.split('\n')[0], 'Run film scenario-1, then run film recode ' +
-    'scenario-1 again.');
-  assert.doesNotMatch(none.out, /Kind:/);
-  assert.equal(call(['film', 'scenario-1', '--artifacts', here.plan], here.deps).status, 4);
-  const slow = { ...here.deps, preflight: { ...here.deps.preflight, ffmpegs: [sleepy()],
-    ffmpegMs: 300 } };
-  const late = call(['film', 'recode', 'scenario-1'], slow);
-  assert.equal(late.status, 3, late.out + late.err);
-  assert.deepEqual(late.out.trim().split('\n').slice(0, 3), [
-    'Give the dev container more CPU, then run film recode scenario-1 again.',
-    '  ffmpeg did not finish pass 2 of the film of scenario-1 within 0 s, after pass 1 did not ' +
-      'fit or did not finish.',
-    '  Kind: outside']);
-  // With no ffmpeg at all, the cause is outside too. The frames stay in both cases, so the call
-  // can run again, with an ffmpeg that finishes.
-  assert.ok(fs.existsSync(path.join(here.film, 'f000001.jpg')));
-  const absent = call(['film', 'recode', 'scenario-1'], { ...here.deps, preflight: {
-    ...here.deps.preflight, ffmpegs: [path.join(tmp, 'none')] } });
-  assert.equal(absent.status, 3, absent.out + absent.err);
-  assert.match(absent.out, /^ {2}Kind: outside$/m);
-  assert.equal(call(['film', 'recode', 'scenario-1'], here.deps).status, 0);
-});
-
-test('film: a pass 1 that runs out of time keeps the frames and exits 4, and film recode is its retry', () => {
-  const ffmpeg = sized(100);
-  const here = filming(ffmpeg, MIB);
+test('film: an ffmpeg that runs out of time is a cause outside, with no folder kept', () => {
+  const here = filming(sized(100), MIB);
   const slow = { ...here.deps, preflight: { ...here.deps.preflight, ffmpegs: [sleepy()],
     ffmpegMs: 300 } };
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], slow);
-  assert.equal(done.status, 4, done.out + done.err);
+  assert.equal(done.status, 3, done.out + done.err);
   const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Run film recode scenario-1.');
-  assert.match(lines[1], /^ {2}ffmpeg did not finish pass 1 of the film of scenario-1 within \d+ s\.$/);
-  assert.equal(lines.at(-1), 'Kept the frames of scenario-1: pass 1 ran out of time.');
-  assert.deepEqual(fs.readdirSync(here.film).sort(),
-    ['capture.json', 'f000001.jpg', 'f000002.jpg', 'scenario-1.vtt']);
-  const again = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(again.status, 0, again.out + again.err);
-  assert.deepEqual(fs.readdirSync(here.film).sort(), ['scenario-1.mp4', 'scenario-1.vtt']);
+  assert.equal(lines[0], 'Give the dev container more CPU, then run film scenario-1 again.');
+  assert.match(lines[1], /^ {2}ffmpeg did not finish the film of scenario-1 within \d+ s\.$/);
+  assert.equal(lines[2], '  Kind: outside');
+  assert.equal(fs.existsSync(here.film), false);
+  // film recode is gone.
+  assert.equal(call(['film', 'recode', 'scenario-1'], here.deps).status, 2);
 });
 
-test('film recode: a capture file with a frame that is no object or a link is refused, and nothing is encoded', () => {
-  const ffmpeg = sized(2 * MIB, 100);
-  const here = filming(ffmpeg, MIB);
-  assert.equal(call(['film', 'scenario-1', '--artifacts', here.plan], here.deps).status, 4);
-  const kept = path.join(here.film, 'capture.json');
-  fs.writeFileSync(kept, JSON.stringify({ end: 1040, frames: [null] }));
-  const bad = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(bad.status, 3, bad.out + bad.err);
-  fs.writeFileSync(kept, JSON.stringify({ end: 1040, frames: [{ file: '../x.jpg', at: 0 }] }));
-  const outside = call(['film', 'recode', 'scenario-1'], here.deps);
-  assert.equal(outside.status, 3, outside.out + outside.err);
-  assert.equal(outside.out.split('\n')[0], 'End the run: the runner stored a frame that cannot ' +
-    'be read.');
-  assert.equal(ffmpeg.calls().length, 1);
+// ---- the cut of a film ------------------------------------------------------------------------
+
+const { cut } = require(path.join(SKILL, 'lib/film-cut.cjs'));
+
+// taken returns a capture: frames has the time of each picture by its name.
+const taken = (frames, starts, end, waits, before = []) => ({ kind: 'film', starts, before, end,
+  frames: Object.entries(frames).map(([file, at]) => ({ file, at })),
+  waits: waits.map(([from, to]) => ({ from, to })) });
+const timesOf = (film) => Object.fromEntries(film.frames.map(({ file, at }) => [file, at]));
+
+test('cut: a wait with a picture keeps its first second, and the result of the step stays 3 s', () => {
+  const film = cut(taken({ old: 0, loading: 500, spin: 3000, answer: 6050 }, [0], 7050,
+    [[400, 6000]]));
+  // 4.6 s go, from 1400 to 6000. The last picture before the answer stands in their place.
+  assert.deepEqual(timesOf(film), { old: 0, loading: 500, spin: 1400, answer: 1450 });
+  assert.equal(film.end, 7050 - 4600 + 2000);
+  // A wait of less than a second stays whole, and so does a film with no wait.
+  assert.equal(cut(taken({ a: 0, b: 900 }, [0], 2000, [[0, 900]])).end, 4000);
+  assert.equal(cut({ kind: 'film', frames: [{ file: 'a', at: 0 }], starts: [0], end: 1000 }).end,
+    3000);
+});
+
+test('cut: a blank picture goes whole, and the loading text after it keeps its first second', () => {
+  const film = cut(taken({ blank: 0, text: 5000, answer: 9100 }, [0], 10100, [[0, 9000]]),
+    { blank: new Set(['blank']) });
+  assert.deepEqual(timesOf(film), { text: 0, answer: 1100 });
+  assert.equal(film.end, 10100 - 5000 - 3000 + 2000);
+  // A blank picture outside each wait stays: the app had answered.
+  assert.deepEqual(timesOf(cut(taken({ blank: 0, text: 5000 }, [0], 6000, []),
+    { blank: new Set(['blank']) })), { blank: 0, text: 5000 });
+});
+
+test('cut: two waits in one step each keep a second, and the time before an action moves with them', () => {
+  const film = cut(taken({ a: 0, click: 5000, b: 5200, c: 9000 }, [0], 10000,
+    [[0, 4000], [5200, 9000]], [{ step: 1, action: 2, at: 4500 }]));
+  assert.deepEqual(timesOf(film), { a: 0, click: 2000, b: 2200, c: 3200 });
+  assert.deepEqual(film.before, [{ step: 1, action: 2, at: 1500 }]);
+  assert.equal(film.end, 6200);
+});
+
+test('cut: a wait over the border of two steps keeps the times in order', () => {
+  const capture = taken({ a: 0, b: 3000, c: 6000, d: 8000 }, [0, 5000], 9000, [[1000, 7900]],
+    [{ step: 2, action: 2, at: 8100 }]);
+  const film = cut(capture);
+  // The last picture of step 1 stays 2 s more, in front of the first of step 2.
+  assert.deepEqual(film.starts, [0, 4000]);
+  assert.deepEqual(timesOf(film), { a: 0, b: 2000, c: 4000, d: 4100 });
+  assert.deepEqual([film.before[0].at, film.end], [4200, 7100]);
+  const cues = filmVerb.cuesOf(filmVerb.captions({ steps: [{ title: 'A' }, { title: 'B' }] }, film));
+  assert.ok(cues[0].end <= cues[1].start && cues[1].end <= film.end);
+  // The pictures for the reviewer come from the capture, so no cut changes them.
+  assert.deepEqual(filmVerb.shotsOf(capture).map(({ name, file }) => [name, file]), [
+    ['start.png', 'a'], ['reached.png', 'b'], ['start.png', 'b'], ['before-2.jpg', 'd'],
+    ['reached.png', 'd']]);
+});
+
+test('cut: a spinner that never ends after the answer stays whole', () => {
+  // The answer came at 2 s, so the wait of the capture ends there.
+  const spin = Object.fromEntries(Array.from({ length: 20 }, (_, at) => [`s${at}`, 2000 + at * 500]));
+  const film = cut(taken({ a: 0, ...spin }, [0], 12500, [[0, 2000]]));
+  assert.equal(timesOf(film).s19 - timesOf(film).s0, 9500);
+  assert.equal(film.end, 12500 - 1000 + 2000);
 });
 
 // ---- a run that fails, and the kind of each cause --------------------------------------------
 
 // runnerOf returns a runner that returns the result of one run, with the members of run, and the
-// frames or the pictures that it wrote before it stopped: film is { frames, starts, end } and
-// pictures a list of file names. app is the result of the start of the app.
-function runnerOf(run, { film, pictures, app, missing } = {}) {
+// frames that it wrote before it stopped: film is { frames, starts, end }. app is the result of the start of the app.
+function runnerOf(run, { film, app, missing } = {}) {
   const file = `${next('runner')}.cjs`;
   fs.writeFileSync(file, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -324,7 +288,6 @@ const one = (spec.runs || [])[0];
 const dir = one && one.capture ? one.capture.dir : null;
 const run = ${JSON.stringify(run)};
 const film = ${JSON.stringify(film || null)};
-const pictures = ${JSON.stringify(pictures || null)};
 if (dir && film) {
   const frames = [];
   for (let n = 1; n <= film.frames; n += 1) {
@@ -333,10 +296,6 @@ if (dir && film) {
     frames.push({ file: name, at: (n - 1) * 40 });
   }
   run.capture = { kind: 'film', frames, starts: film.starts, end: film.end };
-}
-if (dir && pictures) {
-  for (const name of pictures) fs.writeFileSync(dir + '/' + name, 'x');
-  run.capture = { kind: 'pictures', files: pictures };
 }
 const result = { app: ${JSON.stringify(app || { started: true, ran: true, why: null })},
   signIns: [], runs: [run], unfinished: null, part: 'the browser',
@@ -366,66 +325,30 @@ function failing(one, run, options) {
 const STEP_FAILED = { ok: false, step: 1, why: 'action 1 (click text=Order 1042) failed: no ' +
   'element', outside: null };
 
-test('film: a run that fails in a step keeps its film up to that step for demo-reviewer, and exits 5', () => {
+test('film: a run that fails in a step keeps no film, and its evidence is recorded with no review', () => {
+  // Catches: a film or a review of a step whose run stopped, though the player says why.
   const here = failing(two('scenario-1'), STEP_FAILED, { film: { frames: 2, starts: [0],
     end: 1040 } });
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 5, done.out + done.err);
-  assert.deepEqual(done.out.trim().split('\n'), [
-    'Start demo-reviewer on step 1 of scenario-1, then record it.',
-    '  action 1 (click text=Order 1042) failed: no element.',
-    'Filmed scenario-1 up to step 1: it failed in step 1.']);
-  // The film and its captions of the begun step stay, with failed.json, which has the step.
-  assert.deepEqual(fs.readdirSync(here.film).sort(),
-    ['failed.json', 'scenario-1.mp4', 'scenario-1.vtt']);
-  const cues = filmVerb.cuesOf(fs.readFileSync(path.join(here.film, 'scenario-1.vtt'), 'utf8'));
-  assert.equal(cues.length, 1);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here.film, 'failed.json'), 'utf8')),
-    { step: 1, why: STEP_FAILED.why });
-  // The report of demo-reviewer sorts the failure, and the evidence has no media.
+  assert.equal(done.status, 1, done.out + done.err);
+  assert.equal(done.out.trim().split('\n').at(-1), 'Stored no film: it failed in step 1.');
+  assert.equal(fs.existsSync(here.film), false);
+  // The session records it as the skill says: the second line of the output as the cause.
   committed(here.dir);
-  let reports = 0;
-  const review = (...lines) => {
-    const file = path.join(here.dir, `review-${++reports}.md`);
-    fs.writeFileSync(file, `${lines.join('\n')}\nchanges-needed\n`);
-    return file;
-  };
-  const report = review('Step 1: failed: The page has no order.', 'Step 2: not-reached',
-    'Class: product');
-  const withMedia = call(['film', 'record', 'scenario-1', '--review', report, '--media', '1'],
-    here.deps);
-  assert.equal(withMedia.status, 1, withMedia.out);
-  assert.equal(withMedia.out.split('\n')[0], 'Leave out --media.');
-  const passed = call(['film', 'record', 'scenario-1', '--review',
-    review('Step 1: passed', 'Step 2: passed')], here.deps);
-  assert.equal(passed.status, 1, passed.out);
-  assert.equal(passed.out.split('\n')[0],
-    'Report step 1 as failed and each later step as not-reached.');
-  const recorded = call(['film', 'record', 'scenario-1', '--review', report], here.deps);
+  const cause = done.out.split('\n')[1].trim();
+  assert.match(cause, /^action 1 \(click text=Order 1042\) failed: no element/);
+  const recorded = call(['film', 'record', 'scenario-1', '--class', 'product', '--cause', cause,
+    '--step', '1'], here.deps);
   assert.equal(recorded.status, 0, recorded.out + recorded.err);
+  // The text for the member has no word of the script, and the evidence for Build has the cause.
+  assert.equal(recorded.out, 'Point: The demo "Two parcels, one date" failed in step 1.\n' +
+    'Wrote scenario-1.json, the demo evidence of scenario-1: failed, evidence none.\n');
   const data = JSON.parse(fs.readFileSync(path.join(here.root, 'scenario-1.json'), 'utf8'));
-  assert.deepEqual([data.evidence, data.verdict, data.class, data.media],
-    ['none', 'failed', 'product', undefined]);
-  assert.deepEqual(data.steps.map((step) => [step.verdict, step.frames.length]),
-    [['failed', 0], ['not-reached', 0]]);
+  assert.deepEqual([data.evidence, data.verdict, data.class, data.media, data.cause],
+    ['none', 'failed', 'product', undefined, cause]);
+  assert.deepEqual(data.steps.map((step) => step.verdict), ['failed', 'not-reached']);
   assert.equal(call(['check', 'demo-evidence', path.join(here.root, 'scenario-1.json')],
     here.deps).status, 0);
-});
-
-test('film: a run of pictures that fails in a step keeps the pictures before it, and one that fails in step 1 keeps none', () => {
-  const second = { ...STEP_FAILED, step: 2 };
-  const here = failing(two('scenario-1', 'pictures'), second, {
-    pictures: ['scenario-1-step-1.png'] });
-  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 5, done.out + done.err);
-  assert.equal(done.out.trim().split('\n').at(-1),
-    'Took 1 picture of scenario-1 before step 2: it failed in step 2.');
-  assert.deepEqual(fs.readdirSync(here.film).sort(), ['failed.json', 'scenario-1-step-1.png']);
-  const first = failing(two('scenario-1', 'pictures'), STEP_FAILED);
-  const none = call(['film', 'scenario-1', '--artifacts', first.plan], first.deps);
-  assert.equal(none.status, 1, none.out + none.err);
-  assert.equal(none.out.trim().split('\n').at(-1), 'Stored no pictures: it failed in step 1.');
-  assert.equal(fs.existsSync(first.film), false);
 });
 
 test('film: a step that fails before the runner stored a frame stores nothing and exits 1', () => {
@@ -542,7 +465,7 @@ test('film and film pages: a typed credential stops with no ffmpeg or browser on
     env: { ...here.deps.env, GITHUB_TOKEN: 'ghp_fake-value-0001', PATH: bin },
     preflight: { ...here.deps.preflight, ffmpegs: ['ffmpeg'], browsers: ['chromium'],
       runner: keyRunner(started) } };
-  const film = call(['film', 'scenario-1', '--film', '--artifacts', here.plan], deps);
+  const film = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(film.status, 3, film.out + film.err);
   assert.equal(film.out, 'Remove the key from the demo scripts, then run film scenario-1 ' +
     'again.\n  A setup types GITHUB_TOKEN, which is a secret of this run.\n' +
@@ -642,51 +565,28 @@ test('film: each cause that the session sorts ends with a Kind line, and a failu
   assert.deepEqual([missing.status, kind(missing)], [3, undefined]);
 });
 
-test('film: an ffmpeg that runs out of time on a failed run keeps the frames, and is a cause outside', () => {
-  const here = failing(two('scenario-1'), STEP_FAILED, { film: { frames: 2, starts: [0],
-    end: 1040 } });
+test('film: an ffmpeg that runs out of time is a cause outside, with no folder kept', () => {
+  const here = failing(two('scenario-1'), { ok: true, step: null, why: null, outside: null },
+    { film: { frames: 2, starts: [0, 500], end: 1040 } });
   const slow = { ...here.deps, preflight: { ...here.deps.preflight, ffmpegs: [sleepy()],
     ffmpegMs: 300 } };
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], slow);
   assert.equal(done.status, 3, done.out + done.err);
   const lines = done.out.trim().split('\n');
   assert.equal(lines[0], 'Give the dev container more CPU, then run film scenario-1 again.');
-  assert.match(lines[1], /^ {2}ffmpeg did not finish the film of scenario-1 up to step 1 within/);
-  assert.equal(lines.at(-2), '  Kind: outside');
-  // The frames, the captions and failed.json stay, so that the film can run again.
-  assert.deepEqual(fs.readdirSync(here.film).sort(),
-    ['capture.json', 'f000001.jpg', 'f000002.jpg', 'failed.json', 'scenario-1.vtt']);
-});
-
-test('film: a capture that the runner could not write is a cause outside, with no frame kept', () => {
-  const here = failing(two('scenario-1'), { ...STEP_FAILED, step: 2,
-    lost: 'ENOSPC: no space left' });
-  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
-  assert.equal(done.status, 3, done.out + done.err);
-  const lines = done.out.trim().split('\n');
-  assert.equal(lines[0], 'Give the dev container more disk space, then run film scenario-1 ' +
-    'again.');
-  assert.match(lines[1], /before step 2: ENOSPC: no space left\.$/);
+  assert.match(lines[1], /^ {2}ffmpeg did not finish the film of scenario-1 within/);
   assert.equal(lines.at(-2), '  Kind: outside');
   assert.equal(fs.existsSync(here.film), false);
 });
 
-test('capture: a write that failed for the disk is a cause outside, any other error is not', () => {
-  const { diskFault } = require(path.join(SKILL, 'lib/capture.cjs'));
-  for (const code of ['ENOSPC', 'EIO', 'EDQUOT', 'EROFS', 'EFBIG']) {
-    // A message of Node starts with its code, which the text keeps once.
-    assert.equal(diskFault(Object.assign(new Error(`${code}: no space left on device, write`),
-      { code })), `${code}: no space left on device, write`);
-    assert.equal(diskFault(Object.assign(new Error('write failed'), { code })),
-      `${code}: write failed`);
-  }
-  assert.equal(diskFault(Object.assign(new Error('x'), { code: 'EEXIST' })), null);
-  assert.equal(diskFault(new Error('Target closed')), null);
-  assert.equal(diskFault(null), null);
-});
-
 test('film frames: a film with no ffmpeg on the machine is a cause outside', () => {
   const here = filmed();
+  const dir = path.join(here.root, '.film', 'scenario-1');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'scenario-1.mp4'), 'x');
+  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(two('scenario-1'),
+    { starts: [0, 2000], end: 4000 }));
+  fs.writeFileSync(path.join(dir, 'shots.json'), '[]');
   const done = call(['film', 'frames', 'scenario-1'], { ...here.deps, preflight: {
     ...here.deps.preflight, ffmpegs: [path.join(tmp, 'none')] } });
   assert.equal(done.status, 3, done.out + done.err);
@@ -905,21 +805,26 @@ const NO_FFMPEG = FFMPEG && FFPROBE ? false : 'no ffmpeg and ffprobe, so no film
 const ffmpegPath = () => childProcess.spawnSync('sh', ['-c', 'command -v ffmpeg'],
   { encoding: 'utf8' }).stdout.trim();
 
-test('film frames: two pictures for each step, at the start of the step and a frame before its end', { skip: NO_FFMPEG }, () => {
-  const here = checkout([script('scenario-1')]);
+// shot writes the frames of 25 frames a second for seconds, and the pictures of a capture of
+// starts and before, to the folder of scenario-1 of here. It returns that folder.
+function shot(here, seconds, starts, before = []) {
   const dir = path.join(here.root, '.film', 'scenario-1');
   fs.mkdirSync(dir, { recursive: true });
-  // A film of 4 s that changes in each frame, with the cues of two steps of 2 s.
   assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
-    'testsrc2=size=320x180:rate=25', '-t', '4', '-pix_fmt', 'yuv420p',
-    path.join(dir, 'scenario-1.mp4')]).status, 0);
-  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 2000], end: 4000 }));
-  assert.deepEqual(filmVerb.pictureTimes(filmVerb.cuesOf(fs.readFileSync(
-    path.join(dir, 'scenario-1.vtt'), 'utf8'))), [{ start: 0, reached: 1960 },
-    { start: 2000, reached: 3960 }]);
-  const deps = { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } };
-  const done = call(['film', 'frames', 'scenario-1'], deps);
+    'testsrc2=size=320x720:rate=25', '-t', String(seconds), path.join(dir, 'f%06d.jpg')])
+    .status, 0);
+  const frames = fs.readdirSync(dir).filter((one) => one.endsWith('.jpg')).sort()
+    .map((file, at) => ({ file, at: at * 40 }));
+  fs.writeFileSync(path.join(dir, 'shots.json'), JSON.stringify(filmVerb.shotsOf(
+    { frames, starts, before, end: seconds * 1000 })));
+  return dir;
+}
+
+test('film frames: two pictures for each step, at the start of the step and a frame before its end', { skip: NO_FFMPEG }, () => {
+  const here = checkout([script('scenario-1')]);
+  const dir = shot(here, 4, [0, 2000]);
+  const done = call(['film', 'frames', 'scenario-1'],
+    { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(done.out.trim().split('\n'), [
     'Step 1: step-1-start.png at 0 ms, step-1-reached.png at 1960 ms.',
@@ -928,28 +833,22 @@ test('film frames: two pictures for each step, at the start of the step and a fr
   const names = fs.readdirSync(path.join(dir, 'frames')).sort();
   assert.deepEqual(names, ['step-1-reached.png', 'step-1-start.png', 'step-2-reached.png',
     'step-2-start.png']);
-  const sums = new Set(names.map((name) => fs.readFileSync(path.join(dir, 'frames', name))
-    .toString('base64')));
-  assert.equal(sums.size, 4);
-  for (const name of names) {
-    assert.equal(fs.readFileSync(path.join(dir, 'frames', name)).subarray(1, 4).toString(),
-      'PNG');
+  const files = names.map((name) => fs.readFileSync(path.join(dir, 'frames', name)));
+  assert.equal(new Set(files.map((one) => one.toString('base64'))).size, 4);
+  // Each is a PNG of 1280 x 720, as the film has it, also from a narrow window.
+  for (const one of files) {
+    assert.equal(one.subarray(1, 4).toString(), 'PNG');
+    assert.deepEqual([one.readUInt32BE(16), one.readUInt32BE(20)], [1280, 720]);
   }
 });
 
-test('film frames: a picture before each action that before.json names, between the two of its step', { skip: NO_FFMPEG }, () => {
+test('film frames: a picture before each action of the capture, between the two of its step', { skip: NO_FFMPEG }, () => {
   const here = checkout([script('scenario-1')]);
-  const dir = path.join(here.root, '.film', 'scenario-1');
-  fs.mkdirSync(dir, { recursive: true });
-  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
-    'testsrc2=size=320x180:rate=25', '-t', '4', '-pix_fmt', 'yuv420p',
-    path.join(dir, 'scenario-1.mp4')]).status, 0);
-  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 2000], end: 4000 }));
-  fs.writeFileSync(path.join(dir, 'before.json'),
-    JSON.stringify([{ step: 2, action: 2, at: 2513 }, { step: 2, action: 10, at: 3100 }]));
-  const done = call(['film', 'frames', 'scenario-1'],
+  const dir = shot(here, 4, [0, 2000], [{ step: 2, action: 2, at: 2513 },
+    { step: 2, action: 10, at: 3100 }]);
+  const frames = () => call(['film', 'frames', 'scenario-1'],
     { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+  const done = frames();
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(done.out.trim().split('\n'), [
     'Step 1: step-1-start.png at 0 ms, step-1-reached.png at 1960 ms.',
@@ -960,55 +859,16 @@ test('film frames: a picture before each action that before.json names, between 
   // A JPEG starts with FF D8.
   assert.equal(fs.readFileSync(path.join(dir, 'frames', 'step-2-before-2.jpg'))
     .subarray(0, 2).toString('hex'), 'ffd8');
-  // An action is part of a file name, so a list with anything but numbers takes no picture.
-  for (const text of ['{', '{}', '[null]', '[{"step":2,"action":"../x","at":1}]',
-    '[{"step":0,"action":2,"at":1}]', '[{"step":2,"action":1.5,"at":1}]',
-    '[{"step":2,"action":2,"at":"1"}]']) {
-    fs.writeFileSync(path.join(dir, 'before.json'), text);
-    const refused = call(['film', 'frames', 'scenario-1'],
-      { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+  // The step and the name are parts of a file name, so a list with any other takes no picture.
+  const good = { step: 2, name: 'start.png', at: 1, file: 'f000001.jpg' };
+  for (const text of ['{', '{}', '[null]', ...[{ name: 'before-../x.jpg' }, { step: 0 },
+    { step: 1.5 }, { at: '1' }, { file: '../x.jpg' }, { file: 'f999999.jpg' }]
+    .map((one) => JSON.stringify([{ ...good, ...one }]))]) {
+    fs.writeFileSync(path.join(dir, 'shots.json'), text);
+    const refused = frames();
     assert.equal(refused.status, 3, text);
     assert.match(refused.out + refused.err, /^End the run: the film has a list of pictures that/);
   }
-});
-
-test('film frames: a film that ends on its last whole frame before the last cue still has its pictures', { skip: NO_FFMPEG }, () => {
-  // Catches: a picture time after the last frame of the film, where ffmpeg writes no picture
-  // and exits 0, so the run ends with no frames.
-  const here = checkout([script('scenario-1')]);
-  const dir = path.join(here.root, '.film', 'scenario-1');
-  fs.mkdirSync(dir, { recursive: true });
-  // A film of 63 frames, 2.52 s, and the cues of two steps that end at 2533 ms.
-  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
-    'testsrc2=size=320x180:rate=25', '-frames:v', '63', '-pix_fmt', 'yuv420p',
-    path.join(dir, 'scenario-1.mp4')]).status, 0);
-  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 1000], end: 2533 }));
-  const done = call(['film', 'frames', 'scenario-1'],
-    { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
-  assert.equal(done.status, 0, done.out + done.err);
-  assert.equal(done.out.split('\n')[1], 'Step 2: step-2-start.png at 1000 ms, ' +
-    'step-2-reached.png at 2480 ms.');
-});
-
-test('film frames: the first line says which step the run failed in', { skip: NO_FFMPEG }, () => {
-  const here = checkout([two('scenario-1')]);
-  const dir = path.join(here.root, '.film', 'scenario-1');
-  fs.mkdirSync(dir, { recursive: true });
-  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
-    'testsrc2=size=320x180:rate=25', '-t', '2', '-pix_fmt', 'yuv420p',
-    path.join(dir, 'scenario-1.mp4')]).status, 0);
-  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0], end: 2000 }));
-  fs.writeFileSync(path.join(dir, 'failed.json'),
-    JSON.stringify({ step: 1, why: 'action 1 (click text=Order) failed: no element' }));
-  const done = call(['film', 'frames', 'scenario-1'], { ...here.deps,
-    preflight: { ffmpegs: [ffmpegPath()] } });
-  assert.equal(done.status, 0, done.out + done.err);
-  assert.deepEqual(done.out.trim().split('\n'), [
-    'The run failed in step 1: "action 1 (click text=Order) failed: no element".',
-    'Step 1: step-1-start.png at 0 ms, step-1-reached.png at 1960 ms.',
-    'Took 2 pictures of scenario-1 in .film/scenario-1/frames/, two for each step.']);
 });
 
 test('film frames: a scenario with no film exits 3 with the fix first', () => {
@@ -1061,11 +921,31 @@ function stored(root, type, name, files, approved = false) {
   return { ...artifact(type, name, [1]), approved_version: approved ? `av_${type}_${name}_1` : null };
 }
 
-// evidence returns the demo evidence of id for commit, with the version of the script.
+// joined writes demo.json, the times of the one film, to the folder .film of root. parts has the
+// length in ms of each step that began, by scenario. Each scenario has a screen of 5 s first.
+function joined(root, parts) {
+  let at = 0;
+  const scenarios = Object.entries(parts).map(([id, lengths]) => {
+    const start = at;
+    at += 5000;
+    const steps = lengths.map((length) => {
+      const step = { start_ms: at, reached_ms: at + length - 40 };
+      at += length;
+      return step;
+    });
+    return { scenario: id, start_ms: start, steps };
+  });
+  fs.mkdirSync(path.join(root, '.film'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.film', 'demo.json'),
+    JSON.stringify({ length_ms: at, scenarios }));
+}
+
+// evidence returns the demo evidence of id for commit, with the version of the script, against
+// version 1 of the one film.
 const evidence = (id, commit, version = 1) => ({ scenario: id, title: 'Two parcels, one date',
-  commit, planned: 'film', evidence: 'film', verdict: 'passed',
-  script: { type: 'demo-script', name: id, version }, media: { type: 'demo-video', name: id,
-    version: 1 }, steps: [{ step: 1, title: `Step 1 of ${id}.`, expected: 'Seen.',
+  commit, evidence: 'film', verdict: 'passed',
+  script: { type: 'demo-script', name: id, version }, media: { type: 'demo-video', name: 'demo',
+    version: 1 }, start_ms: 0, steps: [{ step: 1, title: `Step 1 of ${id}.`, expected: 'Seen.',
     verdict: 'passed', frames: [] }] });
 
 // committed makes one commit in dir, and returns its id.
@@ -1078,7 +958,7 @@ function committed(dir) {
     { encoding: 'utf8' }).stdout.trim();
 }
 
-test('film todo: a rerun lists the scenario with no evidence for the commit, and the artifacts of removed scenarios', () => {
+test('film todo: a rerun lists all scenarios when one has no evidence for the commit, and the artifacts of removed scenarios', () => {
   const here = checkout([]);
   const head = committed(here.dir);
   const other = '0'.repeat(40);
@@ -1097,7 +977,7 @@ test('film todo: a rerun lists the scenario with no evidence for the commit, and
   write();
   const done = call(['film', 'todo'], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.deepEqual(done.out.trim().split('\n'), ['To film: scenario-2.',
+  assert.deepEqual(done.out.trim().split('\n'), ['To film: scenario-1, scenario-2.',
     'To withdraw: demo-evidence scenario-3, demo-video scenario-3, screenshot scenario-4.']);
   // The evidence of scenario-1 is for another version of its script: it is filmed again.
   fs.writeFileSync(path.join(here.root, 'demo-evidence', 'scenario-1', 'v1', 'scenario-1.json'),
@@ -1114,8 +994,17 @@ test('film todo: a rerun lists the scenario with no evidence for the commit, and
     one.newest_version = 2;
   }
   write();
-  assert.deepEqual(call(['film', 'todo'], here.deps).out.trim().split('\n'),
-    ['To film: none.', 'To withdraw: none.']);
+  const listed = () => call(['film', 'todo'], here.deps).out.trim().split('\n');
+  assert.deepEqual(listed(), ['To film: none.', 'To withdraw: none.']);
+  // Evidence of before the one film, or of two versions of it, needs one new film of all.
+  const file = path.join(here.root, 'demo-evidence', 'scenario-2', 'v1', 'scenario-2.json');
+  const own = evidence('scenario-2', head);
+  for (const media of [{ type: 'demo-video', name: 'scenario-2', version: 1 },
+    { type: 'screenshot', name: 'scenario-2', version: 1 },
+    { type: 'demo-video', name: 'demo', version: 2 }]) {
+    fs.writeFileSync(file, JSON.stringify({ ...own, media }));
+    assert.equal(listed()[0], 'To film: scenario-1, scenario-2.', JSON.stringify(media));
+  }
 });
 
 test('film todo lists only a scenario of the approved demo scenarios', () => {
@@ -1162,50 +1051,52 @@ test('film todo lists only a scenario of the approved demo scenarios', () => {
     'version of the demo scenarios is accepted yet.');
 });
 
-test('film todo: a scenario that failed in the setup on this commit is filmed again, and a product or script fault stands', () => {
+test('film todo: a scenario that failed is filmed again on the same commit, whatever its class', () => {
+  // Catches: a Verify after a return with no new commit, which films nothing and ends passed.
   const here = checkout([]);
   const head = committed(here.dir);
-  const failed = (id, klass) => ({ ...evidence(id, head), verdict: 'failed', class: klass });
   const entries = [
     stored(here.root, 'demo-scenarios', 'main', { 'demo-scenarios.md': SCENARIO_TEXT }, true),
-    stored(here.root, 'demo-script', 'scenario-1', { 'scenario-1.json': JSON.stringify(script('scenario-1')) }),
-    stored(here.root, 'demo-script', 'scenario-2', { 'scenario-2.json': JSON.stringify(script('scenario-2')) }),
-    stored(here.root, 'demo-evidence', 'scenario-1', { 'scenario-1.json': JSON.stringify(failed('scenario-1', 'setup')) }),
-    stored(here.root, 'demo-evidence', 'scenario-2', { 'scenario-2.json': JSON.stringify(failed('scenario-2', 'product')) }),
+    ...['scenario-1', 'scenario-2'].flatMap((id) => [
+      stored(here.root, 'demo-script', id, { [`${id}.json`]: JSON.stringify(script(id)) }),
+      stored(here.root, 'demo-evidence', id,
+        { [`${id}.json`]: JSON.stringify(evidence(id, head)) })]),
   ];
   fs.writeFileSync(path.join(here.root, 'index.json'), JSON.stringify({ artifacts: entries }));
-  assert.equal(call(['film', 'todo'], here.deps).out.split('\n')[0], 'To film: scenario-1.');
-  fs.writeFileSync(path.join(here.root, 'demo-evidence', 'scenario-2', 'v1', 'scenario-2.json'),
-    JSON.stringify(failed('scenario-2', 'script')));
-  assert.equal(call(['film', 'todo'], here.deps).out.split('\n')[0], 'To film: scenario-1.');
+  const listed = () => call(['film', 'todo'], here.deps).out.split('\n')[0];
+  assert.equal(listed(), 'To film: none.');
+  const { media, ...bare } = evidence('scenario-1', head);
+  assert.ok(media);
+  for (const klass of ['setup', 'product', 'script']) {
+    fs.writeFileSync(path.join(here.root, 'demo-evidence', 'scenario-1', 'v1',
+      'scenario-1.json'), JSON.stringify({ ...bare, evidence: 'none', verdict: 'failed',
+      class: klass }));
+    assert.equal(listed(), 'To film: scenario-1, scenario-2.', klass);
+  }
 });
 
 // ---- film record -----------------------------------------------------------------------------
 
 // two returns a demo script of id with two steps.
-function two(id, evidence = 'film') {
-  const one = script(id, evidence);
+function two(id) {
+  const one = script(id);
   one.steps.push({ step: 2, title: `Step 2 of ${id}.`, expected: 'Seen too.',
     actions: [{ do: 'click', target: 'text=Order 1042' }] });
   return one;
 }
 
 // filmed returns a checkout with the script of scenario-1 on one commit, and the folder .film
-// that a call of film leaves, with a film of two steps, 2 s each.
-function filmed(evidenceKind = 'film') {
-  const here = checkout([two('scenario-1', evidenceKind)]);
+// with the times of the one film, which has scenario-2 first and then the two steps of
+// scenario-1, 2 s each. The approved scenario-1 shows ac-1 and ac-2.
+function filmed() {
+  const here = checkout([two('scenario-1')]);
   const head = committed(here.dir);
-  const dir = path.join(here.root, '.film', 'scenario-1');
-  fs.mkdirSync(dir, { recursive: true });
-  if (evidenceKind === 'film') {
-    fs.writeFileSync(path.join(dir, 'scenario-1.mp4'), 'x');
-    fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
-      { steps: [{ title: 'Step 1 of scenario-1.' }, { title: 'Step 2 of scenario-1.' }] },
-      { starts: [0, 2000], end: 4000 }));
-  } else {
-    fs.writeFileSync(path.join(dir, 'scenario-1-step-1.png'), 'x');
-    fs.writeFileSync(path.join(dir, 'scenario-1-step-2.png'), 'x');
-  }
+  const file = path.join(here.root, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.artifacts.push(stored(here.root, 'demo-scenarios', 'main', { 'demo-scenarios.md':
+    SCENARIO_TEXT.replace('Shows: ac-1', 'Shows: ac-1, ac-2') }, true));
+  fs.writeFileSync(file, JSON.stringify(index));
+  joined(here.root, { 'scenario-2': [3000], 'scenario-1': [2000, 2000] });
   const review = (...lines) => {
     const file = path.join(here.dir, 'review.md');
     fs.writeFileSync(file, `${lines.join('\n')}\nchanges-needed\n`);
@@ -1228,73 +1119,81 @@ test('film record: a film whose steps passed is a passed evidence with two frame
     'passed, evidence film.');
   const data = here.written();
   assert.equal(data.commit, here.head);
-  assert.deepEqual([data.planned, data.evidence, data.verdict, data.class],
-    ['film', 'film', 'passed', undefined]);
+  assert.deepEqual([data.evidence, data.verdict, data.class], ['film', 'passed', undefined]);
   assert.deepEqual(data.script, { type: 'demo-script', name: 'scenario-1', version: 1 });
-  assert.deepEqual(data.media, { type: 'demo-video', name: 'scenario-1', version: 3 });
+  assert.deepEqual(data.media, { type: 'demo-video', name: 'demo', version: 3 });
+  assert.equal(data.start_ms, 8000);
   assert.deepEqual(data.steps.map((step) => step.frames), [
-    [{ at: 'start', time_ms: 0 }, { at: 'reached', time_ms: 1960 }],
-    [{ at: 'start', time_ms: 2000 }, { at: 'reached', time_ms: 3960 }]]);
+    [{ at: 'start', time_ms: 13000 }, { at: 'reached', time_ms: 14960 }],
+    [{ at: 'start', time_ms: 15000 }, { at: 'reached', time_ms: 16960 }]]);
   assert.equal(here.pushed().status, 0, here.pushed().out);
 });
 
-test('film result and film record read the film of the step film in qory.step_results', () => {
+test('film record: each criterion of the scenario has the step that the report names, and a missing or wrong line refuses nothing', () => {
+  const here = filmed();
+  const shows = (...lines) => {
+    const done = call(['film', 'record', 'scenario-1', '--review',
+      here.review('Step 1: passed', 'Step 2: passed', ...lines), '--media', '1'], here.deps);
+    assert.equal(done.status, 0, done.out + done.err);
+    assert.equal(here.pushed().status, 0, here.pushed().out);
+    return here.written().shows;
+  };
+  assert.deepEqual(shows('Shows ac-1: step 1', 'Shows ac-2: step 2'),
+    [{ criterion: 'ac-1', step: 1 }, { criterion: 'ac-2', step: 2 }]);
+  assert.deepEqual(shows(), [{ criterion: 'ac-1' }, { criterion: 'ac-2' }]);
+  // A step past the last, a criterion of another scenario and a line of another form.
+  assert.deepEqual(shows('Shows ac-1: step 3', 'Shows ac-9: step 1', 'Shows ac-2: the end'),
+    [{ criterion: 'ac-1' }, { criterion: 'ac-2' }]);
+});
+
+test('film result and film record read the step film in qory.step_results', () => {
   // Catches: a session that films again, or reads a .film folder that no call of it wrote.
-  const here = filmed('pictures');
+  const here = filmed();
+  const file = path.join(here.root, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.artifacts.push(stored(here.root, 'acceptance-criteria', 'main',
+    { 'acceptance-criteria.json': JSON.stringify({ criteria: [
+      { id: 'ac-1', text: 'The page shows one date.', check: 'Demo: Two parcels, one date' },
+      { id: 'ac-2', text: 'The date is the later one.', check: 'Person' }] }) }, true));
+  fs.writeFileSync(file, JSON.stringify(index));
   const steps = next('steps');
   const step = path.join(steps, 'first', 'film');
-  fs.mkdirSync(path.join(step, 'output'), { recursive: true });
-  const output = path.join(step, 'output', 'scenario-1');
-  fs.renameSync(path.join(here.root, '.film', 'scenario-1'), output);
-  // The step films a scenario with the evidence pictures too.
-  fs.writeFileSync(path.join(output, 'scenario-1.mp4'), 'x');
-  fs.writeFileSync(path.join(output, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Step 1 of scenario-1.' }, { title: 'Step 2 of scenario-1.' }] },
-    { starts: [0, 2000], end: 4000 }));
+  fs.mkdirSync(step, { recursive: true });
+  fs.renameSync(path.join(here.root, '.film'), path.join(step, 'output'));
   fs.writeFileSync(path.join(step, 'result.json'), '{}');
-  const printed = 'Took 2 pictures of scenario-1 in .film/scenario-1/, one for each step.\n';
-  fs.writeFileSync(path.join(step, 'result'), JSON.stringify({ scenarios: [
-    { scenario: 'scenario-1', status: 0, output: printed }] }));
+  const printed = 'Filmed scenario-1.\n';
+  const result = (status, demo = { status: 0, output: 'Made demo.mp4.\n' }) =>
+    fs.writeFileSync(path.join(step, 'result'), JSON.stringify({ demo,
+      scenarios: [{ scenario: 'scenario-1', status, output: printed }] }));
   const deps = { ...here.deps, plugin: composed.runHome(next('home'), { step_results: steps }) };
-  const shown = call(['film', 'result', 'scenario-1'], deps);
-  assert.equal(shown.status, 0, shown.out + shown.err);
-  assert.equal(shown.out, printed);
+  // A scenario for demo-reviewer comes with the words of its criteria, any other without.
+  for (const [status, criteria] of [[0, true], [1, false]]) {
+    result(status);
+    const shown = call(['film', 'result', 'scenario-1'], deps);
+    assert.equal(shown.status, status, shown.out + shown.err);
+    assert.equal(shown.out, printed + (criteria ? 'What the scenario shows:\n' +
+      '- ac-1: The page shows one date.\n- ac-2: The date is the later one.\n' : ''));
+  }
+  // Films that Qory could not join are an outside cause, not a failure of the scenario.
+  const LOST = { status: 3, output: 'End the run: ffmpeg did not join the films.\n' +
+    '  No space left on device\nChecked nothing: the film could not read its input.\n' };
+  result(0, LOST);
+  const lost = call(['film', 'result', 'scenario-1'], deps);
+  assert.equal(lost.status, 3, lost.out + lost.err);
+  assert.equal(lost.out, 'End the run: ffmpeg did not join the films.\n  No space left on ' +
+    'device\n  Kind: outside\nChecked nothing: the film could not read its input.\n');
+  // Catches: the film that film steps left out for a failed scenario, read as a fault of Qory.
+  fs.writeFileSync(path.join(step, 'result'), JSON.stringify({ scenarios: [
+    { scenario: 'scenario-1', status: 0, output: printed },
+    { scenario: 'scenario-2', status: 1, output: 'Check step 2 against the app.\n' }] }));
+  const beside = ['scenario-1', 'scenario-2'].map((id) => call(['film', 'result', id], deps));
+  assert.deepEqual(beside.map((one) => one.status), [0, 1], beside[0].out + beside[1].out);
+  assert.doesNotMatch(beside[0].out + beside[1].out, /Kind:/);
+  result(0);
   const done = call(['film', 'record', 'scenario-1', '--review',
     here.review('Step 1: passed', 'Step 2: passed'), '--media', '1'], deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.equal(here.written().evidence, 'pictures');
-  // With "Needs film:", the session pushes the film and records it from the same report with
-  // --film. A part that no frame shows still fails.
-  const seen = here.review('Step 1: passed', 'Step 2: failed: The total is missing.',
-    'Class: product', 'Needs film: 2');
-  const defect = call(['film', 'record', 'scenario-1', '--review', seen, '--media', '2',
-    '--film'], deps);
-  assert.equal(defect.status, 0, defect.out + defect.err);
-  assert.deepEqual([here.written().evidence, here.written().verdict, here.written().class],
-    ['film', 'failed', 'product']);
-  const filmedToo = call(['film', 'record', 'scenario-1', '--review',
-    here.review('Step 1: passed', 'Step 2: passed', 'Needs film: 2'), '--media', '2', '--film'],
-  deps);
-  assert.equal(filmedToo.status, 0, filmedToo.out + filmedToo.err);
-  const data = here.written();
-  assert.deepEqual([data.planned, data.evidence], ['pictures', 'film']);
-  assert.deepEqual(data.media, { type: 'demo-video', name: 'scenario-1', version: 2 });
-  assert.deepEqual(data.steps[1].frames, [{ at: 'start', time_ms: 2000 },
-    { at: 'reached', time_ms: 3960 }]);
-  assert.equal(here.pushed().status, 0, here.pushed().out);
-  // Without --film the pictures would stand for steps that they do not show whole.
-  for (const needs of ['Needs film: 2', 'Needs film: steps 1 and 2', 'Needs film:\n- 2']) {
-    const refused = call(['film', 'record', 'scenario-1', '--review',
-      here.review('Step 1: passed', 'Step 2: passed', needs), '--media', '2'], deps);
-    assert.equal(refused.status, 1, needs);
-    assert.equal(refused.out.split('\n')[0], 'Push the film of scenario-1 as ' +
-      'demo-video, then add --film and give --media its version.');
-  }
-  for (const needs of ['Needs film:', 'Needs film: none']) {
-    assert.equal(call(['film', 'record', 'scenario-1', '--review',
-      here.review('Step 1: passed', 'Step 2: passed', needs), '--media', '2'], deps).status, 0,
-    needs);
-  }
+  assert.deepEqual([here.written().evidence, here.written().start_ms], ['film', 8000]);
   // An app that did not start is a setup fault, with qory's line first.
   fs.writeFileSync(path.join(steps, 'first', 'start.json'), JSON.stringify({ pass: 'first',
     result: 'failed', cause: 'Fix the start command: it exited with 1.' }));
@@ -1309,39 +1208,98 @@ test('film result and film record read the film of the step film in qory.step_re
   assert.match(none.out, /^Add a serve row with a command to ## Commands of the build plan/);
 });
 
-test('film record: a review of a film that did not fail needs --media', () => {
+test('a setup fault beside a failed step: each has its evidence and its point, and one check of points takes both', () => {
+  // Catches: a setup fault that hides the failed step of another scenario until the next round.
+  const here = checkout([two('scenario-1'), script('scenario-2'), script('scenario-3')]);
+  committed(here.dir);
+  const steps = next('steps');
+  const step = path.join(steps, 'first', 'film');
+  fs.mkdirSync(step, { recursive: true });
+  fs.writeFileSync(path.join(step, 'result.json'), '{}');
+  fs.writeFileSync(path.join(step, 'result'), JSON.stringify({ scenarios: [
+    { scenario: 'scenario-1', status: 1, output: 'Check step 2 against the app, then run film ' +
+      'scenario-1 again.\n  action 1 (click text=Order 1042) failed: no element.\n' +
+      'Stored no film: it failed in step 2.\n' },
+    { scenario: 'scenario-2', status: 1, output: 'Check the sign-in against the app, then run ' +
+      'film scenario-2 again.\n  action 2 (type into #password) failed.\n  Kind: setup\n' +
+      'Stored no film: it failed in the sign-in.\n' },
+    { scenario: 'scenario-3', status: 0, output: 'Filmed scenario-3.\n' }] }));
+  const deps = { ...here.deps, plugin: composed.runHome(next('home'), { step_results: steps }) };
+  const shown = [1, 2, 3].map((n) => call(['film', 'result', `scenario-${n}`], deps));
+  assert.deepEqual(shown.map((one) => [one.status, /Kind: setup/.test(one.out)]),
+    [[1, false], [1, true], [0, false]]);
+  const record = (id, klass, at) => {
+    const done = call(['film', 'record', id, '--class', klass, '--cause', 'The cause.', '--step',
+      at], deps);
+    assert.equal(done.status, 0, done.out + done.err);
+    const checked = call(['check', 'demo-evidence', path.join(here.root, `${id}.json`)], deps);
+    assert.match(checked.err, /; 0 findings\./, checked.out);
+    return (/^Point: (.*)$/m.exec(done.out) || [])[1];
+  };
+  const text = record('scenario-1', 'product', '2');
+  assert.equal(text, 'The demo "Two parcels, one date" failed in step 2.');
+  assert.equal(record('scenario-2', 'setup', '1'), undefined);
+  const file = path.join(here.root, 'points.json');
+  fs.writeFileSync(file, JSON.stringify([{ text, action: 'run_again' },
+    { text: 'The run could not film scenario-2, "Two parcels, one date", because the sign-in ' +
+      'did not finish.', fix: 'Check the sign-in against the app.', action: 'run_again' }]));
+  const points = call(['check', 'points', file], deps);
+  assert.equal(points.status, 0, points.out + points.err);
+  // The skill does both in one pass, and orders one return for them.
+  const failed = section('The demos that failed');
+  assert.ok(failed.indexOf('One for each scenario for which `film record` printed') <
+    failed.indexOf('With "Kind: setup", the film point'));
+});
+
+test('film record: a scenario with no part in the film is not recorded from a review', () => {
   const here = filmed();
+  joined(here.root, { 'scenario-2': [3000] });
   const done = call(['film', 'record', 'scenario-1', '--review',
-    here.review('Step 1: passed', 'Step 2: passed')], here.deps);
-  assert.equal(done.status, 1, done.out + done.err);
-  assert.equal(done.out.split('\n')[0], 'Give --media the version of the film or pictures ' +
-    'that the session pushed.');
+    here.review('Step 1: passed', 'Step 2: passed'), '--media', '1'], here.deps);
+  assert.equal(done.status, 3, done.out + done.err);
+  assert.equal(done.out.split('\n')[0],
+    'End the run: the film of the work item has no part of scenario-1.');
 });
 
 test('film record: a failed step needs its finding and a class, and the evidence keeps both', () => {
   const here = filmed();
   const lines = ['Step 1: passed', 'Step 2: failed: The page shows no date.'];
-  const noClass = call(['film', 'record', 'scenario-1', '--review', here.review(...lines),
-    '--media', '1'], here.deps);
+  const noClass = call(['film', 'record', 'scenario-1', '--review', here.review(...lines)],
+    here.deps);
   assert.equal(noClass.status, 1, noClass.out);
   assert.equal(noClass.out.split('\n')[0],
     'Give each failed step a finding and the report a class line.');
   const done = call(['film', 'record', 'scenario-1', '--review',
-    here.review(...lines, 'Class: product'), '--media', '1'], here.deps);
+    here.review(...lines, 'Class: product')], here.deps);
   assert.equal(done.status, 0, done.out);
+  // No film is pushed for a failure, so the evidence has none, and the point is its sentence.
+  assert.equal(done.out.split('\n')[0],
+    'Point: The demo "Two parcels, one date" failed in step 2: The page shows no date.');
   const data = here.written();
+  assert.deepEqual([data.evidence, data.media, data.start_ms], ['none', undefined, undefined]);
   assert.deepEqual([data.verdict, data.class, data.steps[1].verdict, data.steps[1].finding],
     ['failed', 'product', 'failed', 'The page shows no date.']);
   assert.equal(here.pushed().status, 0, here.pushed().out);
-  const short = call(['film', 'record', 'scenario-1', '--review', here.review('Step 1: passed'),
-    '--media', '1'], here.deps);
+  const short = call(['film', 'record', 'scenario-1', '--review', here.review('Step 1: passed')],
+    here.deps);
   assert.equal(short.status, 1);
   assert.match(short.out, /The script has 2 steps, and the report has 1 such line\./);
+  // The point fits one point of a verdict, whatever the finding, and a setup fault has none.
+  const long = call(['film', 'record', 'scenario-1', '--review', here.review(lines[0],
+    `Step 2: failed: ${'The page shows no date. '.repeat(60)}`, 'Class: script')], here.deps);
+  const point = long.out.split('\n')[0].slice('Point: '.length);
+  assert.ok(point.length > 400 && point.length <= 500 && point.endsWith('...'), point);
+  const file = path.join(here.root, 'points.json');
+  fs.writeFileSync(file, JSON.stringify([{ text: point, action: 'run_again' }]));
+  const checked = call(['check', 'points', file], here.deps);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.doesNotMatch(call(['film', 'record', 'scenario-1', '--review', here.review(...lines,
+    'Class: setup')], here.deps).out, /^Point:/m);
 });
 
 test('film record: a scenario with no film is a failed evidence of class script, with its output as the cause', () => {
   const here = filmed();
-  const cause = 'The film of scenario-1 is 31.0 MiB encoded after pass 2.';
+  const cause = 'Check step 2 against the app, then run film scenario-1 again.';
   const done = call(['film', 'record', 'scenario-1', '--class', 'script', '--cause', cause],
     here.deps);
   assert.equal(done.status, 0, done.out + done.err);
@@ -1360,19 +1318,19 @@ test('film record: a scenario with no film is a failed evidence of class script,
   assert.deepEqual(here.written().steps.map((step) => step.verdict), ['failed', 'not-reached']);
 });
 
-test('film record: pictures have one frame per step, and a wrong form exits 2', () => {
-  const here = filmed('pictures');
-  const done = call(['film', 'record', 'scenario-1', '--review',
-    here.review('Step 1: passed', 'Step 2: passed'), '--media', '2'], here.deps);
-  assert.equal(done.status, 0, done.out + done.err);
-  const data = here.written();
-  assert.deepEqual([data.evidence, data.media.type], ['pictures', 'screenshot']);
-  assert.deepEqual(data.steps[1].frames, [{ at: 'reached', file: 'scenario-1-step-2.png' }]);
+test('film record: a wrong form exits 2', () => {
+  const here = filmed();
   for (const argv of [['film', 'record', 'scenario-1'], ['film', 'record', 'scenario-1',
     '--class', 'script'], ['film', 'record', 'scenario-1', '--class', 'wrong', '--cause', 'x'],
   ['film', 'record', 'scenario-1', '--review', 'a', '--media', '0']]) {
     assert.equal(call(argv, here.deps).status, 2, argv.join(' '));
   }
+  // A passed review needs the version of the film that the session pushed.
+  const passed = call(['film', 'record', 'scenario-1', '--review', here.review('Step 1: passed',
+    'Step 2: passed')], here.deps);
+  assert.equal(passed.status, 1, passed.out + passed.err);
+  assert.equal(passed.out.split('\n')[0],
+    'Give film record --media, the version of the film that you pushed.');
 });
 
 // ---- the build ledger at the push of a demo script -------------------------------------------
@@ -1385,7 +1343,7 @@ const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
 // The demo script of scenario-2 of the test data, with the click of the action.
 const scriptTwo = (target) => ({ scenario: 'scenario-2', title: 'Read the closed day',
-  evidence: 'pictures', source: { version: 1 }, setup: [{ do: 'open', url: '/sign-in' }],
+  intro: 'Support is closed on one day in December. The saved reply names that day.', source: { version: 1 }, setup: [{ do: 'open', url: '/sign-in' }],
   steps: [{ step: 1, title: 'Open the saved reply for delayed orders.',
     expected: 'The reply states that support is closed on 25 December.',
     actions: [{ do: 'click', target }] }] });
@@ -1648,9 +1606,10 @@ test('demo check: a frozen script that Verify faulted is a correction, and the t
 });
 
 // answering runs demo check in the run run-1 on the pushed versions of the script of scenario-2,
-// the ledger with rows, the newest evidence data and the open findings, and returns its lines
-// up to the last one.
-function answering({ versions, rows, data, findings, argv = [] }) {
+// the ledger with rows, the evidence data, one or a list of versions, and the open findings, and
+// returns its lines up to the last one. returned is { number, points } of the verdict of Verify
+// that returned the work item, for a run in its wall.
+function answering({ versions, rows, data, findings, returned, argv = [] }) {
   const root = ledgered(rows, versions[0]);
   const file = path.join(root, 'index.json');
   const index = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -1663,8 +1622,31 @@ function answering({ versions, rows, data, findings, argv = [] }) {
     scripts.versions.push({ id: `av_demo-script_scenario-2_${at + 1}`, number: at + 1 });
     scripts.newest_version = at + 1;
   }
-  index.artifacts.push(stored(root, 'demo-evidence', 'scenario-2',
-    { 'scenario-2.json': JSON.stringify(data) }));
+  const [firstData, ...later] = [data].flat();
+  const shown = stored(root, 'demo-evidence', 'scenario-2',
+    { 'scenario-2.json': JSON.stringify(firstData) });
+  for (const [at, one] of later.entries()) {
+    const number = at + 2;
+    const dir = path.join(root, 'demo-evidence', 'scenario-2', `v${number}`);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'scenario-2.json'), JSON.stringify(one));
+    shown.versions.push({ id: `av_demo-evidence_scenario-2_${number}`, number });
+    shown.newest_version = number;
+  }
+  index.artifacts.push(shown);
+  const show = { stage: { id: 'st_build' }, inputs: [] };
+  if (returned) {
+    const { number, points } = returned;
+    const dir = path.join(root, 'verdict', 'main', `v${number}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'verdict.json'),
+      JSON.stringify({ verdict: 'changes-requested', points }));
+    index.artifacts.push({ type: 'verdict', name: 'main', approved_version: null,
+      newest_version: number,
+      versions: [{ id: `av_verdict_${number}`, number, stage_id: 'st_verify' }] });
+    show.inputs.push({ type: 'verdict', required: false, from: 'return',
+      version: { id: `av_verdict_${number}`, number } });
+  }
   // In a run, only a file that index.json lists is read.
   index.artifacts[0].versions[0].files = [{ filename: 'demo-scenarios.md',
     sha256: sha256(SCENARIOS) }];
@@ -1678,10 +1660,12 @@ function answering({ versions, rows, data, findings, argv = [] }) {
   // Each pull finds the folder as the store has it.
   const got = call(['demo', 'check', ...argv, '--inputs', given], { cwd: tmp,
     artifacts: [root], env: { ...process.env }, plugin: RUN_PLUGIN,
-    spawn: () => ({ status: 0, stdout: `${root}\n`, stderr: '' }) });
+    walled: () => Boolean(returned),
+    spawn: (command, args) => ({ status: 0, stderr: '',
+      stdout: args.join(' ') === 'work-item show' ? JSON.stringify(show) : `${root}\n` }) });
   assert.equal(got.status, 0, got.out + got.err);
-  return { lines: got.out.split('\n').filter(Boolean),
-    evidence: path.join(root, 'demo-evidence/scenario-2/v1/scenario-2.json') };
+  return { lines: got.out.split('\n').filter(Boolean), evidence: path.join(root,
+    `demo-evidence/scenario-2/v${shown.newest_version}/scenario-2.json`) };
 }
 
 // An open finding of Verify, as qory writes it to open-findings.json.
@@ -1748,11 +1732,106 @@ test('demo check: the developer of a finding of the class product gets the cause
     'Give the developer of f7, f8 the cause of the failed demo of scenario-2.',
     '  Cause: The reply is read from the texts of last year.', `  Evidence: ${file}`]);
   assert.equal(lines.some((one) => START_NONE.test(one)), false);
-  // Evidence with no cause gives none.
+  // A review can give no cause. The line comes all the same, with the evidence: the session
+  // takes a dispute of the developer to the author of the script only under this line.
   const { cause, ...without } = FAILED;
   assert.ok(cause);
-  assert.doesNotMatch(answering({ ...base, data: { ...without, class: 'product' } })
-    .lines.join('\n'), /Give the developer|Cause/);
+  const bare = answering({ ...base, data: { ...without, class: 'product' } });
+  assert.deepEqual(bare.lines.slice(0, 2), ['Give the developer of f7, f8 the cause of the ' +
+    'failed demo of scenario-2.', `  Evidence: ${bare.evidence}`]);
+  assert.doesNotMatch(bare.lines.join('\n'), /Cause:/);
+});
+
+// pointOf returns the run_again point that film record prints for the failed demo of FAILED.
+const pointOf = (text = MEMBER_LINE) => ({ text, action: 'run_again' });
+
+test('demo check: a point of the verdict that returned the work item gets one repair, by class', () => {
+  // Catches: a demo that failed with no verification, so with no finding, whose script is
+  // corrected and whose developer starts too, or whose developer never gets the cause.
+  const versions = ['text=Delayed order', 'text=Delayed order reply']
+    .map((target) => JSON.stringify(scriptTwo(target)));
+  const rows = [done('script:scenario-2', versions[0]), done('script:scenario-2#2', versions[1])];
+  const answered = (more) => answering({ versions, rows, findings: [], data: FAILED,
+    returned: { number: 12, points: [pointOf('The run could not film scenario-1.'), pointOf()] },
+    ...more }).lines;
+  // The place counts each point, as the session numbers them.
+  assert.deepEqual(answered({}).filter((one) => START_NONE.test(one)),
+    ['Start no developer for f12002: the script of scenario-2 was corrected.']);
+  // Before the correction, the script is at fault, and nothing says that a developer starts.
+  const before = answered({ versions: versions.slice(0, 1), rows: rows.slice(0, 1) });
+  assert.match(before[0], /^Fix the actions of scenario-2: Verify found the script at fault/);
+  assert.doesNotMatch(before.join('\n'), START_NONE);
+  assert.doesNotMatch(before.join('\n'), /Give the developer/);
+  // The text of a long finding is cut in the point, and its start is that of the demo.
+  const long = pointOf(`${MEMBER_LINE.slice(0, -1)}${' and no hours'.repeat(30)}...`);
+  assert.deepEqual(answered({ returned: { number: 12, points: [long] } })
+    .filter((one) => START_NONE.test(one)),
+  ['Start no developer for f12001: the script of scenario-2 was corrected.']);
+  // A fault of the product goes to the developer, with the cause of the run.
+  const product = { ...FAILED, class: 'product', script: { ...FAILED.script, version: 2 },
+    cause: 'action 1 (click text=Delayed order) failed: no element.',
+    steps: [{ step: 1, verdict: 'failed' }] };
+  const bare = pointOf('The demo "Read the closed day" failed in step 1.');
+  const given = answered({ data: product, returned: { number: 12, points: [bare] } });
+  assert.deepEqual(given.slice(0, 2), [
+    'Give the developer of f12001 the cause of the failed demo of scenario-2.',
+    '  Cause: action 1 (click text=Delayed order) failed: no element.']);
+  assert.doesNotMatch(given.join('\n'), START_NONE);
+  // Findings of an earlier verification stay open beside the point: one line has them all.
+  assert.deepEqual(answered({ findings: OPEN }).filter((one) => START_NONE.test(one)),
+    ['Start no developer for f7, f8, f12002: the script of scenario-2 was corrected.']);
+});
+
+test('demo check: a failed demo that the developer disputed asks for a correction of the script', () => {
+  // Catches: a session that ends after the dispute, after which the step replays, nobody corrects
+  // the script, and Verify fails the same way.
+  const versions = ['text=Delayed order', 'text=Delayed order reply']
+    .map((target) => JSON.stringify(scriptTwo(target)));
+  const [first, second] = [done('script:scenario-2', versions[0]),
+    done('script:scenario-2#2', versions[1])];
+  const fix = (id, kind) => ({ ...done(`fix:${id}`, ''), kind: 'fix', script_sha256: undefined,
+    reply: { kind, reason: 'The closed day shows after the click on the month.' } });
+  const data = { ...FAILED, class: 'product' };
+  const checked = (more) => answering({ versions: versions.slice(0, 1), findings: [], data,
+    rows: [first, fix('f12001', 'disputed')], returned: { number: 12, points: [pointOf()] },
+    ...more });
+  const { lines, evidence: file } = checked({});
+  assert.deepEqual(lines.slice(0, 5), [
+    'Fix the actions of scenario-2: the developer found the app right in step 1.',
+    '  Reason: The closed day shows after the click on the month.',
+    '  Cause: The click opens another reply.', `  Evidence: ${file}`,
+    'Write scenario-2 again as the step script:scenario-2#2, then run demo check scenario-2.']);
+  // The author's own check asks for the same.
+  assert.deepEqual(checked({ argv: ['scenario-2'] }).lines[0], lines[0]);
+  // After the correction, no developer starts for the point, nor for a finding of the same demo.
+  const corrected = { versions, rows: [first, fix('f12001', 'disputed'), second] };
+  assert.deepEqual(checked({ ...corrected, findings: OPEN }).lines[0],
+    'Start no developer for f7, f8, f12001: the script of scenario-2 was corrected.');
+  // The developer gets the point when the reply is another, and when the corrected script
+  // failed again: that dispute was answered.
+  const GIVE = /^Give the developer of /;
+  assert.match(checked({ rows: [first, fix('f12001', 'fixed')] }).lines[0], GIVE);
+  assert.match(checked({ rows: [first, fix('f12001', 'disputed'), fix('f12001', 'fixed')] })
+    .lines[0], GIVE);
+  assert.match(checked({ versions, rows: [first, fix('f7', 'disputed'), second], findings: OPEN,
+    data: { ...data, script: { ...data.script, version: 2 } } }).lines[0], GIVE);
+});
+
+test('demo check: a second return is judged by the evidence of that return', () => {
+  // Catches: the evidence of the first return, a fault of the script that Build corrected, that
+  // takes the second return from the developer, and an id that both returns have.
+  const versions = ['text=Delayed order', 'text=Delayed order reply']
+    .map((target) => JSON.stringify(scriptTwo(target)));
+  const rows = [done('script:scenario-2', versions[0]), done('script:scenario-2#2', versions[1])];
+  const second = { ...FAILED, class: 'product', cause: 'The page reads the texts of last year.',
+    script: { ...FAILED.script, version: 2 } };
+  const { lines, evidence: file } = answering({ versions, rows, findings: [],
+    data: [FAILED, second], returned: { number: 13, points: [pointOf()] } });
+  assert.deepEqual(lines.slice(0, 3), [
+    'Give the developer of f13001 the cause of the failed demo of scenario-2.',
+    '  Cause: The page reads the texts of last year.', `  Evidence: ${file}`]);
+  assert.match(file, /v2/);
+  assert.doesNotMatch(lines.join('\n'), START_NONE);
 });
 
 // ---- the newest demo script that a check reads -----------------------------------------------
@@ -1777,19 +1856,23 @@ test('demo-evidence check: a leftover demo-script folder above the newest versio
   assert.match(counted.out, /Give scenario-1\.json 2 steps/);
 });
 
-test('demo-video check: the cues are those of the newest version that index.json lists', () => {
-  const here = checkout([script('scenario-1')]);
-  const left = path.join(here.root, 'demo-script', 'scenario-1', 'v2');
-  fs.mkdirSync(left);
-  fs.writeFileSync(path.join(left, 'scenario-1.json'), JSON.stringify(two('scenario-1')));
+test('demo-video check: the one film is demo.mp4 with its captions from the start', () => {
+  const here = checkout([]);
   const folder = path.join(here.root, 'video');
   fs.mkdirSync(folder);
-  fs.writeFileSync(path.join(folder, 'scenario-1.mp4'), 'x');
-  fs.writeFileSync(path.join(folder, 'scenario-1.vtt'), filmVerb.captions(
-    { steps: [{ title: 'Step 1 of scenario-1.' }] }, { starts: [0], end: 1000 }));
-  const got = call(['check', 'demo-video', path.join(folder, 'scenario-1.mp4'),
-    path.join(folder, 'scenario-1.vtt')], here.deps);
-  assert.equal(got.status, 0, got.out);
+  const cue = 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nTwo parcels, one date\n';
+  const check = (name, text) => {
+    fs.writeFileSync(path.join(folder, `${name}.mp4`), 'x');
+    fs.writeFileSync(path.join(folder, `${name}.vtt`), text);
+    return call(['check', 'demo-video', path.join(folder, `${name}.mp4`),
+      path.join(folder, `${name}.vtt`)], here.deps);
+  };
+  const good = check('demo', cue);
+  assert.equal(good.status, 0, good.out);
+  assert.match(good.out + good.err, /; 0 findings\.$/m);
+  const late = check('demo', cue.replace('00:00:00.000', '00:00:01.000'));
+  assert.match(late.out + late.err, /; 1 finding\.$/m);
+  assert.doesNotMatch(check('scenario-1', cue).err, /; 0 findings\.$/m);
 });
 
 test('film record reads the lines that demo-reviewer writes', () => {
@@ -1889,7 +1972,7 @@ test('film todo: with no approved demo scenarios it exits 3 and lists nothing to
   assert.doesNotMatch(done.out, /To withdraw/);
 });
 
-test('film record: a step past the last, a missing report and a scenario with no film are refused', () => {
+test('film record: a step past the last and a missing report are refused', () => {
   const here = filmed();
   const past = call(['film', 'record', 'scenario-1', '--class', 'script', '--cause', 'x',
     '--step', '3'], here.deps);
@@ -1900,12 +1983,6 @@ test('film record: a step past the last, a missing report and a scenario with no
     '--media', '1'], here.deps);
   assert.equal(missing.status, 1, missing.out + missing.err);
   assert.match(missing.out.split('\n')[0], /^Save the report of demo-reviewer in a file/);
-  fs.rmSync(path.join(here.root, '.film'), { recursive: true });
-  const none = call(['film', 'record', 'scenario-1', '--review',
-    here.review('Step 1: passed', 'Step 2: passed'), '--media', '1'], here.deps);
-  assert.equal(none.status, 3, none.out + none.err);
-  assert.equal(none.out.split('\n')[0],
-    'Run film scenario-1, then run film record scenario-1 again.');
 });
 
 test('demo-evidence check: a version that index.json counts and the store lacks exits 3 with the pull line', () => {
@@ -1942,7 +2019,8 @@ test('film outside a run with an empty qory.start_artifacts reads the build plan
   const done = call(['film', 'scenario-1', '--inputs', inputs], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(fs.readdirSync(path.join(here.root, '.film', 'scenario-1')).sort(),
-    ['scenario-1.mp4', 'scenario-1.vtt']);
+    [...SHOTS.slice(0, 2), 'scenario-1.mp4',
+    'scenario-1.vtt', 'shots.json']);
 });
 
 // The skill of the workflow.
@@ -1956,52 +2034,56 @@ function section(name) {
   return part.replace(/\s+/g, ' ');
 }
 
-test('the skill: a setup fault ends changes-requested with points, and no other end returns the work item', () => {
+test('the skill: a scenario that failed ends changes-requested with points, and no other end returns the work item', () => {
   // Verify's entry record-demos has a return key to Build, so changes-requested returns the
-  // work item. Only a setup fault, which a change to the repository repairs, records it, and
-  // with the points that Build reads.
+  // work item: for a failed scenario only, with the points that Build reads.
   const POINTS = '--points <folder>/points.json';
-  assert.ok(section('The order of the run').includes('When a call of the checks script exits ' +
+  const order = section('The order of the run');
+  assert.ok(order.includes('When a call of the checks script exits ' +
     'with 2, or with 3 and no other rule here, stop the run as step 3 of "The review" lists, ' +
     'with the line of "Failures" for it.'));
-  // The report has the lines that film record reads, and the rule of not-reached is below them.
+  // Catches: a reviewer or a film before the results of all scripted runs are known.
+  const runs = section('The scripted runs');
+  const places = ['"Kind: outside"', 'An exit is 1, or an output has "Kind: setup"',
+    'Go on with the reviews.'].map((text) => runs.indexOf(text));
+  assert.ok(places[0] > 0 && places[0] < places[1] && places[1] < places[2], runs);
+  assert.ok(runs.includes('start no reviewer, and do "The demos that failed" for each scenario'));
+  const steps = ['Do "The scripted runs"', 'Do "The review" for each `<id>`',
+    'artifact push demo-video', 'film record <id> --review <report> --media <number>',
+    'Do "The end"'].map((text) => order.indexOf(text));
+  assert.deepEqual([...steps].sort((a, b) => a - b), steps);
+  assert.ok(steps[0] > 0, `${steps}`);
+  assert.ok(order.includes('At the first review with a failed step, do "The demos that failed" ' +
+    'for that scenario, and start no other review.'));
+  // The film is pushed once, for a run in which each scenario passed.
+  assert.equal(WORKFLOW.match(/artifact push demo-video/g).length, 1);
+  assert.doesNotMatch(WORKFLOW, /Needs film|pictures|--film/);
+  // One return has the point of the setup fault and those of the failed steps.
+  const failed = section('The demos that failed');
+  assert.ok(failed.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
+  assert.ok(failed.includes('after `check points`'));
+  assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
+  assert.ok(failed.includes('One for each scenario for which `film record` printed a line ' +
+    '"Point: <text>": its `text` is `<text>`, unchanged.'));
+  assert.ok(failed.includes('With "Kind: setup", the film point, once, for the first scenario'));
+  // Without media: no failure has a film.
+  assert.ok(failed.includes('After a review: `film record <id> --review <report>`.'));
+  assert.doesNotMatch(failed, /--media/);
+  assert.ok(failed.includes('`film record <id> --class product --cause "<cause>" --step <k>`'));
+  assert.ok(failed.includes('When the first line starts with "Change the Action", the class is ' +
+    '`script`.'));
+  // The report has the lines that film record reads.
   const reviewer = fs.readFileSync(path.join(MODULES,
     'software-factory/agents/demo-reviewer.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(reviewer.includes('Step <N>: <passed, failed: the finding, or not-reached>'));
-  assert.ok(reviewer.includes('Only a step after the one that stopped the run is ' +
-    '`not-reached`.'));
-  const setup = section('A setup fault');
-  assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
-  assert.ok(setup.includes('after `check points`'));
-  // Catches: the finding for the member stored as the cause for Build.
-  assert.ok(setup.replace(/\s+/g, ' ').includes('For a review, it is the text of the report\'s ' +
-    'line "Cause:", or with none the finding.'));
-  assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
-  // The reviewer gets the frames and the pictures at its first start, and a step that its picture
-  // does not show whole is recorded from that report on the film: no return, no second start.
-  const one = section('One scenario');
-  assert.ok(one.includes('2. The frames are `<film>/frames/step-<N>-start.png`'));
-  assert.ok(one.includes('With the evidence `pictures`, each picture `<film>/<id>-step-<N>.png` ' +
-    'that exists is a frame too.'));
-  assert.ok(one.includes('With `pictures` and no "Needs film:" in the report, run `<qory> ' +
-    'artifact push screenshot --name <id> <film>/<id>-step-*.png`. With `film`, or with ' +
-    '`pictures` and "Needs film:" in the report, run `<qory> artifact push demo-video ' +
-    '--name <id> <film>/<id>.mp4 <film>/<id>.vtt`.'));
-  assert.ok(one.includes('with `--film` when step 4 pushed a film for `pictures`'));
-  assert.ok(section('The review').includes('When the report has "Needs film:" and the evidence ' +
-    'is `pictures`, start no reviewer again: steps 4 and 5 of "One scenario" push the film and ' +
-    'record it from this report.'));
+  assert.ok(reviewer.includes('Step <N>: <passed, or failed: the finding>'));
+  assert.ok(section('The review').includes('the lines "What the scenario shows:" unchanged'));
   const checking = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/checking-demos/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(checking.includes('list in "Needs film:" the number of each step where another ' +
-    'frame shows a part of the `expected` result that the picture does not, and of each step ' +
-    'whose result is a change over time. Judge these steps as any other: a part that no frame ' +
-    'shows makes the step `failed`.'));
-  assert.doesNotMatch(checking, /in this report only/);
-  // A completed run has no step that it did not reach: another screen is a failed step, which
-  // has a class, and film record takes it.
-  assert.ok(checking.includes('The step is `not-reached` only when the run stopped in an ' +
-    'earlier step. A step whose frames show another screen than the one it needs is `failed`.'));
+  assert.ok(checking.includes('`Shows <ac-N>: step <N>` for each criterion when each step ' +
+    'passed'));
+  assert.match(reviewer, / Shows <ac-N>: step <N> /);
+  assert.ok(checking.includes('A step whose frames show another screen than the one it needs ' +
+    'is `failed`.'));
   // The member reads the finding, and the one who repairs the step reads the cause. Catches: an
   // action of the script in the text for the member.
   assert.ok(checking.includes('what the frame shows, in its words, and what the step expects, ' +
@@ -2013,22 +2095,20 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   // The page at the start can still show the state of the step before.
   assert.ok(checking.includes('`start` counts only for what the result says shows before the ' +
     'first action.'));
-  assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
   // A cause that no change to the repository repairs goes to a member, not to Build, when its
   // fix is a variable of the workspace; any other fix, such as a tool, is Qory's and stops the
   // run.
   const outside = section('An outside cause');
   assert.ok(outside.includes(`\`<qory> run verdict escalate ${POINTS}\``));
-  assert.ok(outside.replace(/\s+/g, ' ').includes('starts with "Add AGENT_"'));
-  assert.ok(outside.replace(/\s+/g, ' ').includes('the fix is in Qory: write no point, and ' +
+  assert.ok(outside.includes('starts with "Add AGENT_"'));
+  assert.ok(outside.includes('the fix is in Qory: write no point, and ' +
     'stop the run as "Failures" of `running-a-workflow` lists'));
   assert.doesNotMatch(outside, /changes-requested/);
-  // Nothing to film, and a scenario that failed with the class product or script, end passed
-  // with no point: verify-implementation reads the evidence, and the review decides the return.
+  // Only a run in which each scenario passed, or with nothing to film, ends passed.
   const end = section('The end');
   assert.ok(end.includes('`<qory> run verdict passed` as the last command'));
-  assert.doesNotMatch(end, /--points|changes-requested|escalate/);
-  assert.ok(section('The order of the run').includes('With "To film: none", go to "The end".'));
+  assert.doesNotMatch(end, /--points|changes-requested|escalate|failed/);
+  assert.ok(order.includes('With "To film: none", go to "The end".'));
 });
 
 // countedName returns the name that step 1 of "The review" counts for the scenario id, as a
@@ -2105,7 +2185,7 @@ test('the skill: <title> has one rule, the title of the newest demo script', () 
 });
 
 test('the skill: the points of a setup fault of film and of a review pass the check of points', () => {
-  const setup = section('A setup fault');
+  const setup = section('The demos that failed');
   const filmPoint = section('The film point');
   const FILM = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
   const REVIEW = 'The demo of <id>, "<title>", failed in step <k> in the setup: <the finding ' +
@@ -2144,9 +2224,8 @@ test('the skill: a review that did not finish stops the run with its line and no
   assert.ok(order.includes(`${stop} "No demo was filmed, because the run has no id."`));
   assert.ok(order.includes(`${stop} "The run could not withdraw the evidence of a removed demo ` +
     'scenario."'));
-  assert.ok(order.includes('until an end of "A setup fault" or "An outside cause", or a stop ' +
-    'of "One scenario" or "The review". 6. Do "The end", unless one of these ended the run.'));
-  assert.ok(section('One scenario').includes(`When it still exits with 1, ${stop} "The run ` +
+  assert.ok(order.includes('Do "The end", unless another section ended the run.'));
+  assert.ok(section('The evidence').includes(`When it still exits with 1, ${stop} "The run ` +
     'could not record the demo of "<title>"."'));
   assert.doesNotMatch(WORKFLOW, /end\s+as\s+"Failures"/);
   // The session as the skill states it: the demo reviewer started and wrote no report.

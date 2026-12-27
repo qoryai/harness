@@ -1689,59 +1689,69 @@ test('scenarios: a check of the stored newest version finds a Screen the mockup 
   passes(check(root, 'demo-scenarios', stored));
 });
 
-test('scenarios: each scenario has Evidence: film or Evidence: pictures', () => {
+// LAST_INTRO is the Intro line of scenario-2 with the blank line after it.
+const LAST_INTRO = /Intro: Support is closed .*\n\n/;
+
+test('scenarios: a new scenario has an Intro line, and a leftover Evidence line is ignored', () => {
   passes(push(fixture(), 'demo-scenarios'));
-  passes(push(fixture(['demo-scenarios.md', 'Evidence: pictures', 'Evidence: film']), 'demo-scenarios'));
-  passes(push(fixture(['demo-scenarios.md', /Evidence: pictures(?![\s\S]*Evidence)/, 'Evidence: film']), 'demo-scenarios'));
-  fails(push(fixture(['demo-scenarios.md', /\n\nEvidence: pictures\n$/, '\n']), 'demo-scenarios'),
-    /^Add an Evidence line after the Shows: line of scenario-2, with a blank line between\. The Evidence line is "Evidence: film" or "Evidence: pictures"\. scenario-2 has no Evidence line\.$/);
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: video\n']), 'demo-scenarios'),
-    /^Set the Evidence line of scenario-2 to "Evidence: film" or "Evidence: pictures"\. The Evidence line is "Evidence: video"\.$/);
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: Film\n']), 'demo-scenarios'),
-    /^Set the Evidence line of scenario-2 to .*\. The Evidence line is "Evidence: Film"\.$/);
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence:\n']), 'demo-scenarios'),
-    /^Set the Evidence line of scenario-2 to .*\. The Evidence line is "Evidence:"\.$/);
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Proof: pictures\n']), 'demo-scenarios'),
-    /^Add an Evidence line after the Shows: line of scenario-2, with a blank line between\./);
-  passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/,
-    'Evidence: pictures\n\nOne more line.\n']), 'demo-scenarios'));
+  passes(push(fixture(['demo-scenarios.md', /\n/g, '\r\n']), 'demo-scenarios'));
+  const NONE = /^Add the line "Intro: <what the viewer sees next>" under the heading of scenario-2\.$/;
+  fails(push(fixture(['demo-scenarios.md', LAST_INTRO, '']), 'demo-scenarios'), NONE);
+  fails(push(fixture(['demo-scenarios.md', LAST_INTRO, 'Intro:\n\n']), 'demo-scenarios'), NONE);
+  for (const line of ['Evidence: film', 'Evidence: pictures', 'Evidence: video']) {
+    passes(push(fixture(['demo-scenarios.md', /Shows: ac-3\n$/, `Shows: ac-3\n\n${line}\n`]),
+      'demo-scenarios'));
+  }
+});
+
+test('scenarios: a scenario from before the intro passes as long as it stays the same', () => {
+  // Catches: a change to one scenario that is refused for the other, which nobody changed.
+  const root = fixture(['demo-scenarios.md', LAST_INTRO, '']);
+  const file = path.join(root, 'demo-scenarios.md');
+  const old = fs.readFileSync(file, 'utf8');
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md', old);
+  passes(push(root, 'demo-scenarios'));
+  fs.writeFileSync(file, old.replace('The hours apply every day,', 'The hours apply each day,'));
+  passes(push(root, 'demo-scenarios'));
+  // The line Evidence: of the version before is no longer read, so a scenario that only drops it
+  // stays the same.
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md',
+    old.replace(/^Shows: .*$/gm, '$&\n\nEvidence: film'));
+  fs.writeFileSync(file, old);
+  passes(push(root, 'demo-scenarios'));
+  fs.writeFileSync(file, old.replace('is closed on 25 December.', 'is closed on 26 December.'));
+  fails(push(root, 'demo-scenarios'), /^Add the line "Intro: .*" under the heading of scenario-2\.$/);
+});
+
+test('scenarios: a change cannot drop the intro that a scenario had', () => {
+  // Catches: a scenario with no Intro line that passes as one from before the line.
+  const root = fixture(['demo-scenarios.md', LAST_INTRO, '']);
+  const file = path.join(root, 'demo-scenarios.md');
+  const none = fs.readFileSync(file, 'utf8');
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md', none);
+  passes(push(root, 'demo-scenarios'));
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md',
+    fs.readFileSync(path.join(fixture(), 'demo-scenarios.md'), 'utf8'));
+  fails(push(root, 'demo-scenarios'), /^Add the line "Intro: .*" under the heading of scenario-2\.$/);
 });
 
 test('scenarios: a long scenario id is shortened on line 1 and whole on a later line', () => {
   const id = `scenario-${'7'.repeat(30)}`;
   const result = push(fixture(['demo-scenarios.md', '### scenario-2:', `### ${id}:`],
-    ['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: video\n']), 'demo-scenarios');
-  const at = result.lines.findIndex((line) => line.startsWith('Set the Evidence line of '));
+    ['demo-scenarios.md', LAST_INTRO, '']), 'demo-scenarios');
+  const at = result.lines.findIndex((line) => line.startsWith('Add the line "Intro: '));
   assert.ok(at >= 0, result.out);
-  assert.equal(result.lines[at], 'Set the Evidence line of scenario-77...7777777777 to ' +
-    '"Evidence: film" or "Evidence: pictures".');
-  assert.deepEqual(result.lines.slice(at + 1, at + 3), ['  The Evidence line is "Evidence: video".',
-    `  The whole id is ${id}.`]);
+  assert.equal(result.lines[at], 'Add the line "Intro: <what the viewer sees next>" under the ' +
+    'heading of scenario-77...7777777777.');
+  assert.equal(result.lines[at + 1], `  The whole id is ${id}.`);
 });
 
-test('scenarios: with no Shows: line, the same round checks the Evidence line', () => {
-  const neither = push(fixture(['demo-scenarios.md', /Shows: ac-3\n\nEvidence: pictures\n$/, '']), 'demo-scenarios');
-  fails(neither, /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2\.$/);
-  fails(neither, /^Add an Evidence line after the Shows: line of scenario-2, with a blank line between\. The Evidence line is "Evidence: film" or "Evidence: pictures"\. scenario-2 has no Evidence line\.$/);
-  const noShows = push(fixture(['demo-scenarios.md', /Shows: ac-3\n\n/, '']), 'demo-scenarios');
-  fails(noShows, /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2\.$/);
-  assert.ok(!noShows.lines.some((line) => /Evidence/.test(line)), noShows.out);
-});
-
-test('scenarios: a Shows: line starts with no space, and an Evidence line may end in one', () => {
+test('scenarios: a Shows: line starts with no space', () => {
   fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3', '    Shows: ac-3']), 'demo-scenarios'),
     /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2\.$/);
-  passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures   \n']), 'demo-scenarios'));
 });
 
-test('scenarios: the Evidence check reads CRLF line ends and blank lines at the end', () => {
-  passes(push(fixture(['demo-scenarios.md', /\n/g, '\r\n']), 'demo-scenarios'));
-  fails(push(fixture(['demo-scenarios.md', /\n/g, '\r\n'], ['demo-scenarios.md', 'Evidence: pictures\r\n\r\n### scenario-2', 'Evidence: film\r\n\r\n### scenario-2'], ['demo-scenarios.md', /Evidence: pictures\r\n$/, 'Evidence: films\r\n']), 'demo-scenarios'),
-    /^Set the Evidence line of scenario-2 to .*\. The Evidence line is "Evidence: films"\.$/);
-  passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures\n\n  \n\n']), 'demo-scenarios'));
-});
-
-test('scenarios: a removed scenario has no Evidence line', () => {
+test('scenarios: a removed scenario has no Intro line', () => {
   const removed = fixture([CRITERIA, '"check": "Demo: Read the closed day"', '"check": "Tests"']);
   const text = fs.readFileSync(path.join(removed, 'demo-scenarios.md'), 'utf8');
   const second = text.indexOf('### scenario-2:');

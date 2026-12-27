@@ -14,7 +14,8 @@ You change the code of one step and report. You commit nothing and push nothing.
   ask; keep the rest of the change request's code. Write the test of the Check cell in this
   step.
 - A finding: its text is in the open findings file whose path you get. When it is not true,
-  change no file, and give the reason in your line `Change:`.
+  change no file, and give the reason in your line `Change:`. A failed demo is not true when
+  the app does what the step expects: the reason is what its script must do instead.
 - A fix from feedback, `Fix first: p<N>: <change>`: the point's words are in `quote` of
   `feedback.json`. Report one line `Reply: fixed: <what changed>`, never `Reply: disputed:`.
 - A line `Failed elsewhere: <path>...`: a test of each file failed on another machine and

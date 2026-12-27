@@ -144,10 +144,8 @@ push_checks:
     reads: [demo-script]
   - type: demo-video
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, demo-video]
-    reads: [demo-script]
   - type: screenshot
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, screenshot]
-    reads: [demo-script]
   - type: verification
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, verification]
     reads: [acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios,
