@@ -3,13 +3,13 @@
 // <N> takes the newest record of `run locked` for lock version N on the commit of HEAD,
 // whatever its criteria, and uses it only when it is a full, clean run with results; a
 // criterion with a locked check is met when each of its checks is green, and not met when one
-// is red or timed out, or the app of the checks did not start. Its evidence is the result that
-// its checks wrote in the first run, after the cause when it is not met, and on the next line
-// the observed lines of lock version N, how it was checked; with no result, the observed lines
-// of a met criterion, or the cause. Its proof is the pictures that its checks took in the first
-// run, copied to .reports/checks/ for the screenshot checks (lib/measured.cjs). The newest
-// record of the second run of that
-// record, `run locked --second-run`, judges a met criterion again the same way, and a check
+// is red or timed out, or the app of the checks did not start, or ended before the check had a
+// result. Its evidence is the result that its checks wrote in the first run, after the cause
+// when it is not met, and on the next line the observed lines of lock version N, how it was
+// checked; with no result, the observed lines of a met criterion, or the cause. Its proof is
+// the pictures that its checks took in the first run, copied to .reports/checks/ for the
+// screenshot checks (lib/measured.cjs). The newest record of the second run of that record,
+// `run locked --second-run`, judges a met criterion again the same way, and a check
 // whose result differs between the two runs, or a binary file beside it, makes its criterion
 // not met (lib/second-run.cjs). matrix prints the cause of each criterion with the check
 // Tests that is not met, with its check and files, for Build; the row names none. A
@@ -67,7 +67,7 @@ const path = require('node:path');
 
 const git = require('../lib/git.cjs');
 const { agentModel } = require('../lib/run-lists.cjs');
-const { appStart } = require('../lib/runner.cjs');
+const { appEnd, appStart } = require('../lib/runner.cjs');
 
 // The agents of Verify that matrix reads the model of, and the files that it writes.
 const REVIEWERS = ['tamper-reviewer', 'verification-reviewer'];
@@ -116,16 +116,18 @@ module.exports = (lib) => {
   const { touchedAreas } = require('../lib/sensitive-areas.cjs')(lib);
 
   // The evidence of a criterion with the check Tests that is not met, for the member.
-  const TEXT = { app: 'The app did not start.',
+  const TEXT = { app: 'The app did not start.', ended: 'The app stopped during the checks.',
     time: 'Its tests ran out of time.', failed: 'Its tests failed.',
     other: 'Other changed files alter its test result.' };
 
   // byChecks returns, for entries, the results of the checks of one criterion in one run,
   // { reason } when one did not run for a cause of the run, { state, text, causes } when one
   // shows the criterion not met, or null when each is green. causes names each check and file
-  // for Build: matrix prints it and writes it to its record; the row never has it. second is
-  // true for the second run.
-  function byChecks(entries, second = false) {
+  // for Build: matrix prints it and writes it to its record; the row never has it. ended is the
+  // cause of an app that ended during the checks of the run (appEnd of lib/runner.cjs), or null:
+  // a check that qory stopped then shows the criterion not met. second is true for the second
+  // run.
+  function byChecks(entries, ended, second = false) {
     const run = second ? 'the second run of' : 'the';
     const Run = second ? 'The second run of' : 'The';
     const shown = (check) => {
@@ -136,11 +138,17 @@ module.exports = (lib) => {
     if (entries.some((check) => check.install_failed === true)) {
       return { reason: `The dependencies did not install, so ${run} locked checks did not run.` };
     }
-    const unrun = entries.find((check) => check.no_result === true ||
+    const gone = ended ? entries.filter((check) => check.stopped === true) : [];
+    const unrun = entries.find((check) => !gone.includes(check) && (check.no_result === true ||
       !['green', 'red'].includes(check.state) ||
-      (Array.isArray(check.reasons) && String(check.reasons[0]).startsWith('not run:')));
+      (Array.isArray(check.reasons) && String(check.reasons[0]).startsWith('not run:'))));
     if (unrun) {
       return { reason: `${Run} locked check \`${unrun.path}\` did not run, so it shows nothing.` };
+    }
+    if (gone.length) {
+      const got = notMet(TEXT.ended, entries.filter((check) => check.state !== 'green' &&
+        !gone.includes(check)));
+      return { ...got, causes: [ended, ...got.causes] };
     }
     const slow = entries.filter((check) => check.timed_out);
     if (slow.length) return notMet(TEXT.time, slow);
@@ -151,11 +159,12 @@ module.exports = (lib) => {
   // withSecond returns got, the state of a criterion by byTests, as the second runs change
   // it: not met when any record of linked has a finding of it. A met criterion is judged again
   // by the second run, as the first run is: not met when down, the cause of its app that did
-  // not start, is set, or second, the newest record that counts, has a check that timed out;
-  // not proved when second has no result of one of its checks, or when read() returns the
-  // reason that second read another start of the run. With no second run that counts, a met
-  // criterion cannot be proved, for reason.
-  function withSecond(got, { second, linked, read, down }, checks, id, reason) {
+  // not start, is set, or second, the newest record that counts, has a check that timed out, or
+  // that qory stopped when its app ended for the cause ended; not proved when second has no
+  // result of one of its checks, or when read() returns the reason that second read another
+  // start of the run. With no second run that counts, a met criterion cannot be proved, for
+  // reason.
+  function withSecond(got, { second, linked, read, down, ended }, checks, id, reason) {
     if (!got.state) return got;
     const found = linked.flatMap((one) => secondRuns.againOf(one, checks, id).findings || []);
     if (found.length) return { state: 'not_met', text: TEXT.other, causes: found };
@@ -164,7 +173,7 @@ module.exports = (lib) => {
     if (!second) return { reason };
     const again = secondRuns.againOf(second, checks, id);
     if (again.reason) return { reason: again.reason };
-    const judged = byChecks(again.entries, true);
+    const judged = byChecks(again.entries, ended, true);
     if (judged) return judged;
     const distrust = read();
     return distrust ? { reason: distrust } : got;
@@ -172,11 +181,13 @@ module.exports = (lib) => {
 
   // byTests returns { state, text } of a criterion with a locked check from the checks of the
   // record for id, or { reason } when none has a result, or one did not run for a cause of the
-  // run. The text is for the member, and names no check, path or count.
-  function byTests(checks, id, locked) {
+  // run. The text is for the member, and names no check, path or count. ended is as byChecks
+  // takes it.
+  function byTests(checks, id, locked, ended) {
     const own = checks.filter((check) => isObject(check) && check.criterion === id);
     if (!own.length) return { reason: 'The locked checks have no check of this criterion.' };
-    return byChecks(own) || { state: 'met', text: observedOf(locked, id) || 'Its tests pass.' };
+    return byChecks(own, ended) ||
+      { state: 'met', text: observedOf(locked, id) || 'Its tests pass.' };
   }
 
   // observedOf returns the observed line of each check of the criterion id in locked, the checks
@@ -370,9 +381,11 @@ module.exports = (lib) => {
     };
     // Each record counts only with its results in the step results of the run. An app that
     // did not start for a pass, as the step results show, makes each criterion with the check
-    // Tests that it reaches not met, with the cause for Build.
+    // Tests that it reaches not met, with the cause for Build. So does an app that ended during
+    // the checks of a pass, for each criterion with a check that qory then stopped.
     const steps = locks ? stepResults(io, number) : { reason: 'The work item has no lock.' };
     const down = (pass) => (steps.folder ? appStart(steps.folder, pass) : null);
+    const ended = (pass) => (steps.folder ? appEnd(steps.folder, pass) : null);
     const unproven = (one, pass) => steps.reason ||
       secondRuns.unproven(steps.folder, one, pass);
     const newest = locks && secondRuns.firstRun(root, number, commit, runId);
@@ -385,7 +398,7 @@ module.exports = (lib) => {
     // The bases of second are computed again once, for the first met criterion that rests on
     // it.
     let distrust;
-    const runs = { second, down: down('second'), linked: record
+    const runs = { second, down: down('second'), ended: ended('second'), linked: record
       ? secondRuns.linkedRuns(root, record, number, commit, runId)
         .filter((one) => !unproven(one, 'second')) : [],
     read: () => {
@@ -414,8 +427,8 @@ module.exports = (lib) => {
       else if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
       else if (first) got = { state: 'not_met', text: TEXT.app, causes: [first] };
       else if (record) {
-        got = withSecond(byTests(record.checks, criterion.id, locked), runs, record.checks,
-          criterion.id, noSecond);
+        got = withSecond(byTests(record.checks, criterion.id, locked, ended('first')), runs,
+          record.checks, criterion.id, noSecond);
       }
       else {
         got = { reason: firstWhy || `The newest record of run locked of version ${number} on ` +

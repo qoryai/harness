@@ -6339,3 +6339,27 @@ test('run locked in Verify reads an app that did not start as no result of each 
   exitsWith(again, 1, /: 0 same, 0 different, 1 with no result\.$/);
   assert.equal(again.lines[0], cause);
 });
+
+test('run locked in Verify keeps a check that qory stopped when the app ended as no result', () => {
+  // Catches: a stopped step whose record lacks what matrix reads with the member ended.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const written = readJson(lock(servedRoot(), work, draft, homeRun(servedRoot())).file);
+  const root = servedRoot();
+  stored(root, 1, written);
+  const { qory, steps } = verifyOf(root, work);
+  const cause = 'Fix the app: it exited with 3 during the checks.';
+  writeJson(path.join(steps, 'first', 'start.json'), { pass: 'first', result: 'started',
+    cause: null, ended: { cause, exit: 3 } });
+  const [step] = written.step_manifest.steps;
+  const file = path.join(steps, 'first', step.id, 'result.json');
+  writeJson(file, { ...readJson(file), state: 'stopped', stop: cause });
+  const got = call({ cwd: work, artifacts: [root], env: qory.env }, ['run', 'locked']);
+  exitsWith(got, 1, /: 0 green, 1 red\.$/);
+  assert.equal(got.lines[0], cause);
+  const reports = path.join(root, '.reports', 'runs');
+  const record = readJson(path.join(reports, fs.readdirSync(reports).sort().at(-1)));
+  assert.deepEqual([record.clean, record.checks[0].no_result, record.checks[0].stopped,
+    record.checks[0].result_sha256], [true, true, true, sha(fs.readFileSync(file))]);
+});

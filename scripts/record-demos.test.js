@@ -1301,7 +1301,25 @@ test('film result and film record read the film of the step film in qory.step_re
   const failed = call(['film', 'result', 'scenario-1'], deps);
   assert.equal(failed.status, 3, failed.out + failed.err);
   assert.match(failed.out, /^Fix the start command: it exited with 1\.\n(.*\n)*\s*Kind: setup\n/);
-  fs.rmSync(path.join(steps, 'first', 'start.json'));
+  // An app that ended during the checks changes nothing for a scenario with a result. A
+  // scenario with none is a setup fault, with qory's line first.
+  const start = path.join(steps, 'first', 'start.json');
+  const cause = 'Fix the app: signal SEGV stopped it during the checks.';
+  const app = { pass: 'first', result: 'started', cause: null };
+  fs.writeFileSync(start, JSON.stringify({ ...app, ended: { cause, signal: 'SEGV' } }));
+  assert.equal(call(['film', 'result', 'scenario-1'], deps).out, printed);
+  fs.rmSync(path.join(step, 'result'));
+  const gone = call(['film', 'result', 'scenario-1'], deps);
+  assert.equal(gone.status, 3, gone.out + gone.err);
+  assert.deepEqual(gone.out.split('\n').map((line) => line.trim()).slice(0, 3), [cause,
+    'The app stopped during the checks, so scenario-1 has no film.', 'Kind: setup']);
+  // With no such member the lack of a result stays a fault of the run.
+  fs.writeFileSync(start, JSON.stringify(app));
+  const fault = call(['film', 'result', 'scenario-1'], deps);
+  assert.equal(fault.status, 3, fault.out + fault.err);
+  assert.match(fault.out, /^End the run: the step film left no result for scenario-1\.\n/);
+  assert.doesNotMatch(fault.out, /Kind:/);
+  fs.rmSync(start);
   // A lock with no step film, as for a build plan with no serve command, keeps that line.
   fs.rmSync(step, { recursive: true });
   const none = call(['film', 'result', 'scenario-1'], deps);
@@ -2127,6 +2145,42 @@ test('the skill: the points of a setup fault of film and of a review pass the ch
     const checked = check(text, fix);
     assert.equal(checked.status, 0, checked.out + checked.err);
   }
+});
+
+test('the skill: a demo whose app ended during the checks goes back to Build with the cause', () => {
+  // Catches: a stop of the run for an app that the change makes end.
+  const here = checkout([script('scenario-1')]);
+  committed(here.dir);
+  const steps = next('steps');
+  const film = path.join(steps, 'first', 'film');
+  fs.mkdirSync(film, { recursive: true });
+  const cause = 'Fix the app: it exited with 3 during the checks.';
+  fs.writeFileSync(path.join(film, 'result.json'), JSON.stringify({ state: 'stopped',
+    stop: cause }));
+  fs.writeFileSync(path.join(steps, 'first', 'start.json'), JSON.stringify({ pass: 'first',
+    result: 'started', cause: null, ended: { cause, exit: 3 } }));
+  const home = next('home');
+  const outbox = path.join(home, 'outbox');
+  composed.runHome(home, { run_id: 'run-1', outbox, step_results: steps });
+  const deps = { ...here.deps,
+    plugin: composed.pluginAt(home, composed.linkPlugin(next('plugin'))) };
+  // "One scenario", step 1: "Kind: setup" does "A setup fault" with the first two lines.
+  const shown = call(['film', 'result', 'scenario-1'], deps);
+  assert.equal(shown.status, 3, shown.out + shown.err);
+  const lines = shown.out.split('\n').map((line) => line.trim());
+  assert.ok(lines.includes('Kind: setup'), shown.out);
+  const recorded = call(['film', 'record', 'scenario-1', '--class', 'setup', '--cause',
+    lines.slice(0, 2).join(' '), '--step', '1'], deps);
+  assert.equal(recorded.status, 0, recorded.out + recorded.err);
+  const evidence = JSON.parse(fs.readFileSync(path.join(here.root, 'scenario-1.json'), 'utf8'));
+  assert.equal(evidence.class, 'setup');
+  assert.ok(evidence.cause.startsWith(cause), evidence.cause);
+  // "The film point": the first line of the output is the fix.
+  const one = script('scenario-1');
+  const checked = pointCheck(one)(`The run could not film scenario-1, "${one.title}", because ` +
+    'the app stopped during the checks.', lines[0]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
 });
 
 test('the skill: a review that did not finish stops the run with its line and no verdict', () => {

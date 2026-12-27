@@ -3835,3 +3835,53 @@ test('matrix: an app that did not start for the locked checks is not met, with i
   assert.equal(matrix(wk).status, 0);
   assert.equal(stateOf4(wk), 'met', reasonOf4(wk));
 });
+
+test('matrix: a check that the end of the app stopped is not met in either run, with the cause', () => {
+  // Catches: a fault of the run, which pauses it, when the change makes the app end during the
+  // checks; and a passed check of the same run that loses its result.
+  const none = { no_result: true, stopped: true, reasons: ['Fix the app: exit 3.'] };
+  const cause = 'Fix the app: it exited with 3 during the checks.';
+  const memory = 'Make the app use less memory, or give the run more: it ran out during the ' +
+    'checks.';
+  const ended = (wk, pass, member) => write(path.join(wk.steps, pass, 'start.json'),
+    JSON.stringify({ pass, result: 'started', seconds: 3, cause: null, exit: null, signal: null,
+      skipped: [], pulled: [], ...(member ? { ended: member } : {}) }));
+  const passes = { first: () => work({ records: [{ state: 'red', checks: [
+    check('ac-4', 'red', none)] }], evidence: DEMO_1 }),
+  // The first run stopped, and the second run passed: the second has nothing to differ from.
+  both: () => work({ records: [{ state: 'red', checks: [check('ac-4', 'red', none)] }],
+    second: { checks: [again('ac-4', 'green')] }, evidence: DEMO_1 }),
+  second: () => work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { state: 'red', checks: [again('ac-4', 'red', none)] } }) };
+  for (const [name, made] of Object.entries(passes)) {
+    const pass = name === 'second' ? 'second' : 'first';
+    for (const [member, line] of [[{ cause, exit: 3 }, cause],
+      [{ cause: memory, oom_killed: true }, memory],
+      [{ cause: `Fix the app:\n${'x'.repeat(300)}` }, null]]) {
+      const wk = made();
+      ended(wk, pass, member);
+      const got = matrix(wk);
+      assert.equal(got.status, 0, `${name}: ${got.out}${got.err}`);
+      assert.deepEqual(rows(verification(wk)).at(-1).slice(1),
+        ['not_met', 'The app stopped during the checks.'], name);
+      assert.equal(got.lines[0], 'Fix ac-4 in Build: The app stopped during the checks.');
+      if (line) assert.equal(got.lines[1], `  ${line}`);
+      // The cause is one line, cut as that of an app that did not start.
+      else assert.match(got.lines[1], /^ {2}Fix the app:.{1,90}$/);
+      // The check of the verification takes what matrix wrote.
+      const checked = call(wk, ['check', 'verification',
+        path.join(wk.store, 'verification.json')]);
+      assert.equal(checked.status, 0, checked.out + checked.err);
+    }
+    // With no such member, as with a qory that does not write it, the stop is the run's fault.
+    const wk = made();
+    ended(wk, pass, null);
+    assert.match(reasonOf4(wk), /locked check `tests\/ac-4\.test\.js` did not run, so it shows/);
+  }
+  // A check that passed before the app ended keeps its result.
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  ended(wk, 'first', { cause });
+  ended(wk, 'second', { cause });
+  assert.equal(matrix(wk).status, 0);
+  assert.equal(stateOf4(wk), 'met');
+});
