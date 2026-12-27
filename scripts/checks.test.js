@@ -3492,9 +3492,9 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   // which the four load, states it once.
   assert.ok(running.includes('When a higher workflow gives the points of a stop, or a finding on ' +
     'an option of a question, quote them to the questions writer and the questions reviewer at ' +
-    'each start. With such a finding, or if `questions.json` is at the top of the artifact ' +
-    'folder, and `compare` does not print that it is the same as the newest version, start the ' +
-    'two also when the lists did not change, the writer first.'));
+    'each start. With such a finding, start the two also when the lists did not change, the ' +
+    'writer first. Do the same when `questions.json` is at the top of the artifact folder and ' +
+    '`compare` does not print that it is the same as the newest version.'));
   assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
     'finding that a higher workflow gives, such as the points of a stop'));
   assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
@@ -10425,8 +10425,9 @@ test('a finding of the last Shape review on an option reaches the questions writ
   // Each small workflow does "Questions and replies", which starts the two with the finding, and
   // pushes the questions after the push of the output, which counts as done when nothing changed.
   const running = read('core/skills/running-a-workflow/SKILL.md');
-  assert.ok(running.includes('With such a finding, or if `questions.json`'));
-  assert.ok(running.includes('the writer first. The questions changed then.'));
+  assert.ok(running.includes('With such a finding, start the two also when the lists did not ' +
+    'change, the writer first.'));
+  assert.ok(running.includes('the same as the newest version. The questions changed then.'));
   assert.ok(running.includes('After the push of `<output>`, when the questions changed, take the ' +
     'time,'));
   assert.ok(running.includes('the push of `<output>` is then done,'));

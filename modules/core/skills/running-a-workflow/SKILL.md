@@ -78,9 +78,9 @@ After "Nothing pulled", the run is alone, with no number.
 
 When a higher workflow gives the points of a stop, or a finding on an option of a question,
 quote them to the questions writer and the questions reviewer at each start. With such a
-finding, or if `questions.json` is at the top of the artifact folder, and `compare` does not
-print that it is the same as the newest version, start the two also when the lists did not
-change, the writer first. The questions changed then.
+finding, start the two also when the lists did not change, the writer first. Do the same when
+`questions.json` is at the top of the artifact folder and `compare` does not print that it is
+the same as the newest version. The questions changed then.
 
 When `<qory> work-item show` gives no run number, tell the writer, skip this section, and
 push only `<output>`.
