@@ -67,10 +67,11 @@ line "Folder: <name> at <folder>", add `--folder <name>` after it to each `run` 
 
 1. After each change, run `checks.cjs run targeted '<path>'... --inputs <path>` with your
    test files, until they are green. When the last line says ": not run", go on: the tests
-   were skipped before your change. When the only finding is that skipped tests could not be
-   compared with the start commit, remove each skip that the work added, write each other
-   file with the reason of its skip under `Checks:` of your report, and go on. No reason
-   excuses another skipped test.
+   were skipped before your change. When each finding is that skipped tests could not be
+   compared with the start commit, also beside a line "Name these files in your report",
+   remove each skip that the work added, write each other file with the reason of its
+   skip under `Checks:` of your report, and go on. No reason excuses another skipped
+   test.
 2. When your Check cell is a locked check, run `checks.cjs run locked <criterion> --inputs
    <path>` until it is green.
 3. Before you report, run `run lint`, `run types` and `run build` the same way, and fix each

@@ -1687,18 +1687,30 @@ test('run targeted: a report excuses no skip of the work, of a new check or of a
     const got = repo.run([file]);
     assert.deepEqual([got.status, got.lines[0]], [1, first], got.out);
   }
+  // The start commit is red for an old file of the call: a skip in a new file is still new.
+  const mixed = building(skipRepo({ 'a.js': ['fail one', 'skip two'] },
+    { 'a.js': ['pass one', 'skip two'], 'new.js': ['skip added'] }));
+  for (const again of [1, 2]) {
+    const got = mixed.run(['tests/a.js', 'tests/new.js']);
+    const lines = UNCOMPARED(1, ['tests/a.js']);
+    assert.equal(got.status, 1, got.out);
+    assert.deepEqual([got.lines[0], got.lines.slice(2, 2 + lines.length)], [first, lines],
+      `${again}: ${got.out}`);
+  }
   const text = (...file) => fs.readFileSync(path.join(MODULES, ...file), 'utf8')
     .replace(/\s+/g, ' ');
   const skills = ['software-factory', 'skills'];
   assert.ok(text(...skills, 'running-checks', 'SKILL.md').includes('No reason in a report ' +
-    'excuses any other skipped test: one that the start commit does not skip, or one of a ' +
-    'locked check, of a probe or of a new check of the step `checks` is always red.'));
+    'excuses any other skipped test: one that the start commit does not skip, one in a file ' +
+    'that the start commit does not have, or one of a locked check, of a probe or of a new ' +
+    'check of the step `checks` is always red.'));
   assert.ok(text(...skills, 'changing-code', 'SKILL.md').includes('No reason excuses another ' +
     'skipped test.'));
   assert.ok(text(...skills, 'workflow-implement-plan', 'SKILL.md').includes('A `run targeted` ' +
-    'counts as not red when its only finding is that skipped tests could not be compared with ' +
-    'the start commit, and the newest report of the agent has each file that it lists, with ' +
-    'the reason of its skip. A reason excuses no other skipped test.'));
+    'counts as not red when each finding is that skipped tests could not be compared with the ' +
+    'start commit, also beside a line "Name these files in your report", and the newest report ' +
+    'of the agent has each file that they list, with the reason of its skip. A ' +
+    'reason excuses no other skipped test.'));
 });
 
 // noLedger removes the build ledger of repo, as in a session with no step, and returns the

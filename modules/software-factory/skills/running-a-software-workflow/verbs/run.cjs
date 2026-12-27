@@ -557,8 +557,8 @@ module.exports = (lib) => {
           rows: groups.map((one, at) => ({ ...one.row, resultFile: files[at] })) });
         extra.start_skips = known.runs;
         return all.map((one, at) => withSkips(one, known.skipped[at], words,
-          known.unsure[at], step ? (skips) => namesOf(skips, shown).map((name) => quote(name))
-            : null));
+          known.unsure[at], step ? { added: known.added[at],
+            named: (skips) => namesOf(skips, shown).map((name) => quote(name)) } : null));
       });
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
@@ -689,10 +689,11 @@ module.exports = (lib) => {
   // path of the run when the result file does not name a file for each, until the deadline of the
   // row. Only a run that exits 0 with no failed test counts: a test tool also skips tests after a
   // failure, in any file. A run that a record of the session has, with the same commit, folder and
-  // command, does not run again. It returns { skipped, runs, unsure }: skipped has for each row the
-  // testId of each test skipped at commit, runs the entries for the record, and unsure for each
-  // row 'late' when no time was left, 'red' when the run gave no answer, else null. app and
-  // appTop start the app as for the checkout, in the copy when appTop is null.
+  // command, does not run again. It returns { skipped, runs, unsure, added }: skipped has for each
+  // row the testId of each test skipped at commit, runs the entries for the record, unsure for
+  // each row 'late' when no time was left, 'red' when the run gave no answer, else null, and
+  // added for each row the files of its skipped tests that commit does not have. app and appTop
+  // start the app as for the checkout, in the copy when appTop is null.
   // With step set, as buildStep returns it, a run with no answer is in runs too, with skipped
   // null, and is not tried again: with finished false, after a time-out or with no app, no run
   // starts at that commit for the folder; with finished true, none of the same command. A
@@ -700,6 +701,7 @@ module.exports = (lib) => {
   // shortcut: a session can edit a record of .reports/runs/, as checksRunning says of the ledger.
   function skippedAtStart(io, { top, commit, name, record, step, minutes, full, ran, rows, paths,
     allowed, shown, app, appTop }) {
+    const added = ran.map(() => []);
     const wanted = ran.map((one, at) => {
       if (!one.skips.length) return null;
       const files = [...new Set(one.skips.map((test) => test.file))];
@@ -708,6 +710,7 @@ module.exports = (lib) => {
         '--', ...only.map((file) => file.replace(/\/$/, ''))], 'Run the verb in the checkout of ' +
         'the work', { env: io.env }).split('\0').filter(Boolean) : [];
       if (only.length && !there.length) return null;
+      if (only === files) added[at] = files.filter((file) => !there.includes(file));
       const values = lib.valuesOf(rows[at].command, there);
       return { at, there, values, command: shown(lib.fill(rows[at].command, values)) };
     }).filter(Boolean);
@@ -726,7 +729,7 @@ module.exports = (lib) => {
         (old.finished === true && old.command === one.command));
       return !got && !late && !tried;
     });
-    if (!missing.length) return { skipped, runs, unsure };
+    if (!missing.length) return { skipped, runs, unsure, added };
     let copy = null;
     try {
       copy = startCopy(io, top, commit);
@@ -757,7 +760,7 @@ module.exports = (lib) => {
       const left = copy && secondRuns.removeCopy(copy, 'run targeted');
       if (left) io.err.write(`${left}\n`);
     }
-    return { skipped, runs, unsure };
+    return { skipped, runs, unsure, added };
   }
 
   // testId returns the SHA-256 of the file and the key of test, an entry of skips, as a record
@@ -773,21 +776,26 @@ module.exports = (lib) => {
   // withSkips returns one, the result of a row, judged with its skipped tests: old lists those
   // that known, the testIds at the start commit, has, each entry of known for one test. Every
   // other skipped test makes the row red, with the finding of unsure, as skippedAtStart returns
-  // it. In a step of Build, named returns the names of the tests of that finding, else it is
-  // null. With every test in old, the state is none.
-  function withSkips(one, known, words, unsure, named) {
+  // it. step is null, or in a step of Build { added, named }: a test of a file of added is new, so
+  // it gets the finding of a new skip, and named returns the names of the other tests for theirs.
+  // With every test in old, the state is none.
+  function withSkips(one, known, words, unsure, step) {
     const left = [...known];
     const old = one.skips.filter((test) => {
       const at = left.indexOf(testId(test));
       if (at >= 0) left.splice(at, 1);
       return at >= 0;
     });
-    const fresh = one.skips.length - old.length;
-    if (fresh) {
-      const names = () => named(one.skips.filter((test) => !old.includes(test)));
-      const findings = [!unsure ? words.skipped(fresh)
-        : named ? words.unexplained(fresh, names()) : words.uncompared(fresh, unsure === 'late'),
-      ...one.findings];
+    const fresh = one.skips.filter((test) => !old.includes(test));
+    if (fresh.length) {
+      const isNew = (test) => !unsure || Boolean(step) && step.added.includes(test.file);
+      const added = fresh.filter(isNew);
+      const others = fresh.filter((test) => !isNew(test));
+      const findings = [
+        ...(added.length ? [words.skipped(added.length)] : []),
+        ...(others.length ? [step ? words.unexplained(others.length, step.named(others))
+          : words.uncompared(others.length, unsure === 'late')] : []),
+        ...one.findings];
       return { ...one, old, state: 'red', findings, reasons: findings.flat(),
         unknown: one.unknown || one.counts.failed === 0 };
     }
