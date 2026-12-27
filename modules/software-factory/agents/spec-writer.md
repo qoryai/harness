@@ -41,7 +41,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/replying-to-comments}, only when an open review comment exists.
 - ${qory:skills/exploring-code}, only when the spec needs the target's files, and the input
   file has `target` or you got the line "Working folder: read": the search forms.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 and any fact or finding of a higher workflow. Add a screen as `writing-specs` lists under "A

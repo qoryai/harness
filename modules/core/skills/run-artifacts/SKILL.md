@@ -1,6 +1,6 @@
 ---
 name: run-artifacts
-description: Load at the start of a headless run, and in an agent that a run starts only when that agent lacks Read, Grep or Glob, or has a shell.
+description: Load at the start of a headless run, and in an agent that a run starts only when that agent searches `index.json`, lacks Read, Grep or Glob, or has a shell.
 ---
 
 # Run artifacts
@@ -50,6 +50,27 @@ brought it up to date before the session.
 Outside a run, the pull prints a line that starts with "Nothing pulled" and ends with a
 local folder: without the full stop, that is the artifact folder, with no version to read.
 If the pull fails, push nothing, and end with its error line.
+
+## Search index.json
+
+Never read `index.json` whole: it can be one line of more than 100 KB, and a read cuts it.
+Search it with Grep, `-o`, `output_mode: "content"` and `head_limit: 0`, which gives every
+match, or with no Grep, with `grep -a -n -o -E -- '<pattern>' '<path>'`. Join the patterns
+that you need with `|`:
+
+- each artifact: its type, name, approved and newest version:
+  `[{][^{}]*"newest_version"[^{}]*`
+- the same of one type: `[{][^{}]*"type": ?"<type>"[^{}]*`
+- each version: its number, writer, `cancelled`, `withdrawn` and stage:
+  `"number": ?[0-9]+, ?"writer": ?[{][^{}]*[}][^{}]*"stage_id": ?[^,]+`
+- the number alone: `"number": ?[0-9]+`
+- the id of each version: `"id": ?"[^"]+", ?"number": ?[0-9]+`
+- each approval, `false` for that of a member: `"automatic": ?[a-z]+`
+- the time and the note of each version: `"at": ?"[^"]+", ?"files"` and
+  `"note": ?"([^"\\]|\\.)*"`
+
+The matches keep the order of the file: a version belongs to the type before it, and an
+approval to the number before it.
 
 ## The run's number
 

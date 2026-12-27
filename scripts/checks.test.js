@@ -3492,8 +3492,8 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   // which the four load, states it once.
   assert.ok(running.includes('When a higher workflow gives the points of a stop, quote them to ' +
     'the questions writer and the questions reviewer at each start. If `questions.json` is at ' +
-    'the top of the artifact folder, start the two also when the lists did not change, the ' +
-    'writer first.'));
+    'the top of the artifact folder, and `compare` does not print that it is the same as the ' +
+    'newest version, start the two also when the lists did not change, the writer first.'));
   assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
     'finding that a higher workflow gives, such as the points of a stop'));
   assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
@@ -5836,17 +5836,20 @@ test('each module file that uses <skill folder>/ says once that it is running-a-
 // questions.json written on one line and got only "[Omitted long matching line]".
 test('reading-the-work and reviewing-drafts read a file with Read when a search shows no text',
   () => {
-    const rule = 'When a search shows no text for a match, the line of that match is too long ' +
-      'to print, as in a JSON file written on one line or a minified file: read that file with ' +
+    const large = 'Never read `index.json` or a packed HTML page whole: search it with Grep ' +
+      'and `-o`.';
+    const rule = 'When a search of another file shows no text for a match, the line of that ' +
+      'match is too long to print, as in a JSON file written on one line: read that file with ' +
       'Read instead.';
     const flat = (file) => fs.readFileSync(path.join(MODULES, 'core/skills', file, 'SKILL.md'),
       'utf8').replace(/\s+/g, ' ');
     const work = flat('reading-the-work');
     assert.ok(work.slice(work.indexOf('## The newest artifacts'),
       work.indexOf('## Change only what a word concerns')).includes(rule), 'reading-the-work');
+    assert.ok(work.includes(large), 'reading-the-work');
     const drafts = flat('reviewing-drafts');
     assert.ok(drafts.slice(drafts.indexOf('## The order of a review'),
-      drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
+      drafts.indexOf('## Sentence rules')).includes(`${large} ${rule}`), 'reviewing-drafts');
   });
 
 // A spec writer edited the copy of a spec written before the form changed, and kept its
@@ -13199,6 +13202,187 @@ test('end: a copy with the bytes of its newest version is no draft of the run', 
   fails(end(root), /^Fix the \d+ findings? of the spec draft in the lines after this one: The spec draft has 1 file: spec\.md\.$/);
 });
 
+// The questions, the review comments and the feedback are edited in a copy of their newest
+// version. A copy that its writer left as it is gets no push and no finding at the end, also
+// when the stored version breaks a rule.
+test('an unchanged copy of the questions, the review comments and the feedback is no draft', () => {
+  const versions = require(path.join(MODULES,
+    'core/skills/running-a-workflow/versions.cjs')).main;
+  const root = path.join(tmp, `copies-${++folders}`);
+  fs.mkdirSync(root);
+  const out = [];
+  const run = (...argv) => versions(argv, { artifacts: root,
+    out: { write: (text) => out.push(text) }, err: { write: (text) => out.push(text) } });
+  const top = (type) => path.join(root, `${type}.json`);
+  started(root, {});
+  const twice = (id) => [{ id }, { id }];
+  const broken = { questions: { questions: twice('q1') }, feedback: { points: twice('p1') },
+    'review-comments': { review_comments: twice('c1') } };
+  for (const [type, data] of Object.entries(broken)) store(root, type, 2, data);
+  for (const type of Object.keys(broken)) {
+    assert.equal(run('copy', type, '2'), 0, out.join(''));
+    assert.equal(run('compare', type, '2', top(type)), 0, out.join(''));
+    assert.equal(out.at(-1), `Same as ${type} version 2.\n`);
+  }
+  passes(end(root));
+  // So is a copy of a version on one line, which copy gives line breaks.
+  assert.ok(!fs.readFileSync(top('questions')).equals(
+    fs.readFileSync(path.join(root, 'questions', 'main', 'v2', 'questions.json'))));
+  // A changed copy is a draft of the run: the end check reads it.
+  for (const type of ['questions', 'review-comments']) {
+    fs.writeFileSync(top(type), fs.readFileSync(top(type), 'utf8').replace(/1"/, '9"'));
+    const result = end(root);
+    assert.ok(result.lines.some((line) =>
+      line.includes(`of the ${type} draft in the lines after this one:`)), result.out);
+    assert.equal(run('copy', type, '2'), 0, out.join(''));
+  }
+});
+
+test('a writer edits a copy of the newest version, made right before its first start', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const has = (file, ...phrases) => phrases.forEach((one) =>
+    assert.ok(read(file).includes(one), `${file}: ${one}`));
+  has('core/skills/running-a-workflow/SKILL.md', 'Copy `questions` and `review-comments` the ' +
+    'same way, but only right before the first start of the agent that writes them, the ' +
+    'questions writer or the reply writer, and only when their file is not at the top of the ' +
+    'artifact folder', 'When a push of `review-comments` is refused because a comment came in, ' +
+    'pull, copy them again over that file, and start the reply writer again.',
+    'Before each push, also of questions and replies, run `compare`');
+  has('software-factory/skills/workflow-analyze-request/SKILL.md', 'Copy `questions` and ' +
+    '`review-comments` as "Copy the newest version" of `running-a-workflow` lists, and push ' +
+    'each as "Push only what changed" there lists.');
+  has('software-factory/skills/workflow-analyze-feedback/SKILL.md', 'Right before the first, ' +
+    'copy the newest `feedback`, unless its file is at the top of `<folder>`.',
+    'Before the first start of `<writer>` for a group, run `<qory> artifact pull <output>`, ' +
+    'and copy the newest `<output>`.');
+  has('core/skills/writing-questions/SKILL.md', 'Edit `questions.json` at the top of the ' +
+    'artifact folder, the run\'s copy of the newest questions');
+  has('core/skills/replying-to-comments/SKILL.md', 'Edit `review-comments.json` at the top of ' +
+    'the artifact folder, the run\'s copy of the newest review comments.');
+  has('software-factory/skills/sorting-feedback/SKILL.md', 'Edit the run\'s copy of the newest ' +
+    '`feedback`');
+  for (const agent of ['core/agents/questions-writer', 'core/agents/reply-writer',
+    'software-factory/agents/feedback-triager']) {
+    assert.match(read(`${agent}.md`), /\btools: Read, Grep, Glob, Skill, Write, Edit\b/);
+  }
+});
+
+test('the questions reviewer reads the new, the changed and the open questions whole', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('When `questions` has a ' +
+    'version, also give it at each start the lines that `compare` prints then for ' +
+    '`questions.json`.'));
+  assert.ok(read('software-factory/skills/workflow-analyze-request/SKILL.md').includes('Give ' +
+    'the questions reviewer the lines of `compare` that "Questions and replies" of ' +
+    '`running-a-workflow` lists.'));
+  const review = read('core/skills/checking-questions/SKILL.md');
+  assert.ok(review.includes('read whole each question on the lines "New questions:" and ' +
+    '"Changed questions:" that you got, and each open question.'));
+  assert.ok(review.includes('Read no version of the questions.'));
+  assert.ok(!read('core/agents/questions-reviewer.md').includes('earlier versions'));
+  // The search of the answers finds each id, state, option and note, also with a quote in it.
+  const pattern = /answer, with Grep, `-o`, `output_mode: "content"` and `head_limit: 0`: `([^`]+)`/.exec(review)[1];
+  const text = JSON.stringify({ questions: [{ id: 'q1', question: 'Which "day"?', options: [],
+    state: 'answered', answer: { option: null, note: 'The "last" \\ day.' } }] });
+  assert.deepEqual(text.match(new RegExp(pattern, 'g')), ['"id":"q1"', '"state":"answered"',
+    '"option":null', String.raw`"note":"The \"last\" \\ day."`]);
+});
+
+// index.json was one long line, and agents read it whole. The patterns of run-artifacts find
+// its facts in each form that qory writes: as `qory artifact pull` writes it and, with the
+// members of an artifact in the order of the alphabet, as the start artifacts of a session
+// have it, each on one line and with a line for each artifact and version. qory's own
+// snapshotIndex and indexLines, at commit 66c4795f, made three files of the four in
+// testdata/index-forms from pulled-one-line.json.
+test('the patterns of run-artifacts find the facts of each form of index.json', () => {
+  const skill = fs.readFileSync(path.join(MODULES, 'core/skills/run-artifacts/SKILL.md'), 'utf8');
+  const section = skill.split('\n## Search index.json\n')[1].split('\n## ')[0];
+  assert.ok(section.includes('`head_limit: 0`'));
+  const patterns = [...section.matchAll(/`((?:\[\{\]|"(?:number|id|automatic|at|note)": )[^`]+)`/g)]
+    .map(([, pattern]) => pattern);
+  assert.equal(patterns.length, 8, patterns.join('\n'));
+  const dir = path.join(__dirname, 'testdata', 'index-forms');
+  const found = (name, pattern) => {
+    const { stdout, stderr } = spawnSync('grep', ['-a', '-o', '-E', '--', pattern,
+      path.join(dir, name)], { encoding: 'utf8' });
+    assert.equal(stderr, '');
+    return stdout.split('\n').filter(Boolean);
+  };
+  const print = (...members) => JSON.stringify(Object.assign({}, ...members)).slice(1, -1);
+  for (const kind of ['pulled', 'start']) {
+    const text = fs.readFileSync(path.join(dir, `${kind}.json`), 'utf8');
+    const { artifacts } = JSON.parse(text);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, `${kind}-one-line.json`), 'utf8')),
+      JSON.parse(text));
+    const all = artifacts.flatMap(({ versions }) => versions);
+    // Each head is that of its artifact, up to the first version.
+    const heads = artifacts.map(({ versions, ...rest }) =>
+      `${JSON.stringify(rest).slice(0, -1)},"versions":[`);
+    // The notes as the file spells them, with \u003c for < in the start artifacts.
+    const notes = text.match(/"note":"(?:[^"\\]|\\.)*"/g);
+    const versions = all.map((one) => print({ number: one.number, writer: one.writer,
+      cancelled: one.cancelled, withdrawn: one.withdrawn, stage_id: one.stage_id }));
+    const numbers = all.map(({ number }) => print({ number }));
+    const expected = [heads, heads.filter((head) => head.includes('"type":"proposal"')), versions,
+      numbers, all.map(({ id, number }) => print({ id, number })),
+      all.flatMap(({ approvals }) => approvals.map(({ automatic }) => print({ automatic }))),
+      all.map(({ at }) => `${print({ at })},"files"`), notes];
+    assert.equal(heads.length, 3);
+    assert.equal(notes.length, all.filter(({ note }) => note !== null).length);
+    for (const name of [`${kind}-one-line.json`, `${kind}.json`]) {
+      patterns.forEach((pattern, at) => assert.deepEqual(
+        found(name, pattern.replace('<type>', 'proposal')), expected[at], `${name}: ${pattern}`));
+      // Joined, the matches keep the order of the file: each version after its type.
+      assert.deepEqual(found(name, `${patterns[0]}|${patterns[3]}`), artifacts.flatMap((one, at) =>
+        [heads[at], ...one.versions.map(({ number }) => print({ number }))]), name);
+    }
+  }
+});
+
+// A version of index.json names only the run_id of its writer, and shape-reviewer reads
+// outputs together that no run may have read so before.
+test('a reviewer gets what tells a version from before the run', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(read('core/skills/reviewing-drafts/SKILL.md').includes('version from before this ' +
+    'run already has, one whose `run_id` in `index.json` is not the `run.id` that you got'));
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('at each start, and each ' +
+    'reviewer `run.id`.'));
+  assert.ok(read('software-factory/skills/workflow-analyze-request/SKILL.md').includes('the ' +
+    "run's number, `run.id` and any message"));
+  assert.ok(read('software-factory/agents/shape-planner.md').includes('Passed: <the `at` of ' +
+    'the newest verdict `passed` that you read, or none>'));
+  assert.ok(read('software-factory/skills/workflow-write-specification/SKILL.md').includes(
+    'the planner\'s newest "Not run" and "Passed:".'));
+  assert.ok(read('software-factory/agents/shape-reviewer.md').includes('holds only for ' +
+    'versions older than the time on your line "Passed:", and for none when that line has ' +
+    '`none`'));
+  for (const agent of ['plan', 'check']) {
+    assert.ok(read(`software-factory/agents/${agent}-reviewer.md`).includes('skip the point on ' +
+      'a version from before this run.'));
+  }
+});
+
+test('no skill and no agent reads index.json whole', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  // The two skills that the agents load first, and the skill of the session, send to the rule.
+  for (const file of ['reading-the-work', 'reviewing-drafts']) {
+    assert.ok(read(`core/skills/${file}/SKILL.md`).includes('Never read `index.json` or a '));
+    assert.ok(read(`core/skills/${file}/SKILL.md`).includes('${qory:skills/run-artifacts}'));
+  }
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('but search `index.json` ' +
+    'as `run-artifacts` lists.'));
+  for (const module of ['core', 'software-factory']) {
+    for (const kind of ['agents', 'skills']) {
+      for (const name of fs.readdirSync(path.join(MODULES, module, kind))) {
+        const file = path.join(module, kind, name, ...(kind === 'skills' ? ['SKILL.md'] : []));
+        if (!fs.existsSync(path.join(MODULES, file))) continue;
+        assert.doesNotMatch(read(file), /\bread `(?:<start>\/|<folder>\/)?index\.json`(?! whole| or a packed)/i,
+          file);
+      }
+    }
+  }
+});
+
 test('end: an agent that starts.json counts and that wrote no report is a finding', () => {
   const root = fixture();
   started(root, { 'write-requirements-1-spec-reviewer': 1,
@@ -15268,15 +15452,18 @@ const THIS_RUN = 'run_this1';
 const BASE = { proposal: 2, spec: 2, 'decision-record': 1, 'demo-scenarios': 1 };
 
 // storeVersion writes the files of type at the top of artifacts as version number of type in
-// store, each main file with one more line feed when changed is true, and with writer adds the
-// version, with the size and SHA-256 of each file, to the store's index.json.
+// store, and with writer adds the version, with the size and SHA-256 of each file, to the
+// store's index.json. When changed is true, a main file that is JSON has one more member, as
+// line breaks are no change of it, and any other one more line feed.
 function storeVersion(run, type, number, { changed = false, writer = null } = {}) {
   const dir = path.join(run.store, type, 'main', `v${number}`);
   fs.mkdirSync(dir, { recursive: true });
   const files = [];
   for (const file of FILES[type]) {
     const text = fs.readFileSync(path.join(run.artifacts, file), 'utf8');
-    const bytes = Buffer.from(changed && file === FILES[type][0] ? `${text}\n` : text);
+    const other = () => (file.endsWith('.json')
+      ? JSON.stringify({ ...JSON.parse(text), before: true }) : `${text}\n`);
+    const bytes = Buffer.from(changed && file === FILES[type][0] ? other() : text);
     fs.writeFileSync(path.join(dir, file), bytes);
     files.push({ filename: file, size: bytes.length,
       sha256: require('node:crypto').createHash('sha256').update(bytes).digest('hex') });
@@ -15843,6 +16030,13 @@ test('end --offline: each changed type needs the report of its reviewer, and no 
   }
   // review-comments has no reviewer: a changed draft of it needs no report.
   passes(offline(offlineRun({ reviewed: false, changed: [] })));
+  // The copy of a version on one line has line breaks, and is no draft either.
+  const run = offlineRun({ reviewed: false, changed: [] });
+  const stored = path.join(run.store, 'questions', 'main', 'v1', 'questions.json');
+  const top = path.join(run.artifacts, 'questions.json');
+  fs.writeFileSync(top, JSON.stringify(JSON.parse(fs.readFileSync(stored, 'utf8')), null, 4));
+  assert.ok(!fs.readFileSync(top).equals(fs.readFileSync(stored)));
+  passes(offline(run));
 });
 
 // pushedSpec makes a run whose spec has version 3 by writer, with no report of spec-reviewer,

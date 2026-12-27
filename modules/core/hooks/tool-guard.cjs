@@ -898,6 +898,20 @@ function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, unt
   return { base, io, lockType, readLock, runId };
 }
 
+// mountedReadOnly reports whether root, the working folder, lies on a read-only mount, as in a
+// run that only reads. No call can change a file there, and each folder of the lock lies below
+// root: qory starts no such run with a writable mount inside it (qory docs/run.md, "A writable
+// mount that contains the checkout, lies inside it"). Only EROFS counts: EACCES is a mode,
+// which an agent can set and take back.
+function mountedReadOnly(root) {
+  try {
+    fs.accessSync(root, fs.constants.W_OK);
+    return false;
+  } catch (error) {
+    return error.code === 'EROFS';
+  }
+}
+
 // lockedFiles returns { what, files, number, checks } of the lock that counts: files are the
 // real paths of the files it lists under root, the working folder, number is the version of
 // the lock, and checks lists each file as { ...record, file }, with the record that
@@ -906,9 +920,11 @@ function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, unt
 // when the lock of type cannot be read, with fix when inputs.json of the harness home cannot be
 // read. It reads the lock with checks.cjs's reader: in a run, it pulls the lock, through the
 // cache of the run that lib/lock-cache.cjs keeps, as readLock reads it; a hook in no harness
-// home reads it as outside a run.
+// home reads it as outside a run. On a read-only mount it returns { files: [] } with no pull:
+// the cache lies below root too, so each call would pull again.
 function lockedFiles(args) {
   const { root } = args;
+  if (mountedReadOnly(root)) return { files: [] };
   const { base, io, lockType, readLock } = lockSetup(args);
   let def;
   try {

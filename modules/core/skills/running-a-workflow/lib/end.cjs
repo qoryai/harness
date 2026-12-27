@@ -5,14 +5,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { MAX_BYTES, Missing, isObject, plural } = require('./base.cjs');
+const { MAX_BYTES, Missing, isObject, plural, sameContent } = require('./base.cjs');
 const { BadQuestions, withdrawn } = require('./context.cjs');
 const { allowed, checkFiles } = require('./drafts.cjs');
 const { same } = require('./markdown.cjs');
 const { MAX_POINTS } = require('../types/points.cjs');
 
 // The points that end writes, which a member reads: each one sentence that keeps the rule of
-// running-a-workflow (SKILL.md:181: "says nothing about what another round does").
+// running-a-workflow (SKILL.md:184: "says nothing about what another round does").
 // There is one point per kind of problem: a point names each agent or type of that kind in
 // plain words, such as "the questions writer" or "the build report", because a point contains
 // no hyphenated agent name, and endList gives it the list of those agents or types.
@@ -33,7 +33,7 @@ const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:216: "The run left out <m> more points").
+// running-a-workflow (SKILL.md:219: "The run left out <m> more points").
 const END_POINT = (left) => `The run left out ${plural(left, 'more point')}.`;
 
 // The point of end on the agents that started and returned no report.
@@ -83,7 +83,7 @@ const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:219: "that broke the rules for points").
+// running-a-workflow (SKILL.md:222: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
   ? `The run left out ${plural(left, 'point')} that broke the rules for points.`
   : 'The list of what the run needs from you breaks the rules for points.');
@@ -103,7 +103,7 @@ function hooksIn(home) {
 const recordsFile = (root, session) => path.join(root, '.reports', `hooks-${session}.json`);
 
 // unchanged reports whether the files names at the top of root are the files of the newest
-// version of type in store, with the same bytes: such a copy is no draft of this run. With
+// version of type in store, as sameContent finds: such a copy is no draft of this run. With
 // base, what baseVersions returns, the version is the base, and a type with none changed.
 // Without base, a withdrawn name, as withdrawn of lib/context.cjs finds it in index.json of
 // store, is no name here: its old version folders are no newest version.
@@ -125,7 +125,7 @@ function unchanged(root, type, names, store = root, base = null) {
     const stored = fs.readdirSync(dir)
       .filter((entry) => fs.statSync(path.join(dir, entry)).isFile());
     return same([...stored].sort(), [...names].sort()) && names.every((name) =>
-      fs.readFileSync(path.join(dir, name)).equals(fs.readFileSync(path.join(root, name))));
+      sameContent(path.join(dir, name), path.join(root, name)));
   } catch {
     return false;
   }

@@ -50,7 +50,8 @@ start of the work".
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the run's number, each line that step 2 printed, unchanged, and any finding to fix.
    Before each start, run
-   `<skill folder>/checks.cjs starts <run> analyze-feedback-1-feedback-triager 2`.
+   `<skill folder>/checks.cjs starts <run> analyze-feedback-1-feedback-triager 2`. Right
+   before the first, copy the newest `feedback`, unless its file is at the top of `<folder>`.
 4. With sources, run `<skill folder>/checks.cjs check feedback --inputs <input file>
    <folder>/feedback.json`. With findings, start the triager again with every line quoted,
    then check again. Before a start for a finding "Add the source <id> to feedback.json.",
@@ -112,6 +113,9 @@ one at a time, in the order of the lines. `<writer>` is ${qory:agents/spec-write
 `acceptance-criteria` and ${qory:agents/scenario-writer} for `demo-scenarios`. `<reviewer>`
 is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
 `acceptance-criteria.json` or `demo-scenarios.md`.
+
+Before the first start of `<writer>` for a group, run `<qory> artifact pull <output>`, and
+copy the newest `<output>`.
 
 Before the first start of the scenario writer, run `<skill folder>/checks.cjs demo surface`
 once. Also give the writer and the reviewer its line "What a demo can show:" and the lines

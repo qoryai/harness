@@ -28,11 +28,11 @@ give both an `asked` reply.
 
 Write from the final state of the drafts and the questions.
 
-Write the whole document in `review-comments.json` at the top of the artifact folder, from
-the newest review comments. For each open review comment with a decision, add one reply at
-the end of its `replies`, and set its `state` to `closed`. Each reply has `outcome`; `text`,
-Markdown of 1 to 2000 characters; `by`, `{"run": <run number>}`; and `at`, the time you get.
-Only an `asked` reply has `question`.
+Edit `review-comments.json` at the top of the artifact folder, the run's copy of the newest
+review comments. For each open review comment with a decision, add one reply at the end of
+its `replies`, and set its `state` to `closed`. Each reply has `outcome`; `text`, Markdown
+of 1 to 2000 characters; `by`, `{"run": <run number>}`; and `at`, the time you get. Only an
+`asked` reply has `question`.
 
 Keep all else as it is: never change a member's text, never change or remove a reply, never
 remove a review comment or change its `id`, and never add one. With no decision, write
@@ -53,4 +53,4 @@ and the reasons that you got.
 Given a file of entries, add the member `reply` to each
 entry whose id you got: what the run does with it, as plain text on one line of at most 3
 sentences, with no id of an item. For an entry with a question, write what a member decides
-in it. Change nothing else, and write the whole file.
+in it. Edit the file in place, and change nothing else.

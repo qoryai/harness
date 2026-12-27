@@ -29,7 +29,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/checking-mockups}, next: the check list.
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
-- ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
+- ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep
+  or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 any fact or finding from a higher workflow, the designer's lists "What only a person can

@@ -22,10 +22,13 @@ Give the line "Working folder: read" at each start of every agent.
 1. Pull, then run `<qory> work-item show`.
 2. Start ${qory:agents/explorer} with the input file's path, the artifact folder, and this
    question: How does the target work today for each technical choice that
-   the parts under "## Changes" in the newest spec leave open?
+   the parts under "## Changes" in the newest spec leave open? When a record exists and a
+   higher workflow gave a fact, ask it, with the fact, only about the choices that the fact,
+   a point of a stop or a change since that record concerns.
 3. Copy the newest `decision-record`. Start ${qory:agents/decision-writer} with those
    paths, the run's number, the notes, any higher workflow's fact or finding and the code
-   explorer's report.
+   explorer's report. With the limit of step 2, tell it to change only the decisions on
+   those choices.
 4. Do the first item of "Questions and replies".
 5. Start ${qory:agents/decision-reviewer} with the writer's inputs, its newest lists "What
    only a person can settle" and "Review comments", and `declines.md`.

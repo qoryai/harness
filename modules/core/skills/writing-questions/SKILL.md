@@ -54,14 +54,14 @@ questions and in your report. To change a decision, withdraw its question and de
 
 Change the questions only to add, decide or withdraw a question, or to record a change.
 
-Write the whole document in `questions.json` at the top of the artifact folder. A question
-that only your draft has may still change.
+Edit `questions.json` at the top of the artifact folder, the run's copy of the newest
+questions, and read no version of them beside it. Write the whole file only when there is no
+version yet, from `{"questions": []}`. A question that only your draft has may still change.
 
 Write `pending` as each new `at`. When the run gives you the time, replace each `pending`
 with it and change nothing else.
 
-Start from the newest questions, or from `{"questions": []}`. Keep every question as it is,
-except for these three changes:
+Keep every question as it is, except for these three changes:
 
 - **Add** a question at the end of the list, with these members:
   - `id`: the id of the item, when it has one. Otherwise `q` and a number that no question

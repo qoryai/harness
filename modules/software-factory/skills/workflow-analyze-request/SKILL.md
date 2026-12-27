@@ -98,9 +98,10 @@ file, or only other files: this report file is the one exception."
    newest list is not `none`.
 5. Review the proposal in every run, and the questions whenever they change. Start
    ${qory:agents/proposal-reviewer}, and ${qory:agents/questions-reviewer} when the
-   questions changed. Give each the paths of the
-   input file and the artifact folder, the run's number and any message that the pull
-   fetched nothing, and never a summary or your reasoning. Give only the proposal reviewer
+   questions changed. Give each the paths of the input file and the artifact folder, the
+   run's number, `run.id` and any message that the pull fetched nothing, and never a
+   summary or your reasoning. Give the questions reviewer the lines of `compare` that
+   "Questions and replies" of `running-a-workflow` lists. Give only the proposal reviewer
    the code explorer's report, unchanged, the `Extensions:` line that the section "Checks"
    lists, the lines of "Folders of the run", and the path of `declines.md`, when the
    writer's report lists that file. Run `notes` before the start of the proposal reviewer.
@@ -326,6 +327,9 @@ it fails, tell the proposal writer at each start that the copy failed. Do the sa
 Before you push the proposal, run `compare` with each file that the push would send. Push
 the proposal unless it printed the one line "Same as proposal version <N>.". After that
 line, push nothing for it, and the time is the line that `time` prints.
+
+Copy `questions` and `review-comments` as "Copy the newest version" of `running-a-workflow`
+lists, and push each as "Push only what changed" there lists.
 
 ## Checks
 
