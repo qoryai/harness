@@ -246,6 +246,63 @@ test('time exits 1 for a missing version or index.json, and 2 for wrong argument
   assert.equal(run(root, 'time', 'proposal', '2', 'more').status, 2);
 });
 
+// The bytes around each time stay, so the push has no other change: a space before a colon, a
+// line break of Windows, an escape, a text that quotes the members, and no line break at the end.
+test('time --into writes the time in place of each pending at, and changes no other byte', () => {
+  const root = index(setup('into'));
+  const file = path.join(root, 'questions.json');
+  const draft = (first, second) => '{ "questions" : [\r\n' +
+    '  {"id":"q1","asked":{"run":3,"at":"2026-10-16T08:00:00Z"},"question":"Is it pending?"},\n' +
+    `\t{"id":"q2","asked":{"run":4,"at" : ${first}},"context":"\\"at\\": \\"pending\\" \\u00e9 é",\n` +
+    `   "note":"pending","decision":{"option":"pending","run":4,"at":\n${second}}}]}`;
+  const into = (...version) => {
+    fs.writeFileSync(file, draft('"pending"', '"pending"'));
+    return run(root, 'time', ...version, '--into', file);
+  };
+  for (const [version, at] of [[['proposal', '2'], '2026-10-17T10:20:00Z'],
+    [[], '2026-10-18T08:00:00Z']]) {
+    const result = into(...version);
+    assert.equal(result.status, 0, result.err);
+    assert.equal(result.out, `${at}\n`);
+    assert.equal(fs.readFileSync(file, 'utf8'), draft(`"${at}"`, `"${at}"`));
+  }
+  // With no pending left, the file stays as it is.
+  const kept = fs.readFileSync(file);
+  assert.equal(run(root, 'time', 'proposal', '1', '--into', file).status, 0);
+  assert.deepEqual(fs.readFileSync(file), kept);
+});
+
+test('time --into refuses a draft that is missing, no JSON, outside the folder or a link', () => {
+  const root = index(setup('into-refused'));
+  const pending = '{"questions":[{"asked":{"at":"pending"}}]}';
+  const outside = path.join(tmp, 'outside.json');
+  fs.writeFileSync(outside, pending);
+  const real = path.join(root, 'real.json');
+  fs.writeFileSync(real, pending);
+  const link = path.join(root, 'questions.json');
+  fs.symlinkSync(real, link);
+  const broken = path.join(root, 'broken.json');
+  fs.writeFileSync(broken, `${pending},`);
+  for (const [file, why] of [[path.join(root, 'none.json'), /^Name a file that exists\.\n/],
+    [root, /^Name a file under the artifact folder\.\n/],
+    [outside, /^Name a file under the artifact folder\.\n/], [link, /^Write to no link\.\n/],
+    [broken, /^Name a JSON file\.\n {2}\S*broken\.json is no JSON\.\n$/]]) {
+    const result = run(root, 'time', 'proposal', '2', '--into', file);
+    assert.equal(result.status, 1, file);
+    assert.equal(result.out, '');
+    assert.match(result.err, why);
+  }
+  // With no time, the draft stays as it is.
+  assert.equal(run(root, 'time', 'proposal', '9', '--into', real).status, 1);
+  assert.equal(fs.readFileSync(outside, 'utf8') + fs.readFileSync(real, 'utf8'), pending + pending);
+  assert.equal(fs.readFileSync(broken, 'utf8'), `${pending},`);
+  for (const wrong of [['--into'], ['proposal', '2', '--into'], ['proposal', '--into', real],
+    ['proposal', '2', real], ['proposal', '2', '--into', real, real]]) {
+    assert.equal(run(root, 'time', ...wrong).status, 2, wrong.join(' '));
+  }
+  assert.equal(run(root, 'copy', 'proposal', '2', '--into', real).status, 2);
+});
+
 test('copy writes over no link', () => {
   const root = setup('link');
   fs.symlinkSync(path.join(tmp, 'elsewhere.md'), path.join(root, 'proposal.md'));

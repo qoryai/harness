@@ -25,9 +25,10 @@ write-acceptance-checks, qory removes these two rules and allows only the forms 
 When `versions.cjs compare` cannot run, the session pushes, and when `versions.cjs copy`
 fails, the writer copies the files, so a failure of the rule costs time, not a result. That
 list has `copy` for `questions` only, as `versions.cjs copy questions <N>`. It refuses a `>`
-after it, and the script refuses any other argument. The Explore session finds the folder of
-`versions.cjs` from the folder of its workflow skill, with `running-a-workflow` in place of
-the last name.
+after it, and the script refuses any other argument. Its form of `versions.cjs time` with no
+type takes nothing after it, so no `--into`: there, the questions writer writes the time in
+`questions.json`. The Explore session finds the folder of `versions.cjs` from the folder of
+its workflow skill, with `running-a-workflow` in place of the last name.
 When `versions.cjs time` fails, the session pushes nothing that needs the time, such as the
 questions of an `answer` point.
 

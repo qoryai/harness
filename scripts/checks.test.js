@@ -3838,18 +3838,18 @@ test('a session takes the time of a version from versions.cjs time', () => {
     '<type>`, then `versions.cjs time <type> <N>` as `running-a-workflow` lists, with the ' +
     'version that the push printed as `<N>`. Pass the line that it prints, as it is.'));
   const workflow = read('core', 'running-a-workflow/SKILL.md');
-  assert.ok(workflow.includes('also when you push no <output>: the time is then the line that ' +
-    '`<skill folder>/versions.cjs time` prints.'));
+  assert.ok(workflow.includes('also when you push no <output>: the time is then that of ' +
+    '`time` with no type, also with `--into`.'));
   assert.ok(workflow.includes('<skill folder>/versions.cjs time <type> <N> ' +
     '<skill folder>/versions.cjs time ```'));
   assert.ok(workflow.includes('the push of `<output>` is then done, and the time is the line ' +
     'that `time` prints.'));
   const feedback = read('software-factory', 'workflow-analyze-feedback/SKILL.md');
-  assert.ok(feedback.includes('With no source, the time is the line that ' +
-    '`<skill folder>/versions.cjs time` prints.'));
+  assert.ok(feedback.includes('take the time with `--into ' +
+    '<folder>/questions.json`, and with no source, with no type and number.'));
   const request = read('software-factory', 'workflow-analyze-request/SKILL.md');
-  assert.ok(request.includes('with the line that `<script folder>/versions.cjs time` prints ' +
-    'as the time. When the run has no number, `time` fails,'));
+  assert.ok(request.includes('with the time from `<script folder>/versions.cjs time ' +
+    '--into <folder>/questions.json`. When the run has no number, `time` fails,'));
   assert.ok(request.includes('push nothing for it, and the time is the line that `time` ' +
     'prints.'));
   assert.ok(request.includes('then `<script folder>/versions.cjs time proposal <N>` with the ' +

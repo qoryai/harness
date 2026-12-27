@@ -22,6 +22,9 @@ timeout that the tool takes, and run no other command in the same call.
 Give the line "Working folder: read" at each start of the acceptance check writer, the check
 reviewer and the questions writer.
 
+qory does not allow `--into` of `versions.cjs` here: take the time without it, then start
+the questions writer with the artifact folder and the time.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of

@@ -301,7 +301,7 @@ but a member's accept of its escalation handles the comments that no member clic
 
 In Analyze feedback, `analyze-feedback` records `changes-requested` when `checks.cjs
 feedback build` prints "Build: needed", and `passed` otherwise
-(`skills/workflow-analyze-feedback/SKILL.md:45-48`, `:86-89`). Build has work when a fix
+(`skills/workflow-analyze-feedback/SKILL.md:45-48`, `:85-88`). Build has work when a fix
 has no done row in the build ledger, a criterion change has no version, or a version
 that a criterion change made has no `passed` of `review-implementation` after it
 (`skills/running-a-software-workflow/verbs/feedback.cjs`, `build`). `then` moves Deliver
@@ -756,13 +756,13 @@ holds them.
 - `analyze-request` gives the code explorer, the proposal writer and the proposal reviewer
   the line `Folders:` and the module lines of each folder, so that a fast-track proposal can
   change a file there
-  (`skills/workflow-analyze-request/SKILL.md:177-188`).
+  (`skills/workflow-analyze-request/SKILL.md:176-187`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
   (`skills/workflow-plan-implementation/SKILL.md:117-126`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:164-184`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:167-187`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
