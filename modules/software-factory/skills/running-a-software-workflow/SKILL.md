@@ -289,7 +289,8 @@ sentence without its full stop, or the answer. The kinds:
 - `demo`: one more record for a reworded criterion that a demo checks, `<about>`
   `{"type": "demo-scenarios", "name": "main", "item": "<scenario-N>"}`, `<words>` the
   scenario's title, and "Record:" what the demo shows now.
-- `check`: a criterion that the check writer lists.
+- `check`: a criterion that the check writer lists. Record it after the push of its lock, also
+  when the questions have a record from before that lock.
 - `already_met`: a criterion whose locked checks passed on the start commit, with the
   `change` and `why` of the kind as "Record:" and "Why:". With a `change-description`,
   record none: its code was there before Build.

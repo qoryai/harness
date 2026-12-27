@@ -9192,10 +9192,15 @@ test('a changed check: the end check compares the lock of the run with the one V
     const none = endedWith([], changed);
     assert.equal(none.status, 1, none.out);
     assert.ok(none.out.includes(`${LOCK_LINE}\n  The run changed that check since the lock ` +
-      'that Verify ran, and no record of a change of the kind check in the questions has it.'),
+      'that Verify ran, and no record of a change of the kind check in the questions has it. ' +
+      'An older record does not count.'),
     none.out);
+    // told returns the record of the kind check that a run asked at time.
+    const told = (time, more = {}) => record((one) => ({ ...onCriterion('check')(one),
+      asked: { ...one.asked, at: time }, ...more }));
+    const NOON = '2026-11-18T12:00:00Z';
     // A record of the kind check covers it, and a record of another kind does not.
-    unasked(endedWith([record(onCriterion('check'))], changed));
+    unasked(endedWith([told(NOON)], changed));
     assert.ok(endedWith([record(onCriterion('criterion'))], changed).out.includes(LOCK_LINE));
     assert.ok(endedWith([metRecord()], changed).out.includes(LOCK_LINE));
     // With no verification, lock 1 is of the same unfinished Build: its fix is the run's own
@@ -9285,15 +9290,26 @@ test('a changed check: the end check compares the lock of the run with the one V
     assert.equal(listed.out.split('of ac-4 in the questions.').length, 2, listed.out);
     // A check that a member undid, and that a later lock changed again, needs a new record:
     // the time of the lock is the one of its line in index.json.
-    const undone = (time) => endedWith([record((one) => ({ ...onCriterion('check')(one),
-      state: 'answered', answer: { option: UNDO.title, by: { name: 'Sam Example' },
-        at: time } }))], changed);
+    const undone = (time) => endedWith([told(NOON, { state: 'answered',
+      answer: { option: UNDO.title, by: { name: 'Sam Example' }, at: time } })], changed);
     unasked(undone('2099-01-01T00:00:00Z'));
     unasked(undone('2026-11-18T12:00:01Z'));
     assert.ok(undone('2001-01-01T00:00:00Z').out.includes(LOCK_LINE));
     // A withdrawn record covers nothing.
-    assert.ok(endedWith([record((one) => ({ ...onCriterion('check')(one), state: 'withdrawn' }))],
-      changed).out.includes(LOCK_LINE));
+    assert.ok(endedWith([told(NOON, { state: 'withdrawn' })], changed).out.includes(LOCK_LINE));
+    // A check that changes again needs a new record, before and after a new verification, and
+    // the old record then stays beside it.
+    const again = all(locks([check('a'), at(10)], [check('b'), at(12)], [check('d'), at(14)]),
+      seen(at(11)));
+    const old = endedWith([told(NOON)], again);
+    assert.ok(old.out.includes(LOCK_LINE), old.out);
+    unasked(endedWith([told(NOON), told('2026-11-18T14:00:00Z', { id: 'q8' })], again));
+    assert.ok(endedWith([told(NOON)], all(again, seen(at(13), 2))).out.includes(LOCK_LINE));
+    // A later lock that keeps the changed check is no change of it: nobody is told twice.
+    unasked(endedWith([told(NOON)], all(locks([check('a'), at(10)], [check('b'), at(12)],
+      [check('b'), at(14)], [check('b'), at(16)]), seen(at(11)))));
+    // The draft record of this session has no time yet.
+    unasked(endedWith([told('pending')], again));
   });
 
 test('a changed check: the end check of a review session asks for no record', () => {

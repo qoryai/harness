@@ -5082,6 +5082,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When Build changes an acceptance check again, the person is told of the newer change too:
+  a record from before the check's last change no longer counts. Before, the first record
+  covered each later change. A later lock that keeps the check needs no record, so no change
+  is told twice.
 - The checks take a JSON draft, such as `questions.json`, `review-comments.json` or
   `acceptance-criteria.json`, of up to 1 MiB, as Qory Apiary does. Before, a run stopped once
   its questions passed 256 KB. A Markdown draft still has at most 256 KB.

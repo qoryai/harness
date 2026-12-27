@@ -359,7 +359,9 @@ check again, or keep a check of a criterion that is already met, the run records
   that it wrote again as a decided question of the kind `check`, which the member reads in
   the work item's decisions; the end check compares the lock of the run with the lock
   that the newest stored verification ran on, and stops a session that has no record of a
-  check that changed since. `check questions` gives the same finding before the review. The
+  check that changed since. A record from before the check's last change does not count, so
+  the member reads each change, and a later lock that keeps the check needs no record.
+  `check questions` gives the same finding before the review. The
   end check of a review session asks for no record, because that session has no checkout to
   compare the checks in and may not write the questions. When criteria share a check file, a
   criterion whose own tests and shared code did not change needs no record. Its own tests are
