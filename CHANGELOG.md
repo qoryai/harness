@@ -2842,8 +2842,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   commands, starts agents, decides on each finding, pushes, and ends the run. The agents
   `proposal-writer`, `questions-writer` and `reply-writer` draft in the artifact folder, and
   the skills `reading-the-work` and `replying-to-comments` contain the rules that moved out
-  of the workflow's skill. This harness needs a runtime with agents, and a runtime without
-  them needs another harness.
+  of the workflow's skill.
 - Explore reviews every proposal before the run pushes it, and the questions whenever they
   change. The run pushes the proposal, then the questions, and `review-comments` last, once.
   When an agent fails before the first push, the run pushes nothing. After the proposal's

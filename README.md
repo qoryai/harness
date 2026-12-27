@@ -39,7 +39,7 @@ team merges the change.
    Replace `<runtime>` with a value from the `target.runtime` column of
    [qory's runtimes table](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#runtimes).
    The `core` stack composes for each of them, but `amp` and `any` have no place for agents,
-   so they get only its skills and instructions.
+   so a compose for them leaves its agents out.
 
 Choose the runtime and the model each time you compose, with the
 [flags](https://github.com/qoryai/qory/blob/main/docs/harness.md#flags-of-compose) of
