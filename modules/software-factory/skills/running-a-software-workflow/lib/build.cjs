@@ -595,12 +595,11 @@ module.exports = (lib) => {
   }
 
   // recordRun returns the `writer.run_id` of the run that decided record, a record of a
-  // change: the writer of the lowest version of the questions that has a question with its
-  // id. Qory Apiary stores a new decided question only from the run whose number is its
-  // `decision.run`, and sets no known question to decided
-  // (Apiary.Explore.Questions.check_run/3), and index.json has no number of a run. It
-  // returns null when no version has the record or its writer is no run, and undefined when
-  // the store lacks a version below the first that has it, as a push store does.
+  // change: the writer of the lowest version of the questions that has a question with its id.
+  // Qory Apiary stores a new decided question only from the run whose number is its
+  // `decision.run`, and sets no known question to decided, and index.json has no number of a
+  // run. It returns null when no version has the record or its writer is no run, and undefined
+  // when the store lacks a version below the first that has it, as a push store does.
   function recordRun(context, record) {
     const versions = versionsOf(context.index, 'questions')
       .filter((one) => one.withdrawn !== true).sort((a, b) => a.number - b.number);
@@ -623,9 +622,8 @@ module.exports = (lib) => {
 
   // linkingRuns returns the `writer.run_id` of each run whose criteria versions Qory Apiary
   // links to a record: the runs that decided a record of a change about the criteria in the
-  // newest questions, not withdrawn, also one that a member answered
-  // (Apiary.Explore.Questions.linked/1). It returns undefined when recordRun cannot tell
-  // the run of one of them, or the questions cannot be read.
+  // newest questions, not withdrawn, also one that a member answered. It returns undefined
+  // when recordRun cannot tell the run of one of them, or the questions cannot be read.
   function linkingRuns(context) {
     const found = context.newest('questions', 'questions.json');
     let list;
@@ -649,17 +647,16 @@ module.exports = (lib) => {
 
   // undoBase returns { number, own } for record, a record that undoes reports: own are the
   // numbers of the criteria versions that count and that the run of the record wrote with no
-  // `decision`, which Qory Apiary links to the record alone
-  // (Apiary.Explore.Questions.linked/1), and number that of the newest version below them
-  // that a person approved or that Qory Apiary served as approved, which has the words
-  // that a member approved: a version with an approval, one with the `decision` of a note,
-  // or one of a run of linkingRuns. A version of a run with no record, such as a session
-  // whose push of the record failed, was never served, and is no base. A version of the run
-  // of the record with a `decision` is a member's change, which analyze-feedback pushed in an
-  // earlier session of the run: the undo keeps it.
-  // It returns null when the run wrote no criteria version, or none is below them: the run
-  // then met the criterion another way, and the undo changes no criteria. It returns
-  // undefined when recordRun cannot tell the run, or linkingRuns the runs.
+  // `decision`, which Qory Apiary links to the record alone, and number that of the newest
+  // version below them that a person approved or that Qory Apiary served as approved, which
+  // has the words that a member approved: a version with an approval, one with the `decision`
+  // of a note, or one of a run of linkingRuns. A version of a run with no record, such as a
+  // session whose push of the record failed, was never served, and is no base. A version of
+  // the run of the record with a `decision` is a member's change, which analyze-feedback
+  // pushed in an earlier session of the run: the undo keeps it. It returns null when the run
+  // wrote no criteria version, or none is below them: the run then met the criterion another
+  // way, and the undo changes no criteria. It returns undefined when recordRun cannot tell the
+  // run, or linkingRuns the runs.
   function undoBase(context, record) {
     const run = recordRun(context, record);
     if (!run) return run;
