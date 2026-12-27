@@ -10394,6 +10394,26 @@ test('questions: one recommended option at most, in new or changed options', () 
   passes(add(marked({}, {})));
 });
 
+// The questions writer takes a recommendation off when the outputs do not do the option in full.
+test('questions: an open question that exists may lose its recommended option', () => {
+  passes(questionsAfter((byId) => {
+    byId('q4').options.forEach((option) => { delete option.recommended; });
+  }));
+});
+
+test('a run recommends only an option that its draft does in full', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const writing = read('core/skills/writing-questions/SKILL.md');
+  assert.ok(writing.includes('Recommend only an option that the draft already does in full and ' +
+    'that asks nothing more of a person or a run, so never a split of the work item.'));
+  assert.ok(writing.includes('**Take off** the `recommended` of an open question\'s option, ' +
+    'only when a finding or the run asks for it.'));
+  assert.ok(read('core/skills/checking-questions/SKILL.md').includes('A recommended option is ' +
+    'one that "Options" of `writing-questions` lets the writer recommend.'));
+  assert.ok(read('software-factory/skills/writing-specs/SKILL.md').includes(
+    'Never recommend the split.'));
+});
+
 // checkQuestions runs the check of data as questions.json at the top of root, as a session
 // does. With show, the check runs inside the wall of a run, and `qory work-item show` prints
 // show, or exits 1 when show is null; started lists each call of qory.

@@ -3056,6 +3056,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In Shape, a rule that follows the recommended option of an open question has its acceptance
   criterion, and so its demo scenario. Before, both came only after the answer. A rule still
   waits when its question has no recommended option.
+- A run recommends an option only when its draft already does that option in full and picking it
+  asks nothing more of a person or a run, so never a split of the work item. The questions
+  writer takes `recommended` off an open question when a finding shows otherwise. The questions
+  that Build asks with fixed options, and options with a `proposal`, stay as they are.
 - A run of Shape has fewer waits. The review of the technical decision record starts together
   with the review of its questions, and the writer then gets the findings of both at once. A
   finding on the words of a decided question goes to the questions writer only. After a run

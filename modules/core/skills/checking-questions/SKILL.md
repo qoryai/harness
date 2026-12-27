@@ -52,8 +52,9 @@ break of those is no finding. Judge the rest:
 - Each new open question is one that only a person can answer, by the rule "Decide or ask"
   of `writing-questions`, before the work can go on.
 - When the draft that the questions rest on is in the artifact folder, each new open
-  question asks where it has a gap, or asks to confirm a choice in it. A recommended option,
-  or a decided question's `decision.option`, is the one that the draft follows.
+  question asks where it has a gap, or asks to confirm a choice in it. A recommended option
+  is one that "Options" of `writing-questions` lets the writer recommend. A decided question's
+  `decision.option` is the one that the draft follows.
 - No question asks again what an answer settles, or for a choice that an answer gave back
   to the run. The document asks no question that the work does not need.
 - A run is in the first round when it has no newest questions, or when they have no
@@ -77,7 +78,8 @@ break of those is no finding. Judge the rest:
   4. Not top-down: the first sentence of the `context` is not the fact that the answer
      depends on.
 - Each question offers an option where one can be offered. One option of an open question
-  is marked `recommended: true` where what you read favours one. No option is "other".
+  is marked `recommended: true` where what you read favours one that may be recommended. No
+  option is "other".
 - These are findings on a decided question: a decision on a point that a person must
   answer; a reason with no source; a decision that breaks a person's answer or its limits.
   A decision inside the limits of an answer that gave the choice back, and a record of a
@@ -86,5 +88,6 @@ break of those is no finding. Judge the rest:
   `options` or `context`: the writer may not change them.
 - A question, open or decided, on a part that comes with the asked part, as the rule
   "Decide or ask" lists, is a finding, and so is an option that leaves such a part behind.
-- The only changes add a question, or withdraw an open or decided question.
+- The only changes add a question, withdraw an open or decided question, or take off a
+  `recommended` that a finding or the run named.
 - An `at` of a new question is `pending` in a draft until the run has its time.
