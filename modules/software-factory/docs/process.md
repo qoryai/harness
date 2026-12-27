@@ -10,7 +10,7 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
 
 `process.yaml` is a `qory.process/v2` document (`process.yaml:21`), whose schema is
 `skills/running-a-software-workflow/schemas/process.schema.json`. Its `processes` list every
-process of a workspace made from the template (`process.yaml:32-284`). A process is a chain
+process of a workspace made from the template (`process.yaml:32-285`). A process is a chain
 of stages, and a work item can be in several processes at once.
 
 - `start` lists what starts the process: `take_in: true`, `event: <kind>`, `feedback: new`
@@ -27,17 +27,17 @@ of stages, and a work item can be in several processes at once.
 
 This template has four processes:
 
-- **Deliver** (`process.yaml:33-206`): Explore, Shape, Build, Verify and Release. It starts
+- **Deliver** (`process.yaml:33-207`): Explore, Shape, Build, Verify and Release. It starts
   at take in.
-- **Resolve conflicts** (`process.yaml:207-229`): it runs `resolve-conflicts` on the event
+- **Resolve conflicts** (`process.yaml:208-230`): it runs `resolve-conflicts` on the event
   `change.conflicted` or from the menu.
-- **Analyze feedback** (`process.yaml:230-261`): it runs `analyze-feedback` on new feedback
+- **Analyze feedback** (`process.yaml:231-262`): it runs `analyze-feedback` on new feedback
   or from the menu, once the work item has reached Build. Its `changes-requested` moves
   Deliver back to Build. It has the output `build-ledger`, which it never writes, so that a
   pull fetches the newest build ledger, where the open fixes are. It also picks the stage
   where a work item taken in from a change request starts, since `start_stage.picked_by`
   of Deliver is set to its id ("The start of a change request" below).
-- **Fix failed checks** (`process.yaml:262-284`): it runs `fix-failed-checks` on the event
+- **Fix failed checks** (`process.yaml:263-285`): it runs `fix-failed-checks` on the event
   `change.checks_failed` or from the menu.
 
 Resolve conflicts, Analyze feedback and Fix failed checks each have one stage with one
@@ -522,18 +522,21 @@ escalation (`process.yaml:5`). A stage whose sequence ends with an open blocking
 escalates, a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
-`deliver: {send: after_gate}` (`process.yaml:307`), and Qory Apiary sends such a type when
+`deliver: {send: after_gate}` (`process.yaml:308`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
 ## Verify and its returns
 
 Verify has `shared_run: true` (`process.yaml:159`). Its sessions are `record-demos`, when
 the work item has `demo-scenarios`, then `verify-implementation`, then `review-verification`
-(`process.yaml:179-185`).
+(`process.yaml:179-186`).
 
-`record-demos` and `review-verification` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:181`, `:185`). When either entry
-ends `changes-requested`, Qory Apiary returns the work item to Build, at its first entry.
+Each of the three has the return key `{stage: st_6ns22c4pav, limit: 2}`, Build's id
+(`process.yaml:181`, `:184`, `:186`). When an entry ends `changes-requested`, Qory Apiary
+returns the work item to Build, at its first entry. `verify-implementation` records no verdict:
+its key is for qory, which sends `changes-requested` for the first entry when a check or a demo
+scenario failed before the first session, and starts no session. With no `demo-scenarios`, that
+entry is `verify-implementation`. An older qory starts the sessions instead.
 `record-demos` ends so when a scenario failed (`skills/workflow-record-demos/SKILL.md:117`): in
 its run, before any review, with one point for each scenario that failed in a step and one
 point for a setup fault, or at the first review that finds a failed step, with one point. No
@@ -658,7 +661,7 @@ is `{track: fast-track}`.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, so a work item from
   before Explore wrote criteria does not wait for them. `verify-implementation`,
   `review-verification` and the output `verification` have no condition
-  (`process.yaml:160-196`): Verify judges the criteria of the proposal, with the pictures of
+  (`process.yaml:160-197`): Verify judges the criteria of the proposal, with the pictures of
   the changed pages that Build took as the proof of a Demo criterion
   (`docs/check-runners.md`, `matrix --no-lock`). A criterion that is not met sends the work
   item back to Build, as on the standard track. A work item with no criteria gets the empty
@@ -780,9 +783,9 @@ holds them.
 ## Gates and approvals
 
 Release runs no workflow. Each stage of Deliver but Build ends with a gate at which a member
-approves the result (`process.yaml:59`, `:84`, `:197`, `:206`).
+approves the result (`process.yaml:59`, `:84`, `:198`, `:207`).
 
-Release has `hands_over: true` (`process.yaml:202`), and no earlier stage has the key. The
+Release has `hands_over: true` (`process.yaml:203`), and no earlier stage has the key. The
 change is handed over for people to review from the first stage with `true` on, and every
 later stage keeps it handed over. A stage without the key has `false` (qory
 `contracts/harness/v1/process.schema.json:165`, at commit `f714a91c`). qory checks that the
@@ -814,7 +817,7 @@ Qory Apiary's states are `running`, `waiting_inputs`, `waiting_answers`,
 ## The schemas of custom types
 
 For a custom type, `process.yaml` has the same JSON Schema as
-`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:309`).
+`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:310`).
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was

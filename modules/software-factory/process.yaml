@@ -181,6 +181,7 @@ process:
               return: {stage: st_6ns22c4pav, limit: 2}
               when: {input: demo-scenarios}
             - workflow: verify-implementation
+              return: {stage: st_6ns22c4pav, limit: 2}
             - workflow: review-verification
               return: {stage: st_6ns22c4pav, limit: 2}
           outputs:
