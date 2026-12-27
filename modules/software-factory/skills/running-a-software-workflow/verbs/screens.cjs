@@ -426,6 +426,16 @@ const make = (lib) => {
     return entries.filter((one) => !same.has(one));
   }
 
+  // rowEntries returns the files that the commits of row, a row of the build ledger, changed in
+  // its folder, each as entryOf returns it.
+  function rowEntries(io, row, verb) {
+    const name = row.folder || '.';
+    const top = git.top(Missing, starts.homeFolder(io, name, verb).cwd, io.env);
+    return git.ok(Missing, top, ['diff', '--name-only', '--no-renames', '-z', row.base,
+      row.commit, '--'], `Make git diff work in the checkout, then run ${verb} again`,
+    { env: io.env }).split('\0').filter(Boolean).map((file) => entryOf(name, file));
+  }
+
   // changeScreens returns { screens, why } of the whole change of the fast track, for the
   // arguments of changedEntries and inputs, the path of --inputs: screens is the entries that
   // are screen files, as screens --files finds them, and why the cause when there is none.
@@ -530,7 +540,7 @@ const make = (lib) => {
     return 0;
   }
 
-  return { changeScreens, changedFiles, verbs: {
+  return { changeScreens, changedEntries, changedFiles, rowEntries, verbs: {
     screens: {
       usage: ['screens [<step>] --inputs <path> --files <file> | --inputs <path> --plan'],
       args: (io, what, rest) => options([what, ...rest].filter((one) => one !== undefined),
@@ -542,8 +552,8 @@ const make = (lib) => {
 };
 
 module.exports = (lib) => make(lib).verbs;
-// changeScreens and changedFiles, for film pages --due (verbs/film.cjs).
+// The facts of the changed files, for film pages --due (verbs/film.cjs).
 module.exports.facts = (lib) => {
-  const { changeScreens, changedFiles } = make(lib);
-  return { changeScreens, changedFiles };
+  const { changeScreens, changedEntries, changedFiles, rowEntries } = make(lib);
+  return { changeScreens, changedEntries, changedFiles, rowEntries };
 };

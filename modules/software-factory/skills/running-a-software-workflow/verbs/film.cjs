@@ -122,7 +122,9 @@
 //                         provides, unless the pictures of the stage show each such file. The
 //                         pages are those of screenPages of lib/demo-evidence.cjs. A line "No
 //                         picture of <pages or files>: <reason>." has those past the limit, or
-//                         with no address the changed files.
+//                         with no address the changed files. A line "No page known for <files>:
+//                         the report of <step> has no address." has the screen files of a step
+//                         whose report has no address (unpaged).
 //                         On the fast track, the pages are those of pagesDue there. A picture
 //                         is due for the approved criteria with the check Demo or Person: with
 //                         no picture for the commit of HEAD, with a change that no commit has,
@@ -350,7 +352,8 @@ module.exports = (lib) => {
   const starts = startOf(lib);
   const { pull } = lib.lockReader;
   const { fetcher } = require('../lib/stored-locks.cjs')(lib);
-  const { changeScreens, changedFiles } = require('./screens.cjs').facts(lib);
+  const { changeScreens, changedEntries, changedFiles, rowEntries } =
+    require('./screens.cjs').facts(lib);
   const restorer = require('../lib/restore.cjs')(lib);
 
   // options returns { inputs, artifacts, folder, highlight, rest } of the arguments, each
@@ -1386,6 +1389,23 @@ module.exports = (lib) => {
     return (page) => address === null || within(page, address);
   }
 
+  // unpaged returns the lines "No page known for <files>: the report of <step> has no address."
+  // of rows, built rows of the build ledger with the oldest first: one for each row whose
+  // report has no address and whose commits changed files of screens, entries of entryOf of
+  // verbs/screens.cjs, that no later row with an address changed.
+  function unpaged(io, rows, screens, verb) {
+    const read = rows.map((row) => ({ id: row.id, paged: lib.reportPages([row]).length > 0,
+      files: new Set(rowEntries(io, row, verb).map(({ shown }) => shown)) }));
+    return read.flatMap(({ id, paged, files }, at) => {
+      const left = paged ? [] : screens.filter(({ shown }) => files.has(shown) &&
+        !read.slice(at + 1).some((later) => later.paged && later.files.has(shown)));
+      return left.length ? [`No page known for ${names(left)}: the report of ${id} has no ` +
+        'address.\n'] : [];
+    });
+  }
+
+  const names = (entries) => entries.map(({ shown }) => lib.plainText(shown)).join(', ');
+
   // screensDue is film pages --due on the standard track.
   function screensDue(io, given) {
     const verb = 'film pages';
@@ -1402,15 +1422,16 @@ module.exports = (lib) => {
     const context = new Context(pull(io, 'build-ledger', null, verb), 'check', io.home);
     const steps = lib.stepsOf(context);
     const heads = starts.headsOf(io, verb);
-    const screensSince = (rows) => changedFiles(io, given.inputs, rows, commits, verb,
-      (file) => lib.globs.matchesAny(patterns, file));
-    const screens = screensSince(steps);
+    const isScreen = (file) => lib.globs.matchesAny(patterns, file);
+    const screens = changedFiles(io, given.inputs, steps, commits, verb, isScreen);
     if (!screens.length) return none('no screen file among the changed files');
     // The files that changed since the pictures: those since the newest row of each folder that
-    // the pictures show, and in a folder with none, since its first row.
+    // the pictures show, and in a folder with none, since its first row. A file that equals the
+    // base again counts here, as the pictures show it with its change.
     const pictured = lib.picturedRows(context, steps, heads);
-    if (pictured && !screensSince([...pictured.map(({ folder, commit }) =>
-      ({ folder, base: commit })), ...steps]).length) {
+    if (pictured && !changedEntries(io, [...pictured.map(({ folder, commit }) =>
+      ({ folder, base: commit })), ...steps], commits, verb)
+      .some(({ inside }) => isScreen(inside))) {
       return none('the stage has the pictures of the change');
     }
     const { paths, more } = lib.screenPages(steps, heads,
@@ -1418,13 +1439,14 @@ module.exports = (lib) => {
       insideApp(() => serveOf(io, given, verb)));
     io.out.write(`Picture due: ${plural(screens.length, 'changed screen file')}.\n`);
     if (!paths.length) {
-      io.out.write(`No picture of ${screens.map(({ shown }) => lib.plainText(shown)).join(', ')}: ` +
-        'no report and no demo script has the address of a page.\n');
+      io.out.write(`No picture of ${names(screens)}: no report and no demo script has the ` +
+        'address of a page.\n');
       return none('no page has an address');
     }
     if (more.length) {
       io.out.write(`No picture of ${more.join(' ')}: the limit is ${paths.length} pages.\n`);
     }
+    io.out.write(unpaged(io, lib.builtRows(steps, heads), screens, verb).join(''));
     io.print([], `Pages: ${paths.join(' ')}`);
     return 0;
   }

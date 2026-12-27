@@ -2060,6 +2060,42 @@ test('film pages puts back the permission bits that the app changed', () => {
   assert.equal(read(top, 'run.sh'), 'echo 3\n');
 });
 
+test('film pages puts back a .gitignore first, so that git lists the other paths by it', () => {
+  const kept = { '.env': 'KEY=1\n', 'shop.sqlite': 'orders' };
+  const start = () => {
+    const top = checkout({ '.gitignore': '.env\n*.sqlite\n' });
+    for (const [name, text] of Object.entries(kept)) fs.writeFileSync(path.join(top, name), text);
+    const root = fresh('artifacts');
+    return { top, root, before: RESTORE.changes(GIT_ENV, top, root, true) };
+  };
+  // Without the lines of .env and the database, git lists both as new files.
+  const lost = start();
+  fs.writeFileSync(path.join(lost.top, '.gitignore'), 'log/\n');
+  assert.equal(RESTORE.putBack(GIT_ENV, lost.top, lost.root, lost.before),
+    'Restored 1 path that the app changed: ".gitignore".');
+  // With a line for the folder of the app, git lists no file in it.
+  const hidden = start();
+  fs.appendFileSync(path.join(hidden.top, '.gitignore'), 'cache/\n');
+  fs.mkdirSync(path.join(hidden.top, 'cache'));
+  fs.writeFileSync(path.join(hidden.top, 'cache', 'pages.txt'), 'cached');
+  assert.equal(RESTORE.putBack(GIT_ENV, hidden.top, hidden.root, hidden.before),
+    'Restored 2 paths that the app changed: ".gitignore", "cache/pages.txt".');
+  assert.equal(fs.existsSync(path.join(hidden.top, 'cache', 'pages.txt')), false);
+  // A .gitignore that cannot be restored leaves the other paths as they are.
+  const stuck = start();
+  fs.writeFileSync(path.join(stuck.top, '.gitignore'), 'log/\n');
+  stuck.before.set('.gitignore', { code: ' M', kind: 'file', id: '0'.repeat(40), mode: 0o644 });
+  assert.equal(RESTORE.putBack(GIT_ENV, stuck.top, stuck.root, stuck.before),
+    'Could not restore: ".gitignore", ".env", "shop.sqlite".');
+  assert.equal(read(stuck.top, '.gitignore'), 'log/\n');
+  for (const { top } of [lost, hidden, stuck]) {
+    for (const [name, text] of Object.entries(kept)) assert.equal(read(top, name), text);
+  }
+  for (const { top } of [lost, hidden]) {
+    assert.equal(read(top, '.gitignore'), '.env\n*.sqlite\n');
+  }
+});
+
 test('film pages restores each path apart, and a path that it cannot restore keeps the ' +
   'content of the app', () => {
   const top = checkout({ 'README.md': 'The shop.\n' });

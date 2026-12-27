@@ -320,14 +320,15 @@ module.exports = (lib) => {
   }
 
   // picturedRows returns the built rows of steps, the rows of the build ledger, that the newest
-  // version of screenshot pages that counts shows, the newest first: those up to the last row
-  // of the run that pushed it. It returns null with no such version, or no row of that run.
-  // context has index.json, and heads is what headsOf of lib/start.cjs returns.
+  // version of screenshot pages that counts shows, the newest first: those that ended before
+  // the push of it. The sessions of one run can each push a version, so the run does not tell
+  // the rows apart. It returns null with no such version or row. context has index.json, and
+  // heads is what headsOf of lib/start.cjs returns.
   function picturedRows(context, steps, heads) {
     const version = counted(context, 'screenshot', 'pages');
-    const run = version && isObject(version.writer) ? version.writer.run_id : null;
-    const last = run ? steps.findLastIndex((one) => one.run === run) : -1;
-    return last < 0 ? null : lib.builtRows(steps.slice(0, last + 1), heads).reverse();
+    const until = version ? Date.parse(version.at) : NaN;
+    const shown = lib.builtRows(steps, heads).filter((one) => Date.parse(one.ended_at) <= until);
+    return shown.length ? shown.reverse() : null;
   }
 
   // screenPages returns { paths, more } for the screen reviewers of the standard track: the
@@ -345,5 +346,5 @@ module.exports = (lib) => {
 
   return { DEMO_FILM: FILM, MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles,
     failedScenarios, failedStart, failedStep, failedText, forPerson, pagesDue, personPages,
-    picturedRows, screenPages, stepsOf };
+    picturedRows, reportPages, screenPages, stepsOf };
 };
