@@ -36,7 +36,7 @@ const LEFT_ENDED = 'Left out when each step ended';
 const LEFT_FILE = path.join('.reports', 'left-out.md');
 const LEFT_BYTES = 64 * 1024;
 const LEFT_LINE = /^- (\S+, pass [0-9]+, item [0-9]+): (.*\S)\s*$/;
-const BUILT = 'built';
+const BUILT = /^built\.?$/i;
 // The text of a left-out part that the check of the report refuses also without the words that
 // it refuses.
 const REPLACED = 'an item that this report cannot show';
@@ -423,7 +423,7 @@ module.exports = (lib) => {
       .filter((line) => line.trim()).map((line) => LEFT_LINE.exec(line));
     const words = new Map(found.map((one) => (one ? [one[1], one[2]] : [null, null])));
     if (found.length !== items.length || !items.every((one) => words.has(one.key))) return null;
-    const out = items.map((one) => words.get(one.key)).filter((one) => one !== BUILT)
+    const out = items.map((one) => words.get(one.key)).filter((one) => !BUILT.test(one))
       .map((one) => `- ${cut(plainText(one), POINT_TEXT)}`);
     return out.some((line) => line === '- ' || refused(line, machine)) ? null : out;
   }
