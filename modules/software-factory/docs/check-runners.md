@@ -716,7 +716,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:348-350`, `:458-459`,
-`skills/running-a-software-workflow/lib/build.cjs:1167-1275`, `:1277-1302`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1164-1272`, `:1277-1302`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
 proof of each matrix row, the cause of each criterion with the check `Tests` that is not
 met, and the failed scenarios
@@ -854,7 +854,7 @@ each Demo and Person criterion its state as `matrix --version` does, and writes 
 with the lock `null`. `matrix --tests` prints "No criterion with the check Tests." for such
 criteria, else a line with the first criterion that has that check. `review-verification`
 gives that first line to both reviewers, which then review with no lock and no step results
-(`skills/running-a-software-workflow/lib/build.cjs:1209-1275`,
+(`skills/running-a-software-workflow/lib/build.cjs:1206-1272`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:307-318`, `:334-350`, `:470-480`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
