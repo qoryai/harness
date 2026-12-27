@@ -3286,6 +3286,10 @@ test('a person\'s word: the planner gets the newest questions and follows each a
   assert.ok(review.includes('A plan that does not follow an answer is a finding marked ' +
     '`writer`, `no direction` and `break`: the planner follows the answer, or reports that the ' +
     'answer needs a change.'), review);
+  // An approved spec can still call the point open: the answer applies.
+  const settled = 'settled, also where an approved document still calls it open.';
+  assert.ok(review.includes(`An answered question is ${settled}`), review);
+  assert.ok(flat(read(CORE, 'skills/reading-the-work/SKILL.md')).includes(`The point is ${settled}`));
   assert.ok(flat(agent('plan-reviewer')).includes('`acceptance-criteria`, `spec`, ' +
     '`demo-scenarios`, `build-plan` and `questions`'));
   // A work item with no questions yet is no stop of the reviewer.
