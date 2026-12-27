@@ -384,9 +384,9 @@ needs a change to the answer of <question id>: <what blocks it>`:
 ## The submission
 
 Skip this section where another says so and at an end as "Failures" lists. Do only step 5
-when this session ran no `step end <id> done`, unless the build plan has no deliverable. With a
-`change-description` in `index.json`, skip step 1: the change request is the record, and
-`report-build` writes `build-report.md` alone.
+when this session ran no `step end <id> done`, unless the build plan has no deliverable.
+With a `change-description` in `index.json`, skip step 1: the change request is the record,
+and `report-build` writes `build-report.md` alone.
 <!-- shortcut: a session whose done steps froze no new commit still does "The submission";
 skip it by `qory.start_commits` once qory writes it. -->
 
