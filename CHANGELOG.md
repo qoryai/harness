@@ -5089,7 +5089,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   beside the other work. `checks.cjs fixes` now prints the points of an `escalate` verdict too,
   but none that waits for a person and none of an escalation that a member accepted, and Shape
   gives them to its planner. Before, such a point came back only when a review of the next run
-  found it again. Verify, which does all its work again, runs no `fixes`.
+  found it again. The workflows of Verify, which do all their work again, run no `fixes`.
 - On the standard track, the title and description of the pull request give a value as a
   member's comment changed it. Before, they gave the value of the build plan.
 - In a step of Build, `run targeted` tries once to compare its skipped tests with the start

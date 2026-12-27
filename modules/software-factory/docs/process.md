@@ -121,8 +121,8 @@ not escalate.
   for each finding left, so the next round reads them, also after `escalate`. `fixes` leaves
   out a point that waits for a person: one with a `fix` or `variables`, and each point of an
   escalation that a member accepted. A run of Shape gives the lines to its planner, which
-  lists the workflow of each beside the other work. Verify runs no `fixes`: it does all its
-  work again.
+  lists the workflow of each beside the other work. The workflows of Verify run no `fixes`:
+  they do all their work again.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`

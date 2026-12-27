@@ -27,9 +27,9 @@ the one film of all scenarios, and the frames of `<id>` in `<id>/frames/`.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. When it printed no `run.id`, start nothing and
-   stop the run as step 3 of "The review" lists, with "No demo was filmed, because the run
-   has no id."
+1. Pull, then run `<qory> work-item show`, and no `checks.cjs fixes`. When it printed no
+   `run.id`, start nothing and stop the run as step 3 of "The review" lists, with "No
+   demo was filmed, because the run has no id."
 2. Run `<skill folder>/checks.cjs film todo`. It prints "To film: <ids>." and "To withdraw:
    <type> <id>, ....", or "none". With 3 and a first line that starts with "End the run,
    and film nothing: ", film nothing, withdraw nothing, and go to "The end". With 1, end the

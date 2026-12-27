@@ -11479,8 +11479,12 @@ test('a point that the last run left: Shape plans it at the start, and Verify ta
   assert.ok(planning.includes('List the workflow that writes the output that the line ' +
     'concerns, with the line as its fact, unless a later version of that output, a follow of ' +
     'the workflow in the log or a person\'s later word settled it.'));
-  assert.ok(read('skills', 'workflow-verify-implementation', 'SKILL.md').includes('Run no ' +
-    '`step begin`, no `step end` and no `checks.cjs fixes`.'));
+  for (const workflow of ['workflow-verify-implementation', 'workflow-review-verification']) {
+    assert.ok(read('skills', workflow, 'SKILL.md').includes('Run no `step begin`, no `step end` ' +
+      'and no `checks.cjs fixes`.'), workflow);
+  }
+  assert.ok(read('skills', 'workflow-record-demos', 'SKILL.md').includes('1. Pull, then run ' +
+    '`<qory> work-item show`, and no `checks.cjs fixes`.'));
 });
 
 test('fixes exits 3 when it cannot read the work item, and 2 with an argument', () => {
