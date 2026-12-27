@@ -40,8 +40,8 @@ module.exports = (lib) => {
 
   // The most files of a proposal version, as
   // checking-proposals (SKILL.md:14: "has at most 10 files and 5 MiB in total") lists. Each
-  // file has at most the 256 KB that checkFiles of core allows, so 10 files stay below 5 MiB,
-  // and sources.json below 1 MiB.
+  // file has at most what mostBytes of core allows: 1 MiB for sources.json and targets.json,
+  // and 256 KB for each other file. So 10 files stay below 5 MiB.
   const MAX_FILES = 10;
 
   // The members of an entry of sources.json, each with the most characters of its text, as

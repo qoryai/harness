@@ -34,15 +34,16 @@ Load each skill when its step comes, and no other:
 
 You get the paths of the input file and the artifact folder, the run's number, the time, the
 decisions on open review comments, the ids of the questions added, and any artifact type.
-With a file of entries, you get its path, the ids of its new entries and the ids of the
-questions, and no decisions.
+With lines "Reply to <comment id>:", you get them, the path of their file of entries and any
+reasons, in place of the decisions. With a file of entries alone, you get its path, the ids
+of its new entries and the ids of the questions, and no decisions.
 
 ## Stop conditions
 
 - If a skill, the newest review comments or the file of entries cannot be read, or the write
   fails, report `blocked` with what failed and whether you wrote the draft.
 - If an open review comment has no decision, report `blocked` with its id, and do not settle
-  it. When you got a type, such a comment stays open instead.
+  it. When you got a type or a line "Reply to", such a comment stays open instead.
 
 ## Expected output
 

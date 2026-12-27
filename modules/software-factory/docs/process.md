@@ -69,7 +69,7 @@ the work" in `skills/workflow-analyze-feedback/SKILL.md`):
   `--stage` and `--stage-reason`. With no pick, the run ends with `escalate` and one
   `run_again` point.
 - A note of a take in has the kind `comment` or `take_in` and no id, so its source has the
-  id of a comment (`commentKey` in `skills/running-a-software-workflow/lib/feedback.cjs`).
+  id of a comment (`commentKey` in `modules/core/skills/running-a-workflow/lib/base.cjs`).
   At the stage that makes the change, each change that a note asks for is a fix. Elsewhere
   the note is a source with no point, so no later run sorts it again.
 - While the work item has that description and no acceptance criteria, every request is a
@@ -274,6 +274,25 @@ note that no session of `analyze-feedback` handled, in either place, and is any 
 - a comment from outside on a change request of the work item. One that no member clicked
   starts no run: the next run that sorts feedback gets it, with `acted_by` null.
 
+A comment that a member sent on an output has `comment`, its id in `review-comments`, and
+`on`, with its spot. It gets one reply, from the first session that finds no point of it
+left (`feedback replies` in `skills/running-a-software-workflow/verbs/feedback.cjs`):
+
+| The comment became | Reply | Written by |
+|---|---|---|
+| no point | `answered` or `declined` | `analyze-feedback` |
+| a question | `asked` | `analyze-feedback` |
+| a change that the outputs have already, and Build built | `answered` | `analyze-feedback` |
+| on the fast track, a request that it does not build, or a criterion change | `declined` | `analyze-feedback` |
+| a change of a demo scenario | `changed`, once Build wrote its demo script, or found that the script needs no change | `implement-plan` |
+| a removed demo scenario | `changed`, once its version is stored | `analyze-feedback` |
+| a criterion change, perhaps with a fix | `changed`, once Build planned it and built each deliverable of the plan | `implement-plan` |
+| a fix | `changed`, once it is built | `implement-plan` or `implement-fast-track` |
+
+A comment with a question and a fix gets `asked`, and no second reply. A session that stopped
+before its replies leaves the comments open, and the next session of one of these workflows
+replies.
+
 A return of the work item to Build, a Move back on an escalation included, is not
 feedback on its own, and a move by `then` is no feedback. A session of
 `analyze-feedback` that ends `passed` or `changes-requested` handles all such feedback
@@ -282,7 +301,7 @@ but a member's accept of its escalation handles the comments that no member clic
 
 In Analyze feedback, `analyze-feedback` records `changes-requested` when `checks.cjs
 feedback build` prints "Build: needed", and `passed` otherwise
-(`skills/workflow-analyze-feedback/SKILL.md:40-43`, `:81-84`). Build has work when a fix
+(`skills/workflow-analyze-feedback/SKILL.md:45-48`, `:86-89`). Build has work when a fix
 has no done row in the build ledger, a criterion change has no version, or a version
 that a criterion change made has no `passed` of `review-implementation` after it
 (`skills/running-a-software-workflow/verbs/feedback.cjs`, `build`). `then` moves Deliver

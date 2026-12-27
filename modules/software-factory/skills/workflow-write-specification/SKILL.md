@@ -20,6 +20,8 @@ end the session with "The run could not load the rules it needs.", after you wri
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. Write each report in the turn of your next tool call.
 
+Review comments: read.
+
 Give the line "Working folder: read" at each start of the planner, the code explorer, the
 proposal writer, the questions writer, the questions reviewer and the reply writer.
 

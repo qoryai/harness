@@ -38,6 +38,16 @@ Keep all else as it is: never change a member's text, never change or remove a r
 remove a review comment or change its `id`, and never add one. With no decision, write
 nothing.
 
+## Reply to sorted comments
+
+Given lines `Reply to <comment id>: <outcome>; <entry ids>` and a file of entries, reply to
+the comments on these lines alone, each with the outcome on its line, and leave the others
+open. One reply covers every entry on the line. With `no point`, write it from the comment
+and the reasons that you got.
+
+- In place of `changed`, reply `answered` when nothing had to change, and say where it is.
+- For `answered or declined`, pick the one that fits.
+
 ## Reply to an entry of a file
 
 Given a file of entries, add the member `reply` to each

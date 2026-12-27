@@ -29,8 +29,15 @@ const QUOTE = 80;
 // the first line keeps the fix within 100 characters. The lines after it have the whole value.
 const SHORT = 40;
 
-// A draft above this size is refused, so that no check runs long on it.
+// A draft above its limit is refused, so that no check runs long on it: MAX_JSON_BYTES for a
+// .json file, the most that Qory Apiary takes for a JSON document, and MAX_BYTES for any other.
 const MAX_BYTES = 256 * 1024;
+const MAX_JSON_BYTES = 1024 * 1024;
+
+// mostBytes returns the most bytes of the draft file name of def, a type of the registry:
+// def.maxBytes, when it is set, else the limit of the file's kind.
+const mostBytes = (name, def = {}) =>
+  def.maxBytes || (name.endsWith('.json') ? MAX_JSON_BYTES : MAX_BYTES);
 
 // At most this many lines of findings are printed, the line of how many are left out
 // included: qory keeps at most 200 lines that are not blank of the stdout of a push check,
@@ -222,6 +229,16 @@ function writeJson(file, data, folder = 'the artifact folder') {
 }
 
 const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+// cleanNote returns the text of a note of `work-item show` with the line breaks and the
+// characters that the schema of a source takes.
+const cleanNote = (text) => text.replace(/\r\n?/g, '\n')
+  .replace(/[^\P{Cc}\t\n]|[\u2028\u2029]|(?![\u200c\u200d])\p{Cf}/gu, '');
+
+// commentKey returns the id of a comment or a reply with no id in Qory Apiary, of its time and
+// its text as cleanNote returns it: cm_ and the first 16 hexadecimal digits of the SHA-256 of
+// the time, a line feed and the text. Two comments with one time and one text are one.
+const commentKey = (at, text) => `cm_${sha256(Buffer.from(`${at}\n${text}`)).slice(0, 16)}`;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -524,12 +541,12 @@ function sameContent(one, two) {
 }
 
 module.exports = {
-  ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, LOCAL, PLACES,
+  ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, mostBytes, LOCAL, PLACES,
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, cleanLine, plainLine,
   findingLines, quote, quoteBoth, fullQuote, plural, inside, lexists,
-  readFile, sameContent, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label,
-  entries,
+  readFile, sameContent, parseJson, writeJson, sha256, cleanNote, commentKey, isObject, jsonKind,
+  valueText, ID, label, entries,
   characterCount, sized, Run, walled, qoryPath, QORY_READ_MS, QORY_PUSH_MS, QORY_TITLE, qoryOutput,
   workItemShow, folderOf, artifactFolder, withLock,
 };

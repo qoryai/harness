@@ -861,8 +861,7 @@ test('the draft size limit of build-ledger is its size_limit, and verification h
     'software-factory/skills/running-a-software-workflow/lib/template.cjs'));
   assert.throws(() => sizeLimit('verification', LIBRARY),
     /^Error: Set size_limit of verification under artifact_types in /);
-  // A ledger of 300 KB, above the default of 256 KB, gets no finding on its size; one byte
-  // above 1 MiB gets the finding.
+  // A ledger of 300 KB gets no finding on its size; one byte above 1 MiB gets the finding.
   const line = JSON.stringify(LEDGER);
   const padded = (size) =>
     `${line.slice(0, -1)}${' '.repeat(size - 1 - Buffer.byteLength(line))}}\n`;
@@ -870,11 +869,11 @@ test('the draft size limit of build-ledger is its size_limit, and verification h
   const ledger = (bytes) => check(fixture(), 'build-ledger', ['build-ledger.json', padded(bytes)]);
   assert.ok(!ledger(300 * 1024).lines.some((one) => ledgerSize.test(one)));
   fails(ledger(1024 * 1024 + 1), ledgerSize);
-  // A verification draft one byte above 256 KB gets the finding.
+  // So does a verification draft, whose type sets no limit of its own.
   const text = JSON.stringify(VERIFICATION, null, 2);
-  const over = `${text.slice(0, -1)}${' '.repeat(256 * 1024 + 1 - Buffer.byteLength(text))}}`;
+  const over = `${text.slice(0, -1)}${' '.repeat(1024 * 1024 + 1 - Buffer.byteLength(text))}}`;
   fails(check(fixture(), 'verification', ['verification.json', over]),
-    /^Cut verification\.json to at most 256 KB\./);
+    /^Cut verification\.json to at most 1024 KB\./);
 });
 
 // A run cannot withdraw a name of acceptance-lock, build-ledger or feedback. The flag is a
@@ -3854,7 +3853,7 @@ test('build-ledger: one line of compact JSON, as JSON.stringify writes it', () =
   }
 });
 
-test('build-ledger: up to 1 MiB, not the 256 KB of a draft', () => {
+test('build-ledger: up to 1 MiB, more than a Markdown draft', () => {
   const big = { steps: Array.from({ length: 100 }, (_, place) =>
     ledgerRow(`deliverable:d-${place + 1}`, 1, { report: 'x'.repeat(3000) })), escalations: [] };
   const line = JSON.stringify(big);

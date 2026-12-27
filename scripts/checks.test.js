@@ -3306,6 +3306,39 @@ test('review comments: on of an output comment has artifact as text and version 
   }
 });
 
+test('review comments: on of an output comment can have one spot, and a text 4000 characters', () => {
+  const first = (change) => {
+    const root = fixture();
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    const proposal = index.artifacts.find((one) => one.type === 'proposal');
+    index.artifacts.push({ ...proposal, name: 'demo', approved_version: null,
+      versions: proposal.versions.map((version) => ({ ...version, id: `${version.id}d` })) });
+    write(root, 'index.json', index);
+    const data = JSON.parse(fs.readFileSync(path.join(root, 'review-comments.json'), 'utf8'));
+    const [one] = data.review_comments;
+    change(one, one.on);
+    write(root, 'review-comments.json', data);
+    return push(root, 'review-comments');
+  };
+  const on = (spot) => first((one) => Object.assign(one.on, spot));
+  // name is the artifact's name, beside any spot or none, and no spot of its own.
+  passes(on({ name: 'demo' }));
+  passes(on({ name: 'demo', screen: 'cart' }));
+  fails(on({ name: 'other' }), /index\.json has no proposal version 1/);
+  const element = { words: 'w'.repeat(200), selector: 's'.repeat(1000) };
+  for (const spot of [{ screen: 'cart' }, { screen: 'cart', element }, { criterion: 'ac-2' },
+    { quote: '\u{1F600}'.repeat(2000) }]) passes(on(spot));
+  fails(on({ quote: 'q'.repeat(2001) }), /its quote is not 1 to 2000 characters\.$/);
+  fails(on({ criterion: '' }), /its criterion is not 1 to 32 characters\.$/);
+  fails(on({ screen: 'cart', quote: 'A total.' }), /it has more than one spot\.$/);
+  fails(on({ element }), /it has an element and no screen\.$/);
+  for (const wrong of [{ words: 'Pay' }, { ...element, words: 'w'.repeat(201) }, 'Pay']) {
+    fails(on({ screen: 'cart', element: wrong }), /its element has not words of 1 to 200 and a selector/);
+  }
+  passes(first((one) => { one.text = 't'.repeat(4000); }));
+  fails(first((one) => { one.text = 't'.repeat(4001); }), /The text of c1 has more than 4000 characters\.$/);
+});
+
 test('review comments: a round comment has on {"run": N}, N of 1 or more, and no other key', () => {
   // round pushes the testdata with "on" of the round comment c6 set to on.
   const round = (on) => {
@@ -5911,7 +5944,7 @@ test('a hostile line of 200 KB takes less than 5 s in every check', () => {
   }
 });
 
-test('a draft above 256 KB is one finding, and no check reads it', () => {
+test('a Markdown draft above 256 KB is one finding, and no check reads it', () => {
   const root = fixture();
   write(root, 'spec.md', `## Summary\n\n${'word '.repeat(60000)}\n`);
   const result = push(root, 'spec');
@@ -5921,6 +5954,24 @@ test('a draft above 256 KB is one finding, and no check reads it', () => {
     '  spec.md has 300013 bytes.',
     'Checked spec (no file): nothing; 1 finding.',
   ]);
+});
+
+// A real questions.json grows with each answer. Qory Apiary takes a JSON document of 1 MiB.
+test('a JSON draft has up to 1 MiB, and one byte more is one finding', () => {
+  const most = 1024 * 1024;
+  for (const type of ['questions', 'review-comments', 'acceptance-criteria']) {
+    const name = `${type}.json`;
+    const root = fixture();
+    const text = fs.readFileSync(path.join(root, name), 'utf8').trimEnd();
+    const checked = (size) => {
+      write(root, name, `${text.slice(0, -1)}${' '.repeat(size - text.length)}}`);
+      return push(root, type);
+    };
+    passes(checked(300 * 1024));
+    passes(checked(most));
+    assert.deepEqual(checked(most + 1).lines, [`Cut ${name} to at most 1024 KB.`,
+      `  ${name} has ${most + 1} bytes.`, `Checked ${type} (no file): nothing; 1 finding.`]);
+  }
 });
 
 test('every finding prints while the findings fit in 200 lines', () => {
@@ -13246,6 +13297,9 @@ test('the questions reviewer reads the new, the changed and the open questions w
   assert.ok(review.includes('read whole each question on the lines "New questions:" and ' +
     '"Changed questions:" that you got, and each open question.'));
   assert.ok(review.includes('Read no version of the questions.'));
+  // Grep prints only the line number of a match of more than 500 characters, such as a note.
+  assert.ok(review.includes('When Grep shows no text for a match, read that line of the draft ' +
+    'with Read.'));
   assert.ok(!read('core/agents/questions-reviewer.md').includes('earlier versions'));
   // The search of the answers finds each id, state, option and note, also with a quote in it.
   const pattern = /answer, with Grep, `-o`, `output_mode: "content"` and `head_limit: 0`: `([^`]+)`/.exec(review)[1];
@@ -13265,6 +13319,8 @@ test('the patterns of run-artifacts find the facts of each form of index.json', 
   const skill = fs.readFileSync(path.join(MODULES, 'core/skills/run-artifacts/SKILL.md'), 'utf8');
   const section = skill.split('\n## Search index.json\n')[1].split('\n## ')[0];
   assert.ok(section.includes('`head_limit: 0`'));
+  assert.ok(section.replace(/\s+/g, ' ').includes('When Grep shows no text for a match, read ' +
+    'that line of `index.json` with Read.'));
   const patterns = [...section.matchAll(/`((?:\[\{\]|"(?:number|id|automatic|at|note)": )[^`]+)`/g)]
     .map(([, pattern]) => pattern);
   assert.equal(patterns.length, 8, patterns.join('\n'));
@@ -16141,33 +16197,38 @@ test('end --offline: exit 4 through the start of the script when the crash repor
   assert.deepEqual(outFiles(run), []);
 });
 
-test('end --offline: a top questions.json above 256 KB is one finding, of the questions draft', () => {
+test('end --offline: a top questions.json above 1 MiB is one finding, of the questions draft', () => {
   const run = offlineRun();
   fs.writeFileSync(path.join(run.artifacts, '.reports', 'questions-reviewer-1.md'), CLEAN);
   const file = path.join(run.artifacts, 'questions.json');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\}\s*$/,
-    `, "pad": "${'x'.repeat(300 * 1024)}"}`));
+    `, "pad": "${'x'.repeat(1024 * 1024)}"}`));
   const result = offline(run);
   assert.equal(result.status, 1, result.out);
   // The decision record and the replies read the questions too, and add no finding.
   assert.equal(result.lines.length, 5, result.out);
   assert.deepEqual(result.lines.slice(0, 2), ['Fix the 1 finding of the questions draft in ' +
     'the lines after this one:', '  The questions draft has 1 file: questions.json.']);
-  assert.match(result.lines[2], /^Cut questions\.json to at most 256 KB/);
+  assert.match(result.lines[2], /^Cut questions\.json to at most 1024 KB/);
+  // One of 300 KB is read, and has no finding.
+  const fits = offlineRun();
+  const top = path.join(fits.artifacts, 'questions.json');
+  fs.writeFileSync(top, `${fs.readFileSync(top, 'utf8')}${' '.repeat(300 * 1024)}`);
+  assert.doesNotMatch(offline(fits).out, /questions\.json/);
 });
 
 test('end --offline: a bad questions.json with the bytes of the base is still a finding', () => {
-  // The base questions version is above 256 KB, and the top copy has its bytes. The decision
+  // The base questions version is above 1 MiB, and the top copy has its bytes. The decision
   // record cites a question that does not exist, which no check reports then.
   const run = offlineRun({ edits: [['decision-record.md', '- Question: `q6`.', '- Question: `q999`.']] });
   fs.writeFileSync(path.join(run.artifacts, '.reports', 'questions-reviewer-1.md'), CLEAN);
   const file = path.join(run.artifacts, 'questions.json');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\}\s*$/,
-    `, "pad": "${'x'.repeat(300 * 1024)}"}`));
+    `, "pad": "${'x'.repeat(1024 * 1024)}"}`));
   fs.copyFileSync(file, path.join(run.store, 'questions', 'main', 'v1', 'questions.json'));
   const result = offline(run);
   assert.equal(result.status, 1, result.out);
-  fails(result, /^Cut questions\.json to at most 256 KB/);
+  fails(result, /^Cut questions\.json to at most 1024 KB/);
   assert.equal(result.lines.filter((line) => /questions\.json/.test(line)).length, 3, result.out);
 });
 

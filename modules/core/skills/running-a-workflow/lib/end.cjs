@@ -5,14 +5,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { MAX_BYTES, Missing, isObject, plural, sameContent } = require('./base.cjs');
+const { Missing, isObject, mostBytes, plural, sameContent } = require('./base.cjs');
 const { BadQuestions, withdrawn } = require('./context.cjs');
 const { allowed, checkFiles } = require('./drafts.cjs');
 const { same } = require('./markdown.cjs');
 const { MAX_POINTS } = require('../types/points.cjs');
 
 // The points that end writes, which a member reads: each one sentence that keeps the rule of
-// running-a-workflow (SKILL.md:183: "says nothing about what another round does").
+// running-a-workflow (SKILL.md:184: "says nothing about what another round does").
 // There is one point per kind of problem: a point names each agent or type of that kind in
 // plain words, such as "the questions writer" or "the build report", because a point contains
 // no hyphenated agent name, and endList gives it the list of those agents or types.
@@ -33,7 +33,7 @@ const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:218: "The run left out <m> more points").
+// running-a-workflow (SKILL.md:219: "The run left out <m> more points").
 const END_POINT = (left) => `The run left out ${plural(left, 'more point')}.`;
 
 // The point of end on the agents that started and returned no report.
@@ -83,7 +83,7 @@ const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:221: "that broke the rules for points").
+// running-a-workflow (SKILL.md:222: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
   ? `The run left out ${plural(left, 'point')} that broke the rules for points.`
   : 'The list of what the run needs from you breaks the rules for points.');
@@ -168,7 +168,7 @@ function storedIndex(store, type) {
 const VERDICT_UNREAD = 'The run cannot read the verdict that it recorded.';
 
 // verdictFindings returns the fixes that def.verdict gives for the main file of def at the top
-// of root, a regular file of at most MAX_BYTES, against the recorded verdict that verdict
+// of root, a regular file within its limit, against the recorded verdict that verdict
 // returns. With no such function, file or verdict, or the verdict escalate, it returns none.
 // verdict throws Missing with the fix when the lookup of the verdict fails: verdictFindings
 // throws it on. workflow is the name of the workflow of the session, or null when it is
@@ -177,7 +177,7 @@ function verdictFindings(root, def, names, verdict, workflow, store = root) {
   if (!verdict || !def.verdict || !names.includes(def.main)) return [];
   const file = path.join(root, def.main);
   const stat = fs.lstatSync(file);
-  if (!stat.isFile() || stat.size > MAX_BYTES) return [];
+  if (!stat.isFile() || stat.size > mostBytes(def.main, def)) return [];
   const body = verdict();
   if (!isObject(body) || body.verdict === 'escalate') return [];
   return def.verdict(fs.readFileSync(file, 'utf8'), body, workflow, store);

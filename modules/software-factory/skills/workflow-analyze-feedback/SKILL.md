@@ -26,6 +26,11 @@ the scenario writer, the questions writer and the reply writer.
 
 ## The order of the run
 
+Before each command that records a verdict, do "Replies to comments" of
+`running-a-software-workflow`, also where a step says to start no agent or push nothing.
+The reasons are the triager's list "Left out:" and each list "Already so:". Skip it at "The
+start of the work".
+
 1. Pull, then run `<qory> work-item show`, and no `checks.cjs fixes`. When its `stage.id`
    is null and `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start
    of the work" in place of steps 2 to 10.

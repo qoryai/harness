@@ -1598,9 +1598,10 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
         answer ? 'Recorded nothing.' : `Checked the step ${id}: the ledger is unchanged.`]);
       assert.equal(JSON.stringify(stored(w).ledger), before, id);
     };
+    const most = name.endsWith('.json') ? 1048576 : 262144;
     const gone = [`Write ${name} in the artifact folder, then end the step again.`,
       `  ${path.join(call.artifacts, name)} is missing, is a link, or is not a ` +
-        'regular file of at most 262144 bytes.'];
+        `regular file of at most ${most} bytes.`];
     stopped(...gone);
     const { file, reported } = reviewedFile(call, id);
     const at = `.step-reports/${reviewer}/${path.basename(reported)}`;
@@ -1613,7 +1614,7 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
     stopped(...gone);
     fs.rmSync(file);
     // A file of more bytes, and a folder at the path.
-    fs.writeFileSync(file, 'x'.repeat(262145));
+    fs.writeFileSync(file, 'x'.repeat(most + 1));
     stopped(...gone);
     fs.rmSync(file);
     fs.mkdirSync(file);
@@ -2490,6 +2491,41 @@ test('ledger: with --notes, no pass replays after a failed pass that left its wo
   assert.equal(passOf(noted(call, v, 'deliverable:d-1', [...v.inputs, finding])), 'Run 2');
   ended(call, v, 'failed');
   assert.equal(passOf(noted(resumed(v), v)), 'Run 3');
+});
+
+test('ledger: a review comment is a note, unless the skill of the workflow reads them', () => {
+  const sent = { ...noteOf('rc_a', 'answer'), comment: 'c1' };
+  // Qory Apiary gives a reply on a comment no id: its id is the one of its source in feedback.
+  const reply = { ...noteOf(null, 'answer', 'Not yet.\r\n'), comment: 'c1' };
+  const key = `cm_${sha(`${reply.at}\nNot yet.\n`).slice(0, 16)}`;
+  // An answer to a question, and a note of an older Qory Apiary, have no member comment.
+  const others = [noteOf('an_b', 'answer'), noteOf('rc_c', 'answer'), noteOf(null, 'answer')];
+  const passes = (comment, line) => {
+    const w = work();
+    const { plugin, own } = ownHome([SKILL, DEVELOPER, DEBUGGER]);
+    if (line) fs.appendFileSync(own(SKILL), `\n${line}\n`);
+    openNotes(w, others);
+    let call = resumed(w, { plugin });
+    const got = [passOf(noted(call, w))];
+    ended(call, w, 'done');
+    openNotes(w, [...others, comment]);
+    call = resumed(w, { plugin });
+    got.push(passOf(noted(call, w)));
+    return [got, stored(w).ledger.steps.at(-1).notes];
+  };
+  assert.deepEqual(passes(sent), [['Run 1', 'Run 2'], ['rc_a']]);
+  assert.deepEqual(passes(reply), [['Run 1', 'Run 2'], [key]]);
+  assert.deepEqual(passes(sent, 'Review comments: read.'), [['Run 1', 'Replay 1'], []]);
+  assert.deepEqual(passes(reply, 'Review comments: read.'), [['Run 1', 'Replay 1'], []]);
+  // The rule is in the skill, and each workflow whose writers reply has the line.
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8');
+  assert.match(read('core/skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' '),
+    /each `answer` with a `comment`, unless your workflow's skill has the line "Review comments: read\."/);
+  for (const name of ['write-specification', 'write-requirements', 'draw-mockups',
+    'record-technical-decisions', 'write-demo-scenarios']) {
+    assert.match(read(`software-factory/skills/workflow-${name}/SKILL.md`),
+      /^Review comments: read\.$/m, name);
+  }
 });
 
 test('ledger: shortcut: a pass made while a note was open is no pass of the files alone', () => {

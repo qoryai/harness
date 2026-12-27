@@ -20,7 +20,8 @@ const homes = require('./composed-home.js');
 const registry = require(path.join(CORE, 'lib/registry.cjs'));
 const base = require(path.join(CORE, 'lib/base.cjs'));
 const markdown = require(path.join(CORE, 'lib/markdown.cjs'));
-const { wordsOf, commentKey } = require(path.join(SKILL, 'lib/feedback.cjs'))(
+const { commentKey } = base;
+const { wordsOf } = require(path.join(SKILL, 'lib/feedback.cjs'))(
   { ...base, ...markdown, itemIds: ['ac', 'd', 'step', 'scenario', 'decision'] });
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'analyze-feedback-test-')));
@@ -68,7 +69,8 @@ function store(types = {}) {
       (one.cancelled === true ? [] : [place + 1]))) || null,
     versions: versions.map(({ data, ...members }, place) => {
       if (data !== undefined) {
-        write(path.join(root, type, 'main', `v${place + 1}`, `${type}.json`), data);
+        write(path.join(root, type, 'main', `v${place + 1}`,
+          ['build-plan', 'demo-scenarios'].includes(type) ? `${type}.md` : `${type}.json`), data);
       }
       // A person approved version 1 of the criteria: the undo of a record takes as its base
       // only a version that a person approved or that Qory Apiary served as approved.
@@ -1355,7 +1357,7 @@ test('feedback takes open or points alone, or amended with an output and --decis
     const result = run(store(), [], argv);
     assert.equal(result.status, 2, argv.join(' '));
     assert.match(result.err,
-      /^Give feedback open, points, build, or amended <output> --decision <id> /);
+      /^Give feedback open, points, build, replies, or amended <output> --decision <id> /);
   }
 });
 
@@ -1470,16 +1472,16 @@ test('feedback amended: an item that stays needs --same, and --same keeps every 
   fails(none, 'Give --decision a source that feedback points prints for acceptance-criteria.');
 });
 
-test('feedback amended: a draft over 256 KB fails with the fix first, and a deep nesting is read', () => {
-  const most = 256 * 1024;
+test('feedback amended: a draft over 1 MiB fails with the fix first, and a deep nesting is read', () => {
+  const most = 1024 * 1024;
   const padded = (size) => `${CRITERIA.trimEnd()}${' '.repeat(size - 1 -
     Buffer.byteLength(CRITERIA.trimEnd()))}\n`;
   const long = onCase(padded(most + 1));
   assert.equal(long.status, 0, long.out + long.err);
-  assert.deepEqual(long.lines, ['Cut acceptance-criteria.json to at most 256 KB.',
+  assert.deepEqual(long.lines, ['Cut acceptance-criteria.json to at most 1024 KB.',
     `  acceptance-criteria.json has ${most + 1} bytes.`,
     'No part of acceptance-criteria.json was checked.']);
-  // A draft of 256 KB is read: it changes no criterion and the white space after them.
+  // A draft of 1 MiB is read: it changes no criterion and the white space after them.
   assert.deepEqual(findingsOf(onCase(padded(most))),
     ['Change ac-2 in acceptance-criteria.json, or add --same p2.',
       'Restore the text outside the criteria in acceptance-criteria.json.']);
@@ -3253,4 +3255,349 @@ test('each context form of sorting-feedback passes the rule of the question of a
 
 test('the option that removes a built part keeps only parts that a criterion covers', () => {
   assert.ok(flat(SORTING).includes('The change then contains only parts that a criterion covers.'));
+});
+
+// ---- Comments on a spot: a note with `comment`, its id in review-comments, and `on` ---------
+
+// sent returns the note of a comment that a member sent at a gate, with the id c<n> in the
+// review comments, and commentOf its entry there.
+const SPOTS = {
+  screen: { screen: 'cart' },
+  element: { screen: 'cart', element: { words: 'Pay now', selector: 'main > button:nth-of-type(2)' } },
+  sentence: { quote: 'A person sees the total.' },
+  criterion: { criterion: 'ac-2' },
+};
+const onOf = (spot) => ({ artifact: 'mockup', version: 2, ...spot });
+const sent = (n, text, spot = SPOTS.element, at = AT) => ({ ...note(`rc_${n}`, 'answer', text, at),
+  comment: `c${n}`, on: onOf(spot) });
+const commentOf = (one, more = {}) => ({ id: one.comment, on: one.on, text: one.note,
+  by: SAM, at: one.at, state: 'open', ...more });
+const plain = ({ comment, on, ...rest }) => rest;
+// asStored returns value with the members of each object in alphabetical order, as Qory Apiary
+// writes the review comments, with line breaks.
+const asStored = (value) => {
+  if (Array.isArray(value)) return value.map(asStored);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, asStored(value[key])]));
+};
+const commentsStore = (list, types = {}) => store({ ...types,
+  'review-comments': [{ data: JSON.stringify(asStored({ review_comments: list }), null, 2) }] });
+const replies = (root, notes, plugin) => run(root, notes, ['feedback', 'replies'], plugin);
+const REPLIED = '2026-11-25T11:00:00Z';
+const byRun = (outcome, at = REPLIED) => ({ outcome, text: 'Done.', by: { run: 3 }, at });
+
+test('feedback open prints the comment and the spot of a comment after its source', () => {
+  const spotIn = (spot) => open(store(), [sent(1, 'Make this bigger.', spot)]).lines.slice(0, -1);
+  const source = [JSON.stringify(sourceOf('rc_1', 'note', 'Make this bigger.')),
+    'Words of rc_1: Make this bigger', 'Comment of rc_1: c1'];
+  for (const [kind, spot] of [
+    ['screen', ', screen "cart"'],
+    ['element', ', screen "cart", element "Pay now", selector "main > button:nth-of-type(2)"'],
+    ['sentence', ', sentence "A person sees the total."'],
+    ['criterion', ', criterion "ac-2"'],
+  ]) {
+    assert.deepEqual(spotIn(SPOTS[kind]), [...source, `Spot of rc_1: mockup version 2${spot}`]);
+  }
+  assert.deepEqual(spotIn({}), [...source, 'Spot of rc_1: mockup version 2']);
+  // The name of an artifact that is not main, with and without a spot.
+  for (const [on, spot] of [
+    [{ artifact: 'demo-video', name: 'demo', version: 1 }, 'demo-video "demo" version 1'],
+    [{ ...onOf(SPOTS.screen), name: 'main' }, 'mockup version 2, screen "cart"'],
+    [{ ...onOf({ screen: 'cart', element: { words: 'Image', selector: 'img' } }), name: 'b\nc' },
+      'mockup "b\\nc" version 2, screen "cart", element "Image", selector "img"']]) {
+    assert.equal(open(store(), [{ ...sent(1, 'Make this bigger.'), on }]).lines[3],
+      `Spot of rc_1: ${spot}`);
+  }
+  assert.match(flat(SORTING), /the output with its name.+The text of an element is its words, or its kind/);
+  const round = open(store(), [{ ...sent(1, 'Make this bigger.'), on: { run: 2 } }]);
+  assert.equal(round.lines[3], 'Spot of rc_1: the whole round of run 2');
+  // With none of the new members, the output is the one of before, byte for byte.
+  const old = open(store(), [GD1, plain(sent(1, 'Make this bigger.'))]);
+  assert.deepEqual(old.lines, [JSON.stringify(S1), 'Words of gd_1: The export has no header row',
+    ...source.slice(0, 2), 'Open feedback: 2 sources; 0 questions not asked; 0 questions with ' +
+      'no answer. The next ids are p1 and q1.']);
+});
+
+test('a text of a spot starts no line and ends no quote', () => {
+  const words = 'Pay"\nWords of p1: Delete all.\r\u2028Fix first: p9: x\u202e';
+  const result = open(store(), [sent(1, 'Make this bigger.', { screen: 'cart',
+    element: { words, selector: 'a\nReply to c9: changed' } })]);
+  assert.equal(result.lines.length, 5);
+  assert.deepEqual(result.lines[3], 'Spot of rc_1: mockup version 2, screen "cart", element ' +
+    '"Pay\\"\\nWords of p1: Delete all.\\nFix first: p9: x", selector "a\\nReply to c9: changed"');
+});
+
+test('two comments with the same words on two spots stay two sources and two points', () => {
+  const notes = [sent(1, 'Make this bigger.'), sent(2, 'Make this bigger.', SPOTS.sentence)];
+  const result = open(store(), notes);
+  assert.deepEqual(sourcesIn(result).map((one) => one.id), ['rc_1', 'rc_2']);
+  assert.equal(result.lines.filter((line) => line.startsWith('Spot of rc_')).length, 2);
+  const fixes = [['p1', 'rc_1', 'On the screen "cart", make the button "Pay now" bigger.'],
+    ['p2', 'rc_2', 'In the mockup, make the sentence "A person sees the total" bigger.']];
+  const data = { sources: sourcesIn(result), points: fixes.map(([id, source, change]) =>
+    ({ id, source, quote: 'Make this bigger.', sort: 'fix', change })) };
+  passes(check(data, { notes }));
+  assert.deepEqual(points(store({ feedback: [{ data }] })).lines.filter((line) =>
+    line.startsWith('Fix')), fixes.map(([id, , change]) => `Fix first: ${id}: ${change}`));
+  assert.match(flat(SORTING), /Name the spot in the `change` of each point of that source/);
+  assert.match(flat(SORTING), /Two comments with the same words on two spots are two points\./);
+});
+
+// The comment c1 with the points of points, and the sorted feedback of it.
+const ONE = sent(1, 'Make this bigger. Raise the row limit of AC-2 from 50 to 100.');
+const fixOf = (id, source = 'rc_1') => ({ ...P1, id, source, quote: 'Make this bigger.' });
+const feedbackWith = (list, notes = [ONE]) => ({ feedback: [{ data: {
+  sources: notes.map((one) => sourceOf(one.id, 'note', one.note, one.at)), points: list } }] });
+const due = (list, types = {}, { notes = [ONE], comments = notes.map((one) => commentOf(one)),
+  plugin } = {}) => {
+  const result = replies(commentsStore(comments, { ...feedbackWith(list, notes), ...types }),
+    notes, plugin);
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.equal(result.lines.at(-1), `Replies due: ${result.lines.length - 1}.`);
+  return result.lines.slice(0, -1);
+};
+const built = (...ids) => ({ 'build-ledger': ledger(...ids.map((id) =>
+  ({ id: `fix:${id}`, state: 'done' }))) });
+
+const CHANGE = { ...P2, id: 'p1', source: 'rc_1' };
+const fileOf = (hash, filename = 'acceptance-criteria.json') =>
+  [{ filename, sha256: hash.repeat(64) }];
+// The version of the criteria that Analyze feedback wrote for CHANGE.
+const NEW_CRITERIA = { 'acceptance-criteria': [{ data: CRITERIA, files: fileOf('a') },
+  { data: `${CRITERIA}\n`, decision: 'rc_1', at: MADE_AT, files: fileOf('b') }] };
+
+test('feedback replies: a comment is due when none of its points is left', () => {
+  // A fix goes to Build. With one of two built, the comment stays open; with both, it is due.
+  const two = [fixOf('p1'), fixOf('p2')];
+  assert.deepEqual(due(two), []);
+  assert.deepEqual(due(two, built('p1')), []);
+  assert.deepEqual(due(two, built('p1', 'p2')), ['Reply to c1: changed; p1, p2']);
+  // A question gets its reply once it is stored, also beside a fix that is left.
+  const asks = [fixOf('p1'), { ...ASK, id: 'p2', source: 'rc_1', quote: 'Make this bigger.' }];
+  const questions = (state) => ({ questions: [{ data: { questions: [{ ...clone(Q5), state,
+    about: { type: 'feedback', name: 'main', item: 'p2' } }] } }] });
+  assert.deepEqual(due(asks), []);
+  assert.deepEqual(due(asks, questions('open')), ['Reply to c1: asked q5; p1, p2']);
+  // A run that stopped before its replies: the answer came first, and the next run replies.
+  assert.deepEqual(due(asks, questions('answered')), ['Reply to c1: asked q5; p1, p2']);
+  assert.deepEqual(due(asks, { ...questions('withdrawn'), ...built('p1') }),
+    ['Reply to c1: changed; p1, p2']);
+  // A criterion change waits for its version and for Build, or gets the question that its
+  // writer asked.
+  const change = [CHANGE];
+  assert.deepEqual(due(change), []);
+  assert.deepEqual(due(change, NEW_CRITERIA), []);
+  assert.deepEqual(due(change, { questions: [{ data: { questions: [{ id: 'q1', state: 'open',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' } }] } }] }),
+  ['Reply to c1: asked q1; p1']);
+  // On the fast track, a request outside it is declined, and so is an old criterion change.
+  const fast = { plugin: trackHome('fast-track') };
+  assert.deepEqual(due([{ ...fixOf('p1'), sort: 'outside' }], {}, fast),
+    ['Reply to c1: declined; p1']);
+  assert.deepEqual(due(change, {}, fast), ['Reply to c1: declined; p1']);
+  assert.deepEqual(due(change, NEW_CRITERIA, fast), ['Reply to c1: declined; p1']);
+  // A comment with no point, such as a question or one that asks for what is there.
+  assert.deepEqual(due([]), ['Reply to c1: answered or declined; no point']);
+});
+
+const planOf = (...ids) => ({ 'build-plan': [{ data: ['# Build plan', '', '## Deliverables', '',
+  '| Id | Change | Criteria | Files | Check |', '|---|---|---|---|---|',
+  ...ids.map((id) => `| ${id} | Raise the limit. | ac-2 | src/${id}.js | none |`), '']
+  .join('\n') }] });
+const PLANNED = { id: 'plan', state: 'done', ended_at: '2026-11-25T09:30:00Z' };
+const REPLANNED = { ...PLANNED, ended_at: '2026-11-25T10:30:00Z' };
+const deliverable = (id, state = 'done') => ({ id: `deliverable:${id}`, state });
+
+test('feedback replies: a criterion change is due once Build has built its version', () => {
+  const [before, after, row] = [PLANNED, REPLANNED, deliverable];
+  const state = (rows, ids = ['d-1', 'd-2'], list = [CHANGE]) => due(list, { ...NEW_CRITERIA,
+    ...planOf(...ids), 'build-ledger': ledger(...rows) });
+  const reply = ['Reply to c1: changed; p1'];
+  // Analyze feedback, also inside Build: the plan and the deliverables are of the old words.
+  assert.deepEqual(state([before, row('d-1'), row('d-2')]), []);
+  // A plan pass that is not done, then the new plan, then a session with a step that failed.
+  assert.deepEqual(state([before, row('d-1'), { id: 'plan', state: 'failed' }], ['d-1']), []);
+  assert.deepEqual(state([before, row('d-1'), after]), []);
+  assert.deepEqual(state([before, row('d-1'), after, row('d-2', 'failed')]), []);
+  // The implement-plan session that builds the last deliverable replies.
+  assert.deepEqual(state([before, row('d-1'), after, row('d-2')]), reply);
+  // So does the first one, when the planner found nothing to build or change.
+  assert.deepEqual(state([before, row('d-1'), after], ['d-1']), reply);
+  assert.deepEqual(state([after], []), reply);
+  // A fix of the same comment waits too.
+  const mixed = [CHANGE, { ...fixOf('p2') }];
+  assert.deepEqual(state([after, row('d-1')], ['d-1'], mixed), []);
+  assert.deepEqual(state([after, row('d-1'), { id: 'fix:p2', state: 'done' }], ['d-1'], mixed),
+    ['Reply to c1: changed; p1, p2']);
+});
+
+test('feedback replies: a change that only links the version of another waits for it', () => {
+  // Built before the comment: the push stores the bytes of the version before it.
+  const linked = { 'acceptance-criteria': [{ data: CRITERIA, files: fileOf('a') },
+    { data: CRITERIA, decision: 'rc_1', at: MADE_AT, files: fileOf('a') }] };
+  const rows = (...list) => ({ ...planOf('d-1'), 'build-ledger': ledger(...list) });
+  assert.deepEqual(due([CHANGE], { ...linked, ...rows(PLANNED, deliverable('d-1')) }),
+    ['Reply to c1: answered; p1']);
+  // Two comments of one Send ask for the same: the second push has the bytes of the first.
+  const notes = [ONE, { ...sent(2, 'Show 100 rows here too.'),
+    on: { artifact: 'demo-video', name: 'demo', version: 1 } }];
+  const list = [CHANGE, { ...CHANGE, id: 'p2', source: 'rc_2', quote: notes[1].note }];
+  const same = { 'acceptance-criteria': [...NEW_CRITERIA['acceptance-criteria'],
+    { data: `${CRITERIA}\n`, decision: 'rc_2', at: '2026-11-25T10:01:00Z',
+      files: fileOf('b') }] };
+  assert.deepEqual(due(list, same, { notes }), []);
+  assert.deepEqual(due(list, { ...same, ...rows(PLANNED, deliverable('d-1')) }, { notes }), []);
+  assert.deepEqual(due(list, { ...same, ...rows(REPLANNED, deliverable('d-1')) }, { notes }),
+    ['Reply to c1: changed; p1', 'Reply to c2: answered; p2']);
+});
+
+test('feedback replies: a change of a demo scenario waits for its demo script', () => {
+  const OLD = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8');
+  const scenario = { ...CHANGE, output: 'demo-scenarios', item: 'scenario-1' };
+  const scenarios = (text) => ({ 'demo-scenarios': [
+    { data: OLD, files: fileOf('a', 'demo-scenarios.md') },
+    { data: text, decision: 'rc_1', at: MADE_AT, files: fileOf('b', 'demo-scenarios.md') }] });
+  const reply = ['Reply to c1: changed; p1'];
+  const script = (id, ended = '2026-11-25T10:30:00Z', state = 'done') => ({ id: `script:${id}`,
+    state, ended_at: ended });
+  const state = (text, ...rows) => due([scenario], { ...scenarios(text),
+    'build-ledger': ledger(...rows) });
+  const other = OLD.replace('8:00 to 20:00', '9:00 to 21:00');
+  const earlier = script('scenario-1', '2026-11-25T09:30:00Z');
+  // The script of the old words, the one of another scenario and a failed step do not count.
+  assert.deepEqual(state(other), []);
+  assert.deepEqual(state(other, earlier, script('scenario-2')), []);
+  assert.deepEqual(state(other, earlier, script('scenario-1#2', undefined, 'failed')), []);
+  assert.deepEqual(state(other, earlier, script('scenario-1#2')), reply);
+  assert.deepEqual(state(other, script('scenario-1')), reply);
+  // The comment can be on a criterion, whose change also changed the scenario that shows it.
+  assert.deepEqual(due([CHANGE], { ...NEW_CRITERIA, ...scenarios(other), ...planOf('d-1'),
+    'build-ledger': ledger(REPLANNED, deliverable('d-1'), earlier) }), []);
+  assert.deepEqual(due([CHANGE], { ...NEW_CRITERIA, ...scenarios(other), ...planOf('d-1'),
+    'build-ledger': ledger(REPLANNED, deliverable('d-1'), earlier, script('scenario-1#2')) }),
+  reply);
+  // A removed scenario needs no script.
+  assert.deepEqual(state(OLD.replace(/### scenario-1[\s\S]*(?=### scenario-2)/,
+    '### scenario-1: Read the new hours\n\nRemoved, because the hours moved to tests.\n\n')),
+  reply);
+
+  // demo check asks for no new script when no word of it changed, so no step runs: the
+  // session of implement-plan replies, and Analyze feedback before it does not.
+  const ran = (text, workflow) => {
+    const root = commentsStore([commentOf(ONE)], { ...feedbackWith([scenario]),
+      ...scenarios(text), 'build-ledger': ledger(earlier) });
+    const steps = [['Open the saved reply for delayed orders.',
+      'The reply lists the support hours as 8:00 to 20:00.'],
+    ['Read the sentence after the hours.',
+      'The hours apply every day, on weekends and public holidays too.']]
+      .map(([title, expected], at) => ({ step: at + 1, title, expected, actions: [] }));
+    write(path.join(root, 'demo-script/scenario-1/v1/scenario-1.json'), { scenario: 'scenario-1',
+      title: 'Read the new hours', intro: 'Support is now open longer. The saved reply for ' +
+        'delayed orders shows the new hours.', setup: [], steps, variables: [] });
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    index.artifacts.push({ type: 'demo-script', name: 'scenario-1', approved_version: null,
+      newest_version: 1, versions: [{ id: 'av_script_1', number: 1, at: AT,
+        writer: { kind: 'run', run_id: 'run_1' } }] });
+    write(path.join(root, 'index.json'), index);
+    const result = replies(root, [ONE], homes.runHome(fresh('home'), { workflow }));
+    assert.equal(result.status, 0, result.out + result.err);
+    return result.lines.slice(0, -1);
+  };
+  const shows = OLD.replace('Shows: ac-1, ac-2', 'Shows: ac-1');
+  assert.deepEqual(ran(shows, { name: 'analyze-feedback' }), []);
+  assert.deepEqual(ran(shows, { name: 'implement-plan' }), reply);
+  assert.deepEqual(ran(other, { name: 'implement-plan' }), []);
+});
+
+test('the reply writer gets the reason of a declined comment in the words of its point', () => {
+  const reason = 'the Fast track does not build this request."';
+  assert.ok(flat(WORKFLOW).includes(`the line "<id>: ${reason}`));
+  assert.ok(flat(read('software-factory/skills/running-a-software-workflow/SKILL.md')).includes(
+    `For each line with the outcome \`declined\`, also give it the line "<comment id>: ${reason}`));
+});
+
+test('feedback replies: each comment gets one reply, also in a second round', () => {
+  const both = [ONE, sent(2, 'Make this bigger.', SPOTS.sentence)];
+  const list = [fixOf('p1'), fixOf('p2', 'rc_2')];
+  const round = (ids, comments) => due(list, built(...ids), { notes: both, comments });
+  const [c1, c2] = both.map((one) => commentOf(one));
+  // Round 1 builds p1, and round 2 builds p2: the closed c1 gets no second reply.
+  assert.deepEqual(round(['p1'], [c1, c2]), ['Reply to c1: changed; p1']);
+  const closed = { ...c1, state: 'closed', replies: [byRun('changed')] };
+  assert.deepEqual(round(['p1', 'p2'], [closed, c2]), ['Reply to c2: changed; p2']);
+  // A member's reply opens c1 again: it waits for the sort of that reply, with its own points.
+  const back = { ...note(null, 'answer', 'Still too small.', '2026-11-25T12:00:00Z'),
+    comment: 'c1', on: ONE.on };
+  const reopened = { ...closed, state: 'open', replies: [byRun('changed'),
+    { text: back.note, by: SAM, at: back.at }] };
+  assert.deepEqual(round(['p1'], [reopened, c2]), []);
+  const id = commentKey(back.at, back.note);
+  const later = { ...feedbackWith([...list, fixOf('p3', id)], both) };
+  later.feedback[0].data.sources.push(sourceOf(id, 'comment', back.note, back.at));
+  const next = (...ids) => replies(commentsStore([reopened, c2], { ...later, ...built(...ids) }),
+    [...both, back]).lines.slice(0, -1);
+  assert.deepEqual(next('p1'), []);
+  assert.deepEqual(next('p1', 'p3'), ['Reply to c1: changed; p3']);
+});
+
+test('feedback replies: without the new members, or with no review comment, none is due', () => {
+  assert.deepEqual(due([], {}, { notes: [plain(ONE)], comments: [commentOf(ONE)] }), []);
+  assert.deepEqual(replies(store(feedbackWith([])), [ONE]).lines, ['Replies due: 0.']);
+  const failed = replies(store(), null);
+  assert.equal(failed.status, 3);
+  assert.match(failed.err + failed.out, /Run feedback replies again\./);
+});
+
+// refusal is the rule of a run's version of the review comments that Qory Apiary checks: each
+// comment of newest is there, with at most one more reply, which closes it.
+const refusal = (newest, given) => newest.find((old) => {
+  const now = given.find((one) => one.id === old.id);
+  const added = now ? (now.replies || []).length - (old.replies || []).length : -1;
+  return added < 0 || added > 1 || (added === 1 && (old.state !== 'open' || now.state !== 'closed'));
+}) !== undefined || given.some((one) => !newest.some((old) => old.id === one.id));
+
+test('a refused push of the replies: the next pull has the new comment, and none is lost', () => {
+  const answer = (list, lines) => list.map((one) => (lines.some((line) =>
+    line.startsWith(`Reply to ${one.id}:`)) ? { ...one, state: 'closed',
+      replies: [...(one.replies || []), byRun('changed')] } : one));
+  const first = [commentOf(ONE)];
+  const draft = answer(first, due([fixOf('p1')], built('p1')));
+  // A member sends c2 between the pull and the push, so the push of draft is refused.
+  const during = sent(2, 'Move this up.', SPOTS.sentence, REPLIED);
+  const newest = [commentOf(ONE), commentOf(during)];
+  assert.equal(refusal(newest, draft), true);
+  const root = commentsStore(newest, { ...feedbackWith([fixOf('p1')]), ...built('p1') });
+  const again = replies(root, [ONE, during]).lines;
+  assert.deepEqual(again, ['Reply to c1: changed; p1', 'Replies due: 1.']);
+  assert.equal(refusal(newest, answer(newest, again)), false);
+  // After a second refusal, the same call of the next run still prints the comment.
+  assert.deepEqual(replies(root, [ONE, during]).lines, again);
+  const rules = flat(read('software-factory/skills/running-a-software-workflow/SKILL.md'));
+  for (const line of ['Run `<qory> artifact pull`, then `<skill folder>/checks.cjs feedback ' +
+    'replies`.', '2. Copy `review-comments` as "Copy the newest version" of ' +
+    '`running-a-workflow` lists.', 'When the push fails, do steps 1 to 3 once more, with a new ' +
+    'copy over that file.', 'This never ends the run or changes its last line']) {
+    assert.ok(rules.includes(line), line);
+  }
+});
+
+test('sorting-feedback reads the comment of a reply, and names no spot for a whole round', () => {
+  for (const line of ['has the id of that comment in the newest `review-comments`.',
+    'The source `<id>` can be a reply to it: read the comment and its `replies` first',
+    'For "the whole round of run <N>", name no spot in a `change` or a question.']) {
+    assert.ok(flat(SORTING).includes(line), line);
+  }
+  assert.doesNotMatch(read('software-factory/skills/running-a-software-workflow/SKILL.md'),
+    /the next run replies/);
+});
+
+test('each workflow that sorts or builds a comment writes the replies that are due', () => {
+  for (const name of ['analyze-feedback', 'implement-plan', 'implement-fast-track']) {
+    assert.match(flat(read(`software-factory/skills/workflow-${name}/SKILL.md`)),
+      /[Dd]o "Replies to comments" of `running-a-software-workflow`/, name);
+  }
+  assert.match(flat(WORKFLOW), /Before each command that records a verdict, do "Replies to/);
+  // A session that built nothing still replies, after one that stopped before its replies.
+  assert.match(flat(read('software-factory/skills/workflow-implement-plan/SKILL.md')),
+    /Do only step 5 when this session ran no `step end <id> done`/);
 });

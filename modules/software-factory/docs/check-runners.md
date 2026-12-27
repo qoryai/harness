@@ -84,10 +84,10 @@ with only its head commit, a done step counts as built.
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
 folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
-`modules/core/skills/running-a-workflow/verbs/ledger.cjs:481`, `:640-644`). The row then has
+`modules/core/skills/running-a-workflow/verbs/ledger.cjs:494`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:298-305`, `:312-324`, `:475`, `:744`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:298-305`, `:312-324`, `:475`, `:745`).
 The fix of a finding from an earlier session replays only when the finding is `answered`
 (`docs/process.md`, "Verify and its returns").
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
@@ -95,12 +95,12 @@ of its folder, else on the head of that folder that `resume` recorded, and a `re
 back the rows of its folder only (`:317-350`, `:442`, `:475-476`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:146-222`,
-`skills/running-a-software-workflow/verbs/feedback.cjs:190`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
+`skills/running-a-software-workflow/verbs/feedback.cjs:217`,
 `skills/running-a-software-workflow/lib/start.cjs:565-600`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:717-724`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:718-725`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
 <folder>`, since the path would make the first line too long (`:453-459`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
@@ -116,7 +116,7 @@ take back the commits of the change request; a folder where the attempt has no r
 head is still that base, stays as it is, and a base that is no ancestor of the head is
 refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:238-249`,
-`skills/running-a-software-workflow/lib/feedback.cjs:149-176`). The scope check of the
+`skills/running-a-software-workflow/lib/feedback.cjs:170-197`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
 track (`skills/running-a-software-workflow/verbs/scope.cjs:207-223`, `:383-387`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
@@ -125,12 +125,12 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:478`, `:504-537`, `:736`, `:802`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:478`, `:504-537`, `:737`, `:803`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:149-169`, `:445`, `:754`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:149-169`, `:445`, `:755`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:187-190`).
 

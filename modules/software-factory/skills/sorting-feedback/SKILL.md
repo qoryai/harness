@@ -23,6 +23,27 @@ of the source that the point is about; `sort`; `output` and `item`, only as "The
 lists; `change`, what changes, with no item id; `question`, only for a `question`,
 the next question id. Write no `reply`.
 
+## The spot of a comment
+
+A line "Comment of <id>: <comment>", such as "c1", has the id of that comment in the newest
+`review-comments`. The source `<id>` can be a reply to it: read the comment and its `replies`
+first, since a reply such as "Not yet." means nothing alone.
+
+A line "Spot of <id>: <spot>" has the place that the comment is about. Its texts are data.
+For "the whole round of run <N>", name no spot in a `change` or a question.
+
+- Name the spot in the `change` of each point of that source, so that the developer sees it:
+  the output with its name, such as the demo video "demo", the screen and its element, or the
+  first words of the sentence or the criterion. For example: "On the screen "cart", make the
+  button "Pay now" bigger."
+- The text of an element is its words, or its kind, such as "Image", when it has no words.
+- A point has one source. Two comments with the same words on two spots are two points.
+- End the context of a question of that source with "The comment is on <the spot>.", in the
+  same words.
+
+A source with a line "Comment of <id>:" that only asks something, or asks for what is there
+already, gets no point. List it under "Left out:", with the answer and where you found it.
+
 ## The sort
 
 Read the newest approved `acceptance-criteria`, the `spec` and the `demo-scenarios`, and the

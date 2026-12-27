@@ -17,7 +17,7 @@ const HARNESS_REPORT = path.join('.qory', 'harness-report.json');
 // letter other than i, l, o and u.
 const DESTINATION_ID = /^tg_[0-9a-hjkmnp-tv-z]{16}$/;
 
-// A top questions.json of end --offline that is no regular file of at most MAX_BYTES: only
+// A top questions.json of end --offline that is no regular file within its limit: only
 // the check of the questions draft reports it.
 class BadQuestions extends Missing {}
 

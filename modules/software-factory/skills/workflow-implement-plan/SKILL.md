@@ -383,10 +383,10 @@ needs a change to the answer of <question id>: <what blocks it>`:
 
 ## The submission
 
-Skip this section where another says so, at an end as "Failures" lists, and when this
-session ran no `step end <id> done`, unless the build plan has no deliverable. With a
-`change-description` in `index.json`, skip step 1: the change request is the record, and
-`report-build` writes `build-report.md` alone.
+Skip this section where another says so and at an end as "Failures" lists. Do only step 5
+when this session ran no `step end <id> done`, unless the build plan has no deliverable.
+With a `change-description` in `index.json`, skip step 1: the change request is the record,
+and `report-build` writes `build-report.md` alone.
 <!-- shortcut: a session whose done steps froze no new commit still does "The submission";
 skip it by `qory.start_commits` once qory writes it. -->
 
@@ -422,7 +422,9 @@ skip it by `qory.start_commits` once qory writes it. -->
    "Failures" of `running-a-workflow` lists, with "The run could not push its build
    report." When `--drop` exits with 3, end as "Failures" lists for the checks script
    instead.
-5. Go back to the section that started this one.
+5. Do "Replies to comments" of `running-a-software-workflow`, with the lines `Reply:` of the
+   reports of the steps `fix:p<N>` as the reasons. Go back to the section that started this
+   one.
 
 ## The end
 
