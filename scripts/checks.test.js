@@ -3439,6 +3439,35 @@ test('a claim under "Unverified:" starts no writer, and a clean report ends the 
   assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
 });
 
+// Catches: a decided behaviour with no criterion asks the member for a word again or stops
+// Shape, and a review of the record that lets it pass.
+test('a decision that needs a new criterion goes to write-requirements and back, in Shape', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', file,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const shape = read('workflow-write-specification');
+  const cases = shape.split('by the first case that fits its report: ')[1];
+  assert.ok(cases.startsWith('- With a line `Blocked: needs a new criterion: <the change>` of ' +
+    '`record-technical-decisions`, the line is a pending item of `write-requirements`, with ' +
+    '"Write this criterion, and ask no question about it.", and one of ' +
+    '`record-technical-decisions`. Start a new pass with the two.'));
+  // The limits on the follows end the round trip: no loop.
+  assert.ok(shape.includes('Any other planner\'s fact, or a "Blocked:" line of step 3, that ' +
+    'needs that start ends it with a `run_again` point'));
+  assert.ok(read('planning-shape').split('These are no stops: ')[1].split('Route only')[0]
+    .includes('a "Blocked:" line of `record-technical-decisions` that starts with `needs a ' +
+      'new criterion`, which the session routes'));
+  // Alone, the workflow still asks, as "Stops on the spec" lists.
+  assert.ok(read('workflow-record-technical-decisions').includes('Under a higher workflow, a ' +
+    '"Blocked:" line that starts with `needs a new criterion` writes no point: push no record, ' +
+    'and end with that line, unchanged.'));
+  assert.ok(read('writing-decisions').includes('A decision that changes what the product does ' +
+    'for its users rests on a criterion that covers it. With none, also when a person asked to ' +
+    'change no criterion, report `Blocked: needs a new criterion: <the change>`.'));
+  assert.ok(read('checking-decisions').includes('`- Rests on: no criterion, by the answer.` ' +
+    'stands only on a choice of how to build, when an answer states that the spec needs no ' +
+    'rule.'));
+});
+
 // A small workflow that ends with review findings for its writers goes back to the writers
 // while it has follows left; at the limit, the run ends with the points of the stop.
 test('a stop with review findings for the writers: Shape follows the workflow again', () => {
@@ -3491,8 +3520,8 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   assert.ok(stop.includes('at the limit, the session ends the run with the points of the ' +
     'stop.'));
   assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends it as a ' +
-    '"Stop:" line does in step 3. Any other planner\'s fact that needs that start ends it ' +
-    'with a `run_again` point: "This run had no round left for a needed change to the ' +
+    '"Stop:" line does in step 3. Any other planner\'s fact, or a "Blocked:" line of step 3, ' +
+    'that needs that start ends it with a `run_again` point: "This run had no round left for a needed change to the ' +
     '<output>." A line of a `check` of step 4 that needs that start stops the run with this ' +
     'line, as "Failures" of `running-a-workflow` lists.'));
   // Each small workflow of Shape gives the points of a stop to the questions writer and

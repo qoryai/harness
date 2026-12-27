@@ -67,10 +67,11 @@ else the largest with an earlier `at`. List each older version you lack under "P
 When a small workflow that stopped wrote `points.json`, the log also has the points of the
 stop, each as `<action>: <text>` or `person: <text>`. These are no stops: "The spec states
 no screen change, so the run pushed no mockup.", "No acceptance criterion is shown in a
-demo, so the run pushed no demo scenarios.", and an output with no new version, except the
-line about no mockup while rule 2 lists `write-requirements`. A later follow of the stopped
-workflow, or a later push by a workflow that a route lists, settles a stop. Route only
-these:
+demo, so the run pushed no demo scenarios.", a "Blocked:" line of
+`record-technical-decisions` that starts with `needs a new criterion`, which the session
+routes, and an output with no new version, except the line about no mockup while rule 2 lists
+`write-requirements`. A later follow of the stopped workflow, or a later push by a workflow
+that a route lists, settles a stop. Route only these:
 
 - A person's word asks for a change to the spec: list `write-requirements`, then the stopped
   workflow.

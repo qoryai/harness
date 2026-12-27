@@ -21,8 +21,9 @@ record", then the check list. Load ${qory:skills/visuals} when the record has a 
    fact and a record is stored, look for no missing decision beyond the choices that the
    fact, a point of a stop or a change since that record concerns. A decision that
    contradicts a rule or a point of the spec's `## Not in this work item`, or adds an outcome
-   no rule states, is a finding that quotes both. Check each decision against every
-   criterion it rests on.
+   no rule states, is a finding that quotes both. For such an outcome, the Fix is `Blocked:
+   needs a new criterion: <the change>`. Check each decision against every criterion it
+   rests on.
 3. Check each fact of a "Today:" item against the file it cites: a file `<folder>: <path>`
    is at `.qory/repositories/<folder>/<path>`. A false fact is a finding, and so is an
    option that the facts leave cheaper than the chosen way with no reason in "Why:". "The
@@ -58,7 +59,8 @@ the Mermaid blocks, the links, each path of the machine the run is on, and each 
 - The options of the question on "Question:" are the ways considered, and the record lists
   no other way.
 - "Rests on:" gives no criterion's text, in part or in other words. `- Rests on: no
-  criterion, by the answer.` stands only when an answer states that the spec needs no rule.
+  criterion, by the answer.` stands only on a choice of how to build, when an answer states
+  that the spec needs no rule.
 - Each decision, except an open one, states one way to build the work, with no steps or
   tasks, and settles nothing that only a person can settle.
 - Nothing in the record comes from no source, and no text contains an assumption.

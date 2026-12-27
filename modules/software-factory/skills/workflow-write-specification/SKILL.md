@@ -52,6 +52,10 @@ proposal writer, the questions writer, the questions reviewer and the reply writ
    return from step 4 starts a pass. Give the workflow the planner's fact and its pending
    items, quoted, with the notes. When the fact names the points of a stop, also give it
    those points from the log, quoted. Then, by the first case that fits its report:
+   - With a line `Blocked: needs a new criterion: <the change>` of
+     `record-technical-decisions`, the line is a pending item of `write-requirements`, with
+     "Write this criterion, and ask no question about it.", and one of
+     `record-technical-decisions`. Start a new pass with the two.
    - With a path of `points.json`, keep each point in the log with the report, a `run_again`
      point of a finding marked `person` as `person: <text>` and each other as
      `<action>: <text>`. Run `<skill folder>/checks.cjs keep-points <workflow>-<n>`, with
@@ -82,11 +86,11 @@ Follow `write-requirements` at most three times and each other workflow twice, a
 `<skill folder>/checks.cjs starts <run> <name> <limit>`. When it exits with 1, a finding
 that needs that start ends the run as a finding left.
 A planner's fact that names the points of a stop ends it as a "Stop:" line does in step 3.
-Any other planner's fact that needs that start ends it with a `run_again` point: "This run
-had no round left for a needed change to the <output>." A line of a `check` of step 4 that
-needs that start stops the run with this line, as "Failures" of `running-a-workflow` lists.
-There, `<output>` names that workflow's types in plain words. For a line of a `check`, start
-no `shape-reviewer` and push nothing more first.
+Any other planner's fact, or a "Blocked:" line of step 3, that needs that start ends it with
+a `run_again` point: "This run had no round left for a needed change to the <output>." A
+line of a `check` of step 4 that needs that start stops the run with this line, as
+"Failures" of `running-a-workflow` lists. There, `<output>` names that workflow's types in
+plain words. For a line of a `check`, start no `shape-reviewer` and push nothing more first.
 
 ## A work item from a change request
 

@@ -79,6 +79,9 @@ work that differ in what they cost later.
   is an open decision with `- Rests on: no criterion yet.`, and a question on whether the
   spec needs a rule. On a no, the item is `- Rests on: no criterion, by the answer.`; on a
   yes, report `Blocked: needs a new criterion: <the change>`.
+- That is only for a choice of how to build. A decision that changes what the product does
+  for its users rests on a criterion that covers it. With none, also when a person asked to
+  change no criterion, report `Blocked: needs a new criterion: <the change>`.
 - Change or remove a decision that rests only on removed criteria, or no longer meets one.
 
 ## Pictures

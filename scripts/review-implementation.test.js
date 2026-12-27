@@ -175,8 +175,8 @@ test('the session runs screens and passes the line of the files that the script 
     'the path of the input file.',
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
-    '8. A change that meets every criterion and builds every deliverable, with no finding of ' +
-    'step 7, gets an empty `findings` list.');
+    '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
+    'step 7 or 8, gets an empty `findings` list.');
   // The reviewer gets no line of a screen file that the script found, so nothing of the
   // skill tells it to write a finding for one.
   assert.doesNotMatch(checking, /needs a demo criterion for a screen change: ` of your prompt/);
@@ -879,7 +879,7 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   // not change, in a case where freeze does not check it (verbs/scope.cjs notBuilt).
   const tools = oneLine(section(skill('checking-acceptance'), 'What the tools check'));
   says(tools, 'No finding for a deliverable that is not `done` in the build ledger, a changed ' +
-    'path that no Files cell lists, or the build report.');
+    'path that no Files cell lists, or the form of the build report.');
   // The tool checks a deliverable at its freeze only, so a later fix: step can undo it.
   says(tools, 'A tool checks that a deliverable changes its Files only when it freezes its ' +
     'step: a later `fix:` step that undoes the change is a finding of step 3.');
@@ -890,6 +890,23 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
   says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
     'earlier finding that "What the tools check" lists as no finding.');
+});
+
+// Catches: a step leaves out a part that a person asked for, and the review passes the change.
+test('a part that a step left out and a person asked for is a blocking finding', () => {
+  const checking = skill('checking-acceptance');
+  says(section(checking, 'What the review reads'), '- `build_report`, when it exists: ' +
+    '`## Left out`, the parts that a step left out when it ended.');
+  says(section(checking, 'Review of the acceptance'), '8. For each item of `## Left out`, ' +
+    'check whether a criterion, a rule of the spec or the point of its step `fix:p<N>`, in the ' +
+    'newest `feedback.json` of `<start>`, asks for that part. A part that is asked for and ' +
+    'that the change does not do is a finding.');
+  says(section(checking, 'Blocking in this area').split('- `non-blocking`')[0],
+    '- `blocking`: a part of step 8, with a `failing input`');
+  says(section(skill('changing-code'), 'The list of what you left out'), 'Never leave out a ' +
+    'part of the step that a criterion, a point, an answer or a decision asks for: build it, ' +
+    'or report the change that the build plan needs. List no part that another row of the ' +
+    'build plan builds.');
 });
 
 test('a newest row of implement-plan that failed gives the line of the open step', () => {
