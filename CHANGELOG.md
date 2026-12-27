@@ -22,10 +22,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `implement-plan` takes pictures of at most 3 changed pages for these two reviewers, 360, 768
   and 1280 px wide, and pushes them as `screenshot` `pages`, an output of Build. `film pages
   --due` lists the pages on the standard track too: those that the developer reports, then those
-  that the demo scripts open. No failure of the pictures ends the run, and the log has each
-  changed screen with no picture and the reason. A later session takes new pictures only after
-  a change to a screen file. A change with no screen file starts no app. On the standard
-  track too, `film pages` now puts back each file that the app changed or added in the checkout.
+  that the demo scripts open. No failure of the pictures ends the run. The log has the pages
+  past the limit, the pages that failed, and the changed screen files of a step whose report
+  has no address. A later session takes new pictures only after a change to a screen file. A
+  change with no screen file starts no app. On the standard track too, `film pages` now puts
+  back each file that the app changed or added in the checkout and that git does not ignore.
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
   members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
   criterion, and on an output with a name of its own. `feedback open` prints its review comment

@@ -194,8 +194,9 @@ The sequence (`process.yaml:103-130`):
 When a file of the change matches the `paths` of a reviewer of the screens, `implement-plan`
 takes pictures of at most 3 changed pages after its last step and pushes them as `screenshot`
 `pages` (`skills/workflow-implement-plan/SKILL.md`, "Pictures"). `review-implementation` gives
-their folder to each reviewer. No failure of the pictures ends the run: the log has the page
-and the cause, and older pictures are withdrawn.
+their folder to each reviewer. No failure of the pictures ends the run: the log has the pages
+that failed and the cause, and older pictures are withdrawn. It also has the changed screen
+files of a step whose report has no address of a page.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. `implement-fast-track` makes one
@@ -652,7 +653,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1453-1502`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1475-1524`).
 
 ## The fast track
 
