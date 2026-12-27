@@ -312,7 +312,7 @@ The finding and the point:
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:217-219`), so its line goes out then in any round.
+    registry lists (`:220-222`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
