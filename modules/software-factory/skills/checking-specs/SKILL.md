@@ -51,6 +51,10 @@ and no `![` or `<img`. Judge the rest:
   versions changes.
 - A part that follows the recommended option of an open question has one point on what
   changes with another answer.
+- A limit in the draft that keeps what the work asks for from the people it is for after it
+  is delivered, such as "not before the summer sale", with no open question on it and no
+  member's word that asks for it, is a finding marked `person`, `no direction` and
+  `no break`, also when the ticket or the approved proposal states it.
 - Each exclusion that a person recorded is one point of `## Not in this work item`, which
   no part repeats and no rule contradicts.
 - Each criterion is one checkable statement, none stated as met.

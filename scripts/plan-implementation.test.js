@@ -562,6 +562,14 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
     'files there'));
 });
 
+test('the build plan adds no switch that keeps the asked work from its users', () => {
+  const flat = (name) => skill(name).replace(/\s+/g, ' ');
+  assert.ok(flat('planning-builds').includes('Plan no switch or flag that keeps the asked ' +
+    'work from its users, unless the spec, a criterion or a member\'s word asks for one.'));
+  assert.ok(flat('checking-build-plans').includes('So is a switch or flag that keeps the ' +
+    'asked work from its users, unless the spec, a criterion or a member\'s word asks for one.'));
+});
+
 // ---- A checkout and a store ----------------------------------------------------------------
 
 const CRITERIA = [

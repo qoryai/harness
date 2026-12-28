@@ -26,7 +26,7 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review.
 - ${qory:skills/checking-questions}, next: the check list.
-- ${qory:skills/writing-questions}, when the draft has a new decided question.
+- ${qory:skills/writing-questions}, when the draft has a new question.
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
 - ${qory:skills/run-artifacts}, before you search `index.json`, and when you lack Read, Grep

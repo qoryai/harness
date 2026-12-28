@@ -3977,13 +3977,16 @@ test('matrix writes no line for a stand-in of a demo that failed', () => {
   assert.equal(verification(wk).look_at, undefined);
 });
 
-test('look-at keeps the lines of matrix first, and both have at most 5 sentences', () => {
+test('look-at puts the first sentence before the lines of matrix, and all are at most 5', () => {
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: {
     ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], stand_ins: [PAYMENT([1])] } } });
   assert.equal(matrix(wk).status, 0);
   assert.equal(lookAt(wk, [TAX, HOURS]).lines.at(-1),
     'Checked look-at.json: 2 sentences, 0 findings.');
-  assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT, TAX, HOURS]);
+  assert.deepEqual(verification(wk).look_at, [TAX, REAL_PAYMENT, HOURS]);
+  // A second run on the draft that it wrote gives the same.
+  assert.match(lookAt(wk, [TAX, HOURS]).lines.at(-1), / 0 findings\.$/);
+  assert.deepEqual(verification(wk).look_at, [TAX, REAL_PAYMENT, HOURS]);
   assert.match(lookAt(wk, Array(4).fill(TAX)).lines.at(-1), / 0 findings\.$/);
   assert.equal(verification(wk).look_at.length, 5);
   assert.equal(lookAt(wk, Array(5).fill(TAX)).lines[0],
@@ -3991,6 +3994,25 @@ test('look-at keeps the lines of matrix first, and both have at most 5 sentences
   assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT]);
   assert.match(lookAt(wk, []).lines.at(-1), / 0 findings\.$/);
   assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT]);
+});
+
+test('look-at: with 5 lines of matrix, the last one gives way to a sentence of the writer', () => {
+  const systems = ['payment', 'mail', 'map', 'tax', 'stock'].map((name) => `${name} service`);
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: {
+    ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'],
+      stand_ins: systems.map((system) => ({ system, steps: [1] })) } } });
+  assert.equal(matrix(wk).status, 0);
+  const lines = systems.map((system) => `Not tested with the real ${system}.`);
+  assert.deepEqual(verification(wk).look_at, lines);
+  // The second run takes the lines from the record of matrix, so it loses no further line.
+  for (let run = 0; run < 2; run += 1) {
+    assert.match(lookAt(wk, [TAX]).lines.at(-1), / 0 findings\.$/);
+    assert.deepEqual(verification(wk).look_at, [TAX, ...lines.slice(0, 4)]);
+  }
+  assert.equal(lookAt(wk, [TAX, HOURS]).lines[0], 'Cut look-at.json to at most 1 entry.');
+  assert.deepEqual(verification(wk).look_at, lines);
+  assert.match(lookAt(wk, []).lines.at(-1), / 0 findings\.$/);
+  assert.deepEqual(verification(wk).look_at, lines);
 });
 
 test('look-at: with no draft of the verification it exits 3, and it takes no argument', () => {
