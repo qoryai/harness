@@ -940,7 +940,7 @@ artifact folder: the `address` to open and the `setup`, at most 20 actions in th
 address, each in a new page of the browser. The first picture is at the width that the actions
 left, as a drawer can be open at that width only. A page that fails gets the line "No picture
 of <name>: <why>.", and the others go on. The developer then corrects its file, once
-(`skills/running-a-software-workflow/lib/demo-script.cjs:198-234`).
+(`skills/running-a-software-workflow/lib/demo-script.cjs:198-230`).
 
 The pictures of the fast track count only as the newest versions that the newest done
 `implement-fast-track` step with pictures lists under `pushed` in the build ledger, when its
