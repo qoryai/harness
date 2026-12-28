@@ -64,7 +64,8 @@ With the line "A change from a person's feedback:" and one JSON group, do these 
 place of "Review of a spec", then the check list for the criteria of the group's points:
 
 1. Read each point's `quote`, and the group's `wording` when it has one. A condition or a
-   number that a changed or added criterion drops, narrows or widens is a finding.
+   number that a changed or added criterion drops, narrows or widens is a finding. So is a
+   change that the words do not ask for.
 2. A point on the writer's list "Already so:" that the newest version does not meet is a
    finding.
 3. Judge no other criterion, nor `spec.md` or the `summary`.

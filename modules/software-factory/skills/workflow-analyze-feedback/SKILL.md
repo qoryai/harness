@@ -115,6 +115,10 @@ one at a time, in the order of the lines. `<writer>` is ${qory:agents/spec-write
 is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
 `acceptance-criteria.json` or `demo-scenarios.md`.
 
+The note is the member's consent to the change that it asks for, also when the criteria are
+locked. Write that change, and ask the member only when the words leave a real choice open or
+contradict each other.
+
 Before the first start of `<writer>` for a group, run `<qory> artifact pull <output>`, and
 copy the newest `<output>`.
 

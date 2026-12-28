@@ -3095,6 +3095,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A member's note is enough to change an acceptance criterion. Once the criteria are locked, a
+  request for changes, a move back, an escalation or a comment with a run that asks to change
+  a criterion lets the run change that criterion, and no other, with no tick and no second
+  question. The next approval shows the change with the note that asked for it. The run asks
+  only when the words leave a real choice open or contradict each other. A comment on the
+  pull request changes no locked criterion this way. Before, a note without ticks ended in a
+  question to the member for each criterion.
 - Each run of Build can correct a demo script 2 times. Before, a script had 2 corrections over
   the whole work item, so a later Build could not repair a demo that had used them up. The build
   ledger takes the step ids `script:scenario-<N>#2` to `#99`.

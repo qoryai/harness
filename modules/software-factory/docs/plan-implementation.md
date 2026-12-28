@@ -142,7 +142,7 @@ the pick is a `fix` too, never `outside`.
 After the undo, no record opens that criterion again
 (`recordedSince` in `skills/running-a-software-workflow/lib/criteria-limit.cjs`): the
 planner reports it as blocked when it still cannot be built, and the run asks. A member's
-tick or answer still opens it.
+tick, note or answer still opens it.
 
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,

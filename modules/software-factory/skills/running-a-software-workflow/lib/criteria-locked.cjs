@@ -1,8 +1,9 @@
 // Whether the acceptance criteria of the work item are locked in its stage: then a run may
-// change only the criteria that a member ticked under a note or answered a question about
-// (lib/criteria-limit.cjs). This file is the one place that decides it, from the work item's
-// `stage` object as Qory Apiary sends it, with `criteria_locked` (docs/contract/run-api.md of
-// Qory Apiary, "GET work-item"). Nothing derives it from the process template.
+// change only the criteria that a member ticked under a note, asked to change in a note or
+// answered a question about (lib/criteria-limit.cjs). This file is the one place that decides
+// it, from the work item's `stage` object as Qory Apiary sends it, with `criteria_locked`
+// (docs/contract/run-api.md of Qory Apiary, "GET work-item"). Nothing derives it from the
+// process template.
 'use strict';
 
 // criteriaLocked returns { locked } or { problem } for text, the work item's `stage` object as

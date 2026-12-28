@@ -1,6 +1,7 @@
 // The limit on a change of the acceptance criteria in a stage where they are locked: the check
 // of acceptance-criteria lets a version change only the criteria that a member ticked under a
-// note, or answered a question about, and for one workflow those of a record of a change.
+// note, asked to change in a note, or answered a question about, and for one workflow those of
+// a record of a change.
 //
 // When it applies. lib/criteria-locked.cjs decides whether the stage is locked, from the work
 // item's stage: in a push check, stage.json, which qory writes beside notes.json in its
@@ -11,14 +12,24 @@
 // The base. The version is compared with N, the newest stored version, which the push store
 // has: the approved version, a version that a person stored, or one that passed this check
 // at its push. Each live criterion of N whose text or check the version changes, or that the
-// version removes, needs a tick, an answer or a record. Each criterion that the version adds
-// needs an opening too.
+// version removes, needs a tick, a note, an answer or a record. Each criterion that the version
+// adds needs an opening too.
 //
 // A tick. Ticks are the union of `criteria` of each request for changes, move and escalation
 // among the notes: Qory Apiary sends the member on those kinds only, and `[]` once a run of
 // the stage ended with a result (docs/contract/run-api.md of Qory Apiary, "GET work-item").
-// So the ticks belong to the round. A note of another kind opens nothing, an answer or a Run
-// another round comment (`rc_`) included: a review comment names no criterion.
+// So the ticks belong to the round. A note of another kind has no ticks.
+//
+// A note. A member's note that asks to change a criterion is the consent to that change. It
+// opens the criterion by a point of the newest feedback with that criterion as its `item`,
+// which the run sorted from the note (`criterion-change`), when the change has not ended and
+// waits for no answer, as for an added criterion below. A run writes the feedback, so its
+// source alone opens nothing: a note of the work item, as qory gives the notes, must have the
+// id and the text of the source, and be a request for changes, a move, an escalation or a
+// comment with a run (gd_, es_, rc_). A comment on the change request has no such id, and an
+// answer opens as the next part lists. The note must be later than the newest approval of the
+// criteria by a person. The check does not judge whether the words are about that criterion:
+// the triager picks it, and spec-reviewer compares the change with the words.
 //
 // An answer. An answered question opens the criterion of its about, when the answer is later
 // than the newest approval of the criteria and its pick changes, withdraws or keeps the
@@ -38,9 +49,9 @@
 // it (idHistory of lib/documents.cjs), but for a member's undo of the record of its removal:
 // that answer opens its return with the words that it had, as undoneBack reads it.
 //
-// The check Person. No version changes a check to or from Person, not even with a tick, an
-// answer or a record: the lock, the build plan and Build leave out a criterion that a member
-// judges. A fix point of a person's comment adds no criterion with that check.
+// The check Person. No version changes a check to or from Person, not even with a tick, a
+// note, an answer or a record: the lock, the build plan and Build leave out a criterion that a
+// member judges. A fix point of a person's comment adds no criterion with that check.
 //
 // A record of a change. A record of a kind with opens in the data of the registry, such as
 // the criterion of change-kinds.json (lib/change-records.cjs of core), opens a change of the
@@ -327,37 +338,54 @@ module.exports = (lib) => {
     }
   }
 
-  // addedBy returns the number of criteria that the newest feedback lets a version add to
-  // text, the newest acceptance-criteria.json: the points of a criterion change of the
-  // acceptance criteria with no item, or with one that text does not have, whose change has
-  // not ended, and whose source waits for no answer on the criteria (changeEnded and
-  // waitingOn of lib/amended.cjs, as criterionGroups reads a group; this reads no earlier
-  // version, which a push store lacks). Each adds one criterion, as feedback amended checks
-  // it, with the id that an answer "Add AC-5: ..." names. With no feedback or no questions
-  // that can be read, it is 0.
-  // shortcut: the limit counts the points and does not compare the id or the words of a new
-  // criterion with its point, which feedback amended does in the run; replace it when a push
-  // check has the link of its version.
-  function addedBy(context, text) {
-    const known = new Set(lib.criteria(text).map((one) => one.id));
+  // openPoints returns { point, source } for each point of the newest feedback that changes the
+  // acceptance criteria, that wanted returns true for, whose change has not ended, and whose
+  // source waits for no answer on the criteria (changeEnded and waitingOn of lib/amended.cjs,
+  // as criterionGroups reads a group; this reads no earlier version, which a push store
+  // lacks). With no feedback or no questions that can be read, it returns none.
+  function openPoints(context, wanted) {
     try {
       const data = lib.storedFeedback(context);
       const found = context.newest('questions', 'questions.json');
       const questions = found ? lib.parseJson(found.text, `questions version ${found.number}`,
         'questions').questions.filter(lib.isObject) : [];
-      const adding = data.points.filter((point) => point.sort === 'criterion-change' &&
-        point.output === 'acceptance-criteria' && !known.has(point.item) &&
+      const points = data.points.filter((point) => point.sort === 'criterion-change' &&
+        point.output === 'acceptance-criteria' && wanted(point) &&
         !lib.changeEnded(context, point));
-      return adding.filter((point) => {
-        const source = data.sources.find((one) => one.id === point.source);
-        const group = { decision: point.source, at: source && source.at,
-          output: point.output, points: adding.filter((one) => one.source === point.source) };
-        return source && !lib.waitingOn(group, data, questions).length;
-      }).length;
+      return points.map((point) => ({ point,
+        source: data.sources.find((one) => one.id === point.source) }))
+        .filter(({ source }) => source && !lib.waitingOn({ decision: source.id, at: source.at,
+          output: 'acceptance-criteria',
+          points: points.filter((one) => one.source === source.id) }, data, questions).length);
     } catch (error) {
       if (!(error instanceof lib.Missing)) throw error;
-      return 0;
+      return [];
     }
+  }
+
+  // addedBy returns the number of criteria that the newest feedback lets a version add to
+  // text, the newest acceptance-criteria.json: the open points of a criterion change with no
+  // item, or with one that text does not have. Each adds one criterion, as feedback amended
+  // checks it, with the id that an answer "Add AC-5: ..." names.
+  // shortcut: the limit counts the points and does not compare the id or the words of a new
+  // criterion with its point, which feedback amended does in the run; replace it when a push
+  // check has the link of its version.
+  function addedBy(context, text) {
+    const known = new Set(lib.criteria(text).map((one) => one.id));
+    return openPoints(context, (point) => !known.has(point.item)).length;
+  }
+
+  // notedIn returns the ids of the criteria that a member's note among notes, the notes of
+  // the work item, asks to change: the item of each open point whose source is such a note, by
+  // its id and its text, later than gateApproved. The kind and the time are those of the note,
+  // never of the feedback, which a run writes.
+  function notedIn(context, notes) {
+    const gate = gateApproved(context);
+    const given = new Map(lib.sourcesOf(notes).filter((one) => one.kind === 'note' &&
+      lib.timeOf(one.at) > gate).map((one) => [one.id, one.text]));
+    return new Set(openPoints(context, (point) => typeof point.item === 'string')
+      .filter(({ source }) => given.has(source.id) && given.get(source.id) === source.text)
+      .map(({ point }) => point.item));
   }
 
   // asked returns { adds, removes } of the newest feedback, in a push or a check of
@@ -470,7 +498,8 @@ module.exports = (lib) => {
     }
     const answers = lib.criteriaAnswered(context, approvedSince(context),
       { entry: null, hashes, before });
-    open = open.filter((id) => !answers.has(id));
+    const noted = notedIn(context, notes.notes);
+    open = open.filter((id) => !answers.has(id) && !noted.has(id));
     // Each added criterion needs an opening of its own: one of the points that add a
     // criterion, in the order of the file.
     // A point of a person's comment that adds a criterion opens the one of its item, when
@@ -534,7 +563,9 @@ module.exports = (lib) => {
     run.find(`Leave ${listed(open)} as version ${newest.number} has ${them}, or ask a question ` +
       'about each: a member\'s answer lets the run change it.\nIn this stage a run may change ' +
       'only the criteria a member ticked under a request for changes, a move or an escalation, ' +
-      `or answered a question about. A new tick counts in the next run.\n${RECORDED_BY} may ` +
+      'asked to change in a note, or answered a question about.\nA new tick counts in the next ' +
+      'run. A note counts through a criterion-change point of the feedback, with the note as ' +
+      `its source and the criterion as its item.\n${RECORDED_BY} may ` +
       'also change the words of a criterion, once the questions have the record of that ' +
       'change, but never a criterion whose change a member undid.\nFor a criterion that a ' +
       'demo checks, the questions also need the record of the change of its demo scenario, ' +

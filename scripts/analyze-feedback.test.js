@@ -3266,6 +3266,15 @@ test('the skill writes each group as one linked version that feedback amended an
   }
   assert.ok(flat(read('software-factory/skills/checking-specs/SKILL.md')).includes('Read each ' +
     'point\'s `quote`, and the group\'s `wording` when it has one.'));
+  // A note is the consent to its change of a locked criterion, so no agent asks for it again.
+  assert.ok(flat(SORTING).includes('The words are the member\'s consent to the change, also ' +
+    'when the criteria are locked: write no `question` that asks for it again.'));
+  assert.ok(flat(changes).includes('ask the member only when the words leave a real choice ' +
+    'open or contradict each other.'));
+  assert.ok(writing.includes('The words are the person\'s consent to the change. List a ' +
+    'question only when they leave a real choice open or contradict each other.'));
+  assert.ok(flat(read('software-factory/skills/checking-specs/SKILL.md')).includes('So is a ' +
+    'change that the words do not ask for.'));
   for (const skill of ['planning-builds', 'checking-build-plans', 'writing-acceptance-checks',
     'checking-code']) {
     assert.ok(flat(read(`software-factory/skills/${skill}/SKILL.md`)).includes('Where the spec ' +
