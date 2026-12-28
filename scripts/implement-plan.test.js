@@ -4139,8 +4139,10 @@ test('film pages: the largest picture of a page over 10 MiB is left out, and the
       'to store.'], pushed: [['page-orders', 0], ['page-large', 0]], withdrawn: [] });
     assert.deepEqual(fs.readdirSync(path.join(w.store, 'screenshot/page-large/v1')).sort(),
       ['page-large-360.png', 'page-large-768.png']);
-    // The page has pictures, so it is not due again.
+    // The page has pictures, so it is not due again, and the list keeps it for the build report.
     assert.deepEqual(duePages(w, call), [PICTURED]);
+    assert.deepEqual(JSON.parse(read(w.artifacts, '.film/pages/pages.json')).pages, [{
+      path: '/large', name: 'page-large', files: ['page-large-360.png', 'page-large-768.png'] }]);
     assert.equal(seen(w, call).at(-1), 'Nobody looked at the layout of /large at 1280 px: the run ' +
       'has no picture of it.');
   });

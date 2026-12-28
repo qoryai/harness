@@ -30,8 +30,9 @@ const path = require('node:path');
 const WIDTH = 1280;
 // The widths in px of the pictures of pages, narrowest first: a phone, a tablet and the window.
 const PAGE_WIDTHS = [360, 768, WIDTH];
-// The file beside the pictures of pages: { pages }, the { path, name } of each page to film, as
-// namedPages of lib/page-names.cjs names them.
+// The file beside the pictures of pages: { pages }, the { path, name, files } of each page that
+// lacks a picture, as namedPages of lib/page-names.cjs names them. files, when it is there, is
+// the names of the pictures that the stage has already.
 const PAGES_FILE = 'pages.json';
 // The most files of one version of the standard type screenshot in Qory Apiary.
 const SCREENSHOT_MOST_FILES = 10;

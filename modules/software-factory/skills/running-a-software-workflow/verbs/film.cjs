@@ -176,7 +176,7 @@ const { PAGE_WIDTHS: WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES } = require('../l
 const { cut: cutFilm } = require('../lib/film-cut.cjs');
 const { screenHtml, screenMs } = require('../lib/film-screens.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
-const { namedPages, pictureFile } = require('../lib/page-names.cjs');
+const { lacking: lackingOf, namedPages, pictureFile } = require('../lib/page-names.cjs');
 const { variablesOf } = require('../lib/replay.cjs');
 const runLists = require('../lib/run-lists.cjs');
 const { appEnd, appStart } = require('../lib/runner.cjs');
@@ -1390,10 +1390,12 @@ module.exports = (lib) => {
       commits: read.commits };
   }
 
-  // filmList empties .film/pages/ of the artifact folder and writes pages, { path, name } of each
-  // page to film, to PAGES_FILE there.
+  // filmList empties .film/pages/ of the artifact folder and writes pages, { path, name, files }
+  // of each page that lacks a picture, to PAGES_FILE there. files is the names of the current
+  // pictures that the stage has of the page, for the build report.
   const filmList = (io, pages) => writeJson(path.join(freshFolder(artifactFolder(io), PAGES),
-    PAGES_FILE), { pages: pages.map(({ path: page, name }) => ({ path: page, name })) });
+    PAGES_FILE), { pages: pages.map(({ path: page, name, files }) =>
+    ({ path: page, name, files })) });
 
   // unpaged returns the lines "No page known for <files>: the report of <step> has no address."
   // of rows, built rows of the build ledger: one for each row whose report has no address and
@@ -1423,6 +1425,8 @@ module.exports = (lib) => {
     };
     const { why, screens, steps, heads, pages } = changedPages(io, given.inputs, verb);
     if (why) return none(why);
+    // A page that lacks a picture at some widths only is not due: it was too large before too.
+    filmList(io, pages.filter((one) => lackingOf(one, one.files)));
     const due = pages.filter((one) => !one.files.length);
     if (pages.length && !due.length) return none('the stage has the pictures of the change');
     io.out.write(`Picture due: ${plural(screens.length, 'changed screen file')}.\n`);
@@ -1431,7 +1435,6 @@ module.exports = (lib) => {
         'address of a page.\n');
       return none('no page has an address');
     }
-    filmList(io, due);
     io.out.write(unpaged(io, lib.builtRows(steps, heads), screens, verb).join(''));
     // io.print cuts a long line, so a line that the session runs or reads whole is written here.
     io.out.write(`Pages: ${due.map((one) => one.path).join(' ')}\n`);

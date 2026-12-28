@@ -11115,13 +11115,17 @@ test('report-build: the pages with no picture follow Left out on each track', ()
       return reportOf(dir);
     };
     write(dir, film('pages.json'), JSON.stringify({ pages: [
-      { path: '/orders', name: 'page-orders' }, { path: '/settings', name: 'page-settings' }] }));
+      { path: '/orders', name: 'page-orders' }, { path: '/settings', name: 'page-settings' },
+      { path: '/large', name: 'page-large',
+        files: ['page-large-360.png', 'page-large-768.png'] }] }));
     for (const width of [360, 768]) write(dir, film(`page-orders-${width}.png`), 'png');
-    assert.ok(built().endsWith(section('/orders at 1280 px', '/settings')), reportOf(dir));
+    assert.ok(built().endsWith(section('/orders at 1280 px', '/settings',
+      '/large at 1280 px')), reportOf(dir));
     write(dir, film('page-orders-1280.png'), 'png');
-    assert.ok(built().endsWith(section('/settings')), reportOf(dir));
+    assert.ok(built().endsWith(section('/settings', '/large at 1280 px')), reportOf(dir));
     // The check finds a section that the records no longer give.
     for (const width of [360, 768, 1280]) write(dir, film(`page-settings-${width}.png`), 'png');
+    write(dir, film('page-large-1280.png'), 'png');
     assert.match(checked(), /The records give the report no section with that heading\./);
     assert.doesNotMatch(built(), /with no picture/);
   }

@@ -501,7 +501,8 @@ module.exports = (lib) => {
 
   // filmedPages returns { path, name, files } of each page that film pages had to take pictures
   // of, in the order of its list, PAGES_FILE in .film/pages/ of the artifact folder root, with
-  // files the names of its pictures that are regular files there.
+  // files the names of its pictures that are regular files there, or that the list has as those
+  // of the stage.
   // A missing or unreadable list, and a path that PAGE_PATH does not match, give no page.
   // shortcut: the list shows the pictures that film pages took in this session, not those that
   // the push stored: the session removes the folder at its start, and the pictures of a page
@@ -528,7 +529,8 @@ module.exports = (lib) => {
     return pages.filter((one) => isObject(one) && PAGE_PATH.test(one.path) &&
       PAGES_NAME.test(one.name)).map((one) => ({ path: one.path, name: one.name,
       files: PAGE_WIDTHS.map((width) => pictureFile(one.name, width))
-        .filter((name) => regular(path.join(folder, name))) }));
+        .filter((name) => regular(path.join(folder, name)) ||
+          (Array.isArray(one.files) && one.files.includes(name))) }));
   }
 
   // picturedPages returns { path, name, widths } of each page of filmedPages with a picture, with
