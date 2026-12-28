@@ -52,7 +52,7 @@ the planner and the plan reviewer.
    `Left unfixed` finding that you choose to fix, in the order printed, as the step
    `fix:<id>`, such as `fix:p2` or `fix:f3`, but no finding that step 4 of "Demo scripts"
    leaves out. A step that ends otherwise than done ends the steps, unless it fixes a
-   `non-blocking` finding and needs a change to the build plan.
+   `non-blocking` finding and needs a change to the build plan, or its part cannot be built.
 5. Do "The end".
 
 ## The facts of the steps
@@ -192,10 +192,11 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
 `qory.change_requests` has the `why` `named`, in place of "A step":
 
 1. Do step 1 of "A step".
-2. Start no agent. Write `<folder>/.notes/named-folder.md` with the one line `Blocked:
-   <text>`, and run `step end <id> failed --report <folder>/.notes/named-folder.md`, with no
-   `--attempt`. `<text>` is "Build can't fix <file>: this run can only read its change
-   request.", with the `file` of the finding as `<file>`.
+2. Start no agent. Write to `<folder>/.reports/named-folder.md`, with Write or, on Codex,
+   `apply_patch`, the one line `Blocked: <text>`, and run `step end <id> failed --report
+   <folder>/.reports/named-folder.md`, with no `--attempt`. `<text>` is "Build can't fix
+   <file>: this run can only read its change request.", with the `file` of the finding as
+   `<file>`.
 3. For a `blocking` finding, do no later step, do "The submission", and end as "Points" of
    `running-a-workflow` lists, with `escalate` and one `run_again` point. Its text is
    `<text>`, and its `fix` is "Fix it in that change request."
@@ -223,8 +224,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
       demo" lists, and `Blocked: needs a change to criterion` or `Blocked: needs a change to
       the answer of` as "A plan that must change" lists. `Blocked: needs the acceptance
-      checks written again` ends it as "Lost acceptance checks" lists. Any other `blocked`
-      report ends the run as "Failures" lists.
+      checks written again` ends it as "Lost acceptance checks" lists, and `Blocked: cannot be
+      built:` as "A part that cannot be built" of `running-a-software-workflow` lists. Any
+      other `blocked` report ends the run as "Failures" lists.
    4. Write to `<folder>/.notes/step-files.txt` the lines that
       `git -c core.quotePath=false diff --name-only --no-renames <base>` and
       `git -c core.quotePath=false ls-files --others --exclude-standard --
@@ -334,15 +336,16 @@ acceptance checks must be written again." as the last sentence.
 
 ## A change to the build plan
 
-1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
-   start of an attempt of the step.
+1. Run `step end <id> failed --inputs <inputs> --report <file>`, with that report and one
+   `--attempt` per start of an attempt of the step.
 2. When the step fixes a finding that counts as `non-blocking`, change no plan, and go on
    with the next step.
 3. Run `step begin plan implement-plan --inputs <inputs> <file>...`, with the build plan and
    the report of step 1. With "Run git stash push", run that command, then `step begin`
    again. With "Change no plan", end as steps 2 and 3 of "A plan that must change" list,
    with "Qory could not change the build plan for <the step>, so it is not built." as the
-   last sentence.
+   last sentence, or after "No round is left", with "Build starts again at its plan, because
+   <the step> needs a change to it."
 4. Pull again, and copy the newest `build-plan`. Start ${qory:agents/planner} with the input
    file's path, the artifact folder, the run's number, the notes, the "Further repositories"
    line, the line "Working folder: read", the "Blocked:" line, quoted, the last report of
@@ -531,7 +534,7 @@ stay open, because their fix needs a change to the build plan." at the end of th
 "1 non-blocking finding stays open, because its fix needs a change to the build plan." for
 one. With no step of the other kinds, that sentence follows the line of the corrected
 scripts, or with none "The change is ready for review: each planned change was built before
-this run."
+this run." For each part that cannot be built, add its text at the end of that line.
 
 Commit every change before you end. When a merge or a cherry-pick is in progress,
 run `git reset -q` first. In each checkout with a change, run these two commands, with what

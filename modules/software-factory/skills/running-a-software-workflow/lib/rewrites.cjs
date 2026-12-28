@@ -368,8 +368,8 @@ module.exports = (lib) => {
     }
   }
 
-  // accepted reports whether a member accepted the escalation of row, a failed row checks
-  // of the build ledger that is the newest row checks (unfinished): of the notes of the
+  // accepted reports whether a member accepted the escalation of row, a failed row of the
+  // build ledger that is the newest one of its step (unfinished): of the notes of the
   // kind escalation of the work item of `qory work-item show`, for the stage of the run,
   // whose time is not before the end of the row, the first by its time has the resolution
   // "accepted". The note has no run, so the stage and the time tie it to the row: a work
@@ -546,7 +546,7 @@ module.exports = (lib) => {
     return folder !== null && fs.existsSync(path.join(folder, 'input.json'));
   };
 
-  return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
+  return { accepted, record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
     pointCauses, feedbackCauses, lockedChecks, unfinished, unfinishedLine, inputIds, sessionOf,
     numberOf, recordCall, recordReview, reviewIds, calls };
 };

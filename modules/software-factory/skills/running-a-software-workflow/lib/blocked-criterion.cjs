@@ -44,6 +44,8 @@ const GO_BACK = {
 // The list of screens of a review session, and the points of go-back (verbs/built.cjs).
 const SCREEN_LIST = path.join('.notes', 'screen-files.txt');
 const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
+// The workflows that review the change of a loop of Build.
+const REVIEWS = ['review-implementation', 'review-fast-track'];
 // The workflow of the fast track.
 const FAST_TRACK = 'implement-fast-track';
 const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
@@ -301,8 +303,11 @@ module.exports = (lib) => {
   // go-back wrote its points and qory refused them. A verdict that cannot be looked up counts
   // as none. The list of screens and the points of go-back count only with the mark of this
   // session (verbs/built.cjs, mine): a file of an earlier session of the run is stale.
+  // A session of a review that recorded no verdict and did not run cannot-build after a part that
+  // cannot be built is such a result too: the review would pass the change without that part.
   function review(io, home) {
-    if (goBack(home).name !== 'review-implementation') return [];
+    const { name } = goBack(home);
+    if (!REVIEWS.includes(name)) return [];
     const stops = facts.stops(io, io.root);
     const stopped = Boolean(stops) &&
       (stops.criteria.size + stops.answers.size + stops.screens.length +
@@ -322,6 +327,12 @@ module.exports = (lib) => {
     } catch {
       body = null;
     }
+    if (!isObject(body) && facts.unstopped(io, io.root)) {
+      return [{ line: 'Run checks.cjs cannot-build, as "The round" of your workflow lists.' +
+        '\nA step of this run has a part that cannot be built, and this session did not stop ' +
+        'for it.', point: 'A part that a person asked for can\'t be built.' }];
+    }
+    if (name !== 'review-implementation') return [];
     const sent = isObject(body) && body.verdict === 'changes-requested' &&
       ((Array.isArray(body.points) && body.points.some((point) => isObject(point) &&
         point.action === 'go_back')) || facts.mine(io, path.join(io.root, GO_BACK_POINTS)));

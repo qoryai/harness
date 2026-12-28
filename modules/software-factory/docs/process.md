@@ -475,6 +475,13 @@ A run goes back only for work that the plan must do again:
   and `step begin plan` starts no row (`skills/running-a-software-workflow/lib/ledger.cjs`,
   `finish` and `start`). The point
   reads "Qory could not change the build plan for <the step>, so it is not built."
+- A step needs a change to the build plan in the last round of the loop, when no round is left
+  to build it: `stage.round` of `work-item show` is `stage.rounds`. `step end` and `step begin
+  plan` do the same as at the limit of 3 changes. The point names the finding and the change,
+  such as ""The file downloads are missing" needs a change to the build plan: the download
+  needs src/files.cjs." The planner gets it as a "Fix first:" line, and the finding
+  stays open for its step `fix:f<N>`. With a round left, the session changes the plan and the
+  next round builds it.
 - The checkout lacks the commit of the lock that counts: `run locked` exits with 3 and
   "Write the acceptance checks again", as the writer counts such a lock as none. The row of
   the failed step has that line, or the line `Blocked: needs the acceptance checks written
@@ -580,6 +587,31 @@ film is pushed, and no later session of Verify runs. Qory Apiary counts the retu
 entry apart, so each returns the work item at most 2 times. At the third `changes-requested` of
 the same entry, the stage escalates with the cause `return_limit`.
 
+`review-verification` also returns a part that a person asked for and that the change does not
+do, when no criterion states it: `verification-reviewer` compares the change with the points,
+the answers, the decisions and the spec (`skills/judging-criteria/SKILL.md`, "The parts that a
+person asked for"). Build's `acceptance-reviewer` does the same check before it. Such a part
+may have a row with `none` in Criteria in a build plan that follows a stored one
+(`skills/running-a-software-workflow/types/build-plan.cjs`, `asked`).
+
+When no way can build such a part, Build stops for a person, on both tracks:
+
+1. The session that builds ends the step failed, with the line `Blocked: cannot be built:` in
+   the row of the build ledger, does the other steps, and records no verdict
+   (`skills/running-a-software-workflow/SKILL.md`, "A part that cannot be built").
+2. The review of the loop runs. `resume` prints the part as "Cannot be built: <step>", and the
+   reviewer raises, repeats and closes no finding on it (`skills/judging-findings/SKILL.md`, "A
+   part that is asked for"). An open finding of the part stays open.
+3. While another blocking finding is open and a round is left, the next round fixes it first,
+   and does no step of the part again. Otherwise `checks.cjs cannot-build` records `escalate`
+   with one `run_again` point per part, `"<their words>" can't be built: <why>.`
+   (`skills/running-a-software-workflow/verbs/built.cjs`). In the last round, one point for each
+   other blocking finding follows, with the finding's own text. The end check asks a review that
+   forgot it.
+4. After a person accepts the stop, no later run of Build does the step, and Verify's reviewer
+   gets the part as in step 2. After Run another round, the step runs again
+   (`skills/running-a-software-workflow/lib/cannot-build.cjs`, `left`).
+
 A run knows only the step, the action and the reason of its failure. The script passed in
 Build, so the evidence has the class `product`; a script that no film can take has the class
 `script`. The demo reviewer picks `product` before `script` when a failure fits both
@@ -681,18 +713,18 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:124-131`). `film pages --way
+(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:127-134`). `film pages --way
 start` reads the build ledger, the points, the findings and the pictures, and prints the way
 of the session. With the change built and no open point, finding or missing picture, such as
 after a note that sorts into no point, the session starts no agent. It pushes nothing,
 unless the newest feedback has a request outside the fast track that the newest build report
 lacks: then it pushes the build report with that request under `## Left out` (`:53-59`).
 When only the picture of a criterion is missing, the session takes it in a new pass of
-`small-change`, and starts no developer (`:56-57`, `:133-141`). When the criterion is an open
+`small-change`, and starts no developer (`:56-57`, `:136-144`). When the criterion is an open
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1445-1494`).
+(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1446-1497`).
 
 ## The fast track
 
@@ -717,7 +749,7 @@ is `{track: fast-track}`.
   has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
   (`process.yaml:125-130`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:61-63`), and the
+  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:67-69`), and the
   stage ends with `round_limit`, for a member.
 - When `## Track` of the approved proposal has no Fast track change, such as "Standard
   track.", `implement-fast-track` starts no agent and ends with `escalate` and one point,
@@ -732,7 +764,7 @@ is `{track: fast-track}`.
   checks. `implement-fast-track` keeps them: its proof leaves out each locked check that the
   change adds with the bytes of the lock
   (`skills/running-a-software-workflow/lib/proof.cjs`, `lockedAdds`), and it runs them with
-  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:97-103`).
+  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:100-106`).
   `analyze-feedback` has no track condition: on the fast track, it sorts a person's
   feedback into points before `implement-fast-track` reads them.
 - When no run stored a required output of Build, Qory Apiary runs another round of the last
@@ -772,7 +804,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:189-201`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:189-202`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -787,7 +819,7 @@ holds them.
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:379-407`,
+  (`skills/running-a-software-workflow/types/build-plan.cjs:391-419`,
   `skills/running-a-software-workflow/types/proposal.cjs:105-127`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
@@ -827,7 +859,7 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:94-103`, `:148-160`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:97-106`, `:151-163`,
   `skills/running-a-software-workflow/lib/proof.cjs:554-583`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
@@ -846,7 +878,7 @@ holds them.
 - qory also runs the full suite of each folder of the run that sets `commands.test` in its
   `qory.yaml`, after that of the working folder (qory `docs/run.md:5872-5883`). The review
   reads only `qory.review_session.suite_result`, of the working folder
-  (`skills/judging-findings/SKILL.md:43-45`).
+  (`skills/judging-findings/SKILL.md:61-62`).
 
 ### Limits that stay
 

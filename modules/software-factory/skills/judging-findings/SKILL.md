@@ -13,6 +13,22 @@ A finding is `blocking` in the cases that "Severity" of `reviewing-changes` list
 work item asks for is its acceptance criteria, or on the fast track `## Track` and its
 points of feedback. A failing test is a failed required check.
 
+## A part that is asked for
+
+A part is asked for when a criterion, a rule of the spec, a point of feedback, an answer or
+a decision that follows a person's words asks for it. The newest word of a person wins, and
+a later approval is one: an approved point of `## Not in this work item` takes the part out.
+Quote the words; with none to quote, it is no finding.
+
+None of these is a finding:
+
+- A part that the change builds another way that meets its intent.
+- A part that a person's words or an approved artifact leave to a person, such as a step at
+  release.
+- A point of feedback with the sort `outside`: it asks for no part.
+- A part under a line "Cannot be built: <step>" of your prompt: the work item stops for it,
+  and a person decides. Neither repeat nor close an open finding of that part.
+
 ## The values of the review
 
 - In the session of a hook's agent, `inputs.json` has `qory.hook_session`. Review the work

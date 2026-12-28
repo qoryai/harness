@@ -61,7 +61,8 @@ Give the line "Working folder: read" at each start of the developer.
 7. Do "A point of feedback" for each open point of step 4, in order.
 8. Run `<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints
    "Way: pictures", do "The pictures alone". After that, and after any other line or exit,
-   do "The submission", then "The end".
+   do "The submission", then "The end". When this session ended or replayed no step as done,
+   do only "The end".
 
 `<step>` is `small-change` in "The step", and `fix:p<N>` in "A point of feedback".
 
@@ -87,9 +88,11 @@ Give the line "Working folder: read" at each start of the developer.
    ends the step as "A step that fails" lists. One that starts with `Blocked: needs a
    change to the answer of` ends the run as "A blocked answer" of
    `running-a-software-workflow` lists, with `step end <step> failed --report <file>` as its
-   step 1. Any other `blocked` report: run `step end <step> failed --report <file>`, then
-   end as "Failures" lists. When the report lists a change under "Changed:", do "A change
-   an agent made" of `running-a-software-workflow` before `step end <step> done`.
+   step 1. One that starts with `Blocked: cannot be built:` ends the step as "A part that
+   cannot be built" there lists. Any other `blocked` report: run `step end <step> failed
+   --report <file>`, then end as "Failures" lists. When the report lists a change under
+   "Changed:", do "A change an agent made" of `running-a-software-workflow` before `step
+   end <step> done`.
 5. Do "Pictures".
 6. Commit the change as "The end" lists, with the exact change as the message, in the
    working folder and in each folder of the change. Make no commit in a checkout with no

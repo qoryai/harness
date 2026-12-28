@@ -310,7 +310,7 @@ test('the session writes the text of the change after the last step, and not on 
   // session at its end, as a done step does.
   contains(section(WORKFLOW, 'The order of the run'), 'A step that ends otherwise than done ' +
     'ends the steps, unless it fixes a `non-blocking` finding and needs a change to the build ' +
-    'plan.');
+    'plan, or its part cannot be built.');
   contains(section(WORKFLOW, 'The end'), 'Do "Pictures", then "The submission", then "The end" ' +
     'of `running-a-workflow`');
   // Such a finding stays open, so the end line says so, also when no step ended done.
@@ -843,6 +843,7 @@ function session(w, earlier, number) {
     const status = main(argv, {
       cwd: w.repo, artifacts: [w.artifacts], env, plugin: composed.pluginAt(home, PLUGIN),
       qory: w.qory, spawn: viaSh, ...(w.preflight ? { preflight: w.preflight } : {}),
+      ...(w.walled ? { walled: () => true } : {}),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -2138,12 +2139,13 @@ test('a fix of a non-blocking finding that needs a change to the build plan fail
 test('a writer\'s stop on the build plan changes the plan for the next round, with no point',
   () => {
   const change = section(WORKFLOW, 'A change to the build plan');
-  inOrder(change, '1. Run `step end <id> failed --report <file>`',
+  inOrder(change, '1. Run `step end <id> failed --inputs <inputs> --report <file>`',
     '2. When the step fixes a finding that counts as `non-blocking`, change no plan',
     '3. Run `step begin plan implement-plan --inputs <inputs> <file>...`',
     'With "Change no plan", end as steps 2 and 3 of "A plan that must change" list, with ' +
       '"Qory could not change the build plan for <the step>, so it is not built." as the last ' +
-      'sentence.',
+      'sentence, or after "No round is left", with "Build starts again at its plan, because ' +
+      '<the step> needs a change to it."',
     'Start ${qory:agents/planner} with the input file\'s path',
     '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
       '<folder>/build-plan.md`.',
@@ -2514,6 +2516,249 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
   assert.equal(unread.status, 3, unread.out);
   assert.match(unread.lines[0], /^Run checks\.cjs resume, then the verb again\.$/);
   assert.equal(plans().length, 5);
+});
+
+test('in the last round, a step that needs a change to the build plan sends Build back to it',
+  () => {
+  const w = work();
+  const first = session(w);
+  lockFirst(w, first);
+  // show gives work-item show of the stub the round of the stage.
+  const show = (round, rounds) => fs.writeFileSync(path.join(w.bin, 'show.json'),
+    JSON.stringify({ run: { id: first.run }, stage: { id: 'st_1', round, rounds } }));
+  const findings = path.join(path.dirname(w.inputs), 'open-findings.json');
+  const finding = (id, severity) => ({ id, stage: 'verify', source: { kind: 'reviewer',
+    name: 'verification-reviewer' }, severity, state: 'open', quote: 'Keep the file downloads.',
+  problem: 'The export has no download.', fix: 'Add the download.', proof: 'failing input: x',
+  point: 'The file downloads are missing.', disputed: false, replies: [] });
+  fs.writeFileSync(findings, JSON.stringify({ round: 2, findings: [finding('f1', 'blocking'),
+    finding('f2', 'non-blocking')] }));
+  const text = 'Blocked: needs a change to the build plan: the download needs `src/files.cjs`.\n' +
+    'blocked\n';
+  const rows = () => newest(w, 'build-ledger', 'build-ledger.json').steps;
+  // stop begins the step id and ends it failed, as a session of the number does.
+  const stop = (call, id) => {
+    assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+      ...stepFiles(w), findings).status, 0);
+    const blocked = report(w, 'software-developer', text);
+    const ended = call('step', 'end', id, 'failed', '--inputs', w.inputs, '--report', blocked,
+      '--attempt', DEVELOPER);
+    assert.equal(ended.status, 0, ended.out + ended.err);
+    return blocked;
+  };
+  const plan = (call, blocked) => call('step', 'begin', 'plan', 'implement-plan', '--inputs',
+    w.inputs, stepFiles(w)[0], blocked);
+  // With a round left, or a round that qory does not give, the row has no line, and the
+  // session changes the plan.
+  for (const [number, round, rounds] of [['1', 1, 2], ['2', 2, null]]) {
+    show(round, rounds);
+    const call = session(w, first, number);
+    assert.equal(call('resume').status, 0);
+    const blocked = stop(call, 'fix:f1');
+    assert.equal(rows().at(-1).report, text);
+    assert.equal(plan(call, blocked).status, 0);
+    assert.equal(call('step', 'end', 'plan', 'failed', '--report', blocked).status, 0);
+  }
+  // In the last round, the plan stays, and the row names the finding. A finding that is not
+  // blocking sends nothing back.
+  show(2, 2);
+  const last = session(w, first, '3');
+  assert.equal(last('resume').status, 0);
+  stop(last, 'fix:f2');
+  assert.equal(rows().at(-1).report, text);
+  const blocked = stop(last, 'fix:f1');
+  const count = rows().length;
+  assert.equal(rows().at(-1).report, 'Blocked: needs the build plan done again: no round is ' +
+    `left for "The file downloads are missing.".\n${text}`);
+  const refused = plan(last, blocked);
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines, [
+    'Change no plan, and go on as step 3 of "A change to the build plan" lists.',
+    '  No round is left to build a changed plan, so Build starts again at its plan.',
+    'Started no row of plan: the ledger is unchanged.']);
+  assert.equal(rows().length, count);
+  // The review session sends Build back with the missing part, and the finding stays open.
+  const back = session(w, first, '4')('go-back', '--inputs', w.inputs);
+  assert.equal(back.status, 0, back.out + back.err);
+  const points = path.join(w.artifacts, '.reports', 'go-back.json');
+  assert.deepEqual(JSON.parse(read(points)), [{ text: '"The file downloads are missing" ' +
+    'needs a change to the build plan: the download needs src/files.cjs.',
+  action: 'go_back' }]);
+});
+
+// fileIn returns the path below the artifact folder that text, a section of a skill, tells the
+// session to write a report to, so that a test ends its step with the file that the skill names.
+const fileIn = (text) => /Write to `<folder>\/([^`]+)`/.exec(oneLine(text))[1];
+const CANNOT_BE_BUILT = fileIn(section(skill('running-a-software-workflow'),
+  'A part that cannot be built'));
+
+// writeNamed writes text to file, a path of fileIn, in the artifact folder of w.
+function writeNamed(w, file, text) {
+  const full = path.join(w.artifacts, file);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, text);
+  return full;
+}
+
+// The session ends such a step, goes on with the others, and leaves the stop to the review.
+test('a part that cannot be built ends its step, and the session goes on', () => {
+  const part = section(skill('running-a-software-workflow'), 'A part that cannot be built');
+  inOrder(part, '1. Write to `<folder>/.reports/cannot-be-built.md`, with Write or, on Codex, ' +
+    '`apply_patch`, the one line `Blocked: cannot be built: "<their words>" can\'t be built: ' +
+    '<why>.`',
+  '`<their words>` is the `quote` of the finding or the point, or for a deliverable, of the ' +
+    'finding that it was added for',
+  '2. Run `step end <id> failed --report <that file>`', '3. Go on with the next step.',
+  'Run no verdict for it: the review after this session records the stop.');
+  contains(section(WORKFLOW, 'The order of the run'), 'or its part cannot be built.');
+  contains(section(WORKFLOW, 'A step'), '`Blocked: cannot be built:` as "A part that cannot be ' +
+    'built" of `running-a-software-workflow` lists.');
+  contains(read(SOFTWARE, 'skills/workflow-implement-fast-track/SKILL.md'), 'One that starts ' +
+    'with `Blocked: cannot be built:` ends the step as "A part that cannot be built" there ' +
+    'lists.');
+  for (const [agent, more] of [['software-developer', ', in `small-change` with an open finding'],
+    ['software-debugger', '']]) {
+    contains(read(SOFTWARE, 'agents', `${agent}.md`), `In a step \`fix:f<N>\` or \`fix:p<N>\`${
+      more}, or for a deliverable with \`none\` in Criteria, if no way can build any part of the ` +
+      'step that is left, also not with a change to the build plan, a criterion or an answer, ' +
+      'change no file, and report `Blocked: cannot be built: <why, in words that a member ' +
+      'knows>`.');
+  }
+  contains(read(SOFTWARE, 'skills/changing-code/SKILL.md'),
+    'When no way can build a part of the step, list it with the reason, and build the rest.');
+});
+
+// Catches: the rest of the build left out or passed on with no review, a second try of the part
+// in the same run, a stop for each return, and a part that a person accepted and that comes back.
+test('of two missing parts, one is built and reviewed, and the other stops the work once', () => {
+  const w = work();
+  w.walled = true;
+  const show = (run, round, notes = [], stage = 'st_1') => fs.writeFileSync(
+    path.join(w.bin, 'show.json'), JSON.stringify({ run: { id: run }, notes,
+      stage: { id: stage, round, rounds: 2 } }));
+  const as = (name, run, number) => {
+    const data = JSON.parse(read(w.inputs));
+    data.qory.workflow = { name, judges: name.startsWith('review') };
+    fs.writeFileSync(w.inputs, JSON.stringify(data));
+    const call = session(w, run, number);
+    return call;
+  };
+  const first = as('implement-plan');
+  show(first.run, 1);
+  lockFirst(w, first);
+  const LINE = '"Keep the file downloads" can\'t be built: the host stores no files.';
+  const findings = path.join(path.dirname(w.inputs), 'open-findings.json');
+  fs.writeFileSync(findings, JSON.stringify({ round: 1, findings: ['f1', 'f2'].map((id) => ({ id,
+    stage: 'st_2', source: { kind: 'reviewer', name: 'verification-reviewer' },
+    severity: 'blocking', state: 'open', quote: 'Keep the file downloads.', problem: 'P.',
+    fix: 'F.', proof: 'failing input: x', point: 'A part is missing.', disputed: false,
+    replies: [] })) }));
+  const stop = writeNamed(w, CANNOT_BE_BUILT, `Blocked: cannot be built: ${LINE}\n`);
+  const begin = (call, id) => call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w), findings);
+  assert.equal(first('resume').status, 0);
+  // The step of f1 stops, and the step of f2 is built in the same session.
+  assert.equal(begin(first, 'fix:f1').status, 0);
+  const ended = first('step', 'end', 'fix:f1', 'failed', '--report', stop, '--attempt', DEVELOPER);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.equal(begin(first, 'fix:f2').status, 0);
+  const fixed = first('step', 'end', 'fix:f2', 'done', '--report', report(w,
+    'software-developer', 'Reply: fixed: the total is back.\n'), '--attempt', DEVELOPER);
+  assert.equal(fixed.status, 0, fixed.out + fixed.err);
+  // The review runs, and a new finding of it goes to the next round first.
+  const PART = ['Cannot be built: fix:f1', `  ${LINE}`];
+  const parts = (call) => {
+    const lines = call('resume').lines;
+    const at = lines.indexOf(PART[0]);
+    return at < 0 ? [] : lines.slice(at, at + 2);
+  };
+  const reports = fresh('reports');
+  const review = (call, found) => {
+    fs.writeFileSync(path.join(reports, 'acceptance-reviewer.json'), JSON.stringify({
+      reviewer: 'acceptance-reviewer', findings: found }));
+    return call('cannot-build', '--inputs', w.inputs, reports, '--reviewers',
+      'acceptance-reviewer');
+  };
+  const NEW = { severity: 'blocking', quote: 'Q.', problem: 'P.', fix: 'F.',
+    proof: 'failing input: x', point: 'The total is wrong.' };
+  const verdicts = () => logOf(w).filter((line) => line.startsWith('run verdict'));
+  const second = as('review-implementation', first, '2');
+  assert.deepEqual(parts(second), PART);
+  const other = review(second, [NEW]);
+  assert.equal(other.status, 0, other.out + other.err);
+  assert.deepEqual(other.lines, ['Go on: the next round fixes 1 other blocking finding first.']);
+  assert.deepEqual(verdicts(), []);
+  // Round 2 does not try the part again, and its review stops the work item.
+  show(first.run, 2);
+  assert.deepEqual(parts(as('implement-plan', first, '3')), PART);
+  const last = as('review-implementation', first, '4');
+  assert.deepEqual(parts(last), PART);
+  const stopped = review(last, []);
+  assert.equal(stopped.status, 0, stopped.out + stopped.err);
+  assert.deepEqual(stopped.lines, [LINE, 'Stopped: the run recorded escalate with the points.']);
+  const points = path.join(w.artifacts, '.reports', 'cannot-build.json');
+  assert.deepEqual(JSON.parse(read(points)), [{ text: LINE, action: 'run_again' }]);
+  assert.deepEqual(verdicts(), [`run verdict escalate --points ${points}`]);
+  const checked = last('check', 'points', points);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // Verify gets the part, so its reviewer raises no finding on it.
+  const note = (resolution) => [{ kind: 'escalation', stage_id: 'st_1', by: null, note: null,
+    at: '2099-01-01T00:00:00Z', ...(resolution ? { resolution } : {}) }];
+  const verify = as('review-verification');
+  show(verify.run, 1, note('accepted'), 'st_2');
+  assert.deepEqual(parts(verify), PART);
+  // Back in Build for another finding, a run does not try the part and does not stop for it.
+  const later = as('implement-plan');
+  show(later.run, 1, note('accepted'));
+  assert.deepEqual(parts(later), PART);
+  const passed = as('review-implementation', later, '2');
+  assert.deepEqual(parts(passed), PART);
+  assert.deepEqual(review(passed, []).lines,
+    ['Go on: no step of this run has a part that cannot be built.']);
+  assert.equal(verdicts().length, 1);
+  // A person who asked for another round gets a new try.
+  const again = as('implement-plan');
+  show(again.run, 1, note(null));
+  assert.deepEqual(parts(again), []);
+});
+
+test('in the last round, a stop also lists each other blocking finding', () => {
+  const w = work();
+  const first = session(w);
+  assert.equal(first('resume').status, 0);
+  const text = '"Keep the file downloads. And their names" can\'t be built: the host stores none.';
+  for (const id of ['fix:p1', 'deliverable:d-2']) {
+    assert.equal(first('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+      ...stepFiles(w)).status, 0);
+    assert.equal(first('step', 'end', id, 'failed', '--report', writeNamed(w,
+      CANNOT_BE_BUILT, `Blocked: cannot be built: ${text}\n`)).status, 0);
+  }
+  fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ run: { id: first.run },
+    stage: { id: 'st_1', round: 2, rounds: 2 } }));
+  const second = session(w, first, '2');
+  assert.equal(second('resume').status, 0);
+  const reports = fresh('reports');
+  const review = (points) => {
+    fs.writeFileSync(path.join(reports, 'acceptance-reviewer.json'), JSON.stringify({
+      reviewer: 'acceptance-reviewer', findings: points.map((point) => ({ severity: 'blocking',
+        quote: 'Q.', problem: 'P.', fix: 'F.', proof: 'failing input: x', point })) }));
+    const result = second('cannot-build', '--inputs', w.inputs, reports, '--reviewers',
+      'acceptance-reviewer');
+    assert.equal(result.status, 0, result.out + result.err);
+    assert.equal(result.lines.at(-1), 'Stopped: the run recorded escalate with the points.');
+    return result.lines.slice(0, -1);
+  };
+  // Two steps of one part are one point, and the findings follow it with their own points.
+  assert.deepEqual(review(['The total is wrong.', 'The date is missing.']),
+    [text, 'The total is wrong.', 'The date is missing.']);
+  const points = JSON.parse(read(w.artifacts, '.reports', 'cannot-build.json'));
+  assert.deepEqual(points.map((one) => one.action), Array(3).fill('run_again'));
+  // 20 points fit. Of more, the last one counts those left out.
+  const many = Array.from({ length: 21 }, (_, at) => `The total of row ${at + 1} is wrong.`);
+  assert.deepEqual(review(many.slice(0, 19)), [text, ...many.slice(0, 19)]);
+  assert.deepEqual(review(many), [text, ...many.slice(0, 18),
+    'The run left out 3 more points.']);
+  assert.equal(second('cannot-build', '--inputs', w.inputs).status, 2);
 });
 
 // ---- A screen file with no demo, a criterion a writer cannot meet, an answer it cannot follow
@@ -3842,9 +4087,10 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
 test('a finding in the folder of a change request of this run only goes to a member', () => {
   const named = oneLine(section(WORKFLOW, 'A finding in a folder of this run only'));
   contains(named, 'in place of "A step":');
-  contains(named, 'Start no agent. Write `<folder>/.notes/named-folder.md` with the one line ' +
-    '`Blocked: <text>`, and run `step end <id> failed --report ' +
-    '<folder>/.notes/named-folder.md`, with no `--attempt`.');
+  const file = fileIn(named);
+  contains(named, `Start no agent. Write to \`<folder>/${file}\`, with Write or, on Codex, ` +
+    '`apply_patch`, the one line `Blocked: <text>`, and run `step end <id> failed --report ' +
+    `<folder>/${file}\`, with no \`--attempt\`.`);
   contains(named, 'For a `blocking` finding, do no later step, do "The submission", and end as ' +
     '"Points" of `running-a-workflow` lists, with `escalate` and one `run_again` point.');
   const text = /`<text>` is "([^"]+)"/.exec(named)[1];
@@ -3867,14 +4113,13 @@ test('a finding in the folder of a change request of this run only goes to a mem
   const id = 'fix:f1';
   assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
     ...stepFiles(w), findings).status, 0);
-  const blocked = path.join(w.artifacts, '.notes', 'named-folder.md');
-  fs.mkdirSync(path.dirname(blocked), { recursive: true });
   const reason = text.replace('<file>', `${name}: guide.md`);
-  fs.writeFileSync(blocked, `Blocked: ${reason}\n`);
+  const blocked = writeNamed(w, file, `Blocked: ${reason}\n`);
   const ended = call('step', 'end', id, 'failed', '--report', blocked);
   assert.equal(ended.status, 0, ended.out + ended.err);
   const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
-  assert.deepEqual([row.id, row.state, row.attempts], [id, 'failed', []]);
+  assert.deepEqual([row.id, row.state, row.attempts, row.report],
+    [id, 'failed', [], `Blocked: ${reason}\n`]);
   // The point passes the check of points, so the member reads the text and its fix.
   const points = path.join(w.artifacts, 'points.json');
   fs.writeFileSync(points, JSON.stringify([{ text: reason, fix, action: 'run_again' }]));
@@ -4029,8 +4274,8 @@ test('the session gives the writers the change description of a work item with n
     '`running-a-software-workflow`, give its lines to the developer, the debugger, the planner ' +
     'and the plan reviewer.');
   contains(section(skill('changing-code'), 'The step'), 'With `none` in Criteria, the ' +
-    'outcome is what the description and the `fix` points ask; keep the rest of the change ' +
-    'request\'s code.');
+    'outcome is its Change cell, as the person\'s words ask, such as the description and the ' +
+    '`fix` points; keep the rest of the change request\'s code.');
 });
 
 // ---- The pictures of the changed pages ------------------------------------------------------

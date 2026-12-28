@@ -59,7 +59,9 @@ Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lo
 4. The open step: of the rows in `steps` whose `workflow` is `implement-plan`, take the
    one with the latest `started_at`, and of two with the same `started_at`, the later in
    `steps`. Leave out each `failed` row `fix:f<N>` whose `severity` is `non-blocking` and
-   whose `report` has a line that starts with `Blocked: needs a change to the build plan:`.
+   whose `report` has a line that starts with `Blocked: needs a change to the build plan:`,
+   and each row whose id `resume` printed after "Cannot be built: ". A deliverable that it
+   printed there counts as built in this section.
    When that row's id is plan, take the row before it. The open step is the `id` of that
    row when its `state` is `failed`.
 5. The points of feedback: run `<skill folder>/checks.cjs feedback points` once, from the
@@ -168,8 +170,11 @@ step 2 and, with a version of `feedback`, the line "The points of feedback:
 <folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it, and
 `<lock>` and `<criteria>`, which `test-reviewer` gets after it, in that order, when they
 exist. For "A work item with no acceptance criteria" of `running-a-software-workflow`,
-`acceptance-reviewer` also gets its lines. Read no report, start no reviewer again, and fix
-no report.
+`acceptance-reviewer` also gets its lines. It also gets each line "Cannot be built:
+<step>" that `resume` printed, with the lines under it, and with a version of `questions`
+in `<folder>/index.json` the line "The newest questions:
+<folder>/questions/main/v<Q>/questions.json", with `<Q>` the newest version with no
+`cancelled` set to `true`. Read no report, start no reviewer again, and fix no report.
 
 ## The round
 
@@ -177,9 +182,14 @@ Run `<skill folder>/checks.cjs findings round <reports> --reviewers <names> <sui
 <previous>` once. `<names>` is the agent name of each member of a `Start:` line, also one
 whose start `starts` refused, joined by commas, in the order of the `Start:` lines.
 
-- With 0, run no verdict, and end with the last line of `findings round`, then the line that
-  starts with "Nobody looked at", when there is one.
-- With 2 or 3, end as "Failures" lists for the checks script.
+- With 0, when `resume` printed a line "Cannot be built:", run `<skill folder>/checks.cjs
+  cannot-build --inputs <inputs> <reports> --reviewers <names> <suite> <previous>` once, with
+  the same values. With 1, or a last line that starts with "Stopped:", run no verdict, and end
+  with the lines that it printed before its last line, then the line that starts with "Nobody
+  looked at", when there is one.
+- With 0 otherwise, run no verdict, and end with the last line of `findings round`, then the
+  line that starts with "Nobody looked at", when there is one.
+- With 2 or 3 of either, end as "Failures" lists for the checks script.
 
 ## Changes requested
 

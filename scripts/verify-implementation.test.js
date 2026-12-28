@@ -69,8 +69,8 @@ test('each skill has its name, a description and its parts, in lines of at most 
     'checking-tampering': ['## What the review reads', '## The area', '## Review of tampering',
       '## Blocking in this area', '## Check list'],
     'judging-criteria': ['## What the review reads', '## Lowering a state',
-      '## How a criterion is quoted', '## Review of the matrix', '## Blocking in this area',
-      '## Check list'],
+      '## How a criterion is quoted', '## Review of the matrix',
+      '## The parts that a person asked for', '## Blocking in this area', '## Check list'],
   };
   for (const [name, headings] of Object.entries(parts)) {
     const text = read('skills', name, 'SKILL.md');
@@ -314,6 +314,49 @@ test('judging-criteria lowers a state, never raises one, and states the quote fo
   }
 });
 
+// Catches: a part that a person asked for with no criterion, which Verify passed on to the member
+// as a sentence. The two reviewers read one definition.
+test('a part that a person asked for and that no criterion states is a finding of Verify', () => {
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  const judging = flat('skills', 'judging-criteria', 'SKILL.md');
+  for (const phrase of ['Start from `## Left out` of the build report, the sentences of ' +
+    '`look_at` of the verification, and each row of the build plan with `none` in Criteria.',
+  'A part that the change does not do is one finding.',
+  '- `blocking`: a part of "The parts that a person asked for", with a `failing input`',
+  '`feedback.json` of `feedback`, `build-plan.md` of `build-plan` and `build-report.md` of ' +
+    '`build-report`']) {
+    assert.ok(judging.includes(phrase), phrase);
+  }
+  assert.ok(flat('agents', 'verification-reviewer.md').includes(
+    'Each lowered state and each missing part is one `blocking` finding.'));
+  const findings = flat('skills', 'judging-findings', 'SKILL.md');
+  assert.ok(findings.includes('The newest word of a person wins, and a later approval is one: ' +
+    'an approved point of `## Not in this work item` takes the part out. Quote the words; with ' +
+    'none to quote, it is no finding.'));
+  for (const name of ['judging-criteria', 'checking-acceptance']) {
+    assert.ok(flat('skills', name, 'SKILL.md').includes('as "A part that is asked for" of ' +
+      '`judging-findings` lists'), name);
+  }
+  // Verify's reviewer has only the findings of its own stage, so a part that stopped at Build
+  // does not come back by the line of the build ledger, and its finding stays open for the person.
+  for (const phrase of ['- A part that the change builds another way that meets its intent.',
+    '- A part that a person\'s words or an approved artifact leave to a person, such as a step ' +
+      'at release.',
+    '- A point of feedback with the sort `outside`: it asks for no part.',
+    '- A part under a line "Cannot be built: <step>" of your prompt: the work item stops for ' +
+      'it, and a person decides. Neither repeat nor close an open finding of that part.']) {
+    assert.ok(findings.includes(phrase), phrase);
+  }
+  assert.ok(flat('skills', 'workflow-review-verification', 'SKILL.md').includes('Also give it ' +
+    'each line "Cannot be built: <step>" that `resume` printed, with the lines under it.'));
+  assert.ok(flat('agents', 'verification-reviewer.md').includes('It has a line "Cannot be built: ' +
+    '<step>" for each part that `judging-findings` counts as no finding.'));
+  // A finding of its own stage that a person accepted does not come back either.
+  assert.ok(read('..', 'core', 'skills', 'reviewing-changes', 'SKILL.md').replace(/\s+/g, ' ')
+    .includes('Never repeat a finding whose `state` is `accepted` or whose `closed_by` is ' +
+      '`person`, and raise no new finding on its problem.'));
+});
+
 test('judging-criteria reads the pushed verification of the review session', () => {
   const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
   const skill = flat('skills', 'judging-criteria', 'SKILL.md');
@@ -351,7 +394,7 @@ test('judging-criteria reads the pushed verification of the review session', () 
   assert.ok(skill.includes('The verification cannot be read when its file does not exist, is ' +
     'a link, or is no JSON.'));
   assert.ok(skill.includes(
-    'When the verification, `qory.start_artifacts`, one of the two files of `<start>`'));
+    'When the verification, `qory.start_artifacts`, one of the files of `<start>`'));
   const agent = flat('agents', 'verification-reviewer.md');
   assert.ok(agent.includes('- The file of `verification` of `qory.review_session` cannot be ' +
     'read'));
@@ -3975,10 +4018,12 @@ test('the texts of Verify take a work item with no acceptance criteria, and no o
     assert.ok(review.includes(phrase), phrase);
   }
   // With no criteria and no lock, each reviewer writes a report and stops on no missing file.
+  // The verification reviewer still checks what the description and the points ask.
   for (const parts of [['agents', 'verification-reviewer.md'],
     ['skills', 'judging-criteria', 'SKILL.md']]) {
-    assert.ok(oneLine(read(...parts)).includes('the matrix has no row: read no criteria and ' +
-      'no lock, and write'), parts.join('/'));
+    assert.match(oneLine(read(...parts)), new RegExp('the matrix has no row: read no criteria ' +
+      'and no lock, (compare no `criteria_version`, )?and do only "The parts that a person ' +
+      'asked for"'), parts.join('/'));
   }
   assert.ok(oneLine(read('agents', 'tamper-reviewer.md')).includes('With a line "No ' +
     'acceptance criteria.", there is no lock and no step result: go on'));

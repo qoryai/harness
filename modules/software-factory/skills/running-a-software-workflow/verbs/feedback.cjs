@@ -22,7 +22,9 @@
 //
 // feedback build: prints "Build: needed" when Build has work to do, else "Build: not needed",
 // for the verdict of analyze-feedback, which sends the work item back to Build with
-// changes-requested. Build has work when feedback points would print a fix or a group, or when
+// changes-requested. A point whose step cannot be built is no work, and feedback points prints
+// none that waits for no other round (lib/cannot-build.cjs). Build has work when feedback points
+// would print a fix or a group, or when
 // a version that a criterion change made has no passed verdict of review-implementation after
 // it (unbuilt). It may pull versions of verdict. In a session of Build, it prints "Build: not
 // needed": the workflows after it build that work, and `checks.cjs fixes` of
@@ -64,6 +66,7 @@
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const { docOf, fetcher } = require('../lib/stored-locks.cjs')(lib);
+  const cannotBuild = require('../lib/cannot-build.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, OUTSIDE_SORT, aboutPoint, amended, builtRows, changeEnded,
     commentsOf, artifactFolder, criterionGroups, deliverablesOf, isObject, ledgerSteps, Missing,
     lists, madeVersions, newestNamed, rawVersion, scriptFindings,
@@ -174,10 +177,16 @@ module.exports = (lib) => {
       `with no answer. The next ids are p${data.points.length + 1} and q${highest + 1}.`);
   }
 
+  // without returns the points of fixes with no part of parts, as lib/cannot-build.cjs returns
+  // them: a point whose step stopped for a person is no work of Build.
+  const without = (fixes, parts) => fixes.filter((point) =>
+    !parts.some(({ row }) => row.id === `fix:${point.id}`));
+
   function points(io, context, rest, fast) {
     const data = storedFeedback(context);
     const heads = starts.headsOf(io, 'feedback points');
-    const fixes = openFixes(context, data, heads);
+    const fixes = without(openFixes(context, data, heads),
+      cannotBuild.left(io, ledgerSteps(context)));
     const groups = criterionGroups(context, data, fast);
     return print(io, [
       ...fixes.flatMap((point) => [`Fix first: ${point.id}: ${point.change}`,
@@ -214,8 +223,10 @@ module.exports = (lib) => {
 
   function build(io, context, rest, fast) {
     const data = storedFeedback(context);
+    // After Build, a person accepted each part that cannot be built.
     const needed = !inBuild(io) &&
-      (openFixes(context, data, starts.headsOf(io, 'feedback build')).length > 0 ||
+      (without(openFixes(context, data, starts.headsOf(io, 'feedback build')),
+        cannotBuild.stopped(ledgerSteps(context))).length > 0 ||
       criterionGroups(context, data, fast).length > 0 ||
       (!fast && unbuilt(io, context, data).length > 0));
     return print(io, [], `Build: ${needed ? 'needed' : 'not needed'}`);

@@ -377,8 +377,10 @@ function reportFolder(dir) {
   }
 }
 
-// round prints the findings that are open after the round and returns its exit.
-function round(io, { reports, names, suite, previous }) {
+// openAfter returns { found, closed } of the round of the arguments that roundArgs returned:
+// found is the findings that are open after it, those of the suite first, and closed counts the
+// closes.
+function openAfter(io, { reports, names, suite, previous }) {
   const dir = path.resolve(io.cwd, reports);
   reportFolder(dir);
   const earlier = previous === null ? [] : previousFindings(io, previous);
@@ -387,7 +389,13 @@ function round(io, { reports, names, suite, previous }) {
   const found = [...(suite === null ? []
     : suiteFindings(path.resolve(io.cwd, suite), io.registry().suite)),
     ...each.flatMap((one) => one.found)];
-  const closed = each.reduce((sum, one) => sum + one.closed, 0);
+  return { found, closed: each.reduce((sum, one) => sum + one.closed, 0) };
+}
+
+// round prints the findings that are open after the round and returns its exit.
+function round(io, given) {
+  const { names, suite } = given;
+  const { found, closed } = openAfter(io, given);
   const blocking = found.filter((one) => one.severity === 'blocking');
   const ranked = [...blocking, ...found.filter((one) => one.severity !== 'blocking')];
   const lines = ranked.slice(0, MAX_FINDING_LINES / 2).flatMap((one) => {
@@ -409,9 +417,11 @@ function round(io, { reports, names, suite, previous }) {
 
 module.exports = {
   mineOf,
+  openAfter,
   previousFindings,
   readLimited,
   reviewerFindings,
+  roundArgs,
   verbs: {
     findings: {
       usage: ['findings open <file>',

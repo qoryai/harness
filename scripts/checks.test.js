@@ -8560,7 +8560,8 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
 // members of qory. end runs times times, and the result is the last one, with args, the file of
 // the calls of qory, when verdict is null.
 const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, mark = 2,
-  lock = undefined, sha = null, more = {}, times = 1 }) => {
+  lock = undefined, sha = null, more = {}, times = 1, name = 'review-implementation',
+  part = false }) => {
   const marked = (root, name) => {
     if (mark !== null) write(root, `${name}.session`, { run: 'run_9f4n2', session: mark });
   };
@@ -8569,7 +8570,7 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
   if (lock !== undefined) approvedLock(root, lock, sha);
   const home = harnessHome();
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_9f4n2',
-    workflow: { name: 'review-implementation', judges: true }, ...more } }));
+    workflow: { name, judges: true }, ...more } }));
   write(root, '.reports/build-ledger.json', { steps: rows.map((row) => ({ pass: 1,
     workflow: 'implement-plan', run: 'run_9f4n2', session: 1, ...row })), escalations: [] });
   if (screens !== null) {
@@ -8580,6 +8581,10 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
   if (points) {
     write(root, '.reports/go-back.json', []);
     marked(root, '.reports/go-back.json');
+  }
+  if (part) {
+    write(root, '.reports/cannot-build.json', []);
+    marked(root, '.reports/cannot-build.json');
   }
   const qory = verdict ? trackQory(verdict) : stub(0, { runId: 'run_9f4n2' });
   const env = { ...qory.env, QORY_HARNESS_HOME: DECOY_ROLES(), QORY_SESSION: '2' };
@@ -8640,6 +8645,30 @@ test('blocked-criterion: the points of the end check of a review-implementation 
 
 const WENT_VERDICT = { verdict: 'changes-requested', points: [{ text: 'AC-3, "The reply states ' +
   'the hours", cannot be met as approved: the reply has no hours.', action: 'go_back' }] };
+
+// Catches: a review that forgets the stop, so qory passes the change without the part.
+test('blocked-criterion: the end check of a review asks for cannot-build after a part that ' +
+  'cannot be built', () => {
+  const STOP = 'Run checks.cjs cannot-build, as "The round" of your workflow lists.';
+  const row = { id: 'fix:p1', state: 'failed',
+    report: 'Blocked: cannot be built: "Add a map" can\'t be built: no place has an address.' };
+  for (const [name, workflow] of [['review-implementation', 'implement-plan'],
+    ['review-fast-track', 'implement-fast-track']]) {
+    const rows = [{ ...row, workflow }];
+    const asked = reviewEnd({ rows, name });
+    assert.equal(asked.status, 1, asked.out);
+    assert.ok(asked.lines.includes(STOP), asked.out);
+    // cannot-build ran in an earlier session only.
+    assert.ok(reviewEnd({ rows, name, part: true, mark: 1 }).lines.includes(STOP));
+    // It ran, the session recorded a verdict, or a later pass built the part.
+    for (const more of [{ part: true }, { verdict: { verdict: 'changes-requested' } },
+      { rows: [...rows, { ...rows[0], pass: 2, state: 'done' }] },
+      { rows: [{ ...rows[0], run: 'run_7kq2m' }] }]) {
+      const result = reviewEnd({ rows, name, ...more });
+      assert.ok(!result.lines.includes(STOP), result.out);
+    }
+  }
+});
 
 test('blocked-criterion: the end check of a review-implementation session asks for go-back when ' +
   'a step of the build stopped on a change of the plan', () => {

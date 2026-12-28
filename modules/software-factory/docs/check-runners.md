@@ -66,7 +66,7 @@ types (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`).
 
 `step begin`, `step end` and `resume` lock `.reports/build-ledger.json.lock` and
 `.reports/ledger.json.lock` of one artifact folder
-(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:43-48`). Calls in two artifact
+(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:49-54`). Calls in two artifact
 folders share no lock. The push check of the build ledger compares each stored row except
 its `replays` (`skills/running-a-software-workflow/types/build-ledger.cjs:181`), so a push
 from one folder can lose a `replays` count that the other folder pushed, and no check
@@ -91,31 +91,31 @@ deliverable replays only when its report has `Reply: disputed:`.
 
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
-folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
-`modules/core/skills/running-a-workflow/verbs/ledger.cjs:494`, `:653-657`). The row then has
+folders (`skills/running-a-software-workflow/types/build-plan.cjs:60-70`,
+`modules/core/skills/running-a-workflow/verbs/ledger.cjs:495`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:299-308`, `:315-330`, `:481`, `:751`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:289-298`, `:305-320`, `:486`, `:758`).
 The fix of a finding from an earlier session replays only when the finding is `answered`
 (`docs/process.md`, "Verify and its returns").
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
-back the rows of its folder only (`:323-356`, `:448`, `:481-482`). Each reader of the rows
+back the rows of its folder only (`:313-346`, `:453`, `:486-487`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
-`skills/running-a-software-workflow/verbs/feedback.cjs:217`,
+`skills/running-a-software-workflow/verbs/feedback.cjs:227`,
 `skills/running-a-software-workflow/lib/start.cjs:565-600`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:724-731`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:729-736`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
-<folder>`, since the path would make the first line too long (`:459-465`). At the end of the
+<folder>`, since the path would make the first line too long (`:464-470`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
-(`skills/running-a-software-workflow/lib/ledger.cjs:206-282`). `built` reads the rows of
-each folder (`skills/running-a-software-workflow/verbs/built.cjs:205-214`). `revert-attempt
+(`skills/running-a-software-workflow/lib/ledger.cjs:196-272`). `built` reads the rows of
+each folder (`skills/running-a-software-workflow/verbs/built.cjs:225-234`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
 source, goes back to the `base` of the attempt's first row in that folder, the rows of
@@ -133,12 +133,12 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:484`, `:510-543`, `:743`, `:809`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:489`, `:515-548`, `:750`, `:816`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:150-170`, `:451`, `:761`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:140-160`, `:456`, `:768`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:187-190`).
 
@@ -383,7 +383,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:718-719`, `:1517-1518`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:719-720`, `:1520-1521`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:667-670`,
 `skills/running-a-software-workflow/lib/preflight.cjs:729-731`).
@@ -480,9 +480,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1194-1240`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1195-1241`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1263-1320`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1264-1321`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -618,7 +618,7 @@ Before `report-build`, on both tracks, the session commits the step's change and
 `revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.
 A row of the fast track has no folder and commits in each folder of the change, so its `base`
 is that of the working folder, and the session also reverts each folder of its `folder_bases`
-with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:501-518`). qory
+with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:514-532`). qory
 pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
 next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
 and the change of the stopped pass is in no step.
@@ -880,7 +880,7 @@ picture of <files>: <reason>." has the changed files when no page has an address
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1396-1419`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1397-1420`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
 `skills/running-a-software-workflow/lib/demo-evidence.cjs:244-271`, `:350-360`).
 
@@ -921,7 +921,7 @@ without the pictures that Build took. It takes such a picture as proof only for 
 with a build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it
 reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:273-348`,
-`skills/running-a-software-workflow/verbs/film.cjs:1322-1368`, `:1421-1443`,
+`skills/running-a-software-workflow/verbs/film.cjs:1323-1369`, `:1422-1444`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:412-422`,
 `skills/running-a-software-workflow/types/verification.cjs:134-147`, `:154-157`).
