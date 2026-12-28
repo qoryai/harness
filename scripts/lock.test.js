@@ -1946,22 +1946,26 @@ test('lock --verify takes the repositories from inputs.json in a member session 
   doc.checks.push({ ...LOCK.checks[0], repository: 'example-org/shop' });
   const work = working();
   writeJson(path.join(work, '.qory/repositories/example-org/shop', CHECK_PATH), CHECK_TEXT);
-  const run = (walled) => {
+  const run = (walled, repositories) => {
     const qory = fakeQory({ run: true, server: stored(artifacts(), 1, doc), store: next('store'),
       repositories: null });
     delete qory.env.QORY_RUN_ID;
     const file = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    writeJson(file, { qory: { ...data.qory, session: 1,
-      repositories: 'example-org/shop,example-org/web' } });
+    writeJson(file, { qory: { ...data.qory, session: 1, repositories } });
     return verify(artifacts(), work, ['--version', '1'], { ...qory, walled: () => walled });
   };
-  const member = run(false);
+  const two = ['example-org/shop', 'example-org/web'];
+  const member = run(false, two);
   assert.equal(member.status, 1, member.out);
   assert.equal(member.lines[1], '  `repository` is "example-org/shop", the run\'s repository.');
-  const machine = run(true);
+  const machine = run(true, two);
   assert.equal(machine.status, 3, machine.out);
   assert.equal(machine.lines[1], '  QORY_RUN_REPOSITORIES is not set.');
+  // The cause names the file that a member's session reads.
+  const none = run(false);
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[1], '  inputs.json of the harness home has no qory.repositories.');
 });
 
 test('lock reads a further repository from its folder as written in QORY_RUN_REPOSITORIES', () => {

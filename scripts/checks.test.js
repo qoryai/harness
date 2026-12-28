@@ -17146,6 +17146,26 @@ function offlineFast(file) {
   return run;
 }
 
+test('end --offline: a member session takes the further repositories from inputs.json', () => {
+  // Catches: a changed file of a repository of the run refused, as the shell of a member has no
+  // QORY_RUN_REPOSITORIES.
+  const web = 'example-org/web';
+  const run = offlineFast(`${web}: docs/reply.md`);
+  write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: 'docs/reply.md',
+    container: web, why: 'Has the text.' }] });
+  const refused = (repositories) => {
+    const home = path.join(tmp, `member-${++folders}`);
+    const plugin = composed.runHome(home, { session: 1, repositories, change_requests: [
+      { name: 'shop-3-0a0b0c0d', folder: '.', why: 'source' }, { name: 'docs-4-1a2b3c4d',
+        folder: '.qory/change-requests/docs-4-1a2b3c4d', why: 'source' }] });
+    return call({ cwd: tmp, plugin, env: { HOME: '/tmp' }, home: '/tmp', walled: () => false },
+      [...run.args, '--inputs', path.join(home, 'inputs.json')]).out
+      .includes(`"${web}" is no further repository of the run.`);
+  };
+  assert.equal(refused(['example-org/shop', web]), false);
+  assert.equal(refused(['example-org/shop', 'example-org/docs']), true);
+});
+
 test('end --offline: the lists of a fast track come from --inputs, else the report', () => {
   const end = (run, cwd, file) => call({ cwd, plugin: OFFLINE_PLUGIN,
     env: { HOME: '/tmp' }, home: '/tmp' }, file ? [...run.args, '--inputs', file] : run.args);

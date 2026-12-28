@@ -6247,6 +6247,13 @@ test('freeze: a deliverable with none of its Files changed since its step began 
     assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)], { env })
       .status, 0, names);
   }
+  // A session on the computer of a member takes the list from inputs.json of its home.
+  const plugin = composed.runHome(fs.mkdtempSync(path.join(tmp, 'member-')),
+    { session: 1, repositories: ['example-org/web', 'api'] });
+  const member = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)],
+    { plugin, walled: () => false });
+  assert.equal(member.status, 0, member.out);
+  assert.equal(member.lines[0], there.lines[0]);
 });
 
 test('freeze: the check that a deliverable changes its Files says why it did not run', () => {

@@ -3795,6 +3795,43 @@ test('film pages: a file opens a page after its actions, in a new page of the br
   assert.deepEqual(barAt(here, 'the-cart-with-one-product'), [GREEN, GREEN, GREEN]);
 });
 
+test('film pages: the reason of each page with no picture is in the list for the build report', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
+  Object.assign(here.deps.env, { OTHER_PORT: String(await freePort()),
+    OTHER_LOG: path.join(tmp, `other-${++folders}.log`) });
+  pageFile(here, 'A gift', '/cart', [{ do: 'click', target: '#gift' }]);
+  pageFile(here, 'A text', '/cart', [{ do: 'wait', text: 'Gift' }]);
+  const pages = ['/gone', '/away', '/never', 'A gift', 'A text', 'No file'];
+  const folder = path.join(here.root, '.film', 'pages');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'pages.json'), JSON.stringify({ pages: pages.map((one, at) =>
+    ({ path: one, name: `page-${at}` })) }));
+  const film = (...names) => call(['film', 'pages', ...names, '--artifacts', here.plan],
+    { ...here.deps, preflight: { ...here.deps.preflight, openMs: 2000 } });
+  assert.equal(film(...pages.filter((one) => one !== '/never')).status, 0);
+  film('/never');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'pages.json'), 'utf8')).pages
+    .map((one) => one.why), ['the page showed an error (404)', 'the page left the app',
+    'the page did not load', 'a click on the way there failed', 'a step on the way there failed',
+    'a step on the way there failed']);
+});
+
+test('film pages: a sign-in that fails is the reason of each page of the call', { skip: NO_BROWSER }, async () => {
+  const here = await filming([{ ...scenario('scenario-1', ...ORDERS),
+    setup: [{ do: 'open', url: '/orders' }, { do: 'click', target: '#no-sign-in' }] }]);
+  pageFile(here, 'The cart', '/cart', []);
+  const folder = path.join(here.root, '.film', 'pages');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'pages.json'), JSON.stringify({ pages: ['/orders', 'The cart',
+    '/later'].map((one, at) => ({ path: one, name: `page-${at}` })) }));
+  const done = call(['film', 'pages', '/orders', 'The cart', '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 1, done.out + done.err);
+  assert.match(done.out, /failed in the sign-in\./);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'pages.json'), 'utf8')).pages
+    .map((one) => one.why), ['a step on the way there failed', 'a step on the way there failed',
+    undefined]);
+});
+
 test('film pages: the first picture is at the width that the actions of a file left', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const open = { do: 'click', target: '#open' };

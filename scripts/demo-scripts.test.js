@@ -1019,8 +1019,9 @@ ${command ? `| serve | \`${command}\` | none | none | none | none | repository: 
 
 // ledger writes the build ledger of root with a done script step for each id of ids, whose
 // hash is the sha256 of hashes[place].
-function ledger(root, ids, hashes) {
+function ledger(root, ids, hashes, runs = []) {
   const row = (id, place) => ({ id, pass: 1, kind: 'script', workflow: 'implement-plan',
+    ...(runs[place] ? { run: runs[place] } : {}),
     inputs: 'a'.repeat(64), state: 'done', base: 'b'.repeat(40), commit: 'b'.repeat(40),
     script_sha256: crypto.createHash('sha256').update(hashes[place]).digest('hex'),
     attempts: [], replays: 0, started_at: AT, ended_at: AT });
@@ -1174,11 +1175,18 @@ test('a script and its scenario from before the intro pass, with the evidence th
   assert.equal('intro' in JSON.parse(text(fresh, 'scenario-1')), false);
 });
 
-test('a change to a frozen script starts check-reviewer, and a third correction is refused', () => {
+test('a change to a frozen script starts check-reviewer, and the third of a run is refused', () => {
   const changed = (root, id, target) => {
     const script = JSON.parse(text(root, id));
     script.steps[0].actions[0].target = target;
     fs.writeFileSync(path.join(root, DRAFT(id)), JSON.stringify(script));
+  };
+  // check runs demo check in the run run_1, which reads only a file that index.json lists.
+  const check = (root) => {
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    index.artifacts[0].versions[0].files = [{ filename: 'demo-scenarios.md' }];
+    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+    return call(root, [...CHECK, 'scenario-1'], RUN, pulls(root).deps);
   };
   const root = drafted();
   const first = text(root, 'scenario-1');
@@ -1199,22 +1207,39 @@ test('a change to a frozen script starts check-reviewer, and a third correction 
   changed(root, 'scenario-1', '.hours-2');
   assert.equal(call(root, ['demo', 'check', 'scenario-1']).lines[0], 'Start check-reviewer ' +
     'on the change to scenario-1, then run the step script:scenario-1#3.');
-  // After 2 corrections, a third is refused, with the fix first.
-  ledger(root, ['script:scenario-1', 'script:scenario-1#2', 'script:scenario-1#3'],
-    [first, second, text(root, 'scenario-1')]);
-  changed(root, 'scenario-1', '.hours-3');
-  const refused = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(refused.status, 0, refused.out);
-  assert.equal(refused.lines[0], 'Keep the script of scenario-1 as it is: it has had 2 ' +
-    'corrections, and a third is refused.');
+  // Two corrections of an earlier run, or of an old ledger with no run, leave this run its 2.
+  // Catches: a script that no later Build can correct.
+  const ids = ['script:scenario-1', ...[2, 3, 4, 5].map((k) => `script:scenario-1#${k}`)];
+  const third = text(root, 'scenario-1');
+  for (const run of ['run_0', undefined]) {
+    changed(root, 'scenario-1', '.hours-3');
+    ledger(root, ids.slice(0, 3), [first, second, third], [run, run, run]);
+    assert.equal(check(root).lines[0], 'Start check-reviewer on the change to scenario-1, ' +
+      'then run the step script:scenario-1#4.');
+    const fourth = text(root, 'scenario-1');
+    changed(root, 'scenario-1', '.hours-4');
+    ledger(root, ids.slice(0, 4), [first, second, third, fourth], [run, run, run, 'run_1']);
+    assert.equal(check(root).lines[0], 'Start check-reviewer on the change to scenario-1, ' +
+      'then run the step script:scenario-1#5.');
+    // After 2 corrections in this run, a third is refused, with the fix first.
+    ledger(root, ids, [first, second, third, fourth, text(root, 'scenario-1')],
+      [run, run, run, 'run_1', 'run_1']);
+    changed(root, 'scenario-1', '.hours-5');
+    const refused = check(root);
+    assert.equal(refused.status, 0, refused.out);
+    assert.deepEqual(refused.lines.slice(0, 2), [
+      'Keep the script of scenario-1 as it is: this run corrected it 2 times, and a third ' +
+        'is refused.',
+      '  This run has the done steps script:scenario-1#4 and script:scenario-1#5.']);
+  }
   // A pushed script that differs from the newest row names the way out.
   const pushed = artifacts(SCENARIOS, ['scenario-1']);
   ledger(pushed, ['script:scenario-1', 'script:scenario-1#2', 'script:scenario-1#3'],
-    ['a', 'b', 'c']);
-  const stuck = call(pushed, ['demo', 'check', 'scenario-1']);
+    ['a', 'b', 'c'], ['run_1', 'run_1', 'run_1']);
+  const stuck = check(pushed);
   assert.equal(stuck.status, 0, stuck.out);
-  assert.equal(stuck.lines[0], 'Keep the script of scenario-1 as it is: it has had 2 ' +
-    'corrections, and a third is refused.');
+  assert.equal(stuck.lines[0], 'Keep the script of scenario-1 as it is: this run ' +
+    'corrected it 2 times, and a third is refused.');
   assert.equal(stuck.lines[2], '  Push the frozen script of scenario-1 again, the file that the ' +
     'done step script:scenario-1#3 froze: it is the only way out.');
 });
@@ -1720,7 +1745,7 @@ test('scripting-demos: a finding on each of 3 scripts leaves each its second rev
 
 test('scripting-demos: the steps of a scenario in order, with the freeze and the step id', () => {
   inText(SCRIPTING, 'and `script:<id>#<k+1>` for a correction, where `<k>` is the number of ' +
-    'done steps', '`<folder>/.reports/build-ledger.json`');
+    'done steps', 'of every run, in `<folder>/.reports/build-ledger.json`');
   inText(SCRIPTING, '1. Run `<skill folder>/checks.cjs step begin <step> implement-plan',
     '2. Run `<skill folder>/checks.cjs notes browser-demo-author`',
     '3. Start ${qory:agents/demo-author}',
@@ -1733,7 +1758,7 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more',
     '10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>`');
   inText(SCRIPTING, 'With a fault line that starts with "Keep the script of"',
-    'when a line starts with "Push the frozen script"', 'Otherwise run', 'a script has 2',
+    'when a line starts with "Push the frozen script"', 'Otherwise run', 'a run makes 2',
     'With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the path ' +
       'of the review file');
   inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +

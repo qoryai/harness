@@ -200,11 +200,11 @@ takes pictures of the changed pages after its last step and pushes each page as 
 of its own, such as `page-orders` for `/orders`
 (`skills/workflow-implement-plan/SKILL.md`, "Pictures"). A picture is current until a later
 step makes a commit. `review-implementation` gives the folder of the current pictures to each
-reviewer, and ends with the line "Nobody looked at the layout of <pages>: the run has no
-picture of them." for the others (`checks.cjs pictures`). No failure of the pictures ends the
-run: the log has the pages that failed and the cause. The older pictures are withdrawn only
-once each push went through. The log also has the changed screen files for which no report has
-a page.
+reviewer, and ends with a line that starts with "Nobody looked at the layout of" for the
+others, each with its reason when a report has one (`checks.cjs pictures`). No failure of the
+pictures ends the run: the log has the pages that failed and the cause. The older pictures are
+withdrawn only once each push went through. The log also has the changed screen files for
+which no report has a page.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. `implement-fast-track` makes one
@@ -687,13 +687,20 @@ looks at before they accept the work, such as a choice or a part that was not te
 `checks.cjs look-at` checks them and puts them into `verification.json` as `look_at`
 (`skills/running-a-software-workflow/verbs/look-at.cjs`), after the lines on stand-ins that
 `matrix` wrote, such as "Not tested with the real payment service." Both together have at most
-5 sentences, and the lines of `matrix` stand without any review. At the last write, a sentence whose
-findings are all on its words becomes the reviewer's new sentence, word for word. After the
-review, the run stores the verification a second time, also when the walkthrough was not
-stored. With no sentence or no finished review, the first version stands. When the list still
-breaks a rule or lacks a new sentence, the check of the verification fails or the second push
-is refused, it stands too, and the last message of the run adds "What to look at was not
-stored: <reason>."
+5 sentences, and the lines of `matrix` stand without any review.
+
+The second review of the two files checks only the findings of the first review and the lines
+that changed since. The session writes these lines with `diff` to `.notes/r2.diff` of the
+artifact folder, because the tool guard denies a shell write into `.reports/`. At the last
+write, a sentence whose findings are all on its words becomes the reviewer's new sentence,
+word for word. When only such findings are left, the session puts the new sentences in place
+and starts no writer.
+
+After the review, the run stores the verification a second time, also when the walkthrough
+was not stored. With no sentence or no finished review, the first version stands. When the
+list still breaks a rule or lacks a new sentence, the check of the verification fails or the
+second push is refused, it stands too, and the last message of the run adds "What to look at
+was not stored: <reason>."
 
 `review-verification` gives `verification-reviewer` the lines of `checks.cjs evidence`: for
 each scenario the path of its newest demo evidence that counts, by Record demos and of the
@@ -738,7 +745,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 this commit with no picture, a developer runs first: only a developer can correct the
 address of a page. After the steps, `film pages --way end` prints whether a session whose
 steps all replayed takes a picture that is due (`:62-65`;
-`skills/running-a-software-workflow/verbs/film.cjs:1465-1516`).
+`skills/running-a-software-workflow/verbs/film.cjs:1466-1517`).
 
 ## The fast track
 

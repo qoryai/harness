@@ -15,7 +15,7 @@ run, as the tests of the project do, so that code gets no access that the agent 
 wall and its proxy limit the network, and the `writes` globs of the row and the verb
 `scope` limit the files.
 The verb adds no flag that turns such scripts off: it runs the `command` of the row with
-the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:138-140`). A
+the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:146-149`). A
 module that wants such a flag writes it into the `command` of its row in
 `change-commands.json`.
 
@@ -25,7 +25,7 @@ run that a person starts with no wall still runs no change command.
 
 With `--folder <name>`, the verb runs the row in the checkout of that folder of the run,
 with its files, the settings of its entry in `qory.change_requests` and its limits
-(`skills/running-a-software-workflow/verbs/command.cjs:99-108`, `:131-132`), so that a
+(`skills/running-a-software-workflow/verbs/command.cjs:104-113`, `:136-137`), so that a
 writer of a step there adds a package to that folder. The folder is inside the working
 folder, where the wall lets the writer write, so qory needs no new form for it.
 
@@ -387,9 +387,9 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1571-1572`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1575-1576`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:670-673`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:671-674`,
 `skills/running-a-software-workflow/lib/preflight.cjs:732-735`).
 
 The credential list keeps its variables only from the environment of the serve command
@@ -471,7 +471,7 @@ while it scrolled.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1550-1556`, `:2006-2011`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1554-1560`, `:2010-2015`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -521,7 +521,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1554-1560`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -595,7 +595,8 @@ the items of that list
 
 When a page that `film pages --due` listed in the session lacks a picture, the report of each
 track ends with `## Changed pages with no picture`, one line for each page, such as
-`- /settings` or `- /orders at 1280 px`. The walkthrough writer reads it for `look-at.json`.
+`- /settings: the page showed an error (500)` or `- /orders at 1280 px`. The walkthrough
+writer reads it for `look-at.json`.
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
@@ -905,9 +906,9 @@ picture of <files>: <reason>." has the changed files when no page has an address
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1417-1441`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1418-1442`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
-`skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:374-384`).
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:375-385`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `page-<words>-<width>.png` of the
@@ -958,8 +959,8 @@ picture the same way, and refuses a `Person` row without the pictures that Build
 takes such a picture as proof only for a work item with a build ledger by
 `implement-fast-track`, as matrix takes it only on the fast track; it reads the build ledger
 and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-372`,
-`skills/running-a-software-workflow/verbs/film.cjs:1342-1388`, `:1443-1463`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-373`,
+`skills/running-a-software-workflow/verbs/film.cjs:1342-1388`, `:1444-1464`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).

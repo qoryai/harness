@@ -621,14 +621,15 @@ module.exports = (lib) => {
   const runInputs = (start) => (start.artifacts === null ? null
     : path.join(path.dirname(start.artifacts), HOME_FILE));
 
-  // repositoriesOf returns the list of the repositories of the run of one, the io of a verb, the
-  // Context of a check or null: paths with a comma between two, the run's repository first. It is
-  // QORY_RUN_REPOSITORIES of env, and in a session on the computer of a member, whose shell lacks
-  // it, qory.repositories of inputs.json (memberRun of lib/run-id.cjs of core). It is undefined
-  // when neither is set.
+  // repositoriesOf returns the paths of the repositories of the run of one, the io of a verb, the
+  // Context of a check or null, the run's repository first. They are the entries of
+  // QORY_RUN_REPOSITORIES of env, which has a comma between two, and in a session on the computer
+  // of a member, whose shell lacks it, the array qory.repositories of inputs.json (memberRun of
+  // lib/run-id.cjs of core). With no list, the first path is empty or there is none.
   function repositoriesOf(one, env) {
     const member = one && lib.memberRun(one);
-    return member ? member.repositories : env.QORY_RUN_REPOSITORIES;
+    if (member) return Array.isArray(member.repositories) ? member.repositories : [];
+    return String(env.QORY_RUN_REPOSITORIES || '').split(',').map((path) => path.trim());
   }
 
   return { readStart, baseMembers, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack,
