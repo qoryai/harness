@@ -82,11 +82,10 @@ const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 const KINDS = { targeted: 'targeted_checks', lint: 'fast_checks', types: 'fast_checks',
   build: 'fast_checks', locked: 'targeted_checks' };
 const FULL = 'full_suite';
-// The markers of the install before the first check of the session (installOnce), and of the
-// fetch before the first check that runs the project's tests (prepareOnce), below HOME,
-// where the fetch writes the binaries.
-const INSTALLED = path.join('.cache', 'qory', 'installed.json');
-const FETCHED = path.join('.cache', 'qory', 'fetched.json');
+// The names of the markers of the install before the first check of the session (installOnce),
+// and of the fetch before the first check that runs the project's tests (prepareOnce): see markOf.
+const INSTALLED = 'installed';
+const FETCHED = 'fetched';
 // The socket of a Docker daemon where the docker command looks first, as qory's nested Docker
 // gives it to a session of a workflow with docker: true, unless DOCKER_HOST names another
 // unix:// path.
@@ -206,7 +205,7 @@ module.exports = (lib) => {
   // command of qory.yaml, once per session: at the top of the checkout of io.cwd, before the
   // first check of verb, for at most minutes, the full-suite limit. It installs the packages
   // that the checks need, which the setup of the run installs in another container. The
-  // marker INSTALLED in HOME has the command that ran, so a session with a new HOME installs
+  // marker INSTALLED (markOf) has the command that ran, so a session with a new HOME installs
   // again; with it, with an empty or absent qory.install, or outside a run, nothing runs. The
   // record is in .reports/runs/. A failed install exits 3 with its finding, and no check runs;
   // the call again runs the check.
@@ -216,7 +215,7 @@ module.exports = (lib) => {
     const install = repositorySettings.installOf(qory);
     if (install.problem) throw new Missing(install.problem, install.more);
     runOnce(io, { kind: 'install', commands: install.install ? [install.install] : [],
-      marker: path.join(io.env.HOME || os.homedir(), INSTALLED),
+      name: INSTALLED,
       cwd: () => git.top(Missing, io.cwd, io.env), minutes, verb });
   }
 
@@ -224,7 +223,7 @@ module.exports = (lib) => {
   // the inputs.json of the harness home of io in top, in order, until one fails, once per
   // session: before the first check of verb that runs the project's tests, each for at most
   // minutes. They fetch the binaries of a tool, such as its browsers, to HOME, which the setup
-  // of the run does not share with the session. The marker FETCHED in HOME has the commands
+  // of the run does not share with the session. The marker FETCHED (markOf) has the commands
   // that ran, so a session with a new HOME fetches again; with it, or outside a run, nothing
   // runs. The record is in .reports/runs/. A failed fetch exits 3 with its finding, and no
   // check runs; the call again runs the check.
@@ -235,15 +234,31 @@ module.exports = (lib) => {
     if (got.problem) throw new Missing(got.problem, got.more);
     installOnce(io, full, verb);
     runOnce(io, { kind: 'fetch', commands: got.fetch,
-      marker: path.join(io.env.HOME || os.homedir(), FETCHED), cwd: () => top, minutes, verb });
+      name: FETCHED, cwd: () => top, minutes, verb });
+  }
+
+  // markOf returns { file, place } of the marker name of the session: below HOME, where the fetch
+  // writes the binaries and which each session of a machine has new, or on the computer of a
+  // member, whose HOME stays, in the run's folder of the checkout, by the number of the session.
+  // place is the words for the folder in the line of a failed write.
+  function markOf(io, name) {
+    const member = lib.memberRun(io);
+    if (!member) {
+      return { file: path.join(io.env.HOME || os.homedir(), '.cache', 'qory', `${name}.json`),
+        place: 'HOME' };
+    }
+    return { file: path.join(git.top(Missing, io.cwd, io.env), '.qory', 'runs', member.run_id,
+      `${name}-${member.session}.json`), place: 'the checkout' };
   }
 
   // runOnce runs each of commands of kind, install or fetch, before verb in the folder that
-  // cwd returns, until one fails, as installOnce and prepareOnce say, unless marker exists or
-  // there is no command. It writes marker and the record of kind; a failed command exits 3 with its
-  // finding.
-  function runOnce(io, { kind, commands, marker, cwd, minutes, verb }) {
-    if (!commands.length || fs.existsSync(marker)) return;
+  // cwd returns, until one fails, as installOnce and prepareOnce say, unless the marker name
+  // exists or there is no command. It writes the marker and the record of kind; a failed command
+  // exits 3 with its finding.
+  function runOnce(io, { kind, commands, name, cwd, minutes, verb }) {
+    if (!commands.length) return;
+    const marker = markOf(io, name);
+    if (fs.existsSync(marker.file)) return;
     const folder = cwd();
     const record = newRecord(lib.artifactFolder(io));
     const ran = [];
@@ -261,7 +276,7 @@ module.exports = (lib) => {
       }
     }
     const state = findings.length ? 'red' : 'green';
-    lib.writeJson(marker, { commands: ran.map((one) => one.command), state }, 'HOME');
+    lib.writeJson(marker.file, { commands: ran.map((one) => one.command), state }, marker.place);
     record.write({ verb: kind, before: verb, state, [kind]: ran,
       reasons: findings.flat(), logs: ran.map((one) => one.log),
       at: new Date().toISOString() });

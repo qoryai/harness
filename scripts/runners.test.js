@@ -272,7 +272,7 @@ const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
 // another plugin folder. capMs makes it a call in a run (verifyRun) with that cap of a shell
 // call, or with null no cap. The call itself gets DECOY as QORY_HARNESS_HOME.
 function call(dir, argv, { env: more = {}, minuteMs, cwd = dir, artifacts = ['.qory/artifacts'], capMs,
-  callStart = Date.now(), proc, plugin, everySkip } = {}) {
+  callStart = Date.now(), proc, plugin, everySkip, walled } = {}) {
   let out = '';
   let err = '';
   const first = watch();
@@ -285,6 +285,7 @@ function call(dir, argv, { env: more = {}, minuteMs, cwd = dir, artifacts = ['.q
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
     plugin: from,
+    ...(walled ? { walled } : {}),
     artifacts,
     cwd,
     env: { ...ENV, ...env, QORY_HARNESS_HOME: DECOY },
@@ -837,6 +838,37 @@ test('run targeted: the first check of a session runs qory.fetch, and the next o
   assert.equal(failed.lines[0], 'Report to a member that a fetch failed before run targeted.');
   assert.match(failed.lines[1], /^ {2}It exited 4\. Its output is in \.reports\/runs\/\S+\.log\. /);
   assert.deepEqual(records(other).map((one) => [one.verb, one.state]), [['fetch', 'red']]);
+});
+
+test('run targeted: a member session has its own marks of the install and the fetch', () => {
+  // Catches: marks in the HOME of a member, which stays, so that no later session installs; and
+  // a machine that takes the marks of a member from an inputs.json that its agent wrote.
+  const dir = checkout();
+  const home = fs.mkdtempSync(path.join(tmp, 'member-'));
+  const order = path.join(home, 'order.txt');
+  const note = (word) => `${process.execPath} -e ${JSON.stringify("require('fs')" +
+    `.appendFileSync(${JSON.stringify(order)}, '${word} ')`)}`;
+  const plugin = composed.runHome(home);
+  const inputs = path.join(home, 'inputs.json');
+  const { qory } = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  const env = { HOME: fs.mkdtempSync(path.join(tmp, 'home-')) };
+  const run = (session, walled) => {
+    fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, session,
+      install: note('install'), fetch: [note('fetch')] } }));
+    const got = call(dir, ['run', 'targeted', '--inputs', inputs, 'tests/a.test.js'],
+      { plugin, env, walled: () => walled });
+    assert.equal(got.status, 0, got.out);
+    return fs.readFileSync(order, 'utf8');
+  };
+  const cache = path.join(env.HOME, '.cache', 'qory');
+  assert.equal(run(1, false), 'install fetch ');
+  assert.equal(run(1, false), 'install fetch ');
+  assert.equal(run(2, false), 'install fetch install fetch ');
+  assert.deepEqual(fs.readdirSync(path.join(dir, '.qory', 'runs', 'run_1')).sort(),
+    ['fetched-1.json', 'fetched-2.json', 'installed-1.json', 'installed-2.json']);
+  assert.equal(fs.existsSync(cache), false);
+  assert.equal(run(2, true), 'install fetch install fetch install fetch ');
+  assert.deepEqual(fs.readdirSync(cache).sort(), ['fetched.json', 'installed.json']);
 });
 
 test('run targeted: the first check of a session runs qory.install, then qory.fetch', () => {

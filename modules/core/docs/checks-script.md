@@ -100,10 +100,13 @@ stand in for them, from `inputs.json` in the harness home:
 - `inRun` tells whether a call is in a run. It looks for the container first, then for
   `qory.session`: any other run with no container may have no work item to read. A check that
   reads the work item in a run asks `inRun`; `walled` of `lib/base.cjs` tells of the container
-  alone, for the path of `qory` and for a command that needs the container.
-- `sessionEnv` sets `QORY_RUN_ID` and `QORY_SESSION` for every verb from `qory.run_id` and
-  `qory.session`. qory writes `qory.session` only for such a run, so on a machine the variables
-  of the session stay.
+  alone, for the path of `qory`.
+- `sessionEnv` sets `QORY_RUN_ID`, `QORY_SESSION` and `QORY_RUN_REPOSITORIES` for every verb
+  from `qory.run_id`, `qory.session` and `qory.repositories`. The last has the form of the
+  variable: paths with a comma between two, the run's repository first.
+
+Both ask `memberRun`, which reads nothing where `/qory/qory` exists. An agent on a machine can
+write a copy of the harness home with `qory.session` in it, and that copy changes nothing.
 
 ## Files outside the folder of a skill
 
