@@ -375,7 +375,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:626-629`, `:704-710`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:640-643`, `:722-728`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -384,12 +384,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:623-640`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1575-1576`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1579-1580`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:671-674`,
-`skills/running-a-software-workflow/lib/preflight.cjs:732-735`).
+`skills/running-a-software-workflow/lib/preflight.cjs:750-753`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`). The command can still
@@ -483,9 +483,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1214-1260`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1214-1262`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1283-1340`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1285-1344`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -909,7 +909,7 @@ picture of <files>: <reason>." has the changed files when no page has an address
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1418-1442`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1422-1446`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
 `skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:375-385`).
 
@@ -963,7 +963,7 @@ takes such a picture as proof only for a work item with a build ledger by
 `implement-fast-track`, as matrix takes it only on the fast track; it reads the build ledger
 and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-373`,
-`skills/running-a-software-workflow/verbs/film.cjs:1342-1388`, `:1444-1464`,
+`skills/running-a-software-workflow/verbs/film.cjs:1346-1392`, `:1448-1468`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).

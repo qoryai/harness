@@ -148,6 +148,10 @@ const joined = (names) => (names.length < 2 ? names.join('')
 // line that ends the run: "The run stopped at the app check, because <cause>."
 const cause = (words) => `Cause: ${words}.`;
 
+// LACKS finds the line that a machine prints for a program that it lacks, such as "Add ffmpeg to
+// the dev container, then run film again.", with the program as its group.
+const LACKS = /^Add (?:an? )?(.+?) to the dev container(?:, then run .+ again)?\.$/m;
+
 module.exports = (lib) => {
   const { Context, FAULT, Missing, Run, faultFile, isObject, lacks, parseJson, plural,
     pointCheck, readFile, schema, short, writeJson, MAX_POINTS } = lib;
@@ -164,6 +168,12 @@ module.exports = (lib) => {
       throw error;
     }
   }
+
+  // forMember returns text, and in a session on the computer of a member, which has no dev
+  // container, text with the line of LACKS in the words for the member.
+  const forMember = (io, text) => (lib.memberRun(io) ? text.replace(LACKS, (line, program) =>
+    `Install ${program === 'browser' ? 'Chrome' : program}, then take the work item again: the ` +
+    'film needs it.') : text);
 
   // passes reports whether point passes the check of a point.
   function passes(point) {
@@ -618,12 +628,13 @@ module.exports = (lib) => {
       const none = ', and no app or sign-in: the build plan has no serve command';
       if (!replay) {
         const browser = findBrowser(io.env, (io.preflight || {}).browsers);
-        return ended(root, inputs, ['the browser'], browser ? [] : [{ kind: 'browser',
+        return ended(io, root, inputs, ['the browser'], browser ? [] : [{ kind: 'browser',
           part: 'the browser', why: 'No browser such as /usr/bin/chromium exists on this ' +
             'machine.' }], none);
       }
       const tool = toolCheck(io, replay);
-      return ended(root, inputs, [tool.part], tool.missing ? [missingOf(tool.missing)] : [], none);
+      return ended(io, root, inputs, [tool.part],
+        tool.missing ? [missingOf(tool.missing)] : [], none);
     }
     const options = io.preflight || {};
     const setups = signInSetups(scripts);
@@ -656,7 +667,7 @@ module.exports = (lib) => {
       found.push(...signInFound(setups, results).map((one) => (one.kind === 'outside'
         ? { ...one, value: { address: serve.url, origin: one.value.origin } } : one)));
     }
-    return ended(root, inputs, did, found, !setups.length
+    return ended(io, root, inputs, did, found, !setups.length
       ? ', and no sign-in: no demo script types a variable in its setup' : '');
   }
 
@@ -665,17 +676,23 @@ module.exports = (lib) => {
   // line ends with passed. A part of QORY_KINDS is a fault of the factory, not a decision for
   // a member: when one is found and the inputs file at inputs gives an outbox folder, it writes
   // fault.json with the text and fix of the point of each found part as its reason, also of a
-  // part of another kind, since the fault stops the run. Else it writes a point for each.
-  function ended(root, inputs, did, found, passed) {
+  // part of another kind, since the fault stops the run. Else it writes a point for each. In a
+  // session on the computer of a member, the point of a program that it lacks is only the line of
+  // forMember.
+  function ended(io, root, inputs, did, found, passed) {
     const checked = `Checked ${joined(did)}`;
     if (!found.length) {
       clearPoints(root);
       return { status: 0, findings: [], points: [], last: `${checked}: each part is there` +
         `${passed}.` };
     }
-    const points = found.map((one) => one.point || pointOf(one.kind, one.value));
+    const points = found.map((one) => one.point || pointOf(one.kind, one.value)).map((point) => {
+      const line = forMember(io, point.fix);
+      return line === point.fix ? point : { text: line, action: 'run_again' };
+    });
     const stop = found.some((one) => QORY_KINDS.has(one.kind)) && Boolean(faultFile(inputs));
-    if (stop) saveFault(root, points.map((one) => `${one.text} ${one.fix}`).join(' '));
+    if (stop) saveFault(root, points.map(({ text, fix }) => (fix ? `${text} ${fix}` : text))
+      .join(' '));
     else savePoints(root, points);
     const first = (one) => {
       const line = one.first || FIRST[one.kind];
@@ -683,7 +700,8 @@ module.exports = (lib) => {
         ? `${FAULT_FIRST}${line.slice(POINTS_FIRST.length)}` : line;
     };
     const findings = found.map((one, at) => `${first(one)}\n${one.why}\n` +
-      `The fix${stop ? '' : ' of its point'}: ${points[at].fix}\nKind: ${KIND[one.kind]}`);
+      `The fix${stop ? '' : ' of its point'}: ${points[at].fix || points[at].text}\n` +
+      `Kind: ${KIND[one.kind]}`);
     // With fault.json, the last line is the line that ends the session, as the line of a stop
     // of running-checks/SKILL.md: "The run stopped at the app check, because <cause>.", with
     // the cause of each part from its first line, joined with "and".
@@ -775,7 +793,7 @@ module.exports = (lib) => {
     return { app: result.app, run: runs[0] || null, runs, log };
   }
 
-  return { preflight, runScript, toolCheck, typedKey, serveOf, serveStart,
+  return { preflight, forMember, runScript, toolCheck, typedKey, serveOf, serveStart,
     demoScripts, appStarted, pointOf, joined, withCause, moduleFolders, maxMs,
     RUN_BUDGET_MS, STOP_MS };
 };

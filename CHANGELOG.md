@@ -16,6 +16,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   When a review is still missing at the third check, the run stops and the member reads which
   output was not reviewed, such as "The proposal was not reviewed, so the stage did not pass."
   On a machine, nothing changes.
+- On a member's computer with no ffmpeg or no browser, `film`, `demo run` and `preflight` say
+  what to install, such as "Install ffmpeg, then take the work item again: the film needs it."
+- `film steps` counts only the demo scenarios with a film. Before, it printed "Filmed 1 demo
+  scenario" also when ffmpeg was missing.
 - `checks.cjs hooks` takes `--inputs <file>`, which qory adds to each verb that it runs in a
   session on a member's computer.
 - Mockups can be drawn on a member's computer: `pack-mockups.cjs` and `render-mockups.cjs` take

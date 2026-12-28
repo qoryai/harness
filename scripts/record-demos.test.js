@@ -2290,6 +2290,96 @@ test('preflight and film read the build plan of qory.start_artifacts, with no --
   assert.equal(checked.status, 0, checked.out + checked.err);
 });
 
+// steppedFilm runs film steps on scripts with the members of preflight, as qory runs the step
+// film before a session, with no inputs.json, and returns the last line and the folder of the
+// step results with what the step left.
+function steppedFilm(here, scripts, preflight) {
+  const inputs = next('inputs');
+  for (const one of scripts) {
+    const folder = path.join(inputs, 'demo-script', one.scenario, 'v1');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, `${one.scenario}.json`), JSON.stringify(one));
+  }
+  const output = next('output');
+  fs.mkdirSync(output);
+  const done = call(['film', 'steps'], { ...here.deps, env: { ...here.deps.env,
+    QORY_APP_ADDRESS: 'http://127.0.0.1:9/', QORY_STEP_INPUTS: inputs, QORY_STEP_OUTPUT: output },
+  preflight: { ...here.deps.preflight, ...preflight } });
+  assert.equal(done.status, 0, done.out + done.err);
+  const steps = next('steps');
+  const step = path.join(steps, 'first', 'film');
+  fs.mkdirSync(step, { recursive: true });
+  fs.writeFileSync(path.join(step, 'result.json'), '{}');
+  fs.copyFileSync(path.join(here.dir, '.qory', 'film-steps.json'), path.join(step, 'result'));
+  return { last: (done.out + done.err).trim().split('\n').at(-1).replace(output, '<output>'),
+    steps };
+}
+
+test('film steps counts only the demo scenarios with a film', () => {
+  const scripts = [script('scenario-1'), script('scenario-2')];
+  const here = checkout(scripts);
+  const runner = `${next('runner')}.cjs`;
+  // The run of scenario-2 fails in its step.
+  fs.writeFileSync(runner, fs.readFileSync(FAKE_RUNNER, 'utf8').replace('const result =',
+    "if (dir.endsWith('scenario-2')) Object.assign(run, { ok: false, step: 1, why: 'none' });" +
+    '\nconst result ='));
+  assert.equal(steppedFilm(here, scripts, { runner, ffmpegs: [sized(100).file] }).last,
+    'Filmed 1 demo scenario in <output>.');
+  assert.equal(steppedFilm(here, scripts, { runner, ffmpegs: [path.join(tmp, 'none')] }).last,
+    'No demo scenario was filmed.');
+});
+
+test('a member reads which program to install, and a machine keeps its line', () => {
+  // Catches: "Add ffmpeg to the dev container", which a member's computer does not have.
+  const here = filmed();
+  const none = { ...here.deps.preflight, runner: undefined, browsers: [path.join(tmp, 'none')],
+    ffmpegs: [path.join(tmp, 'none')] };
+  const noFfmpeg = { ...none, runner: FAKE_RUNNER };
+  const shots = path.join(here.root, '.film', 'scenario-1');
+  fs.mkdirSync(shots, { recursive: true });
+  fs.writeFileSync(path.join(shots, 'shots.json'), '[]');
+  fs.mkdirSync(path.join(here.root, '.demo'), { recursive: true });
+  fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'),
+    JSON.stringify(two('scenario-1')));
+  const { steps } = steppedFilm(here, [two('scenario-1')], noFfmpeg);
+  const home = next('home');
+  const outbox = path.join(home, 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  const plugin = composed.runHome(home, { session: 2, start_artifacts: here.plan, outbox,
+    start_commits: [{ path: here.dir, commit: here.head }], step_results: steps });
+  const given = ['--inputs', path.join(home, 'inputs.json')];
+  // run returns the first line of argv on a machine and in the session of a member. The two have
+  // the same inputs.json, as an agent of a machine could write it, and only the wall differs.
+  const run = (argv, preflight) => [true, false].map((walled) => {
+    const done = call(argv, { ...here.deps, plugin, preflight, walled: () => walled });
+    assert.equal(done.status, 3, done.out + done.err);
+    return done.out.split('\n')[0];
+  });
+  const FFMPEG = 'Install ffmpeg, then take the work item again: the film needs it.';
+  const CHROME = 'Install Chrome, then take the work item again: the film needs it.';
+  const ADD_FFMPEG = 'Add ffmpeg to the dev container, then run film';
+  const ADD_BROWSER = 'Add a browser to the dev container, then run preflight again.';
+  assert.deepEqual(run(['film', 'scenario-1', ...given], noFfmpeg),
+    [`${ADD_FFMPEG} again.`, FFMPEG]);
+  assert.deepEqual(run(['film', 'frames', 'scenario-1'], noFfmpeg),
+    [`${ADD_FFMPEG} frames again.`, FFMPEG]);
+  assert.deepEqual(run(['film', 'result', 'scenario-1'], noFfmpeg),
+    [`${ADD_FFMPEG} again.`, FFMPEG]);
+  const noBrowser = { ...none, ffmpegs: [sized(100).file] };
+  assert.deepEqual(run(['film', 'scenario-1', ...given], noBrowser), [ADD_BROWSER, CHROME]);
+  assert.deepEqual(run(['demo', 'run', 'scenario-1', ...given], noBrowser), [ADD_BROWSER, CHROME]);
+  // preflight writes the line into fault.json, which the person reads.
+  const reason = (walled) => {
+    const done = call(['preflight', ...given], { ...here.deps, plugin, preflight: noBrowser,
+      walled: () => walled });
+    assert.equal(done.status, 1, done.out + done.err);
+    return JSON.parse(fs.readFileSync(path.join(here.root, 'fault.json'), 'utf8')).reason
+      .split(' The app did not start')[0];
+  };
+  assert.equal(reason(true), `${NO_BROWSER.text} ${NO_BROWSER.fix}`);
+  assert.equal(reason(false), CHROME);
+});
+
 test('preflight and film on a snapshot with no build plan exit 3 with the cause that the build plan is missing', () => {
   const ffmpeg = sized(100);
   const here = checkout([script('scenario-1')]);

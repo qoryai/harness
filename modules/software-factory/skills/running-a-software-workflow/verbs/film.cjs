@@ -487,22 +487,22 @@ module.exports = (lib) => {
 
   // lacking returns the Missing of missing, the result of a replay program on a machine that
   // lacks the tool of the demo surface, such as a browser.
-  const lacking = (missing) => caused('outside', `${missing.fix.replace(/\.$/, '')}, then run ` +
-    'preflight again.', missing.why);
+  const lacking = (io, missing) => caused('outside', checks.forMember(io,
+    `${missing.fix.replace(/\.$/, '')}, then run preflight again.`), missing.why);
 
   // toolOf throws, before a call makes its folder, the Missing of a machine that lacks the tool
   // that replay, the replay program of the demo surface, needs: the earlier folder stays.
   function toolOf(io, replay) {
     const { missing } = checks.toolCheck(io, replay);
-    if (missing) throw lacking(missing);
+    if (missing) throw lacking(io, missing);
   }
 
   // ended throws the Missing of a run that has no result, or of a machine that lacks the tool
   // of the demo surface, or returns the result run. again is the command that the fix repeats.
   // With late, a function that returns the Missing of a run whose START_MS ran out before the
   // browser started, that Missing is thrown for it.
-  function ended(ran, serve, again, late) {
-    if (ran.missing) throw lacking(ran.missing);
+  function ended(io, ran, serve, again, late) {
+    if (ran.missing) throw lacking(io, ran.missing);
     if (!ran.app.started && !serve.command) {
       throw caused('setup', `Make the app answer at ${short(serve.url, 60)}, then run ${again} ` +
         'again.', `The app did not answer: ${ran.app.why}.`);
@@ -744,8 +744,8 @@ module.exports = (lib) => {
     }
     const ffmpeg = findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG);
     if (!ffmpeg) {
-      throw caused('outside', 'Add ffmpeg to the dev container, then run film again.',
-        `Install ffmpeg: the film of ${id} needs it.`);
+      throw caused('outside', checks.forMember(io, 'Add ffmpeg to the dev container, then run ' +
+        'film again.'), `Install ffmpeg: the film of ${id} needs it.`);
     }
     const { replay } = lib.surfaceOf(io.plugin, 'film');
     toolOf(io, replay);
@@ -755,7 +755,7 @@ module.exports = (lib) => {
       const shorter = { ...io, preflight: { ...io.preflight,
         maxMs: Math.min((io.preflight || {}).maxMs || RUN_BUDGET_MS, RUN_BUDGET_MS) } };
       const ran = checks.runScript(shorter, root, { serve, script, capture, keyFix, replay });
-      const run = ended(ran, serve,
+      const run = ended(io, ran, serve,
         `film ${id}`, () => new Missing(`Shorten the sign-in steps of ${id}.json, or make the ` +
           `app start faster, then film it again.\nThe ${START_MS / 1000} s for the app ` +
           'start, the sign-in and the browser ran out before the browser started.'));
@@ -802,8 +802,8 @@ module.exports = (lib) => {
     const shots = shotsIn(dir, id);
     const ffmpeg = findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG);
     if (!ffmpeg) {
-      throw caused('outside', 'Add ffmpeg to the dev container, then run film frames again.',
-        `No ffmpeg exists on this machine, and ${id} has a film.`);
+      throw caused('outside', checks.forMember(io, 'Add ffmpeg to the dev container, then run ' +
+        'film frames again.'), `No ffmpeg exists on this machine, and ${id} has a film.`);
     }
     const folder = path.join(dir, 'frames');
     fs.rmSync(folder, { recursive: true, force: true });
@@ -1255,7 +1255,9 @@ module.exports = (lib) => {
     }
     writeJson(path.join(io.cwd, STEP_RESULT), { scenarios: results, failed_scenarios: failed,
       demo }, 'the working folder');
-    io.print([], `Filmed ${plural(results.length, 'demo scenario')} in ${output}.`);
+    const count = results.filter((one) => one.status === 0).length;
+    io.print([], count ? `Filmed ${plural(count, 'demo scenario')} in ${output}.`
+      : 'No demo scenario was filmed.');
     return 0;
   }
 
@@ -1330,7 +1332,9 @@ module.exports = (lib) => {
     }
     // The second line of a scenario that failed is its cause for Build. A step can fail only
     // because the app ended, so that line gets the cause of the app too, after its own.
-    const lines = one.output.split('\n');
+    // qory runs the step before it writes inputs.json, so only this session knows that it runs on
+    // the computer of a member.
+    const lines = checks.forMember(io, one.output).split('\n');
     if (ended && one.status !== 0 && kind !== 'outside') {
       lines[1] = `${lines[1]} ${ended}`;
     }
@@ -1607,7 +1611,7 @@ module.exports = (lib) => {
       restored = restorer.putBack(io.env, top, root, before);
       let run;
       try {
-        run = ended(ran, serve, 'film pages');
+        run = ended(io, ran, serve, 'film pages');
       } catch (error) {
         throw told(error);
       }
