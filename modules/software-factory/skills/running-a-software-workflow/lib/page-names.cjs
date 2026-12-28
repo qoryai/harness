@@ -1,6 +1,7 @@
 // The names of the pictures of the changed pages: each page has a screenshot artifact of its
 // own, page- and the words of its address path, such as page-orders for /orders and page-home for
-// /, with one file <name>-<width>.png for each width.
+// /, or those of its name, for a page that a file opens (pageActions of lib/demo-script.cjs), with
+// one file <name>-<width>.png for each width.
 'use strict';
 
 const { PAGE_WIDTHS } = require('./capture.cjs');
@@ -11,6 +12,11 @@ const MOST_NAME = 64;
 // that of a work item from before each page had its own.
 const PAGES_NAME = /^(?:pages|page-[a-z0-9-]+)$/;
 const PAGE_PICTURE = /^(?:pages-[1-9][0-9]?|page-[a-z0-9-]+)-([1-9][0-9]{1,3})\.png$/;
+
+// plainName returns text as the name of a page that a file opens or that has no picture: its
+// letters, digits, spaces and , ' ( ) -, from its first letter or digit on, at most 80 characters.
+const plainName = (text) => text.replace(/[^\p{L}\p{M}\p{N} ,'()-]+/gu, ' ').replace(/ {2,}/g, ' ')
+  .replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 80).trim();
 
 const pictureFile = (name, width) => `${name}-${width}.png`;
 
@@ -30,6 +36,11 @@ function namedPages(paths) {
   });
 }
 
+// changedOf returns { path, name } of each page of paths, as namedPages names it, and { path, name,
+// why } of each { page, why } of without, the pages that no picture can show.
+const changedOf = (paths, without) => namedPages([...paths, ...without.map((one) => one.page)])
+  .map((one, at) => (at < paths.length ? one : { ...one, why: without[at - paths.length].why }));
+
 // listed returns words as one text, such as "/orders, /settings and /help".
 const listed = (words) => (words.length < 2 ? words.join('')
   : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
@@ -46,5 +57,5 @@ function lacking({ path, name }, files) {
 const unseenLine = (words) => `Nobody looked at the layout of ${listed(words)}: the run has no ` +
   `picture of ${words.length === 1 ? 'it' : 'them'}.`;
 
-module.exports = { PAGE_PICTURE, PAGES_NAME, lacking, listed, namedPages, pictureFile,
-  unseenLine };
+module.exports = { PAGE_PICTURE, PAGES_NAME, changedOf, lacking, listed, namedPages, pictureFile,
+  plainName, unseenLine };

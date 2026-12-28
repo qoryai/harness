@@ -195,6 +195,40 @@ module.exports = (lib) => {
     return { text: got.text, data };
   }
 
+  // pageActions returns { actions } of the file .demo/pages/<name>.json of the artifact folder
+  // root, with which a developer opens the page called name: the open of its address, then its
+  // setup, actions in the form of the setup of a demo script. For a file that cannot be read,
+  // that has another form or whose address is not under url, the App address or null, it returns
+  // { why }.
+  function pageActions(root, name, plugin, url) {
+    const shown = path.join(FOLDER, 'pages', `${name}.json`);
+    const got = boundedText(path.join(root, shown));
+    if (got.why) {
+      return { why: got.why === 'long' ? `${shown} is longer than ${MAX_BYTES} bytes`
+        : `${shown} cannot be read` };
+    }
+    let data;
+    try {
+      data = JSON.parse(got.text);
+    } catch {
+      return { why: `${shown} is no valid JSON` };
+    }
+    if (!isObject(data) || Object.keys(data).sort().join() !== 'address,setup' ||
+      typeof data.address !== 'string' || !data.address.startsWith('/')) {
+      return { why: `${shown} needs address, a path that starts with /, and setup, and no other ` +
+        'key' };
+    }
+    const open = { do: 'open', url: data.address };
+    const [found] = scriptErrors(plugin, { scenario: 'scenario-1', title: name,
+      source: { version: 1 }, setup: data.setup, steps: [{ step: 1, title: name, expected: name,
+        actions: [open] }] }, shown, 'film pages');
+    if (found) return { why: found.replace(/\s*\n\s*/g, ' ').replace(/\.$/, '') };
+    if (url !== null && !within(data.address, url)) {
+      return { why: `the address of ${shown} is not under ${url}` };
+    }
+    return { actions: [open, ...data.setup] };
+  }
+
   // draftScripts returns the data of each draft demo script in the artifact folder root, in the
   // order of the scenarios, as draftScript reads them for plugin.
   function draftScripts(root, plugin) {
@@ -299,6 +333,6 @@ module.exports = (lib) => {
   }
 
   return { DEMO_FOLDER: FOLDER, MOST_ROWS, NO_SURFACE, acceptedScenarios, boundedText, defectOf,
-    doneRows, draftScript, draftScripts, ledgerOf, openDefects, runVariables, scriptErrors,
-    scriptFindings, scriptSchema, surfaceOf, within };
+    doneRows, draftScript, draftScripts, ledgerOf, openDefects, pageActions, runVariables,
+    scriptErrors, scriptFindings, scriptSchema, surfaceOf, within };
 };

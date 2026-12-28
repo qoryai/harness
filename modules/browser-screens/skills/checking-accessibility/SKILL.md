@@ -55,7 +55,7 @@ installed package, write no finding on what it may set.
 
 A picture shows only how a text looks and what is behind it. It shows no name, key or focus:
 prove those from the code. Write nothing on the layout at a width, with or without a
-picture.
+picture. A part that is open in the picture of one width only is not missing in the others.
 
 ## The proof
 

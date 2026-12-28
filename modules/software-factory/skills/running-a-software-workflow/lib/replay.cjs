@@ -194,5 +194,5 @@ function signInSetups(scripts) {
 }
 
 module.exports = {
-  ACTION_MS, DISK_CODES, SIGNED_IN_MS, replay, signIn, signInSetups, variablesOf, within,
+  ACTION_MS, DISK_CODES, SIGNED_IN_MS, describe, replay, signIn, signInSetups, variablesOf, within,
 };
