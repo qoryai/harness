@@ -3350,6 +3350,14 @@ test('check-reviewer judges the claim of each entry with already_met', () => {
   }
 });
 
+test('check-reviewer reports an observed line or a result that covers another criterion', () => {
+  // Catches: a line of one criterion that repeats what the check of another shows.
+  // A person reads the text that the check wrote, or the observed line without one.
+  says(oneLine(CHECKING), "is true of its check, in the member's words, and covers only the " +
+    "entry's criterion.");
+  says(oneLine(CHECKING), "The sentence covers only the entry's criterion.");
+});
+
 function relocked({ criteria2 = false, text = null, lockFirst = null } = {}) {
   const w = work();
   const first = session(w);

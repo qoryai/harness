@@ -83,9 +83,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `review-implementation` and the review of Verify open only pictures of the change as it is.
   When a changed page has no such picture, the last message of `review-implementation` has the
   line "Nobody looked at the layout of /orders and /settings: the run has no picture of them."
+  With a reason, the line is "Nobody looked at the layout of this page. /settings: the page
+  showed an error (500)."
 - The build report has a section `## Changed pages with no picture` when a changed page lacks
-  one. The walkthrough of Verify reads it, so that a person can hear of it before they accept
-  the work.
+  one, with the reason, such as `- /settings: the page showed an error (500)`. The walkthrough
+  of Verify reads it, so that a person can hear of it before they accept the work.
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
   members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
   criterion, and on an output with a name of its own. `feedback open` prints its review comment
@@ -144,8 +146,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of the film. `demo run` leaves the frames of each step in `.demo/<scenario>-frames/`, with no
   film and no ffmpeg, and `demo-reviewer` compares them with the scenario. A fault of the
   script goes to the demo author before the script is pushed, so it uses up none of the 2
-  corrections. A defect of the app goes to the developer as a new pass of the planned change.
-  Until such a pass repairs it, the change counts as not built, also in the next run, and
+  corrections of the run. A defect of the app goes to the developer as a new pass of the planned
+  change. Until such a pass repairs it, the change counts as not built, also in the next run, and
   `checks.cjs resume` prints the defect.
   Before, `demo run` proved only that each action works, and each script whose frames did not
   show the result cost a filming and one more Build.
@@ -1925,8 +1927,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   fix first. The new verb `demo run <scenario>` runs a script once with video off and prints
   its sha256. `scripting-demos` freezes a script at its first pass in the build ledger,
   starts `check-reviewer` on the first script and on each change to a frozen script, and
-  `demo check` exits 1 for a third correction. The call of `preflight` moved from the run of
-  the locked checks to before the first run of a script, and it reads the drafts in
+  `demo check` exits 1 for a third correction in one run. The call of `preflight` moved from the
+  run of the locked checks to before the first run of a script, and it reads the drafts in
   `.demo/`. `demo check` and the push check of `demo-script` also refuse a script whose
   waits add up to more than 415 s: "Shorten the waits in <script> to at most 415 s in
   total.", with the line "They add up to <m> s (a wait with no timeout_ms counts 5 s), and a
@@ -2017,9 +2019,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the `demo-evidence` file.
 - The push check of `demo-script` reads the newest `build-ledger`. It fails a script that
   differs from the one that the newest done step `script:<id>` froze, unless the ledger has
-  the step of the next correction, and it fails a change after 2 corrections. `demo check` treats a
-  frozen script that the newest `demo-evidence` faults with the class `script` as a fault to
-  correct.
+  the step of the next correction, and it fails a change after 2 corrections in one run.
+  `demo check` treats a frozen script that the newest `demo-evidence` faults with the class
+  `script` as a fault to correct.
 - The module `browser-screens`, which the `software` stack lists after `software-factory`.
   It ships the agent `browser-demo-author`, on the tier `balanced`, which fills the role
   `demo-author`, and the skill `scripting-demos`. `workflow-implement-plan` loads that
@@ -3116,6 +3118,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The second review of the walkthrough reads only the findings of the first review and the
+  lines that changed since. A fix changes only the lines of its finding, and when only findings
+  on wording are left, the run puts the reviewer's new sentences in place itself. Before, the
+  writer wrote both files again for each finding, and the second review read the whole change
+  again. A fault that the first review missed in a line that nobody changed now stays.
+- `check-reviewer` reports the line on how a check tests its criterion (`observed`), and the
+  result that the check writes, when it covers more than that criterion. Before, the text of
+  one criterion could repeat that of another.
+- Each run of Build can correct a demo script 2 times. Before, a script had 2 corrections over
+  the whole work item, so a later Build could not repair a demo that had used them up. The build
+  ledger takes the step ids `script:scenario-<N>#2` to `#99`.
 - The walkthrough says each fact once. A line about a file ends with the line number alone, such
   as `:17`, as the path is at its start. The table names each criterion in a few words, such as
   "AC-1, the cart's total", with its times in the film, such as 1:12, 1:30, in place of

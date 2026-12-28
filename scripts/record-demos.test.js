@@ -1528,11 +1528,11 @@ function ledgered(rows, first = JSON.stringify(scriptTwo('text=Delayed order')))
 
 // pushing runs the push check of demo-script on the file of a script, in the push form, as
 // qory runs it: the folder root is the push store, with the pushed versions that the check reads.
-function pushing(root, data) {
+function pushing(root, data, ...inputs) {
   const file = path.join(tmp, `draft-${++folders}`, 'scenario-2.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, typeof data === 'string' ? data : JSON.stringify(data));
-  return call(['push', 'demo-script', file], { cwd: root });
+  return call(['push', 'demo-script', ...inputs, file], { cwd: root });
 }
 
 test('push check of demo-script: a changed frozen script needs the next step in the ledger', () => {
@@ -1693,20 +1693,35 @@ test('demo-script: the check of the draft passes after step begin pushed the row
   assert.equal(pushed.status, 0, pushed.out + pushed.err);
 });
 
-test('push check of demo-script: a third correction fails', () => {
+test('push check of demo-script: the third correction of a run fails', () => {
   const frozenText = JSON.stringify(scriptTwo('text=Delayed order'));
-  const rows = [done('script:scenario-2', frozenText),
-    done('script:scenario-2#2', JSON.stringify(scriptTwo('text=a'))),
-    done('script:scenario-2#3', JSON.stringify(scriptTwo('text=b')))];
-  const last = JSON.stringify(scriptTwo('text=b'));
-  assert.equal(pushing(ledgered(rows), last).status, 0);
-  const refused = pushing(ledgered(rows), scriptTwo('text=c'));
+  // steps returns the rows of the first script and one correction for each run of runs.
+  const steps = (...runs) => [{ ...done('script:scenario-2', frozenText), run: 'run-0' },
+    ...runs.map((run, at) => ({ run,
+      ...done(`script:scenario-2#${at + 2}`, JSON.stringify(scriptTwo(`text=${at}`))) }))];
+  // The run of the push is run-1, which qory names in the file of --inputs.
+  const push = (rows, data) => pushing(ledgered(rows), data, '--inputs',
+    path.join(tmp, 'run-home', 'inputs.json'));
+  const spent = steps('run-1', 'run-1');
+  assert.equal(push(spent, scriptTwo('text=1')).status, 0);
+  const refused = push([...spent, row('script:scenario-2#4', 'running')], scriptTwo('text=c'));
   assert.equal(refused.status, 1, refused.out);
-  assert.equal(refused.out.split('\n')[0], 'Keep the script of scenario-2 as it is: it has had 2 ' +
-    'corrections, and a third correction fails.');
+  assert.deepEqual(refused.out.split('\n').slice(0, 2), ['Keep the script of scenario-2 as it ' +
+    'is: this run corrected it 2 times, and a third fails.',
+  '  Push the file that the done step script:scenario-2#3 froze.']);
+  // Two corrections of an earlier run, or of an old ledger with no run, leave this run its 2.
+  for (const run of ['run-0', undefined]) {
+    for (const [at, mine] of [[], ['run-1']].entries()) {
+      const begun = [...steps(run, run, ...mine), row(`script:scenario-2#${at + 4}`, 'running')];
+      const got = push(begun, scriptTwo('text=c'));
+      assert.equal(got.status, 0, got.out);
+    }
+    assert.equal(push(steps(run, run, 'run-1', 'run-1'), scriptTwo('text=c')).out.split('\n')[0],
+      refused.out.split('\n')[0]);
+  }
 });
 
-test('demo check: a frozen script that Verify faulted is a correction, and the third is refused', () => {
+test('demo check: a frozen script that Verify faulted is a correction', () => {
   const frozenText = JSON.stringify(scriptTwo('text=Delayed order'));
   // A cause as long as the log of a run, in words that its end must not lose.
   const words = Array.from({ length: 120 }, (_, at) => `word${at}`).join(' ');
@@ -1756,11 +1771,6 @@ test('demo check: a frozen script that Verify faulted is a correction, and the t
     { ...fault, script: { ...fault.script, version: 2 } }]) {
     assert.equal(checking(rows, other).status, 0);
   }
-  const three = [...rows, done('script:scenario-2#2', 'b'), done('script:scenario-2#3', 'c')];
-  const refused = checking(three, fault);
-  assert.equal(refused.status, 0, refused.out);
-  assert.equal(refused.out.split('\n')[0], 'Keep the script of scenario-2 as it is: it has had ' +
-    '2 corrections, and a third is refused.');
 });
 
 // answering runs demo check in the run run-1 on the pushed versions of the script of scenario-2,
@@ -1879,7 +1889,7 @@ test('demo check: a script that is newer than its failed demo answers the findin
   const third = [...rows, by('script:scenario-2#3', versions[1], 'run-1')];
   const refused = answering({ ...base, rows: third,
     data: { ...FAILED, script: { ...FAILED.script, version: 2 } } });
-  assert.match(refused.lines[0], /and a third is refused\.$/);
+  assert.match(refused.lines[0], /this run corrected it 2 times, and a third is refused\.$/);
   assert.equal(refused.lines.some((one) => START_NONE.test(one)), false);
   // A check of one scenario, which its author runs, says nothing of a developer.
   assert.deepEqual(told({ argv: ['scenario-2'] }), []);

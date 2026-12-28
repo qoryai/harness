@@ -190,9 +190,9 @@ done goes as "A step" lists. `<title>` is the `title` of the pushed script.
    - Otherwise, load the skill that `demo surface` names, and do its "For each scenario" for
      `<id>` as a correction, with the lines that say why as those that asked for it, and no
      `preflight`. When it ends in `Class: product`, `<d>` stays built too: write no line
-     `Repair:`, and give the author's last report as `--report`. With a done step
-     `script:<id>#3` in `<folder>/.reports/build-ledger.json`, the script has no correction
-     left: start no author.
+     `Repair:`, and give the author's last report as `--report`. With 2 done
+     corrections `script:<id>#<k>` whose `run` is this run in
+     `<folder>/.reports/build-ledger.json`, the script has no correction left: start no author.
 
    Give each `step end <step> failed` of a script here `--report
    <folder>/.reports/<id>-replay.md`, a file with the one line
