@@ -80,6 +80,8 @@ point with no `item` adds one criterion with the next number.
   that its question is about. Never split its change into a second criterion.
 - Keep every other byte of `acceptance-criteria.json`, and leave `spec.md` as it is.
 - A point that removes a criterion adds `"removed": {"reason": "<the person's words>"}`.
+- The words are the person's consent to the change. List a question only when they leave a
+  real choice open or contradict each other.
 - Write the person's words from `wording`, else from `quote`, when they fit the rules of a
   criterion. Else write the shortest change that keeps each condition and number.
 - For a point that the newest version already meets, change nothing, and list it under

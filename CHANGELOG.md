@@ -3097,6 +3097,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A member's note is enough to change an acceptance criterion. Once the criteria are locked, a
+  request for changes, a move back, an escalation or a comment with a run that asks to change
+  a criterion lets the run change that criterion, and no other, with no tick and no second
+  question. The next approval shows the change with the note that asked for it. The run asks
+  only when the words leave a real choice open or contradict each other. A comment on the
+  pull request changes no locked criterion this way. Before, a note without ticks ended in a
+  question to the member for each criterion.
 - When a limit would keep the asked feature from the people it is for after the merge, such as
   "not before the summer sale" in the ticket or a switch that stays off, Explore and Shape ask
   the member, and recommend that people get it at once. Only a member's answer, review comment,

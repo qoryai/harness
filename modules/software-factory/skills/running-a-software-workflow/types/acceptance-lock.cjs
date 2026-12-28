@@ -80,7 +80,7 @@ module.exports = (lib) => {
   // that is newer than the newest lock and whose id has a kind that the lock knows:
   //   gd_, es_ and rc_ are free text, which the check cannot bind to a criterion; in a stage
   //   whose criteria are locked, the push check of the criteria let such a version change
-  //   only the criteria that a member ticked or answered (lib/criteria-limit.cjs);
+  //   only the criteria that a member's words opened (lib/criteria-limit.cjs);
   //   an_ is the answer to a question, which the question rule binds to each criterion that
   //   the version changes or removes;
   //   any other kind is refused.

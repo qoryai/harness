@@ -441,7 +441,14 @@ has the member's own note. "Make it met another way" asks for a fix, so it lets 
 its criterion count (`skills/running-a-software-workflow/lib/build.cjs`, `answered`). In a
 stage whose criteria
 are locked, the push check of the criteria reads the same answers
-(`skills/running-a-software-workflow/lib/criteria-limit.cjs`).
+(`skills/running-a-software-workflow/lib/criteria-limit.cjs`). A tick opens a criterion there
+too, and so does a member's note that asks to change it: a request for changes, a move, an
+escalation or a comment with a run. `analyze-feedback` sorts such a note as a
+`criterion-change` on that criterion and writes the change, with no second question to the
+member. The check compares the source of that point with the notes that qory gives, so a
+source that no note has opens nothing. The note opens the criterion until a version is linked
+to it or a person approves the criteria. A comment on the change request still becomes a
+question or a fix.
 
 ### Going back to the plan
 

@@ -2983,14 +2983,14 @@ function criteriaOf(root, item, words = NEW_WORDS[item]) {
 }
 // inSession runs the check of draft inside the wall of a run, and atPush the push check, whose
 // store has the newest criteria and no earlier version that is not the approved one.
-function inSession(root, draft) {
+function inSession(root, draft, notes = PICKS) {
   const file = path.join(root, 'acceptance-criteria.json');
   write(file, draft);
   return call({ cwd: tmp, artifacts: [root], walled: () => true, spawn: () => ({ status: 0,
-    stdout: JSON.stringify({ stage: LOCKS, notes: PICKS }), stderr: '' }) },
+    stdout: JSON.stringify({ stage: LOCKS, notes }), stderr: '' }) },
   ['check', 'acceptance-criteria', file]);
 }
-function atPush(root, draft) {
+function atPush(root, draft, notes = PICKS) {
   const cwd = fresh('push');
   fs.cpSync(root, cwd, { recursive: true });
   fs.rmSync(path.join(cwd, 'acceptance-criteria.json'), { force: true });
@@ -2999,7 +2999,7 @@ function atPush(root, draft) {
   for (const { number } of versions.slice(0, -1)) {
     fs.rmSync(path.join(cwd, 'acceptance-criteria', 'main', `v${number}`), { recursive: true });
   }
-  write(path.join(cwd, 'notes.json'), PICKS);
+  write(path.join(cwd, 'notes.json'), notes);
   write(path.join(cwd, 'stage.json'), LOCKS);
   const file = path.join(fresh('files'), 'acceptance-criteria.json');
   write(file, draft);
@@ -3077,6 +3077,49 @@ test('a run that was refused after the first of two answers goes on in the next 
     [{ by: SAM, automatic: false, stage_id: 'st_1', at: '2026-11-25T11:00:00Z' }];
   write(path.join(root, 'index.json'), index);
   fails(atPush(root, criteriaOf(root, 'ac-4')), closedTo('ac-4'));
+});
+
+test('a note with a clear change and an open choice, then the answer, stores both changes', () => {
+  // Catches: the version of the note closes the answer to the choice that the note left open.
+  const SPOKEN = '2026-11-25T09:10:00Z';
+  const TEXT = 'Close on 26 December. Send the corrected reply sooner.';
+  const root = twoAnswers();
+  const rc1 = note('rc_1', 'answer', TEXT, SPOKEN);
+  const notes = [rc1, PICKS[1]];
+  const file = (type) => path.join(root, type, 'main', 'v1', `${type}.json`);
+  const read1 = (type) => JSON.parse(fs.readFileSync(file(type), 'utf8'));
+  // The answers to the two questions, of which the note asked only that on ac-4.
+  const { points: [p1, p2] } = read1('feedback');
+  const asks = read1('questions').questions.filter((one) => one.id === 'q4');
+  const clear = { ...p1, source: 'rc_1', quote: 'Close on 26 December.' };
+  const choice = { id: 'p2', source: 'rc_1', quote: 'Send the corrected reply sooner.',
+    sort: 'question', output: 'acceptance-criteria', item: 'ac-4', question: 'q4',
+    change: 'Send the corrected reply sooner.', reply: 'The run asks how soon.' };
+  const source = sourceOf('rc_1', 'note', TEXT, SPOKEN);
+  write(file('feedback'), { sources: [source], points: [clear, choice] });
+  // While the question waits, the note opens nothing: the run takes no part of its group.
+  const { answer, ...open4 } = asks[0];
+  assert.equal(answer.at, ANSWERED);
+  write(file('questions'), { questions: [{ ...open4, state: 'open' }] });
+  assert.deepEqual(criteriaGroups(root).map((one) => one.waiting), [['q4']]);
+  fails(atPush(root, criteriaOf(root, 'ac-3'), [rc1]), closedTo('ac-3'));
+  // After the answer, the next run stores the change of the note, then that of the answer.
+  write(file('questions'), { questions: asks });
+  write(file('feedback'), { sources: [source, sourceOf('an_2', 'answer', CHANGE_IT, ANSWERED)],
+    points: [clear, choice, { ...p2, id: 'p3' }] });
+  for (const [decision, item, at] of [['rc_1', 'ac-3', '2026-11-25T10:00:00Z'],
+    ['an_2', 'ac-4', '2026-11-25T10:05:00Z']]) {
+    assert.equal(criteriaGroups(root)[0].decision, decision);
+    const draft = criteriaOf(root, item);
+    write(path.join(root, 'acceptance-criteria.json'), draft);
+    passes(run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision', decision]));
+    passes(inSession(root, draft, notes));
+    passes(atPush(root, draft, notes));
+    serve(root, draft, decision, at);
+    fails(atPush(root, criteriaOf(root, item, 'The reply has other words.'), notes),
+      closedTo(item));
+  }
+  assert.deepEqual(criteriaGroups(root), []);
 });
 
 test('an answer to keep a criterion, and an earlier answer of its question, stay closed', () => {
@@ -3464,6 +3507,17 @@ test('the skill writes each group as one linked version that feedback amended an
   }
   assert.ok(flat(read('software-factory/skills/checking-specs/SKILL.md')).includes('Read each ' +
     'point\'s `quote`, and the group\'s `wording` when it has one.'));
+  // A note is the consent to its change of a locked criterion, so no agent asks for it again.
+  assert.ok(flat(SORTING).includes('The words of a member\'s note are the consent to the ' +
+    'change, also when the criteria are locked: write no `question` that asks for it again. ' +
+    'For a source whose `id` starts with `cm_`, a change of a locked criterion that 2 does not ' +
+    'cover is a `question`.'));
+  assert.ok(flat(changes).includes('ask the member only when the words leave a real choice ' +
+    'open or contradict each other.'));
+  assert.ok(writing.includes('The words are the person\'s consent to the change. List a ' +
+    'question only when they leave a real choice open or contradict each other.'));
+  assert.ok(flat(read('software-factory/skills/checking-specs/SKILL.md')).includes('So is a ' +
+    'change that the words do not ask for.'));
   for (const skill of ['planning-builds', 'checking-build-plans', 'writing-acceptance-checks',
     'checking-code']) {
     assert.ok(flat(read(`software-factory/skills/${skill}/SKILL.md`)).includes('Where the spec ' +
