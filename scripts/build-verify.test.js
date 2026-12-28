@@ -7206,7 +7206,8 @@ test('undoneBack lets no removed criterion back when the questions cannot be rea
   const reading = (error) => require(path.join(MODULES, 'software-factory/skills/' +
     'running-a-software-workflow/lib/criteria-limit.cjs'))({ Missing,
     criterionHashes: () => ({}), approvedNumber: () => null, countedOf: () => [],
-    storedFeedback: () => ({ sources: [], points: [] }), questionsOf: () => new Map(),
+    isObject: () => true, storedFeedback: () => ({ sources: [], points: [] }),
+    questionsOf: () => new Map(),
     criteriaAnswered: () => { throw error; } }).undoneBack({ newest: () => null }, '{}', '{}');
   assert.equal(reading(new Missing('The questions cannot be read.'))('ac-4'), false);
   // Any other error is a fault of the check, and stays one.
