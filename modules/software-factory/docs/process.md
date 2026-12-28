@@ -690,11 +690,11 @@ looks at before they accept the work, such as a choice or a part that was not te
 5 sentences, and the lines of `matrix` stand without any review.
 
 The second review of the two files checks only the findings of the first review and the lines
-that changed since. The session writes these lines with `diff` to `.notes/changed-lines.diff`
-of the artifact folder, because the tool guard denies a shell write into `.reports/`. At the
-last write, a sentence whose findings are all on its words becomes the reviewer's new
-sentence, word for word. When only such findings are left, the session puts the new
-sentences in place and starts no writer.
+that changed since. The session writes these lines with `diff` to `.notes/new.diff` of the
+artifact folder, because the tool guard denies a shell write into `.reports/`. At the last
+write, a sentence whose findings are all on its words becomes the reviewer's new sentence,
+word for word. When only such findings are left, the session puts the new sentences in place
+and starts no writer.
 
 After the review, the run stores the verification a second time, also when the walkthrough
 was not stored. With no sentence or no finished review, the first version stands. When the

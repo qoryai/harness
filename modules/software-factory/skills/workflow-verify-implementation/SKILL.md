@@ -147,21 +147,20 @@ fails, go on.
    `<inputs>`, `<folder>`, `<diff>`, `<lines>` and what "Starting agents" lists for its
    report, and nothing else. In round 2, after a review in round 1, run these two commands
    first, where 1 means that the file changed, and also give it the findings of that review,
-   unchanged, and the line "Changed lines: <folder>/.notes/changed-lines.diff":
+   unchanged, and the line "Changed lines: <folder>/.notes/new.diff":
 
    ```
-   diff -u <folder>/.notes/round-1/walkthrough.md <folder>/walkthrough.md > <folder>/.notes/changed-lines.diff
-   diff -u <folder>/.notes/round-1/look-at.json <folder>/look-at.json >> <folder>/.notes/changed-lines.diff
+   diff -u <folder>/.notes/walkthrough.md <folder>/walkthrough.md > <folder>/.notes/new.diff
+   diff -u <folder>/.notes/look-at.json <folder>/look-at.json >> <folder>/.notes/new.diff
    ```
 5. When the last line of the report is `clean` and `look-at` had no finding, go to 7. When
    it is `clean` or `changes-needed`, its findings and those of `look-at` are the findings
    of the round: after round 1 go to 6a, and after round 2 go to 6b. For any other result,
    keep the reason "the review of the walkthrough did not finish".
 6. The findings of a round:
-   - 6a, after round 1: run `mkdir -p <folder>/.notes/round-1`, then `cp
-     <folder>/walkthrough.md <folder>/look-at.json <folder>/.notes/round-1/`. Start the
-     writer again as in step 2, with the findings quoted unchanged. Do steps 3, 4 and 5
-     again.
+   - 6a, after round 1: run `mkdir -p <folder>/.notes`, then `cp <folder>/walkthrough.md
+     <folder>/look-at.json <folder>/.notes/`. Start the writer again as in step 2, with the
+     findings quoted unchanged. Do steps 3, 4 and 5 again.
    - 6b, after round 2, the removal, also after the reviewer's last start: when each finding
      has the mark `sentence`, start no writer. In the file that each finding names, replace
      the sentence that it quotes with its Fix, word for word, with Edit or, on Codex,
@@ -171,8 +170,8 @@ fails, go on.
      could not check. Write no note under a false claim. Replace a sentence with its Fix,
      word for word, when each finding on it has the mark `sentence`. Otherwise only remove,
      as your skill lists." Then run the two commands of step 3 once. With no finding of
-     `check`, go to 7. With findings of `check`, or another status of either, keep the reason
-     "the check still failed after the removal".
+     `check`, go to 7. With findings of `check`, or another status of either, keep the
+     reason "the check still failed after the removal".
 7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`. When the push is
    still refused after the third attempt, keep the reason "the push was refused 3 times".
 
