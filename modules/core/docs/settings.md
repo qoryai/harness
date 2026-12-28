@@ -1,6 +1,6 @@
 # The Claude Code settings of core
 
-This file explains the deny rules in `modules/core/settings/claude/settings.json:69-74`.
+This file explains the deny rules in `modules/core/settings/claude/settings.json:70-75`.
 
 The rules deny Edit of `.reports/**/*.json` and of `.reports/*.json.lock*` under the run's
 artifact folder `/tmp/qory-artifacts` and under `.qory/artifacts`. `.reports/*.json.lock*`

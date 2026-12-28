@@ -13,7 +13,7 @@ under `types/`.
 ## The settings that allow the scripts
 
 The Claude Code settings of `core` allow each script with one rule
-(`modules/core/settings/claude/settings.json:65-66`):
+(`modules/core/settings/claude/settings.json:66-67`):
 
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/versions.cjs *)`
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs *)`
