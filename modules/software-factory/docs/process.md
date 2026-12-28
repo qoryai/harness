@@ -733,11 +733,12 @@ after a note that sorts into no point, the session starts no agent. It pushes no
 unless the newest feedback has a request outside the fast track that the newest build report
 lacks: then it pushes the build report with that request under `## Left out` (`:53-59`).
 When only the picture of a criterion is missing, the session takes it in a new pass of
-`small-change`, and starts no developer (`:56-57`, `:136-145`). When the criterion is an open
-finding and an earlier run ended its last step on this commit with no picture, a developer
-runs first: only a developer can correct the address of a page. After the steps, `film pages
---way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1466-1517`).
+`small-change`, and starts a developer only to correct the file of a page (`:56-57`,
+`:136-145`). When the criterion is an open finding and an earlier run ended its last step on
+this commit with no picture, a developer runs first: only a developer can correct the
+address of a page. After the steps, `film pages --way end` prints whether a session whose
+steps all replayed takes a picture that is due (`:62-65`;
+`skills/running-a-software-workflow/verbs/film.cjs:1466-1517`).
 
 ## The fast track
 
