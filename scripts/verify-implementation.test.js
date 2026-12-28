@@ -3346,7 +3346,8 @@ test('the stack lists verify-implementation with write-no-push and the review wi
   assert.ok(stack.includes('\n  review-verification: {name: Review verification, tier: thinking, ' +
     'access: read,\n    review_group: verify-reviewers}\n'));
   assert.ok(stack.includes('\n  verify-implementation: {name: Verify implementation, tier: ' +
-    'thinking,\n    access: write-no-push, judges: false,\n    before_session: {artifact: ' +
+    'thinking,\n    access: write-no-push, judges: false, reviewers: [walkthrough-reviewer],\n' +
+    '    before_session: {artifact: ' +
     'acceptance-lock, member: step_manifest,\n      pinned_by: {artifact: acceptance-criteria, ' +
     'member: criteria.version},\n      pushed_by: write-acceptance-checks},\n    hook_points: ' +
     '{before-matrix: {at: start, kinds: [check, enrich]},\n      after-verify: {at: end, kinds: ' +
