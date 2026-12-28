@@ -913,8 +913,8 @@ module.exports = (lib) => {
   // reviewOf returns the verdict of each step and the class from the report of demo-reviewer in
   // file, as { steps: [{ verdict, finding }], klass, cause, shows }, or { problem } with the
   // fix first. cause is the text of its first line "Cause:", or undefined. shows maps each
-  // criterion of a line "Shows" to the set of its steps, of the count steps. A step "not-reached" counts
-  // too, for a reviewer who stops at the failed step.
+  // criterion of a line "Shows" to the set of its steps, of the count steps. A step
+  // "not-reached" counts too, for a reviewer who stops at the failed step.
   function reviewOf(file, count) {
     const read = boundedText(file);
     if (read.why) {

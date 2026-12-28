@@ -499,15 +499,15 @@ variable with no value and a fault of the browser or ffmpeg are not in the list.
 `record-demos` pushes the film once, as the version `demo` of `demo-video`, after each review
 passed, and records each scenario against it. The demo evidence has the start of the
 scenario's screen and of each step in that film, and under `shows` the steps that demo-reviewer
-named for each criterion: one that shows it whole, or each that shows a part. It copies `stand_ins` from the demo script: each outside system that a
-stand-in replaces, with the steps that show the stand-in or rest on its answer. The demo author
-writes the list, `[]` for none, and a script from before the list has none. The caption of the
-first step that uses a stand-in names it, such as "Pay the order. Stand-in, not the real
-payment service." The evidence of a scenario that failed has no film: it
-has the step, the class and the cause. When one scenario needs a new film, such as one whose
-newest evidence failed, `film todo` lists all of them, as the times belong to one film.
-Evidence with a film or pictures of one scenario, from before the one film, needs a new film
-too.
+named for each criterion: one that shows it whole, or each that shows a part. It copies
+`stand_ins` from the demo script: each outside system that a stand-in replaces, with the
+steps that show the stand-in or rest on its answer. The demo author writes the list,
+`[]` for none, and a script from before the list has none. The caption of the first step
+that uses a stand-in names it, such as "Pay the order. Stand-in, not the real payment
+service." The evidence of a scenario that failed has no film: it has the step, the class
+and the cause. When one scenario needs a new film, such as one whose newest evidence
+failed, `film todo` lists all of them, as the times belong to one film. Evidence with a
+film or pictures of one scenario, from before the one film, needs a new film too.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
