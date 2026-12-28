@@ -6417,7 +6417,12 @@ test('scope --plan --clone: from another folder, the result is that of a call in
   // The folder of the call is a checkout with a build plan and with changes of its own.
   const cwd = checkout();
   write(cwd, 'other.txt', 'other\n');
+  // A link to the clone gives the result of its real path, also for a relative path with "..".
+  const link = path.join(tmp, `links-${count}`, 'clone');
+  fs.mkdirSync(path.dirname(link));
   for (const [clone, status] of [[good, 0], [bad, 1]]) {
+    fs.rmSync(link, { force: true });
+    fs.symlinkSync(clone, link);
     fs.cpSync(artifacts, path.join(clone, '.qory/artifacts'), { recursive: true });
     const folder = '.qory/change-requests/r-2';
     write(clone, '.qory/in/inputs.json', fs.readFileSync(inputsFile({ qory: {
@@ -6425,13 +6430,16 @@ test('scope --plan --clone: from another folder, the result is that of a call in
       start_artifacts: artifacts, change_requests: [{ name: 'r-2', folder, why: 'named',
         branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }] } })));
     const inputs = ['--inputs', '.qory/in/inputs.json'];
-    for (const more of [['--base', start], ['--base', start, '--artifacts', '.qory/artifacts'], inputs,
+    for (const more of [['--base', start], ['--base', start, '--artifacts', '.qory/artifacts'],
+      ['--base', start, '--artifacts', `../${path.basename(artifacts)}`], inputs,
       [...inputs, '--folder', 'r-2']]) {
       const inside = call(clone, ['scope', '--plan', ...more]);
-      const got = call(clone, ['scope', '--plan', '--clone', clone, ...more], { cwd });
-      assert.deepEqual([got.status, got.lines, got.err], [inside.status, inside.lines, inside.err]);
+      for (const at of [clone, link]) {
+        const got = call(clone, ['scope', '--plan', '--clone', at, ...more], { cwd });
+        assert.deepEqual([got.status, got.lines, got.err], [inside.status, inside.lines, inside.err]);
+      }
       // Nothing is in the scope of that folder, whose change request has no file.
-      assert.equal(got.status, more.includes('--folder') ? 1 : status, got.out);
+      assert.equal(inside.status, more.includes('--folder') ? 1 : status, inside.out);
     }
   }
 });
@@ -10778,7 +10786,7 @@ test('scope and freeze print no line over 100 characters for a long argument, pa
   // A wrong argument exits 2 and the checks script adds its own usage text, which has no
   // limit here: only the lines of the verb count.
   const ours = (got) => got.lines.filter((line) => /^(Give |"x+|"foo")/.test(line) ||
-    /is none of them, nor --base, --inputs, --artifacts or --folder\.$/.test(line));
+    /is none of them, nor --base, --inputs, --artifacts(?: or --folder|, --folder or --clone)\.$/.test(line));
   assert.deepEqual(outputs.slice(0, 2).map(({ got }) => ours(got).length), [2, 2]);
   for (const { argv, got } of outputs) {
     assert.ok(got.lines.length > 0, argv.join(' '));

@@ -775,12 +775,12 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
   assert.deepEqual(lines(wrong), [
     'Give scope deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, fast track only, ' +
       'small-change.',
-    '  "small-change:a" is none of them, nor --base, --inputs, --artifacts or --folder.']);
+    '  "small-change:a" is none of them, nor --base, --inputs, --artifacts, --folder or --clone.']);
   // A fix is of a finding, f, or of a point of a member's feedback, p, numbered from 1.
   for (const id of ['fix:p0', 'fix:q1', 'fix:p', 'fix:fp1']) {
     const other = call(standard.dir, ['scope', id, '--inputs', standard.inputs()]);
     assert.deepEqual([other.status, lines(other)[1]],
-      [2, `  "${id}" is none of them, nor --base, --inputs, --artifacts or --folder.`]);
+      [2, `  "${id}" is none of them, nor --base, --inputs, --artifacts, --folder or --clone.`]);
   }
   // A step and --plan together, and neither, get the line of the two forms.
   for (const [verb, argv] of [['scope', ['fix:f1', '--plan']], ['freeze', []]]) {

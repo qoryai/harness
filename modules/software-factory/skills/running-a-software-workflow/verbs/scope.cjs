@@ -163,7 +163,7 @@ module.exports = (lib) => {
         const shown = secrets.shown(String(arg), secrets.secretValues(io.env));
         return { problem: `${STEPS(verb)}\n` +
           `${fitted(shown, (name) => `${name} is none of them, nor --base, --inputs, ` +
-            '--artifacts or --folder.', 98)}` };
+            `--artifacts${verb === 'scope' ? ', --folder or --clone' : ' or --folder'}.`, 98)}` };
       }
     }
     if ((got.step === null) === !got.plan) {
@@ -975,10 +975,11 @@ module.exports = (lib) => {
     }
   }
 
-  // inClone returns io with the clone of given, the options, as its working folder, or io as it is
-  // without --clone. Each git call gets its folder with -C, so git starts in the folder of the
-  // call too.
-  const inClone = (io, given) => (given.clone === undefined ? io : { ...io, cwd: given.clone });
+  // inClone returns io with the clone of given, the options, as its working folder, by its real
+  // path, as a process that starts there has it, or io as it is without --clone. Each git call
+  // gets its folder with -C, so git starts in the folder of the call too.
+  const inClone = (io, given) => (given.clone === undefined ? io
+    : { ...io, cwd: fs.realpathSync(given.clone) });
 
   // verb returns the verb name of the checks script for scope or freeze, with run.
   const verb = (name, run) => {

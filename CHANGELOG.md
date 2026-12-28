@@ -24,14 +24,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   variable: they take the run and the number of the session from `qory.run_id` and
   `qory.session` of `inputs.json` in the harness home. Every other run works as before.
   Before, the checks of such a run read no work item and counted each session as the first one.
-- `scope --plan` takes `--clone <folder>`, the absolute path of the clone to check, so it can
-  start in another folder. Then no file of the repository, such as `.tool-versions`, picks the
-  `node` that runs the check. Without `--clone`, nothing changes.
 - In such a run, change commands, such as the one that adds a package, run with the member's
   rights, as the tests do. The install and the fetch run once in each session, marked in
   `.qory/runs/<run id>/` of the checkout; before, one mark in the home folder held for every
   later run. The checks take the repositories of the run from `qory.repositories` of
   `inputs.json`. On a machine, nothing changes.
+- `scope --plan` takes `--clone <folder>`, the absolute path of the clone to check, so it can
+  start in another folder. Then no file of the repository, such as `.tool-versions`, picks the
+  `node` that runs the check. Without `--clone`, nothing changes.
 - A criterion that several steps of a demo show in parts has a link to each of these moments in
   the film, such as "Watch at 1:12" and "1:30". `demo-reviewer` names each step that shows a
   part, and `film record` and `matrix` keep them all. A step that shows the criterion whole is
