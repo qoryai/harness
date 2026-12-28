@@ -78,6 +78,8 @@ const MODEL = /^[!-~]{1,100}$/;
 const MAX_FAMILY = 64;
 // The schema's most characters of the evidence of a row.
 const MAX_EVIDENCE = 2000;
+// The schema's most sentences of look_at.
+const MAX_LOOK_AT = 5;
 
 // familyOf returns the family of a model id: the text after the last `/` and after a prefix of
 // dotted words, such as us.anthropic., up to the first `-`. A missing, unknown or unreadable
@@ -279,21 +281,26 @@ module.exports = (lib) => {
   // of demos and the sensitive areas of the change, and its record, for the lock version lock.
   // With no number, the file has no criteria_version. causes maps a criterion that is not met to
   // the lines of its cause.
+  // standIns has the systems that a stand-in replaced for a met criterion, once each: look_at
+  // has a line for each, which look-at keeps.
   function writeDraft(io, call, draft) {
     const { root, commit, pulled } = call;
-    const { lock, number, matrix, demos, causes = new Map() } = draft;
+    const { lock, number, matrix, demos, causes = new Map(), standIns = [] } = draft;
     const ledger = draft.ledger === undefined ? pulled('build-ledger', false) : draft.ledger;
     const failed = failedScenarios(demos, commit);
     const areas = sensitive(io, call);
+    const lines = standIns.length ? { look_at: standIns.slice(0, MAX_LOOK_AT)
+      .map((system) => `Not tested with the real ${system}.`) } : {};
     writeJson(path.join(root, FILE), { target_version: commit,
       ...(number === undefined ? {} : { criteria_version: number }),
       matrix, failed_scenarios: failed,
-      model_families: families(ledger, io.env), ...areas });
+      model_families: families(ledger, io.env), ...areas, ...lines });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
-      matrix: matrix.map(({ criterion, state, evidence, proof }) => ({ criterion, state,
-        ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),
+      matrix: matrix.map(({ criterion, state, evidence, proof, stand_ins: replaced }) => ({
+        criterion, state, ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),
+        ...(replaced ? { stand_ins: replaced } : {}),
         ...(causes.has(criterion) ? { cause: causes.get(criterion) } : {}) })),
-      failed_scenarios: failed.map((one) => one.scenario), ...areas });
+      failed_scenarios: failed.map((one) => one.scenario), ...areas, ...lines });
   }
 
   // noCriteria is matrix --no-criteria.
@@ -409,6 +416,7 @@ module.exports = (lib) => {
     const causes = new Map();
     const fixes = [];
     const taken = new Map();
+    const standIns = new Set();
     // On the fast track, the ledger of Build, whose steps name the pictures they pushed.
     const ledger = starts.runTrack(io, 'matrix') === TRACK_LISTS.track
       ? pulled('build-ledger', true) : undefined;
@@ -440,6 +448,7 @@ module.exports = (lib) => {
         causes.set(criterion.id, got.causes);
         fixes.push([`Fix ${criterion.id} in Build: ${got.text}`, ...got.causes].join('\n'));
       }
+      for (const system of got.standIns || []) standIns.add(system);
       if (!demo && !person && record) {
         const { text, pictures } = measured(io, context, steps.folder, record.checks,
           criterion.id);
@@ -448,7 +457,8 @@ module.exports = (lib) => {
       }
       matrix.push({ criterion: criterion.id, state: got.state,
         ...(got.text ? { evidence: got.text } : {}),
-        ...(got.proof && got.proof.length ? { proof: got.proof } : {}) });
+        ...(got.proof && got.proof.length ? { proof: got.proof } : {}),
+        ...(got.standIns && got.standIns.length ? { stand_ins: got.standIns } : {}) });
     }
     const kept = storePictures(root, taken);
     for (const row of matrix) {
@@ -456,7 +466,7 @@ module.exports = (lib) => {
       if (files) row.proof = files.map((file) => ({ type: 'screenshot', file }));
     }
     writeDraft(io, call, { lock: locks ? number : null, number: judged.number, matrix,
-      demos: evidence(), causes, ledger });
+      demos: evidence(), causes, ledger, standIns: [...standIns] });
     const count = (state) => matrix.filter((row) => row.state === state).length;
     const people = count('person') ? `, ${count('person')} for a person to judge` : '';
     if (kept.size) fixes.push('Push the pictures of the checks before the verification.');

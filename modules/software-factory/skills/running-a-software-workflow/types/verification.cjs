@@ -60,12 +60,16 @@ module.exports = (lib) => {
   // file } or undefined for none.
   const sameProof = (row, proof) => isDeepStrictEqual(row.proof || [], proof || []);
 
+  // sameStandIns reports whether row, of a matrix, has the systems of standIns, a list or
+  // undefined for none.
+  const sameStandIns = (row, standIns) => isDeepStrictEqual(row.stand_ins || [], standIns || []);
+
   // aboveRecord finds a state of the file above the record that the verb matrix wrote, in a
   // check, and a record that is missing or that matrix did not write: a verification typed by
-  // hand has no record. A criterion that the record lacks, an evidence or a proof other than
-  // the record's, a failed scenario of the record that the file lacks, and sensitive_areas
-  // other than the record's are findings too. form is the arguments of the matrix that writes
-  // the record.
+  // hand has no record. A criterion that the record lacks, an evidence, a proof or stand_ins
+  // other than the record's, a failed scenario of the record that the file lacks, and
+  // sensitive_areas other than the record's are findings too. form is the arguments of the
+  // matrix that writes the record.
   // shortcut: the push reads no record and has no checkout to compute sensitive_areas again; the
   // guard stops an edit after step 8. Replace if qory's push check gets the checkout.
   function aboveRecord(run, data, form = '--version <N>') {
@@ -117,20 +121,23 @@ module.exports = (lib) => {
       } else if (!sameProof(row, got.proof)) {
         run.find(`Set the proof of ${row.criterion} in ${FILE} to the record's, or run matrix ` +
           `again.\nThe record of matrix has other proof for ${row.criterion}.`);
+      } else if (!sameStandIns(row, got.stand_ins)) {
+        run.find(`Set the stand_ins of ${row.criterion} in ${FILE} to the record's, or run ` +
+          `matrix again.\nThe record of matrix has other stand_ins for ${row.criterion}.`);
       }
     }
   }
 
-  // demoRows finds, in a push, each met row of a criterion of live with the check
-  // `Demo: <title>` whose demo evidence in the push store does not show it met on
-  // target_version with the row's proof, as byDemo of lib/demo-evidence.cjs judges it for
-  // matrix; a not met row of such a criterion with a proof that its demo does not have; a row
-  // of a criterion with the check Person with other proof or evidence than forPerson returns;
-  // and proof on a row of a criterion of live with the check Tests that is no picture of its
-  // checks, as picturesShow reads it. The record of matrix is in the
-  // session, so the push judges the evidence again. It runs whatever criteria_version is: a
-  // row of a criterion that live lacks is not judged here. A target_version that is no commit
-  // id is a finding already, so it judges nothing then.
+  // demoRows finds, in a push, each met row of a criterion of live with the check `Demo: <title>`
+  // whose demo evidence in the push store does not show it met on target_version with the row's
+  // proof and stand_ins, as byDemo of lib/demo-evidence.cjs judges it for matrix; stand_ins on any
+  // other row; a not met row of such a criterion with a proof that its demo does not have; a row
+  // of a criterion with the check Person with other proof or evidence than forPerson returns; and
+  // proof on a row of a criterion of live with the check Tests that is no picture of its checks,
+  // as picturesShow reads it. The record of matrix is in the session, so the push judges the
+  // evidence again. It runs whatever criteria_version is: a row of a criterion that live lacks is
+  // not judged here. A target_version that is no commit id is a finding already, so it judges
+  // nothing then.
   function demoRows(run, data, live) {
     if (run.context.mode !== 'push' || !COMMIT.test(data.target_version)) return;
     run.did('demo evidence');
@@ -146,9 +153,15 @@ module.exports = (lib) => {
     const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
     const wrong = (row) => `Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not ` +
       'the film or picture of its demo.';
+    const replaced = (row) => `Run matrix again.\nThe stand_ins of ${row.criterion} in ` +
+      `${FILE} are not those of its demo.`;
     const people = new Set(live.filter((one) => one.check === 'Person').map((one) => one.id));
     for (const row of data.matrix) {
       const demo = demos.get(row.criterion);
+      if (demos.has(row.criterion) && row.stand_ins && !(demo && row.state === 'met')) {
+        run.find(replaced(row));
+        continue;
+      }
       if (people.has(row.criterion)) {
         if (row.state !== 'person') continue;
         // On the fast track, the pictures of the pages are the proof whenever Build took them.
@@ -177,9 +190,9 @@ module.exports = (lib) => {
       }
       if (row.state !== 'met') continue;
       const got = judge(row, demo);
-      if (got.state === 'met' && sameProof(row, got.proof)) continue;
       if (got.state === 'met') {
-        run.find(wrong(row));
+        if (!sameProof(row, got.proof)) run.find(wrong(row));
+        else if (!sameStandIns(row, got.standIns)) run.find(replaced(row));
       } else {
         run.find(got.state === 'not_met'
           ? `Run matrix again, or set ${row.criterion} to not_met in ${FILE} with the line ` +

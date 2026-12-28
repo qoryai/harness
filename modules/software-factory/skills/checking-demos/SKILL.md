@@ -10,7 +10,8 @@ You compare what the frames show with what each step of the demo script expects.
 ## What you get
 
 - The demo script, a JSON file: each of its `steps` has `step`, `title`, `expected` and
-  `actions`.
+  `actions`. Its `stand_ins` lists each outside system that a stand-in replaces, and the steps
+  that use it.
 - Two frames for each step: `step-<N>-start` and `step-<N>-reached`, PNG or JPEG files.
   Between them, `step-<N>-before-<A>.jpg` shows the page just before action `<A>` of the
   step, for each `click`, `scroll` and `open` after the first action.
@@ -57,8 +58,9 @@ which hides the defect.
 ## Name the step of each criterion
 
 When each step passed, name for each criterion under "What the scenario shows:" the step whose
-frames show its words. With more than one, take the first that shows them whole. This changes
-no verdict.
+frames show its words. With more than one, take the first that shows them whole and that
+`stand_ins` does not list, or with none, the first that shows them whole. This changes no
+verdict.
 
 ## The report
 

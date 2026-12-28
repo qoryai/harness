@@ -8,6 +8,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A `met` row of the verification names the outside systems that a stand-in replaced in the
+  demo step that shows its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
+  writes it, and `check verification` and the push refuse a row whose list differs. Before,
+  the row did not say that its demo used a stand-in.
+- A demo that uses a stand-in for an outside system, such as a payment service, says so. The
+  demo author lists each such system in the new key `stand_ins` of the demo script, with the
+  steps that show the stand-in or rest on its answer, and `check-reviewer` checks the list
+  against the code. `demo write` refuses a script without the key, `[]` for none; a script
+  that exists stays valid. In each scenario, the caption of the first step that uses the
+  stand-in ends with "Stand-in, not the real payment service." When a met criterion was shown
+  with a stand-in, "Look at this before you accept the work" has the line "Not tested with the
+  real payment service.", one for each system. Before, a demo with a stand-in looked like one
+  with the real system.
+- `code-reviewer` reports a stand-in that production can reach as a blocking finding: through a
+  setting that is missing or unknown, a request, a production file of the repository, or a page
+  or address with no switch. `acceptance-reviewer` traces each criterion through the code for
+  the real system, and one that only a stand-in meets is not met. Before, no reviewer of Build
+  looked for a stand-in in production.
 - A change with a screen file, such as `.html`, `.css`, `.tsx`, `.vue`, `.erb` or
   `.blade.php`, starts two more reviewers in `review-implementation`: `interface-reviewer` and
   `accessibility-reviewer` of the module `browser-screens`, with the skills

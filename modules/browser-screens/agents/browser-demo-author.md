@@ -13,11 +13,19 @@ on Codex, `apply_patch`. You change nothing in the working folder, run no comman
 nothing and start no agent.
 
 The file is one JSON object with only `setup`, at most 20 actions that sign in and reach the
-starting state, and `steps`, 1 to 20 actions for each row of the table, in order. Each
-action has a form that the lines "What a demo can show:" of the run list, with no other key.
+starting state, `steps`, 1 to 20 actions for each row of the table, in order, and
+`stand_ins`. Each action has a form that the lines "What a demo can show:" of the run list,
+with no other key.
 The waits of a script add up to at most 415 seconds; a wait with no `"timeout_ms"` counts 5
 seconds, and the end of each step 1 second. For a variable, reuse the name that the build
 plan or an earlier demo script uses for the same value.
+
+`stand_ins` lists each system outside the project that a stand-in replaces in the demo, such
+as `[{"system": "payment service", "steps": [3, 4]}]`, or `[]` for none. Look for them in the
+`serve` command of the build plan and the code that it starts. `system` is a name that fits
+after "the real": take the name that an earlier demo script or the build plan uses. `steps`
+are those that show the stand-in or rest on its answer. When the setup uses the stand-in, or
+the pages get their data from it, list every step.
 
 A target is a CSS selector, or `text=<the visible words>` for the innermost element that
 shows those words. Take each target from the code of the screens, and use no XPath, script
