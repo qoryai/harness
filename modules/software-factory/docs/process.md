@@ -800,7 +800,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:189-201`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:189-202`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -874,7 +874,7 @@ holds them.
 - qory also runs the full suite of each folder of the run that sets `commands.test` in its
   `qory.yaml`, after that of the working folder (qory `docs/run.md:5872-5883`). The review
   reads only `qory.review_session.suite_result`, of the working folder
-  (`skills/judging-findings/SKILL.md:60-61`).
+  (`skills/judging-findings/SKILL.md:61-62`).
 
 ### Limits that stay
 

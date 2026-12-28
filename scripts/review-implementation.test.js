@@ -926,7 +926,7 @@ test('a part that a step left out and a person asked for is a blocking finding',
   for (const [type, file] of [['questions', path.join(CORE, 'skills', 'running-a-workflow')],
     ['feedback', path.join(SOFTWARE, 'skills', 'running-a-software-workflow')]].map(([name, at]) =>
     [name, path.join(at, 'types', `${name}.cjs`)])) {
-    const [, main] = /\bmain: '([^']+)'/.exec(read(file));
+    const [, main] = /(?:\bmain: |const FILE = )'([^']+)'/.exec(read(file));
     assert.match(oneLine(section(WORKFLOW, 'The reviewers')), new RegExp(
       `<folder>/${type}/main/v<[A-Z]>/${main.replace('.', '\\.')}"`), type);
   }
