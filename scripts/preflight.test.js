@@ -4473,7 +4473,8 @@ test('preflight, demo run and film pages put back a tracked file that the app ch
     fs.writeFileSync(spec.resultFile, JSON.stringify({ part: 'the browser', app: { started: true },
       signIns: (spec.setups || []).map(() => ({ ok: true })),
       runs: (spec.runs || []).map(({ capture }) => {
-        const files = capture ? capture.widths.map((width) => 'pages-1-' + width + '.png') : [];
+        const widths = capture && capture.kind === 'pages' ? capture.widths : [];
+        const files = widths.map((width) => 'pages-1-' + width + '.png');
         for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
         return { ok: true, capture: { files, sizes: [], reached: 1 } };
       }) }));`);
