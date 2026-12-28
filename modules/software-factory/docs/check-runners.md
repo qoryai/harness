@@ -257,7 +257,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:250-253`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:268-271`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
@@ -269,7 +269,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:271-285`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:289-303`).
 
 The changes that count:
 
@@ -305,19 +305,19 @@ The finding and the point:
   `fault.json` in place of the point; else it ends with the verdict escalate. With no outbox
   folder, a third
   failed end check whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:617-705`). It escalates
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:30`, `:644-735`). It escalates
   with one point in place of no verdict, the line of the workflow under `unfinished` of
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:230-249`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:248-267`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:221-223`), so its line goes out then in any round.
+    registry lists (`:239-241`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -612,7 +612,7 @@ The schema of the type judges the whole text
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
 (`skills/running-a-software-workflow/verbs/report-build.cjs:202-219`,
-`modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
+`modules/core/skills/running-a-workflow/lib/outbox.cjs:164-175`).
 
 ## A check on the start commit
 
