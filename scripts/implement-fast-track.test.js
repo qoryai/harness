@@ -300,10 +300,10 @@ test('a change that shows on a screen never stops the run, and the session takes
     'Run each line `Push: <arguments>` that step 3 printed as `<qory> <arguments>`.',
     'With 4, or after a third failure, remove the files of that line',
     'When the last line of step 3 is `Still due: \'<path>\'...`, do steps 3 to 5 with those paths.',
-    // The developer corrects the file of a page once.
-    'Once for each name, not a path, in a line "No picture of <name>: <why>" of step 3: start ' +
-    'the developer with that line, for no attempt, and do steps 3 to 5 with that name. Its ' +
-    'report is never the `--report` of the step.',
+    // One start of the developer corrects the files of all pages, each once.
+    'When lines "No picture of <name>: <why>" of step 3 have a name, not a path, do this once: ' +
+    'start the developer with all these lines, for no attempt, and do steps 3 to 5 with their ' +
+    'names. Its report is never the `--report` of the step.',
     'When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` of the last ' +
     'call of step 3');
   // Each picture that is not taken has its reason in the output of the session.

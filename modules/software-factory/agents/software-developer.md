@@ -84,8 +84,8 @@ report, so that the session runs `film pages` for them:
    `resize`.
 3. When neither works, a line `No picture: <the page>: <why, in plain words>`.
 
-When you get a line "No picture of" with the name of a page, write or correct only the file
-of that page, and keep its name. When no actions can show the page, report `blocked` with
+When you get lines "No picture of" with the names of pages, write or correct only the files
+of those pages, and keep their names. When no actions can show a page, report `blocked` with
 why.
 
 ## Stop conditions

@@ -4355,9 +4355,10 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'Run each line `Push: <arguments>` that step 2 printed as `<qory> <arguments>`.',
     'With 4, or after a third failure, remove the files of that line',
     'When the last line of step 2 is `Still due: \'<path>\'...`, do steps 2 to 4 with those paths.',
-    // The developer corrects the file of a page once.
-    'Once for each name, not a path, in a line "No picture of <name>: <why>" of step 2: start ' +
-      'the developer with that line, for no step and no attempt, and do steps 2 to 4 with that name.',
+    // One start of the developer corrects the files of all pages, each once.
+    'When lines "No picture of <name>: <why>" of step 2 have a name, not a path, do this once: ' +
+      'start the developer with all these lines, for no step and no attempt, and do steps 2 to 4 ' +
+      'with their names.',
     // A refused push leaves the older pictures of the pages in place.
     'When each push of step 3 exited with 0, run each line `Withdraw: <arguments>` of the last ' +
       'call of step 2',
@@ -4374,7 +4375,7 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'at most 80 characters, with only letters, digits, spaces and commas.',
     'Only for such a file, run `demo surface`',
     'When neither works, a line `No picture: <the page>: <why, in plain words>`.',
-    'write or correct only the file of that page, and keep its name.');
+    'write or correct only the files of those pages, and keep their names.');
 });
 
 // The runner of film pages: it starts no app and no browser, and writes a small file for each

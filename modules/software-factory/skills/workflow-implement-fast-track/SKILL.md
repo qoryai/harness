@@ -166,10 +166,10 @@ No exit of a call of this section ends the run or fails the step.
    remove the files of that line, and write "The run took pictures of <the path> and could
    not push them: " and the first line of the push in your output.
 5. When the last line of step 3 is `Still due: '<path>'...`, do steps 3 to 5 with those paths.
-6. Once for each name, not a path, in a line "No picture of <name>: <why>" of step 3: start
-   the developer with that line, for no attempt, and do steps 3 to 5 with that name. Its
-   report is never the `--report` of the step. Of the lines "No picture of" for that name,
-   write only the last in your output.
+6. When lines "No picture of <name>: <why>" of step 3 have a name, not a path, do this once:
+   start the developer with all these lines, for no attempt, and do steps 3 to 5 with their
+   names. Its report is never the `--report` of the step. Of the lines "No picture of" for a
+   name, write only the last in your output.
 7. When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` of the last
    call of step 3 as `<qory> <arguments>`. With a failure other than 4, run it again, at most
    twice more. When no call exits with 0 or 4, write "The run could not withdraw older
