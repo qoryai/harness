@@ -898,10 +898,10 @@ load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pa
 start of the app fit in one call. A call takes further pages while the longest page still
 fits, and names the others on a line "Still due:", for the next call. A page that answers
 with a status of 400 or more gets no picture, and `film pages` names it and its status. A
-page that does not open, or that opens another origin, gets the line "No picture of <page>:
-<why>.", and the call ends there: the pages after it are still due. It also names each
-picture that is left out because those of its page have more than 10 MiB, the most of one
-version. For each page it prints a line `Push:`, and for each older picture of a page a line
+page that does not open, that stops answering or that opens another origin gets the line
+"No picture of <page>: <why>.", and the call ends there: the pages after it are still due. It
+also names each picture that is left out because those of its page have more than 10 MiB, the
+most of one version. For each page it prints a line `Push:`, and for each older picture of a page a line
 `Withdraw:`, with the arguments of `qory`. The pictures count only as the newest versions
 that the newest done `implement-fast-track` step with pictures lists under `pushed` in the
 build ledger, when its commit is the verified commit and its run pushed them. A later step

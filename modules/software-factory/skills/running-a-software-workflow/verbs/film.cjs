@@ -96,10 +96,11 @@
 //                         name of the page that namedPages of lib/page-names.cjs gives, at the
 //                         widths PAGE_WIDTHS of lib/capture.cjs, beside the pictures of earlier
 //                         calls. A page that answers with a status of 400 or more gets no picture
-//                         and a line with its path and status. A page that does not open, or that
-//                         opens another origin, gets a line "No picture of <path>: <why>.", and
-//                         the call ends there, as the next page needs a new browser. With no
-//                         picture of this or an earlier call, and no page left, the call exits 1.
+//                         and a line with its path and status. A page that does not open, that
+//                         stops answering or that opens another origin gets a line "No picture
+//                         of <path>: <why>.", and the call ends there, as the next page needs a
+//                         new browser. With no picture of this or an earlier call, and no page
+//                         left, the call exits 1.
 //                         A page whose pictures are too large for one version loses its largest,
 //                         with a line for each. A line "Push: <arguments of qory>" pushes the
 //                         pictures of one page. The pages that the call did not open are on a

@@ -107,7 +107,8 @@ const p03Text = (names) => 'The run could not sign in to the app: the workspace 
 // a frame of it, /clock shows "Start" and, 1.5 s after its load, "Done", /popup posts the
 // form to it in a new window, /popup-same opens /orders in a new window at the submit, /leak
 // sends the password as a host name of that port at the submit, /script-away opens it 0.2 s
-// after the load, /alert shows the form with an
+// after the load, /stuck runs a script without end once the window gets the width 768 px,
+// /alert shows the form with an
 // alert at its load and at each key, /long-<word> shows the word 3000 px down, and /gone
 // answers with 404. The other origin adds a line to the file
 // OTHER_LOG for each request.
@@ -194,6 +195,10 @@ http.createServer((req, res) => {
   else if (req.url === '/script-away') {
     res.end(page('<h1>Orders</h1><script>addEventListener("load", () => setTimeout(() => { ' +
       'location.href = "' + other + '"; }, 200));</script>'));
+  }
+  else if (req.url === '/stuck') {
+    res.end(page('<h1>Orders</h1><script>addEventListener("resize", () => { ' +
+      'while (innerWidth === 768); });</script>'));
   }
   else if (req.url === '/framed') res.end(page('<iframe src="' + other + '"></iframe>'));
   else if (req.url === '/popup-same') {
@@ -3648,7 +3653,7 @@ test('film pages: a page whose first answer takes 12 s gets its picture', { skip
   assert.match(done.out, /^Took 3 pictures of 1 page in \.film\/pages\/ /);
 });
 
-test('film pages: a page that does not open is alone without a picture, and one past the limit is still due', { skip: NO_BROWSER }, async () => {
+test('film pages: a page that does not open, or stops answering, is alone without a picture, and one past the limit is still due', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const pages = (more, ...paths) => call(['film', 'pages', ...paths, '--artifacts', here.plan],
     { ...here.deps, preflight: { ...here.deps.preflight, ...more } });
@@ -3682,6 +3687,11 @@ test('film pages: a page that does not open is alone without a picture, and one 
   assert.deepEqual(lines(pages({}, '/framed', '/clock')), [took(1), "Still due: '/clock'"]);
   assert.deepEqual(lines(pages({}, '/clock')), [took(1)]);
   assert.deepEqual(pictured().sort(), ['page-clock', 'page-framed', 'page-orders']);
+  // The page stops after its first picture, which goes with it.
+  assert.deepEqual(lines(pages({ imagesMs: 9000 }, '/settings', '/stuck', '/clock')),
+    ['No picture of /stuck: the page stopped answering.', took(1), "Still due: '/clock'"]);
+  assert.deepEqual(pictured().sort(), ['page-clock', 'page-framed', 'page-orders',
+    'page-settings']);
   const next = pages({ maxMs: 40000 }, '/orders', '/never');
   assert.equal(next.status, 0, next.out + next.err);
   assert.equal(next.out.trim().split('\n').at(-1), "Still due: '/never'");
