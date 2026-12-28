@@ -44,11 +44,12 @@ the planner and the plan reviewer.
 3. Do "The facts of the steps", then "Removed demo scenarios".
 4. Do "A step" for each deliverable that is not built, in the order of the plan, as the step
    `deliverable:<id>`, such as `deliverable:d-2`, and after each one that ends done, run
-   `<skill folder>/checks.cjs hooks after-deliverable`. For one that a line "Repair <id>: the
-   demo of <scenario> shows a defect." of `resume` names, do "A defect that a demo shows"
-   instead, from step 3 on, with the lines under it as the defect. Then do "Demo scripts";
-   then each feedback point, then each `Fix first` finding, the findings of Verify, and each
-   `open` `Left unfixed` finding that you choose to fix, in the order printed, as the step
+   `<skill folder>/checks.cjs hooks after-deliverable`. For each line "Repair <id>: the demo of
+   <scenario> shows a defect." of `resume` about one, do "A defect that a demo shows" instead,
+   from step 3 on, with the lines under it as the defect, unless `demo check --inputs <inputs>`
+   has a fault line about the scenario: its script comes first. Then do "Demo scripts"; then
+   each feedback point, then each `Fix first` finding, the findings of Verify, and each `open`
+   `Left unfixed` finding that you choose to fix, in the order printed, as the step
    `fix:<id>`, such as `fix:p2` or `fix:f3`, but no finding that step 4 of "Demo scripts"
    leaves out. A step that ends otherwise than done ends the steps, unless it fixes a
    `non-blocking` finding and needs a change to the build plan.
@@ -153,8 +154,9 @@ steps and "Cause:". `<file>` is `<folder>/.reports/<id>-defect.md`.
 4. After the targeted checks of this step, copy the pushed script with the largest `<N>`,
    `<folder>/demo-script/<id>/v<N>/<id>.json`, to `<folder>/.demo/<id>.json`, run `demo run
    <id>`, and do "The frames of a demo". A `demo run` that says "it failed in", `Class:
-   product` and `Class: setup` are red. With `Reply: disputed: <why>` in the newest report of
-   the agent, run none of this and count it as green.
+   product` and `Class: setup` are red. With each step passed, add the line `Look passed: <id>`
+   to the newest report of the agent: only that or a new script closes the defect. With
+   `Reply: disputed: <why>` in that report, run none of this and count it as green.
 5. After a dispute, also one in a report that "Replay" printed, and after a last review with
    `Class: script`, correct the script as the skill that `demo surface` names lists, with
    `<why>`, or the lines of the failed steps and "Cause:", as the lines to fix.

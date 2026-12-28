@@ -383,11 +383,13 @@ test('the frames of a demo run get the review of Verify, and a defect goes to th
     'Do "A step" for `<d>` once more, with `<file>`, written when it is missing, as a further ' +
       'file of `step begin`', 'When it ends done, run `hooks after-deliverable`.',
     'to `<folder>/.demo/<id>.json`, run `demo run <id>`, and do "The frames of a demo"',
+    'With each step passed, add the line `Look passed: <id>` to the newest report of the agent',
     'With `Reply: disputed: <why>`', 'count it as green', 'correct the script');
   // Catches: a session that builds the deliverable again with no word of its known defect.
-  contains(section(WORKFLOW, 'The order of the run'), 'For one that a line "Repair <id>: the ' +
-    'demo of <scenario> shows a defect." of `resume` names, do "A defect that a demo shows" ' +
-    'instead, from step 3 on, with the lines under it as the defect.');
+  contains(section(WORKFLOW, 'The order of the run'), 'For each line "Repair <id>: the ' +
+    'demo of <scenario> shows a defect." of `resume` about one, do "A defect that a demo shows" ' +
+    'instead, from step 3 on, with the lines under it as the defect, unless `demo check ' +
+    '--inputs <inputs>` has a fault line about the scenario: its script comes first.');
 });
 
 test('the session starts no developer for a finding that a corrected demo script answers', () => {
@@ -1192,12 +1194,12 @@ test('a defect of the app that a demo showed stays open for each later session u
     begin(one);
     const ended = one('step', 'end', id, 'done', '--report',
       report(w, 'software-developer', writerReport([], 'None.').replace('\ndone\n',
-        `\nReply: ${reply}\n\ndone\n`)), '--attempt', DEVELOPER);
+        `\n${reply}\n\ndone\n`)), '--attempt', DEVELOPER);
     assert.equal(ended.status, 0, ended.out + ended.err);
   };
   const third = session(w);
   lines(third);
-  end(third, 'disputed: The list has the orders of the member.');
+  end(third, 'Reply: disputed: The list has the orders of the member.');
   const last = session(w);
   assert.deepEqual(lines(last), open);
   assert.match(begin(last).join('\n'),
@@ -1217,7 +1219,12 @@ test('a defect of the app that a demo showed stays open for each later session u
   lines(fifth);
   scriptStep(w, fifth, 'script:scenario-1#3', 3, script('text=Export each'), shown());
   fs.writeFileSync(file, 'Step 1: failed: The export has one line.');
-  end(fifth, 'fixed: The export has each line.');
+  // Catches: a pass whose last look faulted the script, or passed another demo.
+  end(fifth, 'Reply: fixed: The export has each line.\nLook passed: scenario-10');
+  const sixth = session(w);
+  assert.deepEqual(lines(sixth), open);
+  fs.writeFileSync(file, 'Step 1: failed: The export has two lines.');
+  end(sixth, 'Reply: fixed: The export has each line.\nLook passed: scenario-1');
   assert.deepEqual(lines(), ['Built: d-1.']);
 });
 

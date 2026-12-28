@@ -220,8 +220,9 @@ module.exports = (lib) => {
 
   // openDefects returns the defects of the app that a demo showed and that no step repaired,
   // each { scenario, deliverable, lines }: lines is the report of the newest done script step of
-  // the scenario without its line Repair:. A later done pass of the deliverable that is on the
-  // branch repairs it, but one that disputed it does not: then a corrected script answers it.
+  // the scenario without its line Repair:. A defect closes only with a newer done script step, or
+  // with a later done pass of the deliverable that is on the branch and whose report has the line
+  // "Look passed: <scenario>": the frames of the demo passed after it.
   // steps is the rows of the build ledger, and heads what headsOf of lib/start.cjs returns.
   function openDefects(steps, heads) {
     const newest = new Map();
@@ -231,9 +232,9 @@ module.exports = (lib) => {
     }
     const built = lib.builtRows(steps, heads);
     return [...newest].map(([scenario, row]) => ({ scenario, row, deliverable: defectOf(row) }))
-      .filter(({ row, deliverable }) => deliverable && !built.some((one) =>
+      .filter(({ scenario, row, deliverable }) => deliverable && !built.some((one) =>
         one.id === `deliverable:${deliverable}` && steps.indexOf(one) > steps.indexOf(row) &&
-        !/^(?:\*\*)?Reply:(?:\*\*)?[ \t]+disputed:/m.test(one.report || '')))
+        new RegExp(`^Look passed: ${scenario}\\b`, 'm').test(one.report || '')))
       .map(({ scenario, row, deliverable }) => ({ scenario, deliverable,
         lines: row.report.split(/\r?\n/).filter((line) => line.trim() &&
           !line.startsWith('Repair: ')) }));

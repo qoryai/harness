@@ -1376,6 +1376,56 @@ test('a pushed script whose first step never ended done runs again', () => {
   assert.equal(state('running').lines.at(-1), 'No demo script to write: each scenario has one.');
 });
 
+test('a defect of a deliverable that the build plan no longer has gets a new look', () => {
+  // Catches: a known defect that Verify films, because the plan changed the row that repairs it.
+  const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
+  plan(root, 'http://localhost:3000');
+  const pushed = fs.readFileSync(path.join(root, 'demo-script/scenario-1/v1/scenario-1.json'),
+    'utf8');
+  const file = path.join(root, '.reports', 'build-ledger.json');
+  const found = (ids, change = () => {}) => {
+    ledger(root, ids, ids.map(() => pushed));
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.steps.at(-1).report = 'Repair: d-7\nStep 1: failed: No hours.\n';
+    change(data.steps);
+    fs.writeFileSync(file, JSON.stringify(data));
+    return call(root, ['demo', 'check']);
+  };
+  const first = ['script:scenario-1'];
+  const none = 'No demo script to write: each scenario has one.';
+  const got = found(first);
+  assert.deepEqual(got.lines.slice(0, 2), ['Push the frozen script of scenario-1 again as the ' +
+    'step script:scenario-1#2.', '  Its demo showed a defect of d-7, which the build plan no ' +
+    'longer has.'], got.out);
+  assert.equal(got.lines.at(-1), 'Found 1 fault in the demo scripts.');
+  // The plan has the row, so its step repairs the defect; and the step of the new look runs.
+  assert.equal(found(first, ([row]) => { row.report = 'Repair: d-1\n'; }).lines.at(-1), none);
+  assert.equal(found(first, (steps) => steps.push({ ...steps[0], id: 'script:scenario-1#2',
+    state: 'running', report: undefined })).lines.at(-1), none);
+  // A third correction is refused, with no line that pushes the script again.
+  const stuck = found([...first, 'script:scenario-1#2', 'script:scenario-1#3']);
+  assert.match(stuck.lines[0], /^Keep the script of scenario-1 as it is/);
+  assert.doesNotMatch(stuck.out, /Push the frozen script/);
+});
+
+test('an open defect waits for the script of a scenario that changed', () => {
+  // Catches: a repair with the old script and the old expected result, red in each Build.
+  const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
+  plan(root, 'http://localhost:3000');
+  const script = path.join(root, 'demo-script/scenario-1/v1/scenario-1.json');
+  const old = JSON.parse(fs.readFileSync(script, 'utf8'));
+  old.steps[0].expected = 'The page showed other words.';
+  fs.writeFileSync(script, JSON.stringify(old));
+  ledger(root, ['script:scenario-1'], [JSON.stringify(old)]);
+  const file = path.join(root, '.reports', 'build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.steps[0].report = 'Repair: d-1\nStep 1: failed: No hours.\n';
+  fs.writeFileSync(file, JSON.stringify(data));
+  const got = call(root, ['demo', 'check']);
+  assert.match(got.out, /^Write scenario-1 again as the step script:scenario-1#2/m);
+  assert.doesNotMatch(got.lines.at(-1), /^No demo script to write/);
+});
+
 test('a stale draft that equals the done row does not hide a changed pushed script', () => {
   // The draft of the first pass stays in .demo. A later round pushes another script.
   const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
