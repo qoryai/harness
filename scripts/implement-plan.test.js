@@ -2569,8 +2569,8 @@ test('in the last round, a step that needs a change to the build plan sends Buil
   const back = session(w, first, '4')('go-back', '--inputs', w.inputs);
   assert.equal(back.status, 0, back.out + back.err);
   const points = path.join(w.artifacts, '.reports', 'go-back.json');
-  assert.deepEqual(JSON.parse(read(points)), [{ text: 'The build plan must change for the ' +
-    'finding "The file downloads are missing": the download needs src/files.cjs.',
+  assert.deepEqual(JSON.parse(read(points)), [{ text: '"The file downloads are missing" ' +
+    'needs a change to the build plan: the download needs src/files.cjs.',
   action: 'go_back' }]);
 });
 

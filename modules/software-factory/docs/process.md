@@ -474,8 +474,8 @@ A run goes back only for work that the plan must do again:
 - A step needs a change to the build plan in the last round of the loop, when no round is left
   to build it: `stage.round` of `work-item show` is `stage.rounds`. `step end` and `step begin
   plan` do the same as at the limit of 3 changes. The point names the finding and the change,
-  such as "The build plan must change for the finding "The file downloads are missing": the
-  download needs src/files.cjs." The planner gets it as a "Fix first:" line, and the finding
+  such as ""The file downloads are missing" needs a change to the build plan: the download
+  needs src/files.cjs." The planner gets it as a "Fix first:" line, and the finding
   stays open for its step `fix:f<N>`. With a round left, the session changes the plan and the
   next round builds it.
 - The checkout lacks the commit of the lock that counts: `run locked` exits with 3 and

@@ -568,8 +568,8 @@ const make = (lib) => {
     const lines = report.replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim());
     const line = lines.find((one) => PLAN_STOP.test(one)) || '';
     const reason = cutWords(plainOf(line.replace(PLAN_STOP, '')), REASON_WORDS);
-    const render = (it, why) => `The build plan must change for ${it}` +
-      `${why ? `: ${why}` : ''}${why.endsWith('...') ? '' : '.'}`;
+    const render = (it, why) => `${it[0].toUpperCase()}${it.slice(1)} needs a change to the ` +
+      `build plan${why ? `: ${why}` : ''}${why.endsWith('...') ? '' : '.'}`;
     const whole = `${step.head}${step.words}${step.tail}`;
     const cut = `${step.head}${cutWords(step.words, CELL_WORDS)}${step.tail}`;
     return [render(whole, reason), render(cut, reason), render(cut, ''), render(step.other, '')];
@@ -608,7 +608,7 @@ const make = (lib) => {
     const step = stepOf(io, inputs, row, root);
     const line = ROUND_STOP.exec(row.report.split('\n')[0]);
     if (!line) return limitTexts(step);
-    return roundTexts(line[1] ? { head: 'the finding "', words: plainOf(line[1]), tail: '"',
+    return roundTexts(line[1] ? { head: '"', words: plainOf(line[1]), tail: '"',
       other: step.other } : step, row.report);
   }
 

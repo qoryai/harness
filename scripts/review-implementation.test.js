@@ -1578,10 +1578,10 @@ test('go-back names the step that the last round could not plan', () => {
   assert.equal(result.status, 0, result.out + result.err);
   const points = JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json'));
   assert.deepEqual(points.map((one) => one.action), ['go_back', 'go_back', 'go_back']);
-  assert.deepEqual(points.map((one) => one.text), ['The build plan must change for the finding ' +
-    '"The file downloads are missing": the export needs src/files.cjs.',
-  'The build plan must change for the fix of a finding: the export needs src/files.cjs.',
-  'The build plan must change for the planned change d-1, "Keep the first rows up to the limit".']);
+  assert.deepEqual(points.map((one) => one.text), ['"The file downloads are missing" ' +
+    'needs a change to the build plan: the export needs src/files.cjs.',
+  'The fix of a finding needs a change to the build plan: the export needs src/files.cjs.',
+  'The planned change d-1, "Keep the first rows up to the limit" needs a change to the build plan.']);
 });
 
 test('go-back records one go_back point when the acceptance checks were lost', () => {
