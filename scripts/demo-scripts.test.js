@@ -1684,9 +1684,15 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more',
     '10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>`');
   inText(SCRIPTING, 'With a fault line that starts with "Keep the script of"',
-    'when a line starts with "Push the frozen script"', 'Otherwise run', 'a script has 2',
+    'when a line starts with "Push the frozen script"',
+    'Otherwise run `step end <step> failed`, and go on with the next scenario.',
     'With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the path ' +
       'of the review file');
+  // Catches: an author who starts for a script with no correction left, and a Build that ends
+  // there.
+  inText(SCRIPTING, 'With `<k>` 3, the script has no correction left: start no author and go on ' +
+    'with the next scenario, unless a line of `demo check` for `<id>` starts with "Push the ' +
+    'frozen script".', '1. Run `<skill folder>/checks.cjs step begin <step>');
   inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
     '"Start check-reviewer", do step 1, then go on from step 5.',
     'When it starts with "Push the frozen script", copy the pushed file',

@@ -100,6 +100,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs resume` prints the defect.
   Before, `demo run` proved only that each action works, and each script whose frames did not
   show the result cost a filming and one more Build.
+- At the end of Build, each demo script plays again when the code changed after its last run. No
+  agent starts for one that passes. One that fails goes to the demo author as a correction, in
+  the same Build. Before, such a script first failed in Verify, which sent the work item back.
+- A demo script with no correction left no longer ends Build. Build goes on with the script that
+  was pushed, and Verify films it. The same holds for a script that fails at the end of Build and
+  that the demo author cannot correct.
 - The demo author names a button or link by its words, or by an attribute such as `aria-label`,
   and never by its place in the page. Before, a new button could take the click of an older demo.
 - `demo-reviewer` gives the cause of each failed step, not only of the first, and the demo

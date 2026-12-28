@@ -2012,6 +2012,18 @@ test('a failed non-blocking fix that needs a plan change counts as neither done 
     'needs a change to the build plan:`');
 });
 
+// A correction of a demo script that fails leaves the script that was pushed, and implement-plan
+// goes on, so the review starts.
+test('a failed correction of a demo script is no open step', () => {
+  const { w, built } = builtWork([{ id: 'deliverable:d-1', state: 'done' },
+    { id: 'script:scenario-1#2', state: 'failed' }]);
+  assert.deepEqual([built().status, built().lines], [0, ['Review the change: the last ' +
+    'implement-plan session of this run has 1 done and 1 failed step.']]);
+  assert.deepEqual(logOf(w), []);
+  says(section(WORKFLOW, 'The ledger check'), 'each `failed` row `script:<scenario>#<k>`, a ' +
+    'correction of a demo script that Verify films as it was, and each row whose id');
+});
+
 // A qory that refuses the points, such as a version that does not know an action: the verb
 // sends changes-requested once more with no points, so that the session, which starts no
 // reviewer, never ends as qory decides for a session with no verdict.

@@ -328,8 +328,8 @@ test('the session writes the text of the change after the last step, and not on 
   contains(section(WORKFLOW, 'The order of the run'), 'A step that ends otherwise than done ' +
     'ends the steps, unless it fixes a `non-blocking` finding and needs a change to the build ' +
     'plan, or its part cannot be built.');
-  contains(section(WORKFLOW, 'The end'), 'Do "Pictures", then "The submission", then "The end" ' +
-    'of `running-a-workflow`');
+  contains(section(WORKFLOW, 'The end'), 'Do "The demos of the final code", then "Pictures", ' +
+    'then "The submission", then "The end" of `running-a-workflow`');
   // Such a finding stays open, so the end line says so, also when no step ended done.
   inOrder(section(WORKFLOW, 'The end'), 'and no finding is open."',
     'or, when the last line of `findings open` counts answered findings, "The change is ready ' +
@@ -4295,6 +4295,30 @@ test('the session gives the writers the change description of a work item with n
     '`fix` points; keep the rest of the change request\'s code.');
 });
 
+// ---- The demos of the final code ------------------------------------------------------------
+
+test('the demos that ran before the last change of the code play again, and none ends the run',
+  () => {
+    // Catches: a fix that breaks an older demo, which Verify is the first to see, and a Build
+    // that ends with nothing submitted because a demo script has no correction left.
+    const demos = section(WORKFLOW, 'The demos of the final code');
+    inOrder(demos, 'Nothing in this section ends the run: Verify films each demo.',
+      '1. Take the last step `deliverable:` or `fix:` that this session ended done with a ' +
+        'change of the code. With none, end this section.',
+      'when this session ran no `demo run` of it after that step.',
+      '2. Copy the pushed script with the largest `<N>`',
+      'run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`, alone in its call',
+      'With another 0, the demo passed: start no ${qory:agents/demo-reviewer}.',
+      'With another exit, write "The demo of <id> did not run: " and its second line in your ' +
+        'output, and end this section.',
+      '3. Load the skill that `demo surface` names',
+      'as a correction, with the lines of `demo run` as the lines that asked for it.',
+      'When the script has no correction left, or a step there would end or stop the run:',
+      'Run `step end <step> failed` when `<step>` is open.',
+      'Copy the pushed script to `<folder>/.demo/<id>.json` again.', 'go on with the next scenario.',
+      '4. When step 3 changed the code, do this section again.');
+  });
+
 // ---- The pictures of the changed pages ------------------------------------------------------
 
 test('the skill takes the pictures before the submission, and no exit of a call ends the run', () => {
@@ -4315,7 +4339,7 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'When each push of step 3 exited with 0, run each line `Withdraw: <arguments>`',
     'write "The run could not withdraw older pictures: "');
   contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
-    '"Pictures", end the run');
+    '"The demos of the final code" and "Pictures", end the run');
   // The developer lists the pages in each step, not only on the fast track.
   contains(agent('software-developer'), 'In every step whose change shows on a screen, list its ' +
     'pages in the line "Pages:" of your report');

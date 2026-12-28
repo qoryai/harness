@@ -632,6 +632,12 @@ with the cause and the path of the evidence. When the app does what the step exp
 developer changes nothing and disputes it. `demo check` then reads the reply in the build
 ledger and faults the script, also in a later run of Build, until the demo author corrects it.
 
+At its end, Build plays each demo script that ran before the last change of the code
+(`skills/workflow-implement-plan/SKILL.md`, "The demos of the final code"). No agent starts for
+one that passes. One that fails goes to the demo author as a correction. When the script has no
+correction left, or the correction fails, Build goes on with the script that was pushed, and
+Verify films it. The review leaves out such a failed step `script:<scenario>#<k>`.
+
 When corrected scripts answer each point of the return and each open blocking finding, `demo
 check` tells the session to fix no finding left unfixed. A fix would make a new commit, which
 voids the demo evidence of every scenario and needs a new review.
@@ -804,7 +810,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:189-202`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:215-228`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -848,7 +854,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:164-187`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:190-213`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder
