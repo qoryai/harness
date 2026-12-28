@@ -70,8 +70,8 @@ open, the removal is the last write:
   claim with a note.
 - A claim that cannot be checked: the writer lists it under `## Not checked`.
 - A sentence whose findings all have the mark `sentence`: the writer replaces it with the
-  Fix, word for word. When every finding left has this mark, the session does so, and starts
-  no writer.
+  Fix, word for word. When every finding has this mark, the session does so, and starts no
+  writer.
 - If `check walkthrough` is still red, the session pushes no walkthrough: the run ends as it
   would have ended without the walkthrough.
 
