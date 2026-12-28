@@ -2025,16 +2025,21 @@ test('a failed non-blocking fix that needs a plan change counts as neither done 
     'needs a change to the build plan:`');
 });
 
-// A correction of a demo script that fails leaves the script that was pushed, and implement-plan
-// goes on, so the review starts.
-test('a failed correction of a demo script is no open step', () => {
+// A correction of a demo script that fails in the replay at the end of Build leaves the script
+// that was pushed, and implement-plan goes on, so the review starts. Any other failed step of a
+// script stopped Build, so it is the open step.
+test('only a failed correction of the replay is no open step', () => {
+  const LINE = 'Replay: the pushed script stays.';
   const { w, built } = builtWork([{ id: 'deliverable:d-1', state: 'done' },
-    { id: 'script:scenario-1#2', state: 'failed' }]);
+    { id: 'script:scenario-1#2', state: 'failed', report: `${LINE}\n` }]);
   assert.deepEqual([built().status, built().lines], [0, ['Review the change: the last ' +
     'implement-plan session of this run has 1 done and 1 failed step.']]);
   assert.deepEqual(logOf(w), []);
-  says(section(WORKFLOW, 'The ledger check'), 'each `failed` row `script:<scenario>#<k>`, a ' +
-    'correction of a demo script that Verify films as it was, and each row whose id');
+  says(section(WORKFLOW, 'The ledger check'), 'each `failed` row `script:<scenario>#<k>` whose ' +
+    `\`report\` has the line \`${LINE}\`, and each row whose id`);
+  // The line that implement-plan writes is the one that the review reads.
+  says(fs.readFileSync(path.join(MODULES, 'software-factory/skills/workflow-implement-plan/' +
+    'SKILL.md'), 'utf8'), `a file with the one line \`${LINE}\``);
 });
 
 // A qory that refuses the points, such as a version that does not know an action: the verb
