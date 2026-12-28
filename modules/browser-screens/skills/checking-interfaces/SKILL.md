@@ -60,8 +60,9 @@ accessibility. A test file and an email template are no screens.
    is drawn at.
 
 No picture, no claim: with no picture of a page at a width that you can read, write nothing
-on its layout at that width. A picture shows a page as it opens, so a part that the code
-shows after a click is not missing.
+on its layout at that width. A picture shows a page as it opens, or one with a name of its
+own, such as `page-the-cart-with-two-products`, after a few actions. A part that the code
+shows only after another action, or only at another width, is not missing.
 
 ## The proof
 
