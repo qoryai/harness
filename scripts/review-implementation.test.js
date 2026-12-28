@@ -1836,6 +1836,8 @@ test('built records passed when only demo scripts changed since the review that 
   const script = { id: 'script:scenario-1#2', state: 'done' };
   starts({ repositories: folder('e'.repeat(40)) }, 'a change in another folder');
   starts({ rows: [script, { id: 'fix:f3', state: 'done' }] }, 'a fix');
+  starts({ rows: [{ ...script, report: 'Repair: d-1\nStep 1: failed: No order.\n' }] },
+    'a defect that the demo showed');
   // The developer disputed the failed demo f7, and the author then corrected its script.
   const disputed = { id: 'fix:f7', state: 'done',
     reply: { kind: 'disputed', reason: 'The page shows the order.' } };

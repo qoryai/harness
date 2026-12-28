@@ -1357,6 +1357,43 @@ test('a draft equal to a pushed script that the done row did not freeze ends wit
     'No demo script to write: each scenario has one.');
 });
 
+test('a pushed script whose first step never ended done runs again', () => {
+  // Catches: a script that Verify films though its frames showed a defect, because the session
+  // stopped between the push and the end of the step.
+  const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
+  ledger(root, ['script:scenario-1'], ['frozen']);
+  const file = path.join(root, '.reports', 'build-ledger.json');
+  const state = (value) => {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.steps[0].state = value;
+    fs.writeFileSync(file, JSON.stringify(data));
+    return call(root, ['demo', 'check']);
+  };
+  const got = state('failed');
+  assert.equal(got.lines[0], 'Push the frozen script of scenario-1 again as the step ' +
+    'script:scenario-1.', got.out);
+  assert.equal(got.lines.at(-1), 'Found 1 fault in the demo scripts.');
+  assert.equal(state('running').lines.at(-1), 'No demo script to write: each scenario has one.');
+});
+
+test('an open defect waits for the script of a scenario that changed', () => {
+  // Catches: a repair with the old script and the old expected result, red in each Build.
+  const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
+  plan(root, 'http://localhost:3000');
+  const script = path.join(root, 'demo-script/scenario-1/v1/scenario-1.json');
+  const old = JSON.parse(fs.readFileSync(script, 'utf8'));
+  old.steps[0].expected = 'The page showed other words.';
+  fs.writeFileSync(script, JSON.stringify(old));
+  ledger(root, ['script:scenario-1'], [JSON.stringify(old)]);
+  const file = path.join(root, '.reports', 'build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.steps[0].report = 'Repair: d-1\nStep 1: failed: No hours.\n';
+  fs.writeFileSync(file, JSON.stringify(data));
+  const got = call(root, ['demo', 'check']);
+  assert.match(got.out, /^Write scenario-1 again as the step script:scenario-1#2/m);
+  assert.doesNotMatch(got.lines.at(-1), /^No demo script to write/);
+});
+
 test('a stale draft that equals the done row does not hide a changed pushed script', () => {
   // The draft of the first pass stays in .demo. A later round pushes another script.
   const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
@@ -1413,6 +1450,49 @@ test('demo run on a surface whose address is none gives the replay program no ad
   assert.match(got.lines.at(-1), /^Ran scenario-1 with video off: 2 steps passed\./);
   const serve = JSON.parse(fs.readFileSync(path.join(git, '..', 'serve.json'), 'utf8'));
   assert.deepEqual([serve.command, serve.url], ['node app/server.cjs', null]);
+});
+
+// FRAMES_REPLAY is a replay program that stores the frames of a run of two steps, and a third
+// frame for a scroll in step 2.
+const FRAMES_REPLAY = `'use strict';
+const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { dir } = spec.runs[0].capture;
+const frames = [0, 1000, 2500].map((at, n) => ({ file: 'f00000' + (n + 1) + '.jpg', at }));
+for (const { file } of frames) fs.writeFileSync(dir + '/' + file, file);
+fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
+  signIns: [], runs: [{ ok: true, step: null, why: null, outside: null, capture: { kind: 'film',
+    frames, starts: [0, 1000], before: [{ step: 2, action: 3, at: 1500 }], end: 3500 } }],
+  unfinished: null }));
+`;
+
+test('demo run leaves the frames of each step, and none of an earlier run', () => {
+  const { plugin, deps } = surfaceHome((demo) => { demo.address = { kind: 'none' }; });
+  const runner = path.join(fs.mkdtempSync(path.join(tmp, 'runner-')), 'replay.cjs');
+  const root = drafted();
+  plan(root, 'http://localhost:3000');
+  const git = noneCheckout();
+  const folder = path.join(root, '.demo', 'scenario-1-frames');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, 'step-9-start.jpg'), 'old');
+  const run = (text) => {
+    fs.writeFileSync(runner, text);
+    const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { ...deps, cwd: git,
+      preflight: { runner } });
+    assert.equal(got.status, 0, got.out + got.err);
+    return got.lines;
+  };
+  const lines = run(FRAMES_REPLAY);
+  assert.equal(lines.at(-2), 'The frames of each step are in .demo/scenario-1-frames/.');
+  assert.match(lines.at(-1), /^Ran scenario-1 with video off: 2 steps passed\. The sha256 of /);
+  assert.deepEqual(Object.fromEntries(fs.readdirSync(folder).sort()
+    .map((name) => [name, fs.readFileSync(path.join(folder, name), 'utf8')])), {
+    'step-1-reached.jpg': 'f000001.jpg', 'step-1-start.jpg': 'f000001.jpg',
+    'step-2-before-3.jpg': 'f000002.jpg', 'step-2-reached.jpg': 'f000003.jpg',
+    'step-2-start.jpg': 'f000002.jpg' });
+  // A replay program that stores no frames gives no line and no folder.
+  assert.deepEqual(run(NONE_REPLAY).filter((line) => line.includes('frames')), []);
+  assert.equal(fs.existsSync(folder), false);
 });
 
 test('demo run runs no replay program outside a folder replay that the harness trusts', () => {
@@ -1607,12 +1687,12 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
   inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
     '"Start check-reviewer", do step 1, then go on from step 5.',
     'When it starts with "Push the frozen script", copy the pushed file',
-    'do step 1, and go on from step 5 on that copy, as a correction.');
+    'do step 1, and go on from step 5 on that copy, as the step that the line names.');
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
       '1`; with 1, and for any other review, `starts <run> implement-plan-<id>-check-reviewer ' +
       '2`, such as `implement-plan-scenario-2-check-reviewer`. For the ' +
-      'review of a change after a failed `demo run`, it is only `starts <run> ' +
+      'review of a change after a failed `demo run` or review of its frames, it is only `starts <run> ' +
       'implement-plan-check-reviewer-<id>-run-<k> 7`. When a `starts` but the first exits with ' +
       '1, run `step end <step> failed`',
     'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
@@ -1635,7 +1715,16 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'With a line that starts with "Run demo run", do steps 8 to 10 again, once; with that line ' +
       'again, run `step end <step> failed`');
   inText(SCRIPTING, 'start it at most: - twice for the lines of `demo write`, `demo check` and ' +
-    'the review.', '- five times more for a failed `demo run`.');
+    'the review.', '- five times more for a failed `demo run` or review of its frames.');
+  // Catches: a script that passes with each action done, while no frame shows what a step
+  // expects.
+  inText(SCRIPTING, '8. Run `<skill folder>/checks.cjs demo run <id>',
+    'When it prints "The frames of each step are in <frames>.", do "The frames of a demo" of ' +
+      '`workflow-implement-plan`', 'With each step passed, go on with step 9.',
+    'With `Class: script`, do "Start the author again"',
+    'With `Class: product`, do "A defect that a demo shows" of `workflow-implement-plan`, ' +
+      'which does steps 9 and 10.',
+    '9. Run `<skill folder>/checks.cjs step end <step> done` once more');
   // starts takes the name of those reviews seven times, one for each start of the author, and
   // an eighth is refused.
   const root = artifacts();
@@ -1651,8 +1740,8 @@ test('check-reviewer: a branch for the change to a demo script that passed', () 
       'passed and the new script',
     'You need no draft lock and no "Changed paths:"',
     'report each difference as a finding marked `writer`, `no direction` and `break`',
-    'a new target of a click, type or scroll action, a new text of a wait action, or one wait ' +
-      'or scroll action added', '## Stop conditions',
+    'a new target of a click, type or scroll action, a new text of a wait action, or an ' +
+      'added wait or scroll action', '## Stop conditions',
     'In the review of a demo script, you get none.');
 });
 

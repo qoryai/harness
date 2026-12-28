@@ -173,7 +173,8 @@ const path = require('node:path');
 const { HEIGHT, findBrowser, highlightOf } = require('../lib/browser.cjs');
 const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
-const { PAGE_WIDTHS: WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES } = require('../lib/capture.cjs');
+const { FRAME_MS, FRAMES_PER_SECOND, PAGE_WIDTHS: WIDTHS, PAGES_FILE, SCREENSHOT_MOST_BYTES,
+  pictureTimes, shotsOf, spansOf } = require('../lib/capture.cjs');
 const { cut: cutFilm } = require('../lib/film-cut.cjs');
 const { screenHtml, screenMs } = require('../lib/film-screens.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
@@ -234,7 +235,6 @@ const WHOLE_MS = 600000;
 const WHOLE_PRESET = 'medium';
 // The most time for the browser to draw the screens.
 const SCREENS_MS = 120000;
-const FRAMES_PER_SECOND = 25;
 
 // The size that qory accepts for one version: the files, each as base64 (ceil(n / 3) * 4
 // bytes), plus an envelope of JSON, at most 32 MiB (runapi.MaxBody of qory). The film and its
@@ -255,7 +255,7 @@ const PLAIN_BYTES = 16 * 1024;
 // The name of the files of the one film of a work item.
 const DEMO = 'demo';
 const CLASSES = ['product', 'script', 'setup'];
-// The line of a report of demo-reviewer with the cause of the first failed step, and the most
+// The line of a report of demo-reviewer with the causes of the failed steps, and the most
 // characters of the cause in the evidence, as its schema has it: a longer one is cut.
 const CAUSE_LINE = /^(?:\*\*)?Cause:(?:\*\*)?[ \t]+(\S.*)$/;
 const MAX_CAUSE = 2000;
@@ -314,11 +314,6 @@ function stamp(ms) {
 const webvtt = (cues) => `WEBVTT\n\n${cues.map(({ start, end, title }, at) => `${at + 1}\n` +
   `${stamp(start)} --> ${stamp(Math.max(end, start + 1))}\n${title}`).join('\n\n')}\n`;
 
-// spansOf returns { start, end } in ms of each step of capture: from its start to
-// the start of the next, and the last to the end of the film.
-const spansOf = ({ starts, end }) => starts.map((start, at) => (
-  { start, end: at + 1 < starts.length ? starts[at + 1] : end }));
-
 // captions returns the WebVTT file of script: one cue per step.
 const captions = (script, capture) => webvtt(spansOf(capture)
   .map((span, at) => ({ ...span, title: script.steps[at].title })));
@@ -331,29 +326,6 @@ function cuesOf(text) {
   };
   return [...text.matchAll(/^(\d\d:\d\d:\d\d\.\d{3}) --> (\d\d:\d\d:\d\d\.\d{3})$/gm)]
     .map((one) => ({ start: Math.round(ms(one[1])), end: Math.round(ms(one[2])) }));
-}
-
-// pictureTimes returns the times in ms of the two pictures of each step of cues: the start of
-// the cue, and the frame before its end, at the start when the cue is shorter than a frame.
-// The film has a frame at each multiple of FRAME_MS, and it can end on the last whole frame
-// before the end of the last cue. A time after the start of the last frame has no frame, and
-// ffmpeg then writes no picture, so the second time is the start of a frame.
-const FRAME_MS = 1000 / FRAMES_PER_SECOND;
-const pictureTimes = (cues) => cues.map((cue) => ({ start: cue.start,
-  reached: Math.max(Math.floor((cue.end - FRAME_MS) / FRAME_MS) * FRAME_MS, cue.start) }));
-
-// shotsOf returns the pictures of each step of capture for SHOTS_FILE: the two of pictureTimes,
-// and between them one for each entry of before. Their times are those of the capture, before
-// the cut, so no change of the film changes a picture.
-function shotsOf(capture) {
-  const { frames, before = [] } = capture;
-  return pictureTimes(spansOf(capture)).flatMap((time, at) => [
-    { step: at + 1, name: 'start.png', at: time.start },
-    ...before.filter((one) => one.step === at + 1)
-      .map((one) => ({ step: at + 1, name: `before-${one.action}.jpg`, at: one.at })),
-    { step: at + 1, name: 'reached.png', at: time.reached }])
-    .map((one) => ({ ...one, file: (frames.findLast((frame) => frame.at <= one.at) ||
-      frames[0]).file }));
 }
 
 module.exports = (lib) => {

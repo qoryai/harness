@@ -47,8 +47,8 @@ folder, the demo scenarios, the script that passed and the new script. Load only
 ${qory:skills/reviewing-drafts} and ${qory:skills/simple-communication}. You need no draft
 lock and no "Changed paths:". Compare the two scripts, and report each difference as a
 finding marked `writer`, `no direction` and `break`, unless it is one of these: a new target
-of a click, type or scroll action, a new text of a wait action, or one wait or scroll action
-added.
+of a click, type or scroll action, a new text of a wait action, or an added wait or scroll
+action.
 
 You also review the first script of a demo scenario, when your input has the line "Review
 the first demo script". You get the paths of the input file, the artifact folder, the demo

@@ -1,6 +1,6 @@
 ---
 name: checking-demos
-description: Load before you review the frames of a filmed demo scenario.
+description: Load before you review the frames of a demo scenario.
 ---
 
 # Checking demos
@@ -11,12 +11,12 @@ You compare what the frames show with what each step of the demo script expects.
 
 - The demo script, a JSON file: each of its `steps` has `step`, `title`, `expected` and
   `actions`.
-- Two frames of the film for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
+- Two frames for each step: `step-<N>-start` and `step-<N>-reached`, PNG or JPEG files.
   Between them, `step-<N>-before-<A>.jpg` shows the page just before action `<A>` of the
   step, for each `click`, `scroll` and `open` after the first action.
   The cursor, the ring at each click and the black bars beside a narrow page come from the
   recorder, not from the app.
-- The lines "What the scenario shows:", with each criterion and its words.
+- In Verify, the lines "What the scenario shows:", with each criterion and its words.
 
 ## Judge a step
 
@@ -31,15 +31,18 @@ You compare what the frames show with what each step of the demo script expects.
 4. Write the finding of a `failed` step as one sentence for a member who has not seen the
    frames: what the frame shows, in its words, and what the step expects, and nothing of the
    script or its actions. Quote no secret.
-5. Write the cause of the first `failed` step for the one who repairs it: what in the script,
+5. Write the cause of each `failed` step for the one who repairs it: what in the script,
    the app or its state makes the step fail. Name the action and the frames that show it.
    Quote no secret.
+6. Judge every step, also after a `failed` one. A step that fails only because an earlier step
+   did has the finding "follows from step <N>" and no cause. Judge no part of the app that no
+   frame shows.
 
 Judge nothing that the `expected` result does not list.
 
 ## Sort a failed step
 
-Give the first failed step one class:
+Give the report one class for its failed steps:
 
 - `product`: the app ran the actions, and what it shows differs from the `expected` result.
 - `script`: an action of the script went wrong, so the film does not show the screen that
@@ -47,7 +50,7 @@ Give the first failed step one class:
 - `setup`: the app was not in the state the scenario starts from, such as a sign-in page, an
   unreachable app or missing data.
 
-When a failure fits two classes, pick `setup` before `product`, `product` before `script`. A
+When two classes fit, pick `setup` before `product`, `product` before `script`. A
 defect of the product with the class `script` gets its script changed until the film passes,
 which hides the defect.
 
@@ -64,7 +67,7 @@ Use the shape of the section "Expected output" of your agent file.
 - One line for each step, in order: `Step <N>: passed` or `Step <N>: failed: <the finding>`,
   with no other text on them.
 - `Class: <class>` with a failed step, one of `product`, `script` and `setup`.
-- `Cause: <the cause>` with a failed step, on one line.
+- `Cause: step <N>: <the cause>` with a failed step, with all causes on this one line.
 - `Shows <ac-N>: step <N>` for each criterion when each step passed, one step on each line.
 - Under "Unverified:", a claim that you could not check.
 - The last line is `done`, or `blocked` when you stopped before the end of the review.

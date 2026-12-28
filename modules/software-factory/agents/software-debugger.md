@@ -116,6 +116,7 @@ Leave out "Changed:" when it has no item.
 Only a fix of a finding has "Reply:": `Reply: fixed: <what changed>`, or
 `Reply: disputed: <why the finding is not true>` when you changed no file for it. When a
 reviewer repeated a finding that a reply disputed, fix it or dispute it with a new reason.
+A step `deliverable:` that you get with the finding of a demo has the line too.
 A fix of a point of feedback, a step `fix:p<N>`, has the line `Reply: fixed: <what changed>`
 too. A person's point has no dispute: when you cannot build it in the paths of the build
 plan, report the "Blocked:" line of a change to the build plan, or the one that

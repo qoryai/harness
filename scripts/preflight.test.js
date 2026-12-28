@@ -1885,8 +1885,11 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
   const text = draft([{ do: 'wait', text: 'Order 1042' }]);
   const done = call(['demo', 'run', 'scenario-1', '--artifacts', pinned], deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.equal(done.out.trim(), 'Ran scenario-1 with video off: 1 step passed. The sha256 of ' +
-    `.demo/scenario-1.json is ${crypto.createHash('sha256').update(text).digest('hex')}.`);
+  assert.deepEqual(done.out.trim().split('\n'), ['The frames of each step are in ' +
+    '.demo/scenario-1-frames/.', 'Ran scenario-1 with video off: 1 step passed. The sha256 of ' +
+    `.demo/scenario-1.json is ${crypto.createHash('sha256').update(text).digest('hex')}.`]);
+  const frames = path.join(here.root, '.demo', 'scenario-1-frames');
+  assert.deepEqual(fs.readdirSync(frames).sort(), ['step-1-reached.jpg', 'step-1-start.jpg']);
   draft([{ do: 'click', target: '#nothing' }]);
   const failed = call(['demo', 'run', 'scenario-1', '--artifacts', pinned], deps);
   assert.equal(failed.status, 0, failed.out + failed.err);
@@ -1895,6 +1898,7 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
     'scenario-1.');
   assert.match(lines[1], /^ {2}action 1 \(click #nothing\) failed: /);
   assert.equal(lines.at(-1), 'Ran scenario-1 with video off: it failed in step 1.');
+  assert.equal(fs.existsSync(frames), false);
   // A sign-in that fails is the setup.
   const one = script('scenario-1', [{ do: 'open', url: '/missing-page' },
     { do: 'click', target: '#nothing' }]);

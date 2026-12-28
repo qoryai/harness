@@ -24,9 +24,9 @@
 // reason of another report. It exits 0, also with the verdict, 1 when qory run verdict failed,
 // 2 for wrong arguments, and 3 for an input that it cannot read.
 //
-// The session changed only demo scripts when each of its rows is a done step script:<scenario>,
-// with the same bases. A done step fix:<id> with no new commit counts too, when it disputed the
-// failure of a demo and a corrected script answers it: the row after it is a step script:, and
+// The session changed only demo scripts when each of its rows is a done step script:<scenario>
+// whose demo showed no defect of the app (defectOf of lib/demo-script.cjs), with the same bases.
+// A done step fix:<id> with no new commit counts too, when it disputed the failure of a demo and a corrected script answers it: the row after it is a step script:, and
 // previous_findings, the findings of the reviewers, does not list its id. A session writes the
 // scripts before its fixes, and one after a fix only when demo check asked for it (disputeOf of
 // verbs/demo.cjs). A dispute of any other finding starts the reviewers. Then the newest review
@@ -132,8 +132,8 @@ const REASON_WORDS = 40;
 
 const make = (lib) => {
   const {
-    CONTROL_ALL, Context, Missing, POINT_TEXT, Run, artifactFolder, isObject, plural,
-    pointCheck, qoryPath, readPlan, sentenceParts, storedFeedback, wordsOf, writeJson,
+    CONTROL_ALL, Context, Missing, POINT_TEXT, Run, artifactFolder, defectOf, isObject,
+    plural, pointCheck, qoryPath, readPlan, sentenceParts, storedFeedback, wordsOf, writeJson,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
   const locks = require('../lib/stored-locks.cjs')(lib);
@@ -217,7 +217,8 @@ const make = (lib) => {
   // that the script after them answers; see the top of the script. previous is the path of the
   // findings of the reviewers. A file that cannot be read lets no dispute count.
   function onlyScripts(rows, previous) {
-    const script = (row) => row !== undefined && row.state === 'done' && /^script:/.test(row.id);
+    const script = (row) => row !== undefined && row.state === 'done' &&
+      /^script:/.test(row.id) && !defectOf(row);
     const disputes = rows.filter((row) => !script(row));
     if (!rows.length || !disputes.every((row) => row.state === 'done' &&
       /^fix:f[1-9][0-9]*$/.test(row.id) && isObject(row.reply) &&

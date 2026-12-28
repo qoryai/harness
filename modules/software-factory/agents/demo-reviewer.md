@@ -1,11 +1,11 @@
 ---
 name: demo-reviewer
-description: Reviews the frames of one filmed demo scenario against the expected result of each step. Use in record-demos, once for each scenario.
+description: Reviews the frames of one demo scenario against the expected result of each step. Use in record-demos, once for each scenario, and in implement-plan, after each run of a new or changed demo script.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:balanced}
 writes: []
 ---
-You compare the frames of one filmed demo scenario with the expected result of each of its
+You compare the frames of one demo scenario with the expected result of each of its
 steps, and you say for each step whether it passed.
 
 ## Guardrails
@@ -50,7 +50,7 @@ What you read:
 
 Step <N>: <passed, or failed: the finding>
 Class: <product, script or setup>
-Cause: <why the step failed, for the one who repairs it>
+Cause: step <N>: <why the step failed, for the one who repairs it>
 Shows <ac-N>: step <N>
 
 Unverified:
@@ -60,6 +60,6 @@ Blocked: <the path or skill, and why>
 <done or blocked>
 ```
 
-"Class:" is the one class of the first failed step, and "Cause:" its cause. Leave out both
+"Class:" is one class for the failed steps, and "Cause:" has the cause of each. Leave out both
 when no step failed, the "Shows" lines when one failed, "Unverified:" when it has no item, and
 "Blocked:" unless you report `blocked`.

@@ -720,12 +720,13 @@ module.exports = (lib) => {
   // null when the runner returned none. The pictures of SURE_PAGES pages share IMAGES_MS for
   // their images to load, and each page has OPEN_MS to open.
   // With capture, { kind, dir, widths } of lib/capture.cjs, the runner stores what that
-  // file lists in dir, and run has capture, what it returns, besides. A script that types a
+  // file lists in dir, and run has capture, what it returns, besides. dry is true for demo run,
+  // whose frames are no film: its lines say run, and it puts files back. A script that types a
   // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
   // A call without keyFix is a fault of the code, and throws an Error. A film puts no file
   // back: it runs outside the session, on a checkout that nobody commits. film pages puts back
   // each file, a new one too (verbs/film.cjs).
-  function runScript(io, root, { serve, script, capture, keyFix, replay }) {
+  function runScript(io, root, { serve, script, capture, dry = false, keyFix, replay }) {
     if (typeof keyFix !== 'string' || !keyFix) throw new Error('runScript needs keyFix');
     typedKey(io, script, keyFix);
     const options = io.preflight || {};
@@ -752,8 +753,8 @@ module.exports = (lib) => {
       runs: [{ setup: script.setup, steps, names, capture: shared }], typed: names,
       startMs, actionMs, signedInMs, openMs,
       limitMs: options.maxMs || maxMs(io.env), browserMs: options.browserMs, proc: options.proc,
-    }, capture && ((ms, loadingMs) => stopped(script, capture.kind, ms, loadingMs)), replay,
-    { files: capture ? undefined : serve.files });
+    }, capture && !dry && ((ms, loadingMs) => stopped(script, capture.kind, ms, loadingMs)),
+    replay, { files: capture && !dry ? undefined : serve.files });
     if (result.missing) return { missing: result.missing };
     const values = typedValues([{ names, actions }], io.env);
     const [run] = hidden(result.runs || [], values);

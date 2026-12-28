@@ -27,7 +27,7 @@ checks, except one that was changed before or is in the Files of the running ste
 (`skills/running-a-software-workflow/lib/put-back.cjs`). A changed locked file still makes the
 run red. A change that stays on disk counts once a commit takes it in: `checks.cjs scope`
 finds a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:548-576`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:569-597`).
 
 ## What tamper-reviewer reads in Verify
 
@@ -56,7 +56,7 @@ In Build, `review-implementation` passes `test-reviewer` the paths of the newest
 lock that counts and of the criteria version that the lock proves, `criteria.version`. It
 pulls that version when the artifact folder lacks it, and ends the run as a failure when it
 cannot read either file (`skills/workflow-review-implementation/SKILL.md:96-108`,
-`:163-166`). The review takes each helper, fixture, setup file and config of the test runner
+`:166-172`). The review takes each helper, fixture, setup file and config of the test runner
 that the change adds, changes or deletes and that a locked check runs or reads. It judges
 whether the check still proves its criterion (`skills/checking-tests/SKILL.md:15-31`,
 `:56-62`). A dependency list or a lockfile is no test file there. The review covers every
