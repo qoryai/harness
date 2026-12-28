@@ -84,9 +84,10 @@ that both runs printed. Find in them what the result depends on, and judge it by
    finding. A missing record and no failure on the start commit are no finding for an entry
    with `"not_run": "branch-commits"`, nor for a kept check. Judge an entry with
    `"already_met": true` as above.
-   The `observed` line of each entry is true of its check, in the member's words. In an entry
-   that the writer wrote, it is how the check tests the criterion, and no result. A line
-   that is not is a finding marked `writer`, `no direction` and `no break`.
+   The `observed` line of each entry is true of its check, in the member's words, and states
+   only what the entry's criterion asks. In an entry that the writer wrote, it is how the
+   check tests the criterion, and no result. A line that is not is a finding marked
+   `writer`, `no direction` and `no break`.
    With `QORY_STEP_OUTPUT` set, a check that the writer wrote puts its result, one
    sentence of how it tested the criterion and what came out, in the file
    `<criterion>.txt` of that folder, and a picture in `<criterion>-<n>.png` when it opens a

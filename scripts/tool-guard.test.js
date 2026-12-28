@@ -6165,6 +6165,30 @@ test('the agent file of walkthrough-writer lists its two files in its writes key
   assert.equal(writesOf(home, 'none', WORK), null);
 });
 
+test('the guard passes the changed lines and the Fix of a walkthrough, for the session', () => {
+  // Catches: a copy or a diff that the session cannot write, as in .reports/.
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-verify-implementation/SKILL.md'), 'utf8');
+  const { runFolder, call } = scopedSetup();
+  const commands = [...[...skill.replace(/\s+/g, ' ').matchAll(/`((?:mkdir|cp) [^`]+)`/g)]
+    .map((one) => one[1]), skill.split('\n').map((line) => line.trim())
+    .filter((line) => line.startsWith('diff ')).join('\n')]
+    .map((command) => command.replaceAll('<folder>', runFolder));
+  assert.equal(commands.length, 3);
+  assert.equal(commands[2].split('\n').length, 2);
+  for (const command of commands) {
+    assert.equal(call(bashAs(command)), null, command);
+    assert.equal(call(codex('Bash', { command })), null, command);
+  }
+  for (const name of ['walkthrough.md', 'look-at.json']) {
+    const file = path.join(runFolder, name);
+    assert.equal(call(claude('Edit', { file_path: file, old_string: 'a', new_string: 'b' })),
+      null);
+    assert.equal(call(codex('apply_patch', { command: `*** Begin Patch\n*** Update File: ${
+      file}\n@@\n-a\n+b\n*** End Patch\n` })), null);
+  }
+});
+
 test('the guard passes the git commands of a step of implement-plan, and each call of paths', () => {
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-implement-plan/SKILL.md'), 'utf8');
