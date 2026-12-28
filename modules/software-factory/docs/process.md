@@ -858,7 +858,7 @@ holds them.
 - qory also runs the full suite of each folder of the run that sets `commands.test` in its
   `qory.yaml`, after that of the working folder (qory `docs/run.md:5872-5883`). The review
   reads only `qory.review_session.suite_result`, of the working folder
-  (`skills/judging-findings/SKILL.md:43-45`).
+  (`skills/judging-findings/SKILL.md:52-53`).
 
 ### Limits that stay
 
