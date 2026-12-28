@@ -3076,6 +3076,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The build report lists under `## Left out` only what the change still does not do when Build
+  ends, each in one sentence for a member, and has no such section when nothing is left out. The
+  submission writer checks each part that a step left out against the code, from the new verb
+  `checks.cjs left-out`; without its check, the section is `## Left out when each step ended`,
+  with the list of each step. `## Not finished` replaces `## Not run` on the Standard track, with
+  only the steps whose newest pass is not done, and is absent when every step is done. The line
+  "Full suite: unknown." is gone, as the suite runs after the report is written. An item with a
+  word that the report cannot show has "…" for that word. Before, the report listed parts and
+  steps that later steps had done, and named the ledger, which a member cannot open.
 - A part that a person asked for and that no acceptance criterion states goes back to Build when
   it is not built. The reviewer of the change and the reviewer of the verification compare the
   change with each point of feedback, answer and decision, also when no step lists the part as
@@ -5181,7 +5190,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   360 px wide, that it could not judge the page.
 - A step of Build no longer leaves out a part that a criterion, a point, an answer or a decision
   asks for: the developer builds it, or reports the change that the build plan needs. The
-  acceptance review reads `## Left out` of the build report and the points of feedback, also
+  acceptance review reads the parts that the steps left out and the points of feedback, also
   those of this Build, and a part that a criterion, a rule of the spec or a member's point asks
   for is a blocking finding.
 - The build report reads an item of the list `Left out:` that goes on on indented lines. Before,

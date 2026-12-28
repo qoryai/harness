@@ -64,8 +64,11 @@ need no draft lock and no "Changed paths:". Report each of these as a finding ma
 - no code of the working folder can produce the target of a click, type or scroll action;
 - the text of a type action is a password, key or token;
 - `stand_ins` lacks a system outside the project that a stand-in replaces in the demo, or has
-  a wrong system or step. Look for them in the `serve` command of the newest build plan and
-  the code that it starts. The steps are those that show the stand-in or rest on its answer.
+  a wrong system or step, or another name for a system than a pushed demo script in
+  `demo-script/` of the artifact folder has. Look for them in the `serve` command of the
+  newest build plan and the code that it starts. The steps are those that show the stand-in
+  or rest on its answer. When the setup uses the stand-in, or the pages get their data from
+  it, they are every step.
 
 ## Stop conditions
 

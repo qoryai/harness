@@ -683,6 +683,11 @@ test('demo write puts the stand-ins of the actions file into the script, and nee
     'Wrote .demo/scenario-1.json, the demo script of scenario-1.');
   assert.match(call(root, ['check', 'demo-script', file]).out,
     /^Give the stand-in for "payment service" in scenario-1\.json only steps of scenario-1\.$/m);
+  // The caption of a system that is listed twice would say it twice.
+  wrote({ ...ONE,
+    stand_ins: [1, 2].map((step) => ({ system: 'payment service', steps: [step] })) });
+  assert.match(call(root, ['check', 'demo-script', file]).out,
+    /^List "payment service" once in stand_ins of scenario-1\.json, with all its steps\.$/m);
 });
 
 test('a demo script from before the list of stand-ins passes demo check and its push check', () => {
@@ -1787,6 +1792,7 @@ test('check-reviewer: a branch for the change to a demo script that passed', () 
     'a new target of a click, type or scroll action, a new text of a wait action, an ' +
       'added wait or scroll action, or a `stand_ins` that the code shows to be right',
     '`stand_ins` lacks a system outside the project that a stand-in replaces in the demo',
+    'When the setup uses the stand-in, or the pages get their data from it, they are every step.',
     '## Stop conditions',
     'In the review of a demo script, you get none.');
 });

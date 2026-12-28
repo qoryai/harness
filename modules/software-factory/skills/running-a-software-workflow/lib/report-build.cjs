@@ -5,10 +5,10 @@
 // .reports/runs/, the newest acceptance lock, which records that each check failed on the
 // start commit, open-findings.json beside the inputs.json of the session, with the open
 // findings of every stage, the newest feedback and questions, for the replies to the points of
-// feedback, and the previous version of build-report.md for the rounds before the latest.
-//
-// shortcut: no verb records the full suite, so the full-suite line is `unknown`; replace it
-// when a verb writes it.
+// feedback, and the previous version of build-report.md for the rounds before the latest. The
+// parts that the steps left out come from their reports in the ledger, and from
+// .reports/left-out.md, where the submission writer says of each part whether the work has it
+// now.
 'use strict';
 
 const fs = require('node:fs');
@@ -17,6 +17,7 @@ const path = require('node:path');
 const { PAGE_WIDTHS, PAGES_FILE } = require('./capture.cjs');
 const { PAGES_NAME, lacking, listed, pictureFile } = require('./page-names.cjs');
 const git = require('./git.cjs');
+const { regular } = require('./runner.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 const FILE = 'build-report.md';
@@ -25,18 +26,25 @@ const CLOSING = 'The result of the last round is in the review in Qory Apiary, n
 // The line of ## Checks for a work item with no acceptance criteria (changeDescription of
 // lib/build.cjs).
 const NO_CRITERIA = 'No acceptance checks: the work item has no acceptance criteria.';
-// The line of ## Checks with no locked check, of ## Not run with each row done, and of
-// ## Left out with no item.
+// The line of ## Checks with no locked check.
 const NO_CHECKS = 'No acceptance check.';
-const ALL_DONE = 'Every step is done.';
-const NOTHING_LEFT = 'Nothing.';
+// The headings of the parts that the steps left out: those that are still not built when Build
+// ends, and with no such list, the list of each step as it ended.
+const LEFT = 'Left out';
+const LEFT_ENDED = 'Left out when each step ended';
+// The list of the submission writer, its most bytes, and a line of it: the key of a part, as
+// leftItems returns it, and BUILT or the words for a person.
+const LEFT_FILE = path.join('.reports', 'left-out.md');
+const LEFT_BYTES = 64 * 1024;
+const LEFT_LINE = /^- (\S+, pass [0-9]+, item [0-9]+): (.*\S)\s*$/;
+const BUILT = /^built\.?$/i;
 // The section of the pages that lack a picture, which the report has only with such a page.
 const UNSEEN = 'Changed pages with no picture';
-// The text of an item of ## Left out that the check of the report refuses.
-const REPLACED = "an item that the report cannot contain; see the row's report in the ledger";
-// The item of ## Left out for a row with a list `Left out:` that leftOut cannot read.
-const UNREAD =
-  "a list Left out: that the report cannot read; see the row's report in the ledger";
+// The text of a left-out part that the check of the report refuses also without the words that
+// it refuses.
+const REPLACED = 'an item that this report cannot show';
+// The item for a row with a list `Left out:` that leftOut cannot read.
+const UNREAD = 'a list that this report cannot show';
 // The line of ## Left out of the fast track for a point that asks for more than the kind of
 // the proposal (outsidePoints), with the request in the member's words.
 const NOT_BUILT_START = '- Not built: ';
@@ -185,54 +193,54 @@ module.exports = (lib) => {
   const blockingRound = (text) => text.split('\n').filter((line) => /^\|/.test(line)).slice(2)
     .some((line) => cells(line)[2] === 'yes');
 
-  // leftOut reads each list `Left out:` of report as { items, problems }: the lines `- <item>:
+  // leftOut reads each list `Left out:` of report as { items, unread }: the lines `- <item>:
   // <risk>` or `* <item>: <risk>` after the header, blank lines skipped, up to the next
-  // heading or the end. An indented line after an item belongs to that item. A list that it
-  // cannot read adds a problem, the cause in words. A line that reads as a header in another
-  // spelling is a problem, not an absent list.
+  // heading or the end. An indented line after an item belongs to that item. unread is null, or
+  // the report from the header line of the first list that it cannot read to its end, as one
+  // line. A line that reads as a header in another spelling is such a list, not an absent one.
   function leftOut(report) {
     const rows = report.replace(/\r\n?/g, '\n').split('\n');
     const items = [];
-    const problems = [];
+    const flawed = [];
     const bullet = /^[-*] /;
     rows.forEach((row, at) => {
       const head = /^(?:\*\*)?Left out:(?:\*\*)?[ \t]*(.*)$/.exec(row.trimEnd());
       if (!head) {
         const bare = row.replace(/^[#*\s]+|[#*\s]+$/g, '');
         if (/^left out\**:?\**(?:\s*none\.?)?$/i.test(bare) || /^left out\**\s*:/i.test(bare)) {
-          problems.push('a header that is not `Left out:` or `**Left out:**` at column 0');
+          flawed.push(at);
         }
         return;
       }
       const none = /^(?:\*\*)?none\.?$/i.test(head[1]);
       if (head[1] && !none) {
-        problems.push('text after `Left out:` on its line that is not none');
+        flawed.push(at);
         return;
       }
       let next = at + 1;
       while (next < rows.length && rows[next].trim() === '') next += 1;
       if (/^\s+[-*] /.test(rows[next] || '')) {
-        problems.push('an indented list');
+        flawed.push(at);
         return;
       }
       const found = [];
-      let flaw = '';
+      let other = false;
       for (; next < rows.length && !rows[next].startsWith('#'); next += 1) {
         if (rows[next].trim() === '') continue;
         if (bullet.test(rows[next])) found.push(rows[next].slice(2).trim());
         else if (found.length && /^\s/.test(rows[next])) {
           found[found.length - 1] += ` ${rows[next].trim()}`;
         } else {
-          if (found.length) flaw = 'a line that is not an item in the list `Left out:`';
+          other = true;
           break;
         }
       }
-      if (none && found.length) problems.push('items after `Left out: none`');
-      else if (flaw && !none) problems.push(flaw);
-      else if (!none && !found.length) problems.push('no item and no none after `Left out:`');
+      // none with items, and no none with no item or with a line that is no item.
+      if (none ? found.length : other || !found.length) flawed.push(at);
       else items.push(...found);
     });
-    return { items, problems };
+    return { items, unread: flawed.length ? rows.slice(flawed[0]).join(' ')
+      .replace(/\s+/g, ' ') : null };
   }
 
   // stateAt returns the result, green or red, of the locked check on commit in the newest
@@ -271,7 +279,9 @@ module.exports = (lib) => {
     const stored = lock ? parseJson(lock.text, `acceptance-lock version ${lock.number}`) : null;
     const locked = stored && lib.lockCounts(stored) ? stored : null;
     const previous = context.history('build-report', FILE);
+    const left = leftItems(ledger.steps, heads);
     return {
+      left, leftWords: leftNow(context.root, left, context.machine),
       ledger, head, heads, records: readRecords(context.root),
       checks: locked && Array.isArray(locked.checks) ? locked.checks.filter(isObject) : [],
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
@@ -384,23 +394,60 @@ module.exports = (lib) => {
     });
   }
 
-  // leftLines returns the lines of ## Left out of the ledger rows after the newest revert that
-  // counts, as standing of lib/feedback.cjs reads them with heads, or none of them. A done row
-  // that builtRows there leaves out has no line. An item that the check of the report fails,
-  // such as a path of the machine or a link that is not https://, is replaced. A list that
-  // leftOut cannot read adds one line and the report goes on: a done row never changes, so a
-  // stop would loop.
-  function leftLines(rows, machine, heads) {
+  // leftItems returns { id, key, text, raw } of each part that the reports of the ledger rows after
+  // the newest revert that counts left out, as standing of lib/feedback.cjs reads them with
+  // heads. A done row that builtRows there leaves out has none. The key, `<step>, pass <N>, item
+  // <n>`, names the part for good, as a row that ended never changes. A list that leftOut cannot
+  // read gives one entry with the text null, and the report goes on: a stop would loop. raw is
+  // for an agent alone, so it has all words of the part or of that list, and text is cut.
+  function leftItems(rows, heads) {
     const built = lib.builtRows(rows, heads);
     return lib.standing(rows, heads).flatMap((row) => {
       if (row.state === 'done' && !built.includes(row)) return [];
       const read = leftOut(row.report || '');
-      return [...read.items
-        .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
-        .map((item) => `- ${row.id}: ${item}`)
-        .map((line) => (refused(line, machine) ? `- ${row.id}: ${REPLACED}` : line)),
-      ...(read.problems.length ? [`- ${row.id}: ${UNREAD}`] : [])];
+      const parts = read.items.map(plainText).filter(Boolean)
+        .map((raw) => ({ text: cut(raw, POINT_TEXT), raw }));
+      if (read.unread !== null) parts.push({ text: null, raw: plainText(read.unread) });
+      return parts.map((part, at) => ({ id: row.id, ...part,
+        key: `${row.id}, pass ${row.pass}, item ${at + 1}` }));
     });
+  }
+
+  // leftNow returns the lines of the parts of items that the work still does not have, in the
+  // words of LEFT_FILE of root, or null when that list does not count: it is missing, it does
+  // not have exactly one line for each part, or the check of the report refuses a line of it.
+  function leftNow(root, items, machine) {
+    const bytes = regular(path.join(root, LEFT_FILE), LEFT_BYTES);
+    if (!bytes) return null;
+    const found = bytes.toString('utf8').replace(/\r\n?/g, '\n').split('\n')
+      .filter((line) => line.trim()).map((line) => LEFT_LINE.exec(line));
+    const words = new Map(found.map((one) => (one ? [one[1], one[2]] : [null, null])));
+    if (found.length !== items.length || !items.every((one) => words.has(one.key))) return null;
+    const out = items.map((one) => words.get(one.key)).filter((one) => !BUILT.test(one))
+      .map((one) => `- ${cut(plainText(one), POINT_TEXT)}`);
+    return out.some((line) => line === '- ' || refused(line, machine)) ? null : out;
+  }
+
+  // leftLine returns the line of a part as its step wrote it. When the check of the report
+  // refuses the line, each word that it refuses, such as a path of the machine or a link that is
+  // not https://, is "…", and the whole text is REPLACED when it still refuses the line.
+  function leftLine({ id, text }, machine) {
+    if (text === null) return `- ${id}: ${UNREAD}`;
+    const line = `- ${id}: ${text}`;
+    if (!refused(line, machine)) return line;
+    const plain = `- ${id}: ${text.split(' ')
+      .map((word) => (refused(word, machine) ? '…' : word)).join(' ')}`;
+    return refused(plain, machine) ? `- ${id}: ${REPLACED}` : plain;
+  }
+
+  // leftSection returns [heading, lines] of the parts left out for what gather returned, or null
+  // with none. The heading LEFT has the parts still not built, then the lines more, which no
+  // step builds. When the list of the submission writer does not count, LEFT_ENDED has the list
+  // of each step, so the report never says that nothing is left out without a check of it.
+  function leftSection({ left, leftWords, machine }, more = []) {
+    const lines = [...(leftWords || left.map((one) => leftLine(one, machine))), ...more];
+    if (!lines.length) return null;
+    return [leftWords || !left.length ? LEFT : LEFT_ENDED, lines];
   }
 
   // summaryText returns the paragraph of ## Summary, from the records alone: the steps whose
@@ -480,21 +527,22 @@ module.exports = (lib) => {
       word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
     data.machine)]);
     out.push(['Checks', [
-      ...(results.length ? [...table(['Check', 'Start', 'Head'], results.map((one) => [
-        `${one.check.criterion}: ${one.check.path}`, one.start, one.head])), '']
-        : [data.described ? NO_CRITERIA : NO_CHECKS, '']),
-      'Full suite: unknown.']]);
+      ...(results.length ? table(['Check', 'Start', 'Head'], results.map((one) => [
+        `${one.check.criterion}: ${one.check.path}`, one.start, one.head]))
+        : [data.described ? NO_CRITERIA : NO_CHECKS])]]);
     out.push(['Counts', [
       `- **Replayed steps**: ${rows.reduce((sum, row) => sum + row.replays, 0)}`,
       `- **Review rounds**: ${count}`, `- **Returns**: ${returns}`]]);
-    // A step whose newest pass is done, but not built, has its commit on no branch.
-    const lost = [...new Map(standing.map((row) => [row.id, row])).values()]
-      .filter((row) => row.state === 'done' && !built.includes(row));
-    const open = rows.filter((row) => row.state !== 'done' || lost.includes(row));
-    out.push(['Not run', open.length ? open.map((row) => `- ${row.id}, pass ${row.pass}: ` +
-      `${lost.includes(row) ? 'not on the branch' : row.state}`) : [ALL_DONE]]);
-    const left = leftLines(rows, data.machine, heads);
-    out.push(['Left out', left.length ? left : [NOTHING_LEFT]]);
+    // The newest pass of a step counts. One that is done, but not built, has its commit on no
+    // branch.
+    const open = [...new Map(standing.map((row) => [row.id, row])).values()]
+      .filter((row) => !built.includes(row));
+    if (open.length) {
+      out.push(['Not finished', open.map((row) =>
+        `- ${row.id}: ${row.state === 'done' ? 'not on the branch' : row.state}`)]);
+    }
+    const left = leftSection(data);
+    if (left) out.push(left);
     const unseen = unseenLines(data.unseen || [], data.machine);
     if (unseen.length) out.push([UNSEEN, unseen]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
@@ -578,10 +626,10 @@ module.exports = (lib) => {
     });
   }
 
-  // renderFast returns the text of build-report.md of the fast track for what gather returned
-  // and the kind words of the change, as `a document`: an opening, then ## Checks that the
-  // change is <kind>, ## Not run and ## Left out, which lists the outsideLines after the items
-  // of the ledger rows, and the section UNSEEN when a page lacks a picture. The caller has
+  // renderFast returns the text of build-report.md of the fast track for what gather returned and
+  // the kind words of the change, as `a document`: an opening, then ## Checks that the change is
+  // <kind>, ## Not run and the section of leftSection, which has the outsideLines after the parts
+  // that the steps left out, and the section UNSEEN when a page lacks a picture. The caller has
   // proved the kind, so each check passed. Its short commit id has 12 characters, as the lines
   // of the proof print it. After the table of the checks, a line for each page of pages, what
   // picturedPages returns, asks the member to check its pictures.
@@ -596,8 +644,7 @@ module.exports = (lib) => {
   // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null, pages = []) {
-    const left = [...leftLines(data.ledger.steps, data.machine, data.heads),
-      ...outsideLines(data.outside || [], kind, data.machine)];
+    const left = leftSection(data, outsideLines(data.outside || [], kind, data.machine));
     const shots = pageLines(pages, data.machine);
     const unseen = unseenLines(data.unseen || [], data.machine);
     return [
@@ -613,8 +660,7 @@ module.exports = (lib) => {
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan: the checks of the kind replace it.',
       '',
-      '## Left out', '',
-      ...(left.length ? left : [NOTHING_LEFT]), '',
+      ...(left ? [`## ${left[0]}`, '', ...left[1], ''] : []),
       ...(unseen.length ? [`## ${UNSEEN}`, '', ...unseen, ''] : []),
       ...(escalated ? ['## Escalation', '', escalated.text,
         `${NOT_SENT}${escalated.pushed ? " Its commits are on the work item's branch; the " +
@@ -748,9 +794,9 @@ module.exports = (lib) => {
     return out;
   }
 
-  return { BUILD_REPORT_FILE: FILE, NOT_SENT, UNSEEN, answered, escalation,
+  return { BUILD_REPORT_FILE: FILE, LEFT_FILE, NOT_SENT, UNSEEN, answered, escalation,
     escalationTitle,
-    gatherReport: gather, leftOut, newOutside, picturedPages, readLedger, readRecords, renderFast,
-    readRound, renderReport: render,
+    gatherReport: gather, leftItems, leftOut, newOutside, picturedPages, readLedger, readRecords,
+    renderFast, readRound, renderReport: render,
     repliesText, splitReport: split, whyHeading };
 };

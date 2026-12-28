@@ -1427,7 +1427,7 @@ test('ledger: resume reads what is on the branch from qory.branch_base when main
 });
 
 // Catches a build report that lists what a lost step left out, and does not list the step.
-test('ledger: the build report lists a lost step under Not run, and none of its Left out', () => {
+test('ledger: the build report lists a lost step under Not finished, and none of the parts it left out', () => {
   const w = work();
   const cut = headOf(w);
   const outbox = fresh('outbox');
@@ -1455,8 +1455,8 @@ test('ledger: the build report lists a lost step under Not run, and none of its 
   assert.equal(got.status, 0, got.out + got.err);
   const text = fs.readFileSync(path.join(next.artifacts, 'build-report.md'), 'utf8');
   assert.ok(text.startsWith('## Summary\n\n**2 of 4 steps** done.'), text);
-  assert.ok(text.endsWith(['## Not run', '', '- deliverable:d-3, pass 1: not on the branch',
-    '- deliverable:d-2, pass 2: failed', '', '## Left out', '',
+  assert.ok(text.endsWith(['## Not finished', '', '- deliverable:d-2: failed',
+    '- deliverable:d-3: not on the branch', '', '## Left out when each step ended', '',
     '- deliverable:d-1: Part of deliverable:d-1: later.',
     '- deliverable:d-2: Part of deliverable:d-2: later.', ''].join('\n')), text);
 });

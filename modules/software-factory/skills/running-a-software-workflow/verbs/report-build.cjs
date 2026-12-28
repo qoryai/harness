@@ -48,12 +48,13 @@
 // "Wrote no file: <N> findings on submission.md.", because the session starts the submission
 // writer with them. With an output of more than the size limit of the type,
 // which only the list of steps can cause and no step of the session can shorten, it exits 3.
-// A ledger report whose list Left out: it cannot read adds one line to ## Left out and stops
-// nothing. On every non-zero exit, it removes a regular file at the
-// path of the output, so that qory never pushes the text of an earlier run. It writes the
-// output file first and build-report.md second, each through a temporary file in its folder
-// that it renames into place; a write that fails, or an outbox with a link in it, leaves
-// neither file and exits 3 with a fix line.
+// A ledger report whose list Left out: it cannot read adds one line to the parts left out and
+// stops nothing. The report lists the parts that the submission writer found still not built, in
+// .reports/left-out.md; with no such list that counts, it has the list of each step. On every
+// non-zero exit, it removes a regular file at the path of the output, so that qory never pushes
+// the text of an earlier run. It writes the output file first and build-report.md second, each
+// through a temporary file in its folder that it renames into place; a write that fails, or an
+// outbox with a link in it, leaves neither file and exits 3 with a fix line.
 'use strict';
 
 const fs = require('node:fs');
