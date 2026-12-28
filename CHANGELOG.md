@@ -3064,6 +3064,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A part that the change builds another way that meets its intent, one that a person does
   outside the change, such as at release, and a request that the Fast track does not take are
   no missing parts.
+- A finding in a change request that the run can only read keeps its reason in the build ledger.
+  Before, the step ended without it.
 - A step that needs a change to the build plan in the last round of a build starts Build again at
   its plan, and the finding stays open for the next build. Qory Apiary counts it as one of the 2
   returns. Before, the last round changed the plan, and the stage then stopped at its round limit

@@ -192,10 +192,11 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
 `qory.change_requests` has the `why` `named`, in place of "A step":
 
 1. Do step 1 of "A step".
-2. Start no agent. Write `<folder>/.notes/named-folder.md` with the one line `Blocked:
-   <text>`, and run `step end <id> failed --report <folder>/.notes/named-folder.md`, with no
-   `--attempt`. `<text>` is "Build can't fix <file>: this run can only read its change
-   request.", with the `file` of the finding as `<file>`.
+2. Start no agent. Write to `<folder>/.reports/named-folder.md`, with Write or, on Codex,
+   `apply_patch`, the one line `Blocked: <text>`, and run `step end <id> failed --report
+   <folder>/.reports/named-folder.md`, with no `--attempt`. `<text>` is "Build can't fix
+   <file>: this run can only read its change request.", with the `file` of the finding as
+   `<file>`.
 3. For a `blocking` finding, do no later step, do "The submission", and end as "Points" of
    `running-a-workflow` lists, with `escalate` and one `run_again` point. Its text is
    `<text>`, and its `fix` is "Fix it in that change request."

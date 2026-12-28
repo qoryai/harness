@@ -922,6 +922,14 @@ test('a part that a step left out and a person asked for is a blocking finding',
     'that `resume` printed, with the lines under it, and with a version of `questions` in ' +
     '`<folder>/index.json` the line "The newest questions: ' +
     '<folder>/questions/main/v<Q>/questions.json"');
+  // Each path is that of the file of its type in the pulled artifact folder.
+  for (const [type, file] of [['questions', path.join(CORE, 'skills', 'running-a-workflow')],
+    ['feedback', path.join(SOFTWARE, 'skills', 'running-a-software-workflow')]].map(([name, at]) =>
+    [name, path.join(at, 'types', `${name}.cjs`)])) {
+    const [, main] = /\bmain: '([^']+)'/.exec(read(file));
+    assert.match(oneLine(section(WORKFLOW, 'The reviewers')), new RegExp(
+      `<folder>/${type}/main/v<[A-Z]>/${main.replace('.', '\\.')}"`), type);
+  }
   says(section(checking, 'What the review reads'), 'Read the file on the line "The points of ' +
     'feedback:" or "The newest questions:" of your prompt in place of that of `<start>`.');
   says(section(checking, 'Blocking in this area').split('- `non-blocking`')[0],

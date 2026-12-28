@@ -2885,8 +2885,13 @@ test('a point that cannot be built stops for a person after the review of the ot
   const TEXT = '"Show the logo" can\'t be built: a label has only text.';
   assert.equal(call('step', 'begin', 'fix:p1', 'implement-fast-track', ...I(w),
     path.join(w.artifacts, 'feedback/main/v1/feedback.json')).status, 0);
-  const ended = call('step', 'end', 'fix:p1', 'failed', '--report', report(w, 'cannot-be-built',
-    `Blocked: cannot be built: ${TEXT}\n`), '--attempt', DEVELOPER);
+  // The file is the one that the skill names, so that step end takes it.
+  const stop = path.join(w.artifacts, /Write to `<folder>\/([^`]+)`/.exec(section(
+    read(SOFTWARE, 'skills/running-a-software-workflow/SKILL.md'),
+    'A part that cannot be built'))[1]);
+  fs.mkdirSync(path.dirname(stop), { recursive: true });
+  fs.writeFileSync(stop, `Blocked: cannot be built: ${TEXT}\n`);
+  const ended = call('step', 'end', 'fix:p1', 'failed', '--report', stop, '--attempt', DEVELOPER);
   assert.equal(ended.status, 0, ended.out + ended.err);
   fixPoint(w, call, 'p2', 1, [['locales/en.json', EN('Okay')], ['locales/de.json', DE('Okay')]],
     'The button reads "Okay".');

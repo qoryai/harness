@@ -2575,11 +2575,26 @@ test('in the last round, a step that needs a change to the build plan sends Buil
   action: 'go_back' }]);
 });
 
+// fileIn returns the path below the artifact folder that text, a section of a skill, tells the
+// session to write a report to, so that a test ends its step with the file that the skill names.
+const fileIn = (text) => /Write to `<folder>\/([^`]+)`/.exec(oneLine(text))[1];
+const CANNOT_BE_BUILT = fileIn(section(skill('running-a-software-workflow'),
+  'A part that cannot be built'));
+
+// writeNamed writes text to file, a path of fileIn, in the artifact folder of w.
+function writeNamed(w, file, text) {
+  const full = path.join(w.artifacts, file);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, text);
+  return full;
+}
+
 // The session ends such a step, goes on with the others, and leaves the stop to the review.
 test('a part that cannot be built ends its step, and the session goes on', () => {
   const part = section(skill('running-a-software-workflow'), 'A part that cannot be built');
-  inOrder(part, '1. Write to `<folder>/.notes/cannot-be-built.md` the one line `Blocked: cannot ' +
-    'be built: "<their words>" can\'t be built: <why>.`',
+  inOrder(part, '1. Write to `<folder>/.reports/cannot-be-built.md`, with Write or, on Codex, ' +
+    '`apply_patch`, the one line `Blocked: cannot be built: "<their words>" can\'t be built: ' +
+    '<why>.`',
   '`<their words>` is the `quote` of the finding or the point, or for a deliverable, of the ' +
     'finding that it was added for',
   '2. Run `step end <id> failed --report <that file>`', '3. Go on with the next step.',
@@ -2627,7 +2642,7 @@ test('of two missing parts, one is built and reviewed, and the other stops the w
     severity: 'blocking', state: 'open', quote: 'Keep the file downloads.', problem: 'P.',
     fix: 'F.', proof: 'failing input: x', point: 'A part is missing.', disputed: false,
     replies: [] })) }));
-  const stop = report(w, 'cannot-be-built', `Blocked: cannot be built: ${LINE}\n`);
+  const stop = writeNamed(w, CANNOT_BE_BUILT, `Blocked: cannot be built: ${LINE}\n`);
   const begin = (call, id) => call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
     ...stepFiles(w), findings);
   assert.equal(first('resume').status, 0);
@@ -2704,8 +2719,8 @@ test('in the last round, a stop also counts the findings that the review left op
   for (const id of ['fix:p1', 'deliverable:d-2']) {
     assert.equal(first('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
       ...stepFiles(w)).status, 0);
-    assert.equal(first('step', 'end', id, 'failed', '--report', report(w, 'cannot-be-built',
-      `Blocked: cannot be built: ${text}\n`)).status, 0);
+    assert.equal(first('step', 'end', id, 'failed', '--report', writeNamed(w,
+      CANNOT_BE_BUILT, `Blocked: cannot be built: ${text}\n`)).status, 0);
   }
   fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ run: { id: first.run },
     stage: { id: 'st_1', round: 2, rounds: 2 } }));
@@ -4047,9 +4062,10 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
 test('a finding in the folder of a change request of this run only goes to a member', () => {
   const named = oneLine(section(WORKFLOW, 'A finding in a folder of this run only'));
   contains(named, 'in place of "A step":');
-  contains(named, 'Start no agent. Write `<folder>/.notes/named-folder.md` with the one line ' +
-    '`Blocked: <text>`, and run `step end <id> failed --report ' +
-    '<folder>/.notes/named-folder.md`, with no `--attempt`.');
+  const file = fileIn(named);
+  contains(named, `Start no agent. Write to \`<folder>/${file}\`, with Write or, on Codex, ` +
+    '`apply_patch`, the one line `Blocked: <text>`, and run `step end <id> failed --report ' +
+    `<folder>/${file}\`, with no \`--attempt\`.`);
   contains(named, 'For a `blocking` finding, do no later step, do "The submission", and end as ' +
     '"Points" of `running-a-workflow` lists, with `escalate` and one `run_again` point.');
   const text = /`<text>` is "([^"]+)"/.exec(named)[1];
@@ -4072,14 +4088,13 @@ test('a finding in the folder of a change request of this run only goes to a mem
   const id = 'fix:f1';
   assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
     ...stepFiles(w), findings).status, 0);
-  const blocked = path.join(w.artifacts, '.notes', 'named-folder.md');
-  fs.mkdirSync(path.dirname(blocked), { recursive: true });
   const reason = text.replace('<file>', `${name}: guide.md`);
-  fs.writeFileSync(blocked, `Blocked: ${reason}\n`);
+  const blocked = writeNamed(w, file, `Blocked: ${reason}\n`);
   const ended = call('step', 'end', id, 'failed', '--report', blocked);
   assert.equal(ended.status, 0, ended.out + ended.err);
   const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
-  assert.deepEqual([row.id, row.state, row.attempts], [id, 'failed', []]);
+  assert.deepEqual([row.id, row.state, row.attempts, row.report],
+    [id, 'failed', [], `Blocked: ${reason}\n`]);
   // The point passes the check of points, so the member reads the text and its fix.
   const points = path.join(w.artifacts, 'points.json');
   fs.writeFileSync(points, JSON.stringify([{ text: reason, fix, action: 'run_again' }]));

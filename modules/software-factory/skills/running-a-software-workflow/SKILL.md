@@ -129,10 +129,11 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
 For a report with `Blocked: cannot be built: <why>` in implement-plan or
 implement-fast-track:
 
-1. Write to `<folder>/.notes/cannot-be-built.md` the one line `Blocked: cannot be built:
-   "<their words>" can't be built: <why>.` `<their words>` is the `quote` of the finding or
-   the point, or for a deliverable, of the finding that it was added for, with `'` for each
-   `"`. With more than 500 characters, cut their words to the first 8 and "...".
+1. Write to `<folder>/.reports/cannot-be-built.md`, with Write or, on Codex, `apply_patch`,
+   the one line `Blocked: cannot be built: "<their words>" can't be built: <why>.` `<their
+   words>` is the `quote` of the finding or the point, or for a deliverable, of the finding
+   that it was added for, with `'` for each `"`. With more than 500 characters, cut their
+   words to the first 8 and "...".
 2. Run `step end <id> failed --report <that file>`, with one `--attempt` per start of an
    attempt of the step.
 3. Go on with the next step. For a later step that asks for the same part, run its `step
