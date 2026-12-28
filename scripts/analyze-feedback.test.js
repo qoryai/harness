@@ -1621,6 +1621,51 @@ test('feedback amended checks the scenarios of a group of demo-scenarios by thei
     'because <the reason>."');
 });
 
+test('a changed criterion lets the other scenarios that it makes wrong change too', () => {
+  // Catches: a second scenario that passes by the same screen and keeps the old words, so that
+  // Build cannot make both demos.
+  const step = 'The reply states that support is closed on 25 December.';
+  const passing = `The hours apply every day, on weekends and public holidays too. ${step}`;
+  const stored = edit(SCENARIOS, [step, passing]);
+  const root = (feedback = CASE, criteria = [{ data: CRITERIA }, { decision: 'gd_1',
+    data: edit(CRITERIA, [AC2, AC2_NEW]), at: '2026-11-25T10:00:00Z' }]) => scenarioStore(
+    { feedback: [{ data: feedback }], 'acceptance-criteria': criteria }, [stored]);
+  const old = 'The hours apply every day, on weekends and public holidays too. |';
+  const first = edit(stored, [old, 'The hours apply every day of the year. |']);
+  const both = edit(first, [passing, `The hours apply every day of the year. ${step}`]);
+  const place = root();
+  passes(amended(place, both, 'demo-scenarios'));
+  passes(run(place, [], ['check', 'demo-scenarios', path.join(place, 'demo-scenarios.md')]));
+  // Also when the scenario of the criterion shows the new words already.
+  const later = edit(stored, [passing, `The hours apply every day of the year. ${step}`]);
+  passes(amended(root(), later, 'demo-scenarios', '--same', 'ac-2'));
+  // Its Intro and its Starting state can follow too. Its heading, its Shows: line and any other
+  // text stay, and so does the rest of the file.
+  passes(amended(root(), edit(both, ['Support is closed on one day in December.', 'Support ' +
+    'has one closed day.']), 'demo-scenarios'));
+  const last = both.lastIndexOf('The list of saved replies is open.');
+  passes(amended(root(), both.slice(0, last) + both.slice(last).replace('The list of saved ' +
+    'replies is open.', 'The start page is open.'), 'demo-scenarios'));
+  for (const pair of [['Read the closed day', 'Read the day'], ['Shows: ac-3', 'Shows: ac-3, ' +
+    'ac-4'], ['Shows: ac-3', 'A note.\n\nShows: ac-3']]) {
+    fails(amended(root(), edit(both, pair), 'demo-scenarios'), 'Restore scenario-2 in ' +
+      'demo-scenarios.md, but for its Intro, Starting state and steps.');
+  }
+  fails(amended(root(), both.replace(/(### scenario-2: .*\n)[\s\S]*$/,
+    '$1\nRemoved, because it is short.\n'), 'demo-scenarios'),
+  'Restore scenario-2 in demo-scenarios.md.');
+  fails(amended(root(), edit(both, ['Two scenarios show', 'The scenarios show']),
+    'demo-scenarios'), 'Restore the text outside the scenarios in demo-scenarios.md.');
+  // A group with no criterion's row changes only the scenario of its point.
+  const alone = changed((d) => {
+    d.points = [P1, { ...P2, quote: 'Raise the row limit', output: 'demo-scenarios',
+      item: 'scenario-1' }];
+  });
+  passes(amended(root(alone, [{ data: CRITERIA }]), first, 'demo-scenarios'));
+  fails(amended(root(alone, [{ data: CRITERIA }]), both, 'demo-scenarios'),
+    'Restore scenario-2 in demo-scenarios.md.');
+});
+
 test('feedback points prints the scenarios of a linked criteria version that changed a Demo row', () => {
   const linked = (members = {}) => ({ data: edit(CRITERIA, [AC2, AC2_NEW]), decision: 'gd_1',
     at: '2026-11-25T10:00:00Z', ...members });
@@ -3384,12 +3429,18 @@ test('the skill writes each group as one linked version that feedback amended an
     assert.ok(flat(read(`software-factory/agents/${agent}.md`)).includes('"A change from a ' +
       'person\'s feedback:"'), agent);
   }
-  // The scenario reviewer judges each Screen that the feedback writer changed.
+  // The scenario reviewer judges each Screen that the feedback writer changed, and what a
+  // changed criterion makes wrong in another scenario.
   assert.ok(flat(read('software-factory/skills/checking-demo-scenarios/SKILL.md')).includes(
     'A changed Screen that is not the screen where the viewer sees what its step states, ' +
-    'as the mockup shows that screen, is a finding. 4. Judge nothing else of another scenario'));
+    'as the mockup shows that screen, is a finding. 4. Compare each other scenario with the ' +
+    'newest version. An `Intro:`, a Starting state, a step or a result that a row after, or a ' +
+    'removed criterion, makes wrong is a finding, changed or not.'));
+  assert.ok(flat(read('software-factory/skills/writing-demo-scenarios/SKILL.md')).includes(
+    'When a row after, or a removed criterion, makes an `Intro:`, a Starting state, a step or ' +
+    'a result of another scenario wrong, change that part too, and only that.'));
   assert.ok(flat(read('software-factory/agents/scenario-reviewer.md')).includes(
-    'and each Screen that the draft changed, also in another scenario.'));
+    'the scenarios of the points, and the parts of the others that it lists.'));
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer
   // compares it, and the group of an answer changes only its question's criterion.
   for (const line of ['## A pick on a question of Build',

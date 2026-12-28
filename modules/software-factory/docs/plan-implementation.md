@@ -67,6 +67,15 @@ of the demo alone: the criterion keeps its words, as its record stands, so the s
 written again from the criterion as it is. A record always has its second option
 (`change-records.cjs` of core), so the undo cannot be taken away.
 
+A changed criterion can also make the steps of other scenarios wrong. When a criterion that a
+demo shows changed since the newest lock, `changes` prints "Scenarios to check: ac-2." The
+scenario writer then gets the rows before and after, and changes the scenario of the criterion
+and each part of another scenario that no longer agrees with it. The push has the id of the
+newest note that a changed version of the criteria is linked to, so Qory Apiary serves the
+scenarios as approved, and the run asks nothing. The line ends with a version of the demo
+scenarios that `plan-implementation` pushed after the criteria (`scenariosOf` in
+`skills/running-a-software-workflow/verbs/changes.cjs`).
+
 A criterion that no words can keep stays a "Blocked:" line and the question with three
 options. One that no wording and no other way can meet has `none:` in that line, and the
 question is "Withdraw AC-3?" with two options: the withdrawal, then "Make it met another
@@ -147,5 +156,5 @@ tick or answer still opens it.
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:268-272`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:278-283`), so the plan does not change for
 the new answer.
