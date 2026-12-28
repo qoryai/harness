@@ -163,8 +163,8 @@ steps and "Cause:". `<file>` is `<folder>/.reports/<id>-defect.md`.
 
 ## The demos of the final code
 
-A later change of the code can break a demo that passed. No demo ends the run here: Verify
-films each demo. Only a step `deliverable:` that does not end done goes as "A step" lists.
+No demo ends the run here: Verify films each demo. Only a step `deliverable:` that does not end
+done goes as "A step" lists. `<title>` is the `title` of the pushed script.
 
 1. Take the last step `deliverable:` or `fix:` that this session ended done with a change of
    the code. With none, end this section. Do steps 2 and 3 for each pushed `demo-script` that
@@ -174,32 +174,32 @@ films each demo. Only a step `deliverable:` that does not end done goes as "A st
    <inputs>`, alone in its call, with a tool timeout of at least 600 s.
    - When its last line says "it failed in", the demo fails, and its first two lines say why.
    - With another exit than 0, play no other demo. For this one and each that you did not play,
-     write "The demo of <id> did not run: " and its second line in your output.
-3. Then do "The frames of a demo" for each that printed its frames, and start
-   these agents side by side. With a failed step, the demo fails, and the lines of the failed
-   steps and "Cause:" say why. When the review of `<id>` cannot start, fails or ends
-   `blocked`, write "Nobody looked at the demo of <id>: " and the cause in your output, and do
-   no more for it.
+     write `The demo "<title>" did not run: ` and its second line in your output.
+3. Then do "The frames of a demo" for each that printed its frames, and start these agents side
+   by side. With a failed step, the demo fails, and the lines of the failed steps and "Cause:"
+   say why. When the review of a demo cannot start, fails or ends `blocked`, write
+   `Nobody looked at the demo "<title>": ` and the cause in your output, and leave it.
 4. Repair each demo that fails, once, those with `Class: product` first:
    - With `Class: product`, write the lines that say why to `<folder>/.reports/<id>-defect.md`,
      and do "A defect that a demo shows" from step 3 on, for the `<d>` that its step 2 names.
-     `<d>` was built before, and stays built: when the agent reports `blocked` and the checkout
-     has no change, or the only red call is that demo, in the third attempt or because it did
-     not run, take the attempt as green and leave the demo as not repaired. Run `freeze` only
-     when the checkout has a change.
+     `<d>` was built before, and stays built: take the attempt as green, with the demo not
+     repaired, when only that demo is red after the third attempt, or when the agent reports
+     `blocked` and changed nothing, or only that demo was red before. A demo that does not run
+     is red. Run `freeze` only when the checkout has a change.
    - With `Class: setup`, repair nothing.
    - Otherwise, load the skill that `demo surface` names, and do its "For each scenario" for
-     `<id>` as a correction, with the lines that say why as the lines that asked for it. Leave
-     out the `preflight`: the app ran. With a done step `script:<id>#3` in
-     `<folder>/.reports/build-ledger.json`, the script has no correction left: start no author.
+     `<id>` as a correction, with the lines that say why as those that asked for it, and no
+     `preflight`. When it ends in `Class: product`, `<d>` stays built too: write no line
+     `Repair:`, and give the author's last report as `--report`. With a done step
+     `script:<id>#3` in `<folder>/.reports/build-ledger.json`, the script has no correction
+     left: start no author.
 
    Give each `step end <step> failed` of a script here `--report
    <folder>/.reports/<id>-replay.md`, a file with the one line
-   `Replay: the pushed script stays.`, so that the review does not take the step as open. When
-   the demo is not repaired, or a step of the skill would end or stop the run, run that `step
-   end` when the step of the script is open, copy the pushed script to
-   `<folder>/.demo/<id>.json` again, write "The demo of <id> fails: " and why in your output,
-   and go on with the next.
+   `Replay: the pushed script stays.`: the review then leaves the step out. When the demo is not
+   repaired, or a step of the skill would end or stop the run, run that `step end` when the step
+   of the script is open, copy the pushed script to `<folder>/.demo/<id>.json` again, write
+   `The demo "<title>" fails: ` and why in your output, and go on with the next.
 5. When step 4 changed the code, do steps 1 to 3 once more. Then repair nothing: for each demo
    that fails, write that line.
 

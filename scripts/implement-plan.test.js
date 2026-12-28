@@ -4310,18 +4310,23 @@ test('the demos that ran before the last change of the code play again, and none
       'run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`, alone in its call',
       // Catches: a demo that played before the app stopped, and that nobody looks at or names.
       'With another exit than 0, play no other demo. For this one and each that you did not ' +
-        'play, write "The demo of <id> did not run: "',
+        'play, write `The demo "<title>" did not run: `',
       // Catches: a script that plays to its end while the frames do not show the result.
       '3. Then do "The frames of a demo" for each that printed its frames',
-      'cannot start, fails or ends `blocked`, write "Nobody looked at the demo of <id>: "',
+      'cannot start, fails or ends `blocked`, write `Nobody looked at the demo "<title>": `',
       '4. Repair each demo that fails, once',
       'do "A defect that a demo shows" from step 3 on, for the `<d>` that its step 2 names.',
       // Catches: a built deliverable that a repair of its demo ends as failed, so that the
       // review finds it not built and the work never reaches Verify.
-      '`<d>` was built before, and stays built: when the agent reports `blocked` and the ' +
-        'checkout has no change, or the only red call is that demo',
-      'take the attempt as green', 'Run `freeze` only when the checkout has a change.',
+      '`<d>` was built before, and stays built: take the attempt as green, with the demo not ' +
+        'repaired, when only that demo is red after the third attempt, or when the agent ' +
+        'reports `blocked` and changed nothing, or only that demo was red before.',
+      // Catches: a repair that breaks the start of the app and that no developer gets again.
+      'A demo that does not run is red.', 'Run `freeze` only when the checkout has a change.',
       'Otherwise, load the skill that `demo surface` names',
+      // Catches: a defect that stays open in the ledger, so that resume takes a built
+      // deliverable as not built.
+      'write no line `Repair:`, and give the author\'s last report as `--report`.',
       // Catches: an author who starts for a script with no correction left.
       'With a done step `script:<id>#3`', 'the script has no correction left: start no author.',
       'Give each `step end <step> failed` of a script here `--report ' +
