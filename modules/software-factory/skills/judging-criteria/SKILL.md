@@ -83,7 +83,8 @@ Quote a criterion as its id in capitals and its first sentence:
    them. With the lines "What a demo can show:" in the prompt, a part of the criterion that
    they say no picture or no demo shows is met when a test in the copy asserts it: trace
    that test as step 2 traces a check. It must not be skipped. The `point` of such a finding
-   names the part, and no test. A stand-in that the step names counts for the other system.
+   names the part, and no test. A stand-in that the step names, or that
+   `stand_ins` of the `demo-evidence` lists, counts for the other system.
 4. With each row shown, and with no finding of the next section, write an empty `findings`
    list.
 
@@ -92,7 +93,8 @@ Quote a criterion as its id in capitals and its first sentence:
 1. List each part that a person asked for, as "A part that is asked for" of
    `judging-findings` lists, and that no criterion of a row states. Start from the section
    of the build report that starts with `## Left out`, when it has one, the sentences of
-   `look_at` of the verification, and each row of the build plan with `none` in Criteria.
+   `look_at` of the verification, and each row of the build plan with `none` in Criteria. A
+   sentence "Not tested with the real <system>." is no such part.
 2. Check each part in the copy of the change. A part that the change does not do is one
    finding.
 

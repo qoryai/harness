@@ -58,8 +58,8 @@ module.exports = (lib) => {
   // scriptFindings returns the findings of data, the demo script called name, against scenario,
   // the approved scenario of data.scenario: a title, an intro, a step count, a step number,
   // a step title or an expected result that differs from the scenario, compared by exact
-  // string, and a list of variables that differs from runVariables, in any order. The push
-  // check of demo-script and demo check print them.
+  // string, a stand-in with a step that the scenario lacks, and a list of variables that differs
+  // from runVariables, in any order. The push check of demo-script and demo check print them.
   function scriptFindings(scenario, data, name) {
     const found = [];
     if (data.title !== scenario.title) {
@@ -94,6 +94,17 @@ module.exports = (lib) => {
           `the viewer sees is ${short(row.sees, 80)}.`);
       }
     });
+    const systems = (data.stand_ins || []).map(({ system }) => system);
+    for (const system of new Set(systems.filter((one, at) => systems.indexOf(one) !== at))) {
+      found.push(`List ${short(system, 60)} once in stand_ins of ${name}, with all its steps.`);
+    }
+    for (const { system, steps } of data.stand_ins || []) {
+      const none = steps.find((step) => step > rows.length);
+      if (none) {
+        found.push(`Give the stand-in for ${short(system, 60)} in ${name} only steps of ` +
+          `${data.scenario}.\nIt has step ${none}, and ${data.scenario} has ${rows.length}.`);
+      }
+    }
     const wanted = runVariables(data);
     const given = Array.isArray(data.variables) ? data.variables : [];
     if ([...given].sort().join() !== [...wanted].sort().join()) {

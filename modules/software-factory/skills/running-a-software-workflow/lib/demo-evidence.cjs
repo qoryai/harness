@@ -145,6 +145,12 @@ module.exports = (lib) => {
   const shownIn = (data, id) => ((Array.isArray(data.shows) ? data.shows : [])
     .find((one) => isObject(one) && one.criterion === id) || {}).step;
 
+  // standInsOf returns the systems that a stand-in replaces in step number of data, or in any
+  // step with no number.
+  const standInsOf = (data, number) => (data.stand_ins || [])
+    .filter(({ steps }) => number === undefined || steps.includes(number))
+    .map(({ system }) => system);
+
   // proofOf returns the proof of one, an entry of demosOf whose media shows, as the verification
   // row has it: the film of all scenarios at the start of step number, or for evidence from
   // before that film, the film of the scenario or the picture of the last step.
@@ -161,11 +167,11 @@ module.exports = (lib) => {
     return reached ? [{ type: MEDIA.pictures, file }] : [];
   }
 
-  // byDemo returns { state, text, proof } of the criterion id with the check `Demo: <title>` from
-  // the demo-evidence of the scenario with that title on commit, or { reason } when that
-  // evidence cannot prove it: a fault of the run, which no Build round fixes. A met state has
-  // proof, of the step that shows the criterion, and no text. A scenario that failed has no
-  // proof, as no film shows it.
+  // byDemo returns { state, text, proof, standIns } of the criterion id with the check `Demo:
+  // <title>` from the demo-evidence of the scenario with that title on commit, or { reason }
+  // when that evidence cannot prove it: a fault of the run, which no Build round fixes. A met
+  // state has proof, of the step that shows the criterion, the systems that a stand-in replaces
+  // there, and no text. A scenario that failed has no proof, as no film shows it.
   function byDemo(context, id, title, commit) {
     const found = demosOf(context).filter((one) => one.data.title === title);
     if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
@@ -190,7 +196,7 @@ module.exports = (lib) => {
       return { reason: `The demo of ${shown.scenario} has no ${film ? 'film' : 'pictures'} ` +
         'from Record demos.' };
     }
-    return { state: 'met', proof };
+    return { state: 'met', proof, standIns: standInsOf(shown.data, shownIn(shown.data, id)) };
   }
 
   // The evidence of a criterion with the check Person that no film or picture shows.

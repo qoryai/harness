@@ -682,7 +682,9 @@ on them or on its draft.
 The same two agents write and review `look-at.json`: at most 5 sentences on what a person
 looks at before they accept the work, such as a choice or a part that was not tested.
 `checks.cjs look-at` checks them and puts them into `verification.json` as `look_at`
-(`skills/running-a-software-workflow/verbs/look-at.cjs`). At the last write, a sentence whose
+(`skills/running-a-software-workflow/verbs/look-at.cjs`), after the lines on stand-ins that
+`matrix` wrote, such as "Not tested with the real payment service." Both together have at most
+5 sentences, and the lines of `matrix` stand without any review. At the last write, a sentence whose
 findings are all on its words becomes the reviewer's new sentence, word for word. After the
 review, the run stores the verification a second time, also when the walkthrough was not
 stored. With no sentence or no finished review, the first version stands. When the list still
@@ -732,7 +734,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1446-1497`).
+(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1454-1505`).
 
 ## The fast track
 

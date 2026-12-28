@@ -3204,7 +3204,8 @@ fs.writeFileSync(spec.resultFile, JSON.stringify(result), { flag: 'wx' });
   const here = await filming([]);
   const inputs = path.join(tmp, `inputs-${++folders}`);
   const scripts = ['scenario-1', 'scenario-2', 'scenario-3', 'scenario-4'].map((id) => (
-    { ...scenario(id, ...ORDERS, ...ORDERS), title: `Title --> of ${id}` }));
+    { ...scenario(id, ...ORDERS, ...ORDERS), title: `Title --> of ${id}`,
+      stand_ins: id === 'scenario-2' ? [{ system: 'payment service', steps: [1, 2] }] : [] }));
   for (const one of scripts) {
     const file = path.join(inputs, 'demo-script', one.scenario, 'v1', `${one.scenario}.json`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -3236,6 +3237,8 @@ test('film steps: the film of a work item has a screen and a film for each scena
   const vtt = fs.readFileSync(path.join(output, 'demo.vtt'), 'utf8');
   assert.match(vtt, /^WEBVTT\n\n1\n00:00:00\.000 --> 00:00:04\.000\nScenario 1 of 4: Title → of scenario-1\n\n2\n00:00:04\.000 --> 00:00:08\.010\nStep 1 of scenario-1\.\n/);
   assert.match(vtt, /\n00:00:12\.000 --> 00:00:16\.000\nScenario 2 of 4: Title → of scenario-2\n/);
+  assert.deepEqual(vtt.split('\n').filter((line) => line.includes('Stand-in')),
+    ['Step 1 of scenario-2. Stand-in, not the real payment service.']);
   const cues = filmVerb.cuesOf(vtt);
   assert.equal(cues.length, 12);
   cues.forEach((cue, at) => assert.equal(cue.end, at + 1 < cues.length ? cues[at + 1].start : 48000));
@@ -4257,6 +4260,19 @@ test('film: the captions have one cue per step, from the start of the step', () 
     '2\n00:00:01.250 --> 00:01:01.000\nRead it.\n\n3\n00:01:01.000 --> 01:02:03.456\n' +
     'Close it.\n');
   assert.equal(filmVerb.stamp(7), '00:00:00.007');
+});
+
+test('film: a caption names each stand-in once, at the first step that uses it', () => {
+  const steps = [{ title: 'Open the order.' }, { title: 'Pay the order.' },
+    { title: 'Read "Paid"' }];
+  const of = (standIns) => filmVerb.captions({ steps, stand_ins: standIns },
+    { starts: [0, 1000, 2000], end: 3000 }).split('\n').filter((line) => /^[A-Z][a-z]/.test(line));
+  assert.deepEqual(of([]), ['Open the order.', 'Pay the order.', 'Read "Paid"']);
+  assert.deepEqual(of([{ system: 'payment service', steps: [3, 2] }]), ['Open the order.',
+    'Pay the order. Stand-in, not the real payment service.', 'Read "Paid"']);
+  assert.deepEqual(of([{ system: 'payment service', steps: [3] },
+    { system: 'mail service', steps: [3] }]), ['Open the order.', 'Pay the order.',
+    'Read "Paid". Stand-in, not the real payment service. Stand-in, not the real mail service.']);
 });
 
 // A page of the capture tests: it records what capture asks of it.
