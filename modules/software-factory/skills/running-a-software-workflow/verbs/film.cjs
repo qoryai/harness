@@ -314,9 +314,16 @@ function stamp(ms) {
 const webvtt = (cues) => `WEBVTT\n\n${cues.map(({ start, end, title }, at) => `${at + 1}\n` +
   `${stamp(start)} --> ${stamp(Math.max(end, start + 1))}\n${title}`).join('\n\n')}\n`;
 
+// captionOf returns the caption of step at, from 0, of script: its title, and a sentence for each
+// stand-in that the scenario first uses there.
+const captionOf = (script, at) => (script.stand_ins || [])
+  .filter(({ steps }) => Math.min(...steps) === at + 1)
+  .reduce((text, { system }) => `${text}${/[.!?]$/.test(text) ? '' : '.'} Stand-in, not the ` +
+    `real ${system.replaceAll('-->', '→')}.`, script.steps[at].title);
+
 // captions returns the WebVTT file of script: one cue per step.
 const captions = (script, capture) => webvtt(spansOf(capture)
-  .map((span, at) => ({ ...span, title: script.steps[at].title })));
+  .map((span, at) => ({ ...span, title: captionOf(script, at) })));
 
 // cuesOf returns { start, end } in ms of each cue of the WebVTT file text that webvtt wrote.
 function cuesOf(text) {
@@ -1025,6 +1032,7 @@ module.exports = (lib) => {
         start_ms: Math.floor(part.start_ms) } : {}),
       ...(criteria.length ? { shows: criteria.map((criterion) => ({ criterion,
         ...(shows.has(criterion) ? { step: shows.get(criterion) } : {}) })) } : {}),
+      ...(script.stand_ins ? { stand_ins: script.stand_ins } : {}),
       steps: script.steps.map((step, at) => ({ step: at + 1, title: step.title,
         expected: step.expected, verdict: steps[at].verdict,
         frames: part && part.steps[at]
@@ -1132,7 +1140,7 @@ module.exports = (lib) => {
         { start: first + cue.start, end: Math.min(first + cue.end, data.length_ms) }));
       cues.push({ start, end: first, title: `Scenario ${at + 1} of ${parts.length}: ` +
         script.title.replaceAll('-->', '→') },
-      ...steps.map((step, place) => ({ ...step, title: script.steps[place].title })));
+      ...steps.map((step, place) => ({ ...step, title: captionOf(script, place) })));
       data.scenarios.push({ scenario: script.scenario, start_ms: start,
         steps: pictureTimes(steps).map((time) => (
           { start_ms: time.start, reached_ms: time.reached })) });

@@ -42,7 +42,8 @@
 //                         the actions in <folder>/.demo/<scenario>.actions.json, which the
 //                         demo author writes: the title, the intro, the expected result of each
 //                         step and the version of the scenarios are the script's, so no
-//                         agent types them, and variables lists AGENT_ and the name of each
+//                         agent types them, stand_ins is the list of the actions
+//                         file, [] included, and variables lists AGENT_ and the name of each
 //                         variable that a type action types. It checks the result against the
 //                         schema of demo-script, and prints a finding for each fault, with the
 //                         last line "Wrote no demo script.".
@@ -518,8 +519,8 @@ module.exports = (lib) => {
   }
 
   // actionsOf returns { actions } from the file, or { findings }: the actions file is a regular
-  // file of at most MAX_BYTES, has the keys setup and steps and no other, and has one list of
-  // steps for each row.
+  // file of at most MAX_BYTES, has the keys setup, steps and stand_ins and no other, and has one
+  // list of steps for each row.
   function actionsOf(file, shown, rows) {
     const cannot = { findings: [`Write ${shown} with the actions of the scenario, then run ` +
       `demo write again.\n${shown} cannot be read.`] };
@@ -536,9 +537,10 @@ module.exports = (lib) => {
       return { findings: [`Write ${shown} as valid JSON.\n${shown} does not parse.`] };
     }
     const keys = isObject(data) ? Object.keys(data).sort().join(', ') : '';
-    if (keys !== 'setup, steps' || !Array.isArray(data.setup) || !Array.isArray(data.steps)) {
-      return { findings: [`Give ${shown} the list setup and the list steps, and no other ` +
-        `key.\n${shown} has ${keys ? `the keys ${short(keys, 80)}` : 'no JSON object'}.`] };
+    if (keys !== 'setup, stand_ins, steps' || !Object.values(data).every(Array.isArray)) {
+      return { findings: [`Give ${shown} the lists setup, steps and stand_ins, and no other ` +
+        `key.\nWith no stand-in, stand_ins is []. ${shown} has ` +
+        `${keys ? `the keys ${short(keys, 80)}` : 'no JSON object'}.`] };
     }
     if (data.steps.length !== rows.length || !data.steps.every(Array.isArray)) {
       const lists = data.steps.every(Array.isArray) ? 'lists' : 'items, not all lists';
@@ -590,13 +592,14 @@ module.exports = (lib) => {
       setup: read.actions.setup,
       steps: rows.map((row, place) => ({ step: place + 1, title: row.action, expected: row.sees,
         actions: read.actions.steps[place] })),
+      stand_ins: read.actions.stand_ins,
     };
     script.variables = runVariables(script);
     const found = scriptErrors(io.plugin, script, `${id}.json`, 'demo write');
     if (found.length) {
       // A finding of the scenario's text (title, step title, expected result) is no fault of the
       // actions file: it comes first, with the fix for the scenario.
-      const inActionsFile = (one) => /\/(setup|steps\/\d+\/actions)(\/|\b)/
+      const inActionsFile = (one) => /\/(setup|steps\/\d+\/actions|stand_ins)(\/|\b)/
         .test(one.split('\n')[0]);
       const text = found.filter((one) => !inActionsFile(one));
       const findings = found.filter(inActionsFile).map((one) => inActions(one, id, shown));

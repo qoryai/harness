@@ -4,6 +4,8 @@
 // such variable is not.
 'use strict';
 
+const { isDeepStrictEqual } = require('node:util');
+
 module.exports = (lib) => {
   const { DEMO_FILM, MEDIA, RECORD_DEMOS, jsonFile, newestNamed, parseJson, plural, scenarioFile,
     short, SCENARIO_JSON } = lib;
@@ -45,6 +47,9 @@ module.exports = (lib) => {
     }
     const script = parseJson(newest.text, `demo-script ${data.scenario} version ` +
       `${newest.number}`, 'steps');
+    if (!isDeepStrictEqual(data.stand_ins, script.stand_ins)) {
+      run.find(`Set /stand_ins of ${one.name} to that of the demo script.\nThe two differ.`);
+    }
     // Each step of the script has a row, and a step that the run did not reach has the verdict
     // not-reached.
     if (data.steps.length !== script.steps.length) {

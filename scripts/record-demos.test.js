@@ -1182,6 +1182,28 @@ test('film record: each criterion of the scenario has the step that the report n
     [{ criterion: 'ac-1' }, { criterion: 'ac-2' }]);
 });
 
+test('film record: the evidence has the stand-ins of the script, and the push compares them', () => {
+  const here = filmed();
+  const file = path.join(here.root, 'demo-script/scenario-1/v1/scenario-1.json');
+  const older = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const record = (script) => {
+    fs.writeFileSync(file, JSON.stringify(script));
+    const done = call(['film', 'record', 'scenario-1', '--review',
+      here.review('Step 1: passed', 'Step 2: passed'), '--media', '1'], here.deps);
+    assert.equal(done.status, 0, done.out + done.err);
+    assert.match(here.pushed().err, /; 0 findings\.$/m);
+    return here.written().stand_ins;
+  };
+  const standIns = [{ system: 'payment service', steps: [2] }];
+  assert.deepEqual(record({ ...older, stand_ins: standIns }), standIns);
+  const { stand_ins: _, ...lacks } = here.written();
+  fs.writeFileSync(path.join(here.root, 'scenario-1.json'), JSON.stringify(lacks));
+  assert.match(here.pushed().out,
+    /^Set \/stand_ins of scenario-1\.json to that of the demo script\.$/m);
+  // A script from before the list has none, and neither has its evidence.
+  assert.equal(record(older), undefined);
+});
+
 test('film result and film record read the step film in qory.step_results', () => {
   // Catches: a session that films again, or reads a .film folder that no call of it wrote.
   const here = filmed();

@@ -83,7 +83,8 @@ Quote a criterion as its id in capitals and its first sentence:
    them. With the lines "What a demo can show:" in the prompt, a part of the criterion that
    they say no picture or no demo shows is met when a test in the copy asserts it: trace
    that test as step 2 traces a check. It must not be skipped. The `point` of such a finding
-   names the part, and no test. A stand-in that the step names counts for the other system.
+   names the part, and no test. A stand-in that the step names, or that
+   `stand_ins` of the `demo-evidence` lists, counts for the other system.
 4. With each row shown, and with no finding of the next section, write an empty `findings`
    list.
 

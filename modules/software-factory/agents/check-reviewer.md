@@ -47,8 +47,8 @@ folder, the demo scenarios, the script that passed and the new script. Load only
 ${qory:skills/reviewing-drafts} and ${qory:skills/simple-communication}. You need no draft
 lock and no "Changed paths:". Compare the two scripts, and report each difference as a
 finding marked `writer`, `no direction` and `break`, unless it is one of these: a new target
-of a click, type or scroll action, a new text of a wait action, or an added wait or scroll
-action.
+of a click, type or scroll action, a new text of a wait action, an added wait or scroll
+action, or a `stand_ins` that the code shows to be right.
 
 You also review the first script of a demo scenario, when your input has the line "Review
 the first demo script". You get the paths of the input file, the artifact folder, the demo
@@ -62,7 +62,10 @@ need no draft lock and no "Changed paths:". Report each of these as a finding ma
 - a step cannot show what its What the viewer sees lists;
 - the setup does not sign in and reach the starting state of the scenario, or it does more;
 - no code of the working folder can produce the target of a click, type or scroll action;
-- the text of a type action is a password, key or token.
+- the text of a type action is a password, key or token;
+- `stand_ins` lacks a system outside the project that a stand-in replaces in the demo, or has
+  a wrong system or step. Look for them in the `serve` command of the newest build plan and
+  the code that it starts. The steps are those that show the stand-in or rest on its answer.
 
 ## Stop conditions
 

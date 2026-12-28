@@ -135,8 +135,9 @@ const SIGN_IN = [
 const ONE = { setup: SIGN_IN, steps: [
   [{ do: 'click', target: 'text=Delayed order' }, { do: 'wait', text: '8:00 to 20:00' }],
   [{ do: 'click', target: '.reply-hours' }],
-] };
-const TWO = { setup: SIGN_IN, steps: [[{ do: 'click', target: 'text=Delayed order' }]] };
+], stand_ins: [] };
+const TWO = { setup: SIGN_IN, steps: [[{ do: 'click', target: 'text=Delayed order' }]],
+  stand_ins: [] };
 const DRAFT = (id) => path.join('.demo', `${id}.json`);
 
 test('demo check lists the scenarios that have no demo script', () => {
@@ -628,7 +629,7 @@ test('demo write builds the title, the intro and the expected results from the s
   assert.deepEqual(got.lines, ['Wrote .demo/scenario-1.json, the demo script of scenario-1.']);
   const script = JSON.parse(fs.readFileSync(path.join(root, '.demo/scenario-1.json'), 'utf8'));
   assert.deepEqual(Object.keys(script), ['scenario', 'title', 'intro', 'source', 'setup',
-    'steps', 'variables']);
+    'steps', 'stand_ins', 'variables']);
   assert.deepEqual(script.variables, ['AGENT_DEMO_PASSWORD']);
   assert.equal(script.title, 'Read the new hours');
   assert.equal(script.intro, 'Support is now open longer. The saved reply for delayed orders ' +
@@ -651,6 +652,48 @@ test('demo write builds the title, the intro and the expected results from the s
   const wrong = call(root, ['check', 'demo-script', path.join(root, '.demo/scenario-1.json')]);
   assert.match(wrong.out,
     /^Set \/variables of scenario-1\.json to the variables that its type actions type\.$/m);
+});
+
+test('demo write puts the stand-ins of the actions file into the script, and needs a list', () => {
+  const root = artifacts();
+  const file = path.join(root, '.demo/scenario-1.json');
+  const wrote = (value) => {
+    fs.rmSync(file, { force: true });
+    actions(root, 'scenario-1', value);
+    return call(root, ['demo', 'write', 'scenario-1']);
+  };
+  const standIns = [{ system: 'payment service', steps: [1, 2] }];
+  assert.equal(wrote({ ...ONE, stand_ins: standIns }).status, 0);
+  const script = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(script.stand_ins, standIns);
+  assert.match(call(root, ['check', 'demo-script', file]).err, /; 0 findings\.$/m);
+  const { stand_ins: none, ...without } = ONE;
+  assert.deepEqual(none, []);
+  const refused = wrote(without);
+  assert.deepEqual(refused.lines, ['Give .demo/scenario-1.actions.json the lists setup, steps ' +
+    'and stand_ins, and no other key.', '  With no stand-in, stand_ins is []. ' +
+    '.demo/scenario-1.actions.json has the keys "setup, steps".', 'Wrote no demo script.']);
+  assert.ok(!fs.existsSync(file));
+  // A wrong entry is a fault of the actions file, not of the scenario.
+  const wrong = wrote({ ...ONE, stand_ins: [{ system: 'payment service', steps: [] }] });
+  assert.equal(wrong.lines[0],
+    'Give /stand_ins/0/steps of .demo/scenario-1.actions.json at least 1 entry.');
+  // A step that the scenario lacks is a fault of the script.
+  assert.equal(wrote({ ...ONE, stand_ins: [{ system: 'payment service', steps: [3] }] }).lines[0],
+    'Wrote .demo/scenario-1.json, the demo script of scenario-1.');
+  assert.match(call(root, ['check', 'demo-script', file]).out,
+    /^Give the stand-in for "payment service" in scenario-1\.json only steps of scenario-1\.$/m);
+});
+
+test('a demo script from before the list of stand-ins passes demo check and its push check', () => {
+  const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
+  const file = path.join(root, 'demo-script/scenario-1/v1/scenario-1.json');
+  const { stand_ins: none, ...older } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(none, []);
+  fs.writeFileSync(file, JSON.stringify(older));
+  assert.deepEqual(call(root, ['demo', 'check']).lines,
+    ['No demo script to write: each scenario has one.']);
+  assert.match(call(root, ['check', 'demo-script', file]).err, /; 0 findings\.$/m);
 });
 
 test('demo write reads a scenarios file with CRLF line ends, and records its version alone',
@@ -676,7 +719,7 @@ test('demo write types no title: a title in the actions file is a fault', () => 
   const got = call(root, ['demo', 'write', 'scenario-2']);
   assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0],
-    new RegExp(`^Give ${ACTIONS_2} the list setup and the list steps, and no other key\\.$`));
+    new RegExp(`^Give ${ACTIONS_2} the lists setup, steps and stand_ins, and no other key\\.$`));
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
 });
 
@@ -700,21 +743,21 @@ test('demo write refuses an actions file with a wrong form and writes no script'
     [undefined, new RegExp(`^Write ${ACTIONS_2} with the actions of the scenario, then run demo ` +
       'write again\\.$')],
     ['{', /^Write \.demo\/scenario-2\.actions\.json as valid JSON\.$/],
-    ['[]', new RegExp(`^Give ${ACTIONS_2} the list setup and the list steps, and no other ` +
+    ['[]', new RegExp(`^Give ${ACTIONS_2} the lists setup, steps and stand_ins, and no other ` +
       'key\\.\\n.* has no JSON object\\.$')],
-    [{ setup: SIGN_IN, steps: [] },
+    [{ setup: SIGN_IN, steps: [], stand_ins: [] },
       /^Give \.demo\/scenario-2\.actions\.json one list of actions for each step/],
-    [{ setup: SIGN_IN, steps: [{ do: 'click' }] },
+    [{ setup: SIGN_IN, steps: [{ do: 'click' }], stand_ins: [] },
       /^Give \.demo\/scenario-2\.actions\.json one list of actions/],
-    [{ setup: SIGN_IN, steps: [[{ do: 'eval', code: 'alert(1)' }]] },
+    [{ setup: SIGN_IN, steps: [[{ do: 'eval', code: 'alert(1)' }]], stand_ins: [] },
       /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 8 /],
-    [{ setup: SIGN_IN, steps: [[{ do: 'click', target: '#a', timeout: 1 }]] },
+    [{ setup: SIGN_IN, steps: [[{ do: 'click', target: '#a', timeout: 1 }]], stand_ins: [] },
       /^Write action 1 of step 1 of /],
-    [{ setup: SIGN_IN, steps: [[]] },
+    [{ setup: SIGN_IN, steps: [[]], stand_ins: [] },
       /^Give the actions of step 1 of \.demo\/scenario-2\.actions\.json at least 1 entry\.$/],
-    [{ setup: [...SIGN_IN, { do: 'open', url: '/a b' }], steps: TWO.steps },
+    [{ setup: [...SIGN_IN, { do: 'open', url: '/a b' }], steps: TWO.steps, stand_ins: [] },
       /^Write action 6 of setup of \.demo\/scenario-2\.actions\.json in exactly one/],
-    [{ setup: Array(21).fill(SIGN_IN[0]), steps: TWO.steps },
+    [{ setup: Array(21).fill(SIGN_IN[0]), steps: TWO.steps, stand_ins: [] },
       /^Cut setup of \.demo\/scenario-2\.actions\.json to at most 20 entries\.$/],
   ];
   for (const [value, pattern] of cases) {
@@ -731,7 +774,7 @@ test('demo write refuses an actions file with a wrong form and writes no script'
 test('demo write reports a title that the schema refuses against the scenario, first', () => {
   const root = artifacts(SCENARIOS.replace('### scenario-2: Read the closed day',
     `### scenario-2: ${'Read the closed day '.repeat(30)}`));
-  actions(root, 'scenario-2', { setup: SIGN_IN, steps: [[{ do: 'eval' }]] });
+  actions(root, 'scenario-2', { setup: SIGN_IN, steps: [[{ do: 'eval' }]], stand_ins: [] });
   const got = call(root, ['demo', 'write', 'scenario-2']);
   assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], FIX_SCENARIO_2);
@@ -742,7 +785,8 @@ test('demo write reports a title that the schema refuses against the scenario, f
 
 test('demo write refuses an actions file of more than 262144 bytes', () => {
   const root = artifacts();
-  actions(root, 'scenario-2', { setup: [], steps: [[{ do: 'wait', text: 'x'.repeat(262144) }]] });
+  actions(root, 'scenario-2', { setup: [], steps: [[{ do: 'wait', text: 'x'.repeat(262144) }]],
+    stand_ins: [] });
   const got = call(root, ['demo', 'write', 'scenario-2']);
   assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Write .demo/scenario-2.actions.json in at most 262144 bytes.');
@@ -1740,8 +1784,10 @@ test('check-reviewer: a branch for the change to a demo script that passed', () 
       'passed and the new script',
     'You need no draft lock and no "Changed paths:"',
     'report each difference as a finding marked `writer`, `no direction` and `break`',
-    'a new target of a click, type or scroll action, a new text of a wait action, or an ' +
-      'added wait or scroll action', '## Stop conditions',
+    'a new target of a click, type or scroll action, a new text of a wait action, an ' +
+      'added wait or scroll action, or a `stand_ins` that the code shows to be right',
+    '`stand_ins` lacks a system outside the project that a stand-in replaces in the demo',
+    '## Stop conditions',
     'In the review of a demo script, you get none.');
 });
 

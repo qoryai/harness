@@ -3796,6 +3796,8 @@ function lookAt(wk, list) {
 }
 const TAX = 'The price now includes tax on every page.';
 const HOURS = 'The support hours on Sunday were not tested.';
+const PAYMENT = (steps) => ({ system: 'payment service', steps });
+const REAL_PAYMENT = 'Not tested with the real payment service.';
 
 test('look-at: puts the sentences into the draft and changes no other member', () => {
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
@@ -3843,6 +3845,52 @@ test('look-at: each fault of the list is a line for the writer, and the draft ha
       assert.deepEqual(verification(wk), before);
     }
   });
+
+test('matrix writes one line for each system that a stand-in replaced for a met criterion', () => {
+  const lines = (standIns, shows) => {
+    const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: {
+      'scenario-1': { ...DEMO_1['scenario-1'], stand_ins: standIns, ...(shows ? { shows } : {}) },
+      'scenario-2': { ...DEMO_1['scenario-2'], stand_ins: [PAYMENT([1])] } } });
+    assert.equal(matrix(wk).status, 0);
+    const draft = path.join(wk.store, 'verification.json');
+    assert.match(call(wk, ['check', 'verification', draft]).err, /; 0 findings\.$/m);
+    return verification(wk).look_at;
+  };
+  // scenario-2 names no step of its criterion, so each of its stand-ins counts.
+  assert.deepEqual(lines([]), [REAL_PAYMENT]);
+  // scenario-1 shows ac-1 and ac-2: a stand-in counts at the step that shows one of them.
+  const mail = { system: 'mail service', steps: [2] };
+  const at = (one, two) => [{ criterion: 'ac-1', step: one }, { criterion: 'ac-2', step: two }];
+  assert.deepEqual(lines([PAYMENT([1]), mail], at(1, 1)), [REAL_PAYMENT]);
+  assert.deepEqual(lines([PAYMENT([1]), mail], at(1, 2)),
+    [REAL_PAYMENT, 'Not tested with the real mail service.']);
+});
+
+test('matrix writes no line for a stand-in of a demo that failed', () => {
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: {
+    'scenario-1': { ...DEMO_1['scenario-1'], stand_ins: [] },
+    'scenario-2': { ...DEMO_1['scenario-2'], stand_ins: [PAYMENT([1])], verdict: 'failed',
+      steps: [{ step: 1, verdict: 'failed', finding: 'The page shows no order.', frames: [] }] },
+  } });
+  assert.equal(matrix(wk).status, 0);
+  assert.equal(verification(wk).look_at, undefined);
+});
+
+test('look-at keeps the lines of matrix first, and both have at most 5 sentences', () => {
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: {
+    ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], stand_ins: [PAYMENT([1])] } } });
+  assert.equal(matrix(wk).status, 0);
+  assert.equal(lookAt(wk, [TAX, HOURS]).lines.at(-1),
+    'Checked look-at.json: 2 sentences, 0 findings.');
+  assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT, TAX, HOURS]);
+  assert.match(lookAt(wk, Array(4).fill(TAX)).lines.at(-1), / 0 findings\.$/);
+  assert.equal(verification(wk).look_at.length, 5);
+  assert.equal(lookAt(wk, Array(5).fill(TAX)).lines[0],
+    'Cut look-at.json to at most 4 entries.');
+  assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT]);
+  assert.match(lookAt(wk, []).lines.at(-1), / 0 findings\.$/);
+  assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT]);
+});
 
 test('look-at: with no draft of the verification it exits 3, and it takes no argument', () => {
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });

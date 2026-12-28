@@ -8,6 +8,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A demo that uses a stand-in for an outside system, such as a payment service, says so. The
+  demo author lists each such system in the new key `stand_ins` of the demo script, with the
+  steps that show the stand-in or rest on its answer, and `check-reviewer` checks the list
+  against the code. `demo write` refuses a script without the key, `[]` for none; a script
+  that exists stays valid. In each scenario, the caption of the first step that uses the
+  stand-in ends with "Stand-in, not the real payment service." When a met criterion was shown
+  with a stand-in, "Look at this before you accept the work" has the line "Not tested with the
+  real payment service.", one for each system. Before, a demo with a stand-in looked like one
+  with the real system.
 - A change with a screen file, such as `.html`, `.css`, `.tsx`, `.vue`, `.erb` or
   `.blade.php`, starts two more reviewers in `review-implementation`: `interface-reviewer` and
   `accessibility-reviewer` of the module `browser-screens`, with the skills
