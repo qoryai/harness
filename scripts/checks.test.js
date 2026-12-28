@@ -15095,14 +15095,14 @@ test('end-gate writes no fault.json when end.json records a verdict of the sessi
   assert.deepEqual(JSON.parse(counter).verdicts, { 2: 2 });
   // gate runs the end gate of session in a checkout whose end.json is text, with a checks
   // script that exits 3, and returns whether it wrote fault.json.
-  const gate = (session, text) => {
+  const gate = (session, text, qory = {}) => {
     const home = path.join(tmp, `gate-home-${++folders}`);
     const running = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow');
     fs.mkdirSync(running, { recursive: true });
     fs.writeFileSync(path.join(running, 'checks.cjs'), 'exports.main = () => 3;\n');
     const box = path.join(home, '.qory', 'outbox');
     fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
-      outbox: box } }));
+      outbox: box, ...qory } }));
     const work = path.join(tmp, `gate-work-${++folders}`);
     fs.mkdirSync(path.join(work, '.git'), { recursive: true });
     fs.mkdirSync(path.join(work, '.qory', 'artifacts', '.reports'), { recursive: true });
@@ -15116,6 +15116,9 @@ test('end-gate writes no fault.json when end.json records a verdict of the sessi
     return fs.existsSync(path.join(box, 'fault.json'));
   };
   assert.equal(gate('2', counter), false);
+  // On the computer of a member, qory.session gives the number.
+  assert.equal(gate(null, counter, { session: 2 }), false);
+  assert.equal(gate(null, counter, { session: 3 }), true);
   // Another session, a session that only saw the version of another one, no QORY_SESSION,
   // and an end.json that cannot be read: the gate writes fault.json.
   assert.equal(gate('3', counter), true);

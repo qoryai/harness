@@ -213,14 +213,16 @@ function writeFault(env, cause) {
 const SESSION = /^[1-9][0-9]{0,5}$/;
 
 // endedOnVerdict reports whether .reports/end.json of the artifact folder root records a
-// verdict of this session, QORY_SESSION of env: under verdicts, a version above each one that
+// verdict of this session, the number of qory.session of inputs.json, as on the computer of a
+// member, else QORY_SESSION of env: under verdicts, a version above each one that
 // it records for another session, as end of checks.cjs counts it. Only an end call writes that
 // file: its versions are the escalate that end stored, such as at its third failed check, and
 // each verdict that an end call of the session found. A fault.json would then end the run a
-// second time. It reads only that file, with fs, for the reason of writeFault. With no valid
-// QORY_SESSION or no file, it returns false.
+// second time. It reads only these files, with fs, for the reason of writeFault. With no valid
+// number or no end.json, it returns false.
 function endedOnVerdict(root, env = process.env) {
-  const session = env.QORY_SESSION;
+  const { session: own } = qoryInputs(env) || {};
+  const session = own === undefined ? env.QORY_SESSION : String(own);
   if (typeof session !== 'string' || !SESSION.test(session)) return false;
   let verdicts;
   try {
