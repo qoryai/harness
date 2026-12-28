@@ -3762,9 +3762,9 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
     'question on it, decided or open, and offer no option that leaves it behind.'));
   // A person's word that keeps such a part back wins, and an answered point is never asked
   // again.
-  assert.ok(core('skills/writing-questions/SKILL.md').includes('When a person\'s word keeps ' +
-    'that part back, follow that word, and never ask again about a point that a person ' +
-    'answered.'));
+  assert.ok(core('skills/writing-questions/SKILL.md').includes('When a person\'s word, for ' +
+    'reason 4 a member\'s, keeps that part back, follow that word, and never ask again about ' +
+    'a point that a person answered.'));
   const deps = read('skills/managing-dependencies/SKILL.md');
   assert.ok(deps.includes('When a person\'s word keeps a coupled package back, follow that ' +
     'word, and never ask again'));
@@ -10535,6 +10535,36 @@ test('Explore takes the recommendation off an option that the proposal does not 
     'does not do the recommended option of an open question in full, or that the option asks ' +
     'more of a person or a run, tell the questions writer to take `recommended` off that option'));
   assert.ok(explore.includes('The questions changed, so step 7 pushes them.'));
+});
+
+test('what keeps the asked work from its people after delivery is always a question', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file, 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const has = (file, words) => assert.ok(read(file).includes(words), `${file}: ${words}`);
+  const writing = 'core/skills/writing-questions';
+  has(writing, '4. keeps what the work asks for from the people it is for after it is ' +
+    'delivered, such as "not before the summer sale" or a switch that stays off.');
+  has(writing, 'Only a member\'s word in Qory Apiary (an answer, a review comment or a note) ' +
+    'settles a point of reason 4, never the ticket or another source. Recommend that the ' +
+    'people get it as soon as it is delivered.');
+  // Catches: a ticket's note that settles the point, or withdraws the question on it.
+  has(writing, 'Except for reason 4, a point that a source settles changes no scope');
+  has(writing, 'Except for reason 4, decide when the ticket,');
+  has(writing, 'For a question of reason 4, what the ticket or another source says is no ' +
+    'reason to withdraw it.');
+  // Catches: an agent that does not load the rule, because the ticket settles the point.
+  has('core/skills/reading-the-work', 'do not settle a point, or when it keeps what the work ' +
+    'asks for from the people it is for after it is delivered, load');
+  // Catches: a later round whose question has no recommended option.
+  has('core/skills/reading-the-work', 'with no `follows` and, except for reason 4 of that ' +
+    'rule, no option marked `recommended: true`.');
+  has('core/skills/checking-questions', 'no recommended option except for reason 4,');
+  has('core/skills/checking-questions', 'A point of reason 4 of "Decide or ask" in a draft, ' +
+    'with no open question on it and no member\'s word that settles it, is a finding, also ' +
+    'when the ticket states it.');
+  // Catches: a finding on a proposal that follows the recommended option of such a question.
+  has('software-factory/skills/checking-proposals', 'An item that an open question covers is ' +
+    'not dropped when it has no recommended option, or for reason 4 of "Decide or ask"');
 });
 
 test('a run recommends only an option that its draft does in full', () => {

@@ -24,7 +24,8 @@ A writer works through the check list before it reports. A reviewer does the sec
    unasked deliverable. A point needs no deliverable unless its change needs a path outside
    the change request's files and the Files cells.
 2. A deliverable that joins unrelated changes, splits one behaviour so that no part works
-   alone, or needs a later one is a finding.
+   alone, or needs a later one is a finding. So is a switch or flag that keeps the asked
+   work from its users, unless the spec asks for one.
 3. Compare the Files with the code explorer's report, or with the report of the developer
    or the debugger in a change by `implement-plan`. A change in a file that no Files cell
    lists is a finding. So is a path or a row that the change does not need. So is a

@@ -21,18 +21,26 @@ For each open point, decide it yourself or ask a person. Ask a person when the p
 
 1. changes the scope, the cost or the direction of the work;
 2. cannot be undone once the work is delivered;
-3. needs a value that only a person knows, such as a date, a price, a name or a policy.
+3. needs a value that only a person knows, such as a date, a price, a name or a policy;
+4. keeps what the work asks for from the people it is for after it is delivered, such as
+   "not before the summer sale" or a switch that stays off.
 
-A point that a source settles changes no scope, even when the ticket does not name it: a
-step that the asked work needs, shown by the target's records or by a public page that you
-read in this run. Decide it, and cite that source. A
-part released with the asked part at its version, or that the asked part requires beside it,
-comes with it: record no question on it, decided or open, and offer no option that leaves it
-behind. When a person's word keeps that part back, follow that word, and never ask again
-about a point that a person answered.
+Only a member's word in Qory Apiary (an answer, a review comment or a note) settles a point
+of reason 4, never the ticket or another source. Recommend that the people get it as soon as
+it is delivered. A date that is part of the asked work, such as the start of a campaign, is
+no such point.
 
-Decide when the ticket, the target's sources, a public page, a person's answers or a default
-that is safe to change later settles the point, and name it in the reason.
+Except for reason 4, a point that a source settles changes no scope, even when the ticket
+does not name it: a step that the asked work needs, shown by the target's records or by a
+public page that you read in this run. Decide it, and cite that source. A part
+released with the asked part at its version, or that the asked part requires beside it, comes
+with it: record no question on it, decided or open, and offer no option that leaves it
+behind. When a person's word, for reason 4 a member's, keeps that part back, follow that
+word, and never ask again about a point that a person answered.
+
+Except for reason 4, decide when the ticket, the target's sources, a public page, a person's
+answers or a default that is safe to change later settles the point, and name it in the
+reason.
 Never ask again about what a person answered or accepted, as "What a member accepted" of
 `reading-the-work` lists.
 
@@ -91,7 +99,8 @@ Keep every question as it is, except for these four changes:
   - `decision`: `option`, the chosen option's `title`; `reason`, the item's reason; `run`,
     the run's number; and `at`, `pending`.
 - **Withdraw** an open question that no longer matters, or a decided question that your list
-  "Decided" withdraws: set its `state` to `withdrawn`.
+  "Decided" withdraws: set its `state` to `withdrawn`. For a question of reason 4, what the
+  ticket or another source says is no reason to withdraw it.
 - **Take off** the `recommended` of an open question's option, only when a finding or the run
   asks for it.
 

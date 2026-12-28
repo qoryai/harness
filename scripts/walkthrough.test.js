@@ -554,6 +554,12 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
       'at, or a risk.',
     `on one line, in ${items.minLength} to ${items.maxLength} characters and at most 25 words.`,
     'no file path, command, check name or run number. Write "accept the work", not "merge".',
+    // Catches: an agreed switch that nobody reads about at Verify.
+    'When something that the work asked for stays off or hidden after the merge, the first ' +
+      'sentence says so and what turns it on, also when a member agreed or a criterion shows ' +
+      'it: "Visitors still do not get the cart: it stays off on the live site until a change ' +
+      'in the code turns it on."',
+    `there are at most ${maxItems} in all, and one of yours always fits.`,
     // Catches: a sentence on a point that a person settled, on a part that is built, or on the
     // result of an internal check of the run.
     'Leave out what the criteria already show, the sensitive areas, which Qory Apiary shows, ' +
@@ -573,6 +579,8 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
   for (const words of ['each sentence is true, helps the person decide, repeats no other and ' +
     'follows "What to look at" of ${qory:skills/writing-walkthroughs}, and no important point ' +
     'is missing.',
+  'When the diff keeps something that the work asked for off or hidden, the first sentence ' +
+    'says so and what turns it on, also when a member agreed.',
   // Catches: a review that ends with `clean` and a sentence that nobody checked.
   'A sentence that you cannot check is a finding, not `Unverified:`.',
   // Catches: two new sentences for one, of which the writer can put in only one.

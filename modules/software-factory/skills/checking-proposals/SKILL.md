@@ -58,9 +58,10 @@ A reviewer does these three steps before the check list:
 
 1. Before you read the draft, list everything the person's words ask. Each item that the
    draft drops, narrows or widens beyond the person's latest word is a finding. An item that
-   an open question with no recommended option covers is not dropped. A package that a
-   person asks to move is a main package, as `managing-dependencies` lists. A choice inside
-   the limits of an answer that gives the choice back widens nothing.
+   an open question covers is not dropped when it has no recommended option, or for reason 4
+   of "Decide or ask" of `writing-questions`. A package that a person asks to move is a main
+   package, as `managing-dependencies` lists. A choice inside the limits of an answer that
+   gives the choice back widens nothing.
 2. Check each claim that the direction rests on against its source. A file `<name>: <path>`,
    or a `sources.json` entry with `container` `<name>`, is at `<path>` in the folder of
    `<name>` when it is a destination id under "Destinations:", else at
