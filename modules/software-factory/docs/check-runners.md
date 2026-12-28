@@ -400,7 +400,7 @@ they have the real values, so only the wall keeps a credential from the app.
 A dev server may build a page on its first request. Each `open` of a demo script or a
 sign-in has 240 s, and the clock of each other action, and of the sign-in, stands while the
 page waits for the app, up to 240 s for one action
-(`skills/running-a-software-workflow/lib/browser.cjs:49-57`). A document, a script and a
+(`skills/running-a-software-workflow/lib/browser.cjs:56-64`). A document, a script and a
 stylesheet count until the page has all of them. A fetch counts until its first answer, so a
 stream that stays open stops no clock, and neither does a fetch that the document repeats,
 such as a poll. After 240 s, a request with no answer stops no clock again, and the line of
@@ -511,7 +511,7 @@ film or pictures of one scenario, from before the one film, needs a new film too
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:562-637`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:569-644`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
@@ -920,9 +920,9 @@ window: before each picture, `film pages` scrolls to the end of the page and bac
 for the images that still load. The scroll goes on as images make the page longer, to at
 most 4 times its first height. The pictures of a page have 18 s for that, more in a call of
 one or two pages, and an image with no answer by then stays blank
-(`skills/running-a-software-workflow/lib/browser.cjs:1150-1205`,
+(`skills/running-a-software-workflow/lib/browser.cjs:1157-1212`,
 `skills/running-a-software-workflow/lib/budget.cjs:35-39`). A page has 120 s to answer and
-load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pages and the
+load (`skills/running-a-software-workflow/lib/browser.cjs:53-55`). Three such pages and the
 start of the app fit in one call. A call takes further pages while the longest page still
 fits, and names the others on a line "Still due:", for the next call. A page that answers
 with a status of 400 or more gets no picture, and `film pages` names it and its status. A
