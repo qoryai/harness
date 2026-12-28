@@ -26,9 +26,9 @@ as the workflow says.
 - A skill named without a path is `<name>/SKILL.md` in the folder of all skills, where
   `run-artifacts` is ${qory:skills/run-artifacts}. An agent named without a path is `<name>.md`
   in the folder `agents` beside it.
-- Where a text runs `checks.cjs` with `run`, `preflight`, `probe`, `demo run`, `film` or
-  `command`, call qory's `run_checks` with the words after `checks.cjs`, without `--inputs` and
-  its path. Then call `get_result` until it has the result.
+- Where a text runs `checks.cjs` with `run`, `preflight`, `probe`, `demo run`, `film`, `hooks`
+  or `command`, call qory's `run_checks` with the words after `checks.cjs`, without `--inputs`
+  and its path. Then call `get_result` until it has the result.
 
 ## Agents
 

@@ -17,7 +17,8 @@
 //   checks.cjs notes <agent> [--files <file> [--ranked] | --tree [--inputs <file>]]
 //                                           before an agent starts
 //   checks.cjs surfaces --files <file>       for the files of a change, the surfaces they reach
-//   checks.cjs hooks <point>                 at a hook point inside a session, to run its hooks
+//   checks.cjs hooks <point> [--inputs <file>]   at a hook point inside a session, to run its
+//                                           hooks
 //   checks.cjs fixes                         once per session, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations
 //   checks.cjs findings open <file>          at the start of a session
@@ -354,8 +355,9 @@ const { sessionEnv } = require('./lib/run-id.cjs');
 const { pointsType } = require('./types/points.cjs');
 
 // The verbs that take --inputs <file>, the path of the run's inputs.json; lock takes it with a
-// draft, not with --verify.
-const INPUTS_VERBS = ['check', 'push', 'end', 'lock'];
+// draft, not with --verify. hooks reads nothing of it: qory gives it to each verb that it runs
+// for a session on the computer of a member.
+const INPUTS_VERBS = ['check', 'push', 'end', 'lock', 'hooks'];
 
 // The flag of push that gives the folder of a read-only clone of the pushed work, after
 // --inputs and before the files. A check of a type reads files there and runs nothing.
@@ -482,8 +484,8 @@ function main(argv, deps = {}) {
       `The verbs are ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.`);
   }
   // check, push and end <folder> take --inputs <file> right after their arguments, before the
-  // files, as qory gives it to a push check, and lock after its draft; end --offline takes it
-  // among its flags.
+  // files, as qory gives it to a push check, lock after its draft and hooks after its point;
+  // end --offline takes it among its flags.
   let rest = given;
   io.inputs = null;
   if (INPUTS_VERBS.includes(verb) && !offline && what !== '--verify' && rest[0] === '--inputs') {

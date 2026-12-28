@@ -85,7 +85,8 @@ test('hooks runs the hook at each point inside a session and records it', () => 
     at: 'after-code-map', kind: 'check', required: true, verdict: 'green', exit_code: 0,
     reviewer: 'hook-0', findings: [] }] });
 
-  const linted = call(s, ['hooks', 'after-deliverable']);
+  // qory adds --inputs to each verb that it runs for a session on the computer of a member.
+  const linted = call(s, ['hooks', 'after-deliverable', '--inputs', 'inputs.json']);
   assert.equal(linted.status, 1);
   assert.match(linted.err, /^lint all: 2 problems$/m);
   assert.match(linted.out, /^Change the work so that the hook lint\.sh passes\.\n  it exited with status 1\n/);
