@@ -708,18 +708,18 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:124-131`). `film pages --way
+(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:127-134`). `film pages --way
 start` reads the build ledger, the points, the findings and the pictures, and prints the way
 of the session. With the change built and no open point, finding or missing picture, such as
 after a note that sorts into no point, the session starts no agent. It pushes nothing,
 unless the newest feedback has a request outside the fast track that the newest build report
 lacks: then it pushes the build report with that request under `## Left out` (`:53-59`).
 When only the picture of a criterion is missing, the session takes it in a new pass of
-`small-change`, and starts no developer (`:56-57`, `:133-141`). When the criterion is an open
+`small-change`, and starts no developer (`:56-57`, `:136-144`). When the criterion is an open
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1449-1498`).
+(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1450-1502`).
 
 ## The fast track
 
@@ -744,7 +744,7 @@ is `{track: fast-track}`.
   has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
   (`process.yaml:125-130`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:61-63`), and the
+  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:67-69`), and the
   stage ends with `round_limit`, for a member.
 - When `## Track` of the approved proposal has no Fast track change, such as "Standard
   track.", `implement-fast-track` starts no agent and ends with `escalate` and one point,
@@ -759,7 +759,7 @@ is `{track: fast-track}`.
   checks. `implement-fast-track` keeps them: its proof leaves out each locked check that the
   change adds with the bytes of the lock
   (`skills/running-a-software-workflow/lib/proof.cjs`, `lockedAdds`), and it runs them with
-  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:97-103`).
+  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:100-106`).
   `analyze-feedback` has no track condition: on the fast track, it sorts a person's
   feedback into points before `implement-fast-track` reads them.
 - When no run stored a required output of Build, Qory Apiary runs another round of the last
@@ -814,7 +814,7 @@ holds them.
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:379-407`,
+  (`skills/running-a-software-workflow/types/build-plan.cjs:391-419`,
   `skills/running-a-software-workflow/types/proposal.cjs:105-127`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
@@ -854,7 +854,7 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:94-103`, `:148-158`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:97-106`, `:151-161`,
   `skills/running-a-software-workflow/lib/proof.cjs:554-583`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
@@ -873,7 +873,7 @@ holds them.
 - qory also runs the full suite of each folder of the run that sets `commands.test` in its
   `qory.yaml`, after that of the working folder (qory `docs/run.md:5872-5883`). The review
   reads only `qory.review_session.suite_result`, of the working folder
-  (`skills/judging-findings/SKILL.md:52-53`).
+  (`skills/judging-findings/SKILL.md:60-61`).
 
 ### Limits that stay
 

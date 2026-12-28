@@ -37,15 +37,15 @@ a run that writes"). This section cites qory at commit `1ce3b162`.
   each folder compares its paths with the Files of the build plan the same way (`scopeCheck`
   of qory's `cmd/scopecheck.go`).
 - `screens` gets a path of another folder as `<name>: <path>`
-  (`skills/workflow-review-implementation/SKILL.md:129-132`). It matches the surface rules
+  (`skills/workflow-review-implementation/SKILL.md:131-134`). It matches the surface rules
   by the path, judges it by the Files of that folder, and keeps the name in each line, so a
   `go-back` point shows `<name>: <path>`
   (`skills/running-a-software-workflow/verbs/screens.cjs:204-237`, `:313-338`).
 - `built` reads the base of the first row of each folder in the session's rows of the build
   ledger against the commit of that folder: `qory.review_session.commit` for the first
   folder, and the `commit` of its entry in `repositories` for another. A folder with no such
-  entry starts the reviewers (`skills/running-a-software-workflow/verbs/built.cjs:161-214`,
-  `:413`). Commits in a folder where the session has no row, such as those that qory commits
+  entry starts the reviewers (`skills/running-a-software-workflow/verbs/built.cjs:180-233`,
+  `:434`). Commits in a folder where the session has no row, such as those that qory commits
   after it, count for nothing: the next round reviews them. `go-back` reads the rows and the
   list that `screens` wrote, and `fixes` reads the newest verdict, so neither reads a
   folder.
