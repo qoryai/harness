@@ -620,24 +620,30 @@ function end(io, folder) {
         'setup of the run is broken, so the run stops: wrote fault.json in the outbox, and the ' +
         'session ends with no verdict.' };
     }
-    const reports = endReports(root, io.plugin, reviewSession(io.inputs), types);
-    // The reviews that are due on the computer of a member: none beside findings on points.json,
-    // through which the session ends. A reviewer that started has its line in reports.
-    const due = () => {
-      if (!member || stored().failed || pointResults.length) return [];
+    // The reviewers with no report. On the computer of a member it adds the reviews that are
+    // due, none beside findings on points.json, through which the session ends. A due reviewer
+    // that started keeps its line, and gets the point of a missing review.
+    const reviews = () => {
+      const reports = endReports(root, io.plugin, reviewSession(io.inputs), types);
+      if (!member || stored().failed || pointResults.length) return reports;
       const { name, reviewers } = workflowOf(io);
       const mine = storedHere(stored().versions,
         { workflow: name, session: member.session, noted });
-      return dueReviews(root, { registry: io.registry(), home: pluginHome(io.plugin), reviewers,
-        session: member.session, stored: mine })
-        .filter(({ agent }) => !reports.some((one) => one.item === agent));
+      const due = dueReviews(root, { registry: io.registry(), home: pluginHome(io.plugin),
+        reviewers, session: member.session, stored: mine });
+      const started = new Set(reports.map((one) => one.item));
+      return [...reports.map((one) => {
+        const same = due.filter(({ agent }) => agent === one.item);
+        return same.length ? { ...one, point: NOT_REVIEWED, item: same.flatMap(({ item }) => item) }
+          : one;
+      }), ...due.filter(({ agent }) => !started.has(agent))];
     };
     // moduleEnd is the check at the end that a module of the stack adds, if any. verdict
     // returns the body of the verdict that this session recorded, or null, as body does.
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env },
       verdict: body, workflow: workflowOf(io).name }),
-    ...reports, ...due(),
+    ...reviews(),
     ...endHooks(root, pluginHome(io.plugin), io.registry().ledger, runId(io, 'end'),
       Number(session || 1)), ...outboxResults,
     ...(moduleEnd ? moduleEnd({ ...io, root, points, failed: failures(counter, session),
@@ -711,9 +717,10 @@ function end(io, folder) {
   // not those of a points.json beside a verdict passed, or left from one.
   const { kept, mine, list, left: out } = endList(own ? keptPoints(root, points, io) : [], found);
   const line = list.length ? null : lastLine();
-  // The member reads the reason, so missing reviews have the text of their point there.
-  const reason = found[0].point === NOT_REVIEWED
-    ? endList([], found.filter((one) => one.point === NOT_REVIEWED)).mine[0]
+  // The member reads the reason, so missing reviews have the text of their point there, also
+  // after a finding of another kind.
+  const missing = found.filter((one) => one.point === NOT_REVIEWED);
+  const reason = missing.length ? NOT_REVIEWED(missing.map((one) => one.item))
     : FAULT_UNFIXED(findings[0]);
   if (stops(Boolean(list.length || line)) && writeFault(fault, reason, CORE)) {
     return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +

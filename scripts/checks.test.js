@@ -1091,8 +1091,17 @@ test('Explore copies only the destinations that the code explorer names, with on
     'read and search the files of each folder on that line as those of the working folder');
   has(read('skills/workflow-plan-implementation/SKILL.md').replace(/\s+/g, ' '),
     'Ask the code explorer to settle each folder too.');
-  has(read('skills/running-a-software-workflow/SKILL.md'),
-    'find . -maxdepth 2 -path ./.qory/repositories -type d');
+  const FIND = "find . -mindepth 3 -maxdepth 3 -path './.qory/repositories/*' -type d";
+  has(read('skills/running-a-software-workflow/SKILL.md'), FIND);
+  // It prints a folder only with a further repository: the folder of a member's checkout always
+  // exists, with a .gitignore.
+  const top = path.join(tmp, `further-${++folders}`);
+  const found = () => spawnSync('sh', ['-c', FIND], { cwd: top, encoding: 'utf8' }).stdout;
+  fs.mkdirSync(path.join(top, '.qory', 'repositories'), { recursive: true });
+  fs.writeFileSync(path.join(top, '.qory', 'repositories', '.gitignore'), '*\n');
+  assert.equal(found(), '');
+  fs.mkdirSync(path.join(top, '.qory', 'repositories', 'example-org', 'web'), { recursive: true });
+  assert.equal(found(), './.qory/repositories/example-org\n');
   has(read('skills/exploring-code/SKILL.md'), 'Leave out "Destinations:", "Facts:" or ' +
     '"What the files cannot show:" when it has no item.');
 });
@@ -13221,6 +13230,29 @@ test('end: the third failed check tells the member which outputs were not review
   third([['proposal', 1]], outbox);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
     { reason: 'The proposal was not reviewed, so the stage did not pass.', module: 'core' });
+  // A reviewer that started and left no report keeps its line for the agent, and the member
+  // reads the same text, also after a finding on a draft.
+  const startedOf = (stored, starts, walled) => {
+    const given = memberRunOf({ workflow: ANALYZE, stored, outbox, walled });
+    started(given.root, starts);
+    write(given.root, 'questions.json', '{');
+    const { findings } = given.run();
+    assert.ok(findings.some((line) =>
+      line.startsWith('Write the report that proposal-reviewer returned')), findings.join('\n'));
+    given.run();
+    given.run();
+    return JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason;
+  };
+  const again = () => fs.rmSync(path.join(outbox, 'fault.json'));
+  again();
+  assert.equal(startedOf([['proposal', 1]], { 'proposal-reviewer': 1 }),
+    'The proposal was not reviewed, so the stage did not pass.');
+  again();
+  assert.equal(startedOf([['proposal', 1], ['spec', 1]], { 'proposal-reviewer': 1 }),
+    'The proposal and the spec were not reviewed, so the stage did not pass.');
+  again();
+  assert.match(startedOf([['proposal', 1]], { 'proposal-reviewer': 1 }, true),
+    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
   // With no outbox folder, the member reads the same text as a point.
   const pointsOf = (types, workflow) => JSON.parse(fs.readFileSync(path.join(third(types
     .map((type) => [type, 3]), undefined, workflow), 'points.json'), 'utf8'))

@@ -75,7 +75,7 @@ function dueReviews(root, { registry, home, reviewers, stored, session }) {
           `This session recorded no report of ${name}. Its report goes to ` +
           `.reports/${name}-<n>.md, and checks.cjs report records it.`,
         point: NOT_REVIEWED,
-        item: { type: def.type, words: def.words, plural: def.plural === true },
+        item: [{ type: def.type, words: def.words, plural: def.plural === true }],
         agent: name,
       }));
   });
