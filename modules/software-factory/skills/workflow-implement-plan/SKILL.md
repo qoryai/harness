@@ -161,6 +161,48 @@ steps and "Cause:". `<file>` is `<folder>/.reports/<id>-defect.md`.
    `Class: script`, correct the script as the skill that `demo surface` names lists, with
    `<why>`, or the lines of the failed steps and "Cause:", as the lines to fix.
 
+## The demos of the final code
+
+No demo ends the run here: Verify films each demo. Only a step `deliverable:` that does not end
+done goes as "A step" lists. `<title>` is the `title` of the pushed script.
+
+1. Take the last step `deliverable:` or `fix:` that this session ended done with a change of
+   the code. With none, end this section. Do steps 2 and 3 for each pushed `demo-script` that
+   is not withdrawn and of which this session ran no `demo run` after that step.
+2. Copy the pushed script with the largest `<N>`, `<folder>/demo-script/<id>/v<N>/<id>.json`,
+   to `<folder>/.demo/<id>.json`, and run `<skill folder>/checks.cjs demo run <id> --inputs
+   <inputs>`, alone in its call, with a tool timeout of at least 600 s.
+   - When its last line says "it failed in", the demo fails, and its first two lines say why.
+   - With another exit than 0, play no other demo. For this one and each that you did not play,
+     write `The demo "<title>" did not run: ` and its second line in your output.
+3. Then do "The frames of a demo" for each that printed its frames, and start these agents side
+   by side. With a failed step, the demo fails, and the lines of the failed steps and "Cause:"
+   say why. When the review of a demo cannot start, fails or ends `blocked`, write
+   `Nobody looked at the demo "<title>": ` and the cause in your output, and leave it.
+4. Repair each demo that fails, once, those with `Class: product` first:
+   - With `Class: product`, write the lines that say why to `<folder>/.reports/<id>-defect.md`,
+     and do "A defect that a demo shows" from step 3 on, for the `<d>` that its step 2 names.
+     `<d>` was built before, and stays built: take the attempt as green, with the demo not
+     repaired, when only that demo is red after the third attempt or a `blocked` report. When a
+     blocked agent changed a file, run the checks of the attempt first. A demo that does not run
+     is red. Run `freeze` only when the checkout has a change.
+   - With `Class: setup`, repair nothing.
+   - Otherwise, load the skill that `demo surface` names, and do its "For each scenario" for
+     `<id>` as a correction, with the lines that say why as those that asked for it, and no
+     `preflight`. When it ends in `Class: product`, `<d>` stays built too: write no line
+     `Repair:`, and give the author's last report as `--report`. With a done step
+     `script:<id>#3` in `<folder>/.reports/build-ledger.json`, the script has no correction
+     left: start no author.
+
+   Give each `step end <step> failed` of a script here `--report
+   <folder>/.reports/<id>-replay.md`, a file with the one line
+   `Replay: the pushed script stays.`: the review then leaves the step out. When the demo is not
+   repaired, or a step of the skill would end or stop the run, run that `step end` when the step
+   of the script is open, copy the pushed script to `<folder>/.demo/<id>.json` again, write
+   `The demo "<title>" fails: ` and why in your output, and go on with the next.
+5. When step 4 changed the code, do steps 1 to 3 once more. Then repair nothing: for each demo
+   that fails, write that line.
+
 ## The folder of a step
 
 A folder of the run is an entry of `qory.change_requests` whose `why` is `source` and whose
@@ -518,20 +560,20 @@ skip it by `qory.start_commits` once qory writes it. -->
 
 ## The end
 
-Do "Pictures", then "The submission", then "The end" of `running-a-workflow`, and end with
-"The change is ready for review: <k> planned changes built, <m> findings fixed, <d>
-disputed." `<k>` counts the deliverables with a step that this session ended done, each
-once, and `<m>` and `<d>` the steps `fix:` that it ended done whose report has the line
-`Reply: fixed:` or `Reply: disputed:`. Write "1 planned change" and "1 finding" for one. A step `fix:p<N>`
-counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ", and <p>
-points of feedback fixed" before the full stop, and "1 point of feedback fixed" for one. With
-no step of these kinds, and a line "Start no developer for" in step 4 of "Demo scripts", end
-with "The change is ready for review: the script of 1 demo was corrected.", or "the scripts
-of 2 demos were corrected" for 2 such lines. With neither, end with "The change is ready for
-review: each planned change was built before this run, and no finding is open.", or, when the
-last line of `findings open` counts answered findings, "The change is ready for review: each
-planned change was built before this run.", or, with no deliverable, "The change already does
-what was asked."
+Do "The demos of the final code", then "Pictures", then "The submission", then "The end" of
+`running-a-workflow`, and end with "The change is ready for review: <k> planned changes built,
+<m> findings fixed, <d> disputed." `<k>` counts the deliverables with a step that this session
+ended done, each once, and `<m>` and `<d>` the steps `fix:` that it ended done whose report
+has the line `Reply: fixed:` or `Reply: disputed:`. Write "1 planned change" and "1 finding"
+for one. A step `fix:p<N>` counts in neither `<m>` nor `<d>`. When this session ended such a
+step done, write ", and <p> points of feedback fixed" before the full stop, and "1 point of
+feedback fixed" for one. With no step of these kinds, and a line "Start no developer for" in
+step 4 of "Demo scripts", end with "The change is ready for review: the script of 1 demo was
+corrected.", or "the scripts of 2 demos were corrected" for 2 such lines. With neither, end
+with "The change is ready for review: each planned change was built before this run, and no
+finding is open.", or, when the last line of `findings open` counts answered findings, "The
+change is ready for review: each planned change was built before this run.", or, with no
+deliverable, "The change already does what was asked."
 
 `<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 of
 "A change to the build plan" lists. When `<f>` is 1 or more, add "<f> non-blocking findings
@@ -553,9 +595,10 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 
 ## Failures
 
-A failure of an agent and an exit of the checks script with 2, 3 or 4, but in "Pictures", end
-the run as "Failures" of `running-a-workflow` lists. For a deliverable, the work is `Change
-"<its title>"`, with the Change cell of the deliverable as its title, such as `Change "Send
-the refund"`. For a fix, the work is `<the step>` of "A step that fails", with a capital
-first letter, and outside a step it is "The change". The step of `report-build` is "the build
-report". After `step begin` and before `step end`, run `step end <id> failed` first.
+A failure of an agent and an exit of the checks script with 2, 3 or 4, but in "The demos of
+the final code" and "Pictures", end the run as "Failures" of `running-a-workflow` lists. For a
+deliverable, the work is `Change "<its title>"`, with the Change cell of the deliverable as
+its title, such as `Change "Send the refund"`. For a fix, the work is `<the step>` of "A step
+that fails", with a capital first letter, and outside a step it is "The change". The step of
+`report-build` is "the build report". After `step begin` and before `step end`, run `step end
+<id> failed` first.

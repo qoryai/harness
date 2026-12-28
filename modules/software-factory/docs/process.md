@@ -632,6 +632,17 @@ with the cause and the path of the evidence. When the app does what the step exp
 developer changes nothing and disputes it. `demo check` then reads the reply in the build
 ledger and faults the script, also in a later run of Build, until the demo author corrects it.
 
+At its end, Build plays each demo script that ran before the last change of the code, and
+`demo-reviewer` checks the frames (`skills/workflow-implement-plan/SKILL.md`, "The demos of the
+final code"). A demo that fails is repaired once: the demo author corrects the script, or, with
+the class `product`, the developer repairs the code. After a change of the code, Build plays and
+checks once more. A demo that still fails, a script with no correction left, a demo that did not
+run and a review that does not finish each give a line in the output, and Build goes on: Verify
+films the script that was pushed. A repair of the code whose only red check is the demo, also
+after a report `blocked`, leaves the deliverable built. Any other red check stops
+Build as in every step. The review leaves out a failed step `script:<scenario>#<k>` of this
+replay, which has the line `Replay: the pushed script stays.` in its report, and no other.
+
 When corrected scripts answer each point of the return and each open blocking finding, `demo
 check` tells the session to fix no finding left unfixed. A fix would make a new commit, which
 voids the demo evidence of every scenario and needs a new review.
@@ -806,7 +817,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:189-202`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:231-244`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -850,7 +861,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:164-187`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:206-229`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

@@ -3,8 +3,10 @@
 The `browser-screens` module is for a product whose screens open in a browser. It writes the
 demo scripts and reviews the screens. In a Build run, after the last planned change, a
 session writes one demo script for each approved demo scenario, runs it, has `demo-reviewer`
-check its frames, and freezes it. Verify then films the demo scenarios. In the review of the
-change, two reviewers start when the change has a screen file.
+check its frames, and freezes it. At the end of Build, the session plays each demo script again
+when the code changed after its last run, and `demo-reviewer` checks the new frames. Verify
+then films the demo scenarios. In the review of the change, two reviewers start when the
+change has a screen file.
 
 ## When to use it
 
