@@ -101,6 +101,13 @@
 //                         of <path>: <why>.", and the call ends there, as the next page needs a
 //                         new browser. With no picture of this or an earlier call, and no page
 //                         left, the call exits 1.
+//                         A path that starts with no / is the name of a page that the file
+//                         <folder>/.demo/pages/<name>.json opens (pageActions of
+//                         lib/demo-script.cjs), which has its own sign-in. These pages come after
+//                         the paths, each in a new page of the browser, and their first picture is
+//                         at the width that is next to the one that the actions left. One that
+//                         fails gets a line "No picture of <name>: <why>.", the others go on, and
+//                         the call exits 0.
 //                         A page whose pictures are too large for one version loses its largest,
 //                         with a line for each. A line "Push: <arguments of qory>" pushes the
 //                         pictures of one page. The pages that the call did not open are on a
@@ -178,7 +185,8 @@ const { FRAME_MS, FRAMES_PER_SECOND, PAGE_WIDTHS: WIDTHS, PAGES_FILE, SCREENSHOT
 const { cut: cutFilm } = require('../lib/film-cut.cjs');
 const { screenHtml, screenMs } = require('../lib/film-screens.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
-const { lacking: lackingOf, namedPages, pictureFile } = require('../lib/page-names.cjs');
+const { changedOf, lacking: lackingOf, namedPages, pictureFile, plainName } =
+  require('../lib/page-names.cjs');
 const { variablesOf } = require('../lib/replay.cjs');
 const runLists = require('../lib/run-lists.cjs');
 const { appEnd, appStart } = require('../lib/runner.cjs');
@@ -1347,8 +1355,8 @@ module.exports = (lib) => {
       given.artifacts === undefined && given.folder === undefined ? way : null;
   }
 
-  // dueState returns what dueOf and wayOf read: shown, due and paths of pagesDue, steps, the
-  // rows of the build ledger, heads of headsOf, round of readRound, commit, the head of the
+  // dueState returns what dueOf and wayOf read: shown, due, paths and without of pagesDue, steps,
+  // the rows of the build ledger, heads of headsOf, round of readRound, commit, the head of the
   // working folder, and commits, the start commits. report is the path of --report, or
   // undefined.
   function dueState(io, given, verb, report) {
@@ -1387,13 +1395,14 @@ module.exports = (lib) => {
     ({ path: page, name, files })) });
 
   // unpaged returns the lines "No page known for <files>: the report of <step> has no address."
-  // of rows, built rows of the build ledger: one for each row whose report has no address and
+  // of rows, built rows of the build ledger: one for each row whose report has no page and
   // whose commits changed files of screens, entries of entryOf of verbs/screens.cjs, that no
   // other row with an address changed. It reads no row of a folder with no entry in screens,
   // as the run can lack that folder.
   function unpaged(io, rows, screens, verb) {
     const read = rows.filter((row) => screens.some(({ name }) => name === (row.folder || '.')))
-      .map((row) => ({ id: row.id, paged: lib.reportPages([row]).length > 0,
+      .map((row) => ({ id: row.id,
+        paged: lib.reportPages([row]).length > 0 || lib.noPictures([row], []).length > 0,
         files: new Set(rowEntries(io, row, verb).map(({ shown }) => shown)) }));
     return read.flatMap(({ id, paged, files }) => {
       const left = paged ? [] : screens.filter(({ shown }) => files.has(shown) &&
@@ -1416,8 +1425,9 @@ module.exports = (lib) => {
     if (why) return none(why);
     // A page that lacks a picture at some widths only is not due: it was too large before too.
     filmList(io, pages.filter((one) => lackingOf(one, one.files)));
-    const due = pages.filter((one) => !one.files.length);
-    if (pages.length && !due.length) return none('the stage has the pictures of the change');
+    const shown = pages.filter((one) => one.why === undefined);
+    const due = shown.filter((one) => !one.files.length);
+    if (shown.length && !due.length) return none('the stage has the pictures of the change');
     io.out.write(`Picture due: ${plural(screens.length, 'changed screen file')}.\n`);
     if (!due.length) {
       io.out.write(`No picture of ${names(screens)}: no report and no demo script has the ` +
@@ -1434,7 +1444,7 @@ module.exports = (lib) => {
   function dueOf(io, given, { report }) {
     const verb = 'film pages';
     if (starts.runTrack(io, verb) !== lib.TRACK_LISTS.track) return screensDue(io, given);
-    const { shown, due, paths, steps, commits } = dueState(io, given, verb, report);
+    const { shown, due, paths, without, steps, commits } = dueState(io, given, verb, report);
     const ids = (list) => list.map((one) => one.id).join(', ');
     let cause = ids(due);
     let why = null;
@@ -1445,11 +1455,9 @@ module.exports = (lib) => {
     } else if (!due.length) {
       why = `the change has the pictures of ${ids(shown)}`;
     }
+    if (!why && paths.length + without.length) filmList(io, changedOf(paths, without));
     if (!why && !paths.length) why = 'no criterion and no report has the address of a page';
-    if (!why) {
-      io.out.write(`Picture due: ${cause}.\n`);
-      filmList(io, namedPages(paths));
-    }
+    if (!why) io.out.write(`Picture due: ${cause}.\n`);
     io.out.write(`Pages: ${why ? `none: ${why}.` : shellWords(paths)}\n`);
     return 0;
   }
@@ -1507,9 +1515,33 @@ module.exports = (lib) => {
       one.from.startsWith('report-')) ? 'pictures' : 'build');
   }
 
-  // pagesOf takes the pictures of the pages that paths open.
-  function pagesOf(io, paths, given) {
+  // fileOf returns { name, actions } of the page called name that a file opens, or { name, why }
+  // when no run can open it: pageActions found why, or an action types a key of the run.
+  function fileOf(io, root, name, url) {
+    const got = lib.pageActions(root, name, io.plugin, url);
+    if (got.why) return { name, why: got.why };
+    try {
+      checks.typedKey(io, { setup: got.actions }, `Remove the key from ${name}.`);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return { name, why: error.more[0].replace(/\.$/, '') };
+    }
+    return { name, actions: got.actions };
+  }
+
+  // firstAt returns WIDTHS with the one next to the width that actions left first, then the
+  // others by their distance to it: a part of a page can be open at that width only.
+  function firstAt(actions) {
+    const { width = WIDTHS.at(-1) } = actions.findLast((one) => one.do === 'resize') || {};
+    return [...WIDTHS].sort((a, b) => Math.abs(a - width) - Math.abs(b - width));
+  }
+
+  // pagesOf takes the pictures of the pages of all: the paths, then the names of the pages that a
+  // file opens.
+  function pagesOf(io, all, given) {
     const root = artifactFolder(io);
+    const isName = (one) => plainName(one) === one;
+    const paths = all.filter((one) => !isName(one));
     const serve = serveOf(io, given, 'film pages');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
@@ -1524,6 +1556,14 @@ module.exports = (lib) => {
         `as paths that start with /.\n${short(outside, 80)} is no such page.`],
       'Took no pictures of pages.');
       return 1;
+    }
+    const opened = all.filter(isName).map((name) => fileOf(io, root, name, serve.url));
+    const files = opened.filter((one) => !one.why);
+    const missed = opened.filter((one) => one.why)
+      .map(({ name, why }) => `No picture of ${name}: ${why}.`);
+    if (!paths.length && !files.length) {
+      io.out.write(`${[...missed, ...withdrawals(io, root, serve.fast)].join('\n')}\n`);
+      return 0;
     }
     const first = checks.demoScripts(root, io)[0];
     const script = { scenario: 'pages', setup: first ? first.setup : [], steps: paths.map(
@@ -1549,9 +1589,13 @@ module.exports = (lib) => {
     };
     return cleaned(dir, () => {
       const capture = { kind: 'pages', dir, widths: WIDTHS };
+      const runs = files.map(({ name, actions }, at) => ({ name, actions,
+        dir: path.join(dir, `${at + 1}`), widths: firstAt(actions) }));
+      for (const one of runs) fs.mkdirSync(one.dir);
       let ran;
       try {
-        ran = checks.runScript(io, root, { serve, script, capture, keyFix, replay });
+        ran = checks.runScript(io, root, { serve, script, capture, keyFix, replay,
+          files: runs });
       } catch (error) {
         restored = restorer.putBack(io.env, top, root, before);
         throw told(error);
@@ -1569,13 +1613,23 @@ module.exports = (lib) => {
       }
       // A page that answers with an error, or that does not open, is no proof: it has no
       // picture and one line.
-      const { files, refused = [], reached = paths.length } = run.capture;
+      const { refused = [], reached = paths.length } = paths.length ? run.capture : {};
       const fix = (one) => `Check ${short(paths[one.step - 1], 50)} against the app: ` +
         `${one.why || `it answered ${one.status}`}.`;
       const taken = paths.slice(0, reached)
-        .filter((one, at) => !refused.some(({ step }) => step === at + 1));
+        .filter((one, at) => !refused.some(({ step }) => step === at + 1))
+        .map((page, at) => ({ page, dir, number: at + 1 }));
       const left = paths.slice(reached);
-      if (!taken.length && !left.length && !pictured(root).length) {
+      // Each file has a run of its own. One that the browser did not finish is still due, as the
+      // failure may be of the page before it.
+      runs.forEach(({ name, dir: folder }, at) => {
+        const { capture: got } = ran.runs[at + (paths.length ? 1 : 0)];
+        const { refused: [bad] = [], reached: begun = 1 } = got || { reached: 0 };
+        if (bad) missed.push(`No picture of ${name}: ${bad.why || `it answered ${bad.status}`}.`);
+        else if (begun) taken.push({ page: name, dir: folder, number: 1 });
+        else left.push(name);
+      });
+      if (!taken.length && !left.length && !missed.length && !pictured(root).length) {
         fs.rmSync(dir, { recursive: true, force: true });
         const errors = refused.map(fix);
         if (restored) errors.push(`${errors.pop()}\n${restored}`);
@@ -1584,8 +1638,8 @@ module.exports = (lib) => {
       }
       const lines = [...refused.map((one) => (one.why
         ? `No picture of ${paths[one.step - 1]}: ${one.why}.` : fix(one))),
-        ...(restored ? [restored] : []),
-        ...(taken.length ? [`Took ${plural(files.length, 'picture')} of ` +
+        ...missed, ...(restored ? [restored] : []),
+        ...(taken.length ? [`Took ${plural(WIDTHS.length * taken.length, 'picture')} of ` +
           `${plural(taken.length, 'page')} in ${path.join(FOLDER, PAGES)}/ at ` +
           `${WIDTHS.join(', ')} px.`] : []),
         ...kept(root, dir, taken), ...(left.length ? [`Still due: ${shellWords(left)}`]
@@ -1611,22 +1665,23 @@ module.exports = (lib) => {
       WIDTHS.some((width) => regular(path.join(folder, pictureFile(name, width)))));
   }
 
-  // kept moves the pictures pages-<N>-<width>.png of dir, of the Nth path of taken, to
-  // .film/pages/ of root under the name of the page, adds a page that the list there lacks to it,
-  // and removes dir. It returns the lines of film pages for them: "No picture of" for the largest
-  // ones of a page that one version has no room for, which it removes, and "Push:".
+  // kept moves the pictures pages-<number>-<width>.png of dir of each { page, dir, number } of
+  // taken to .film/pages/ of root under the name of the page, adds a page that the list there
+  // lacks to it, and removes dir. It returns the lines of film pages for them: "No picture of" for
+  // the largest ones of a page that one version has no room for, which it removes, and "Push:".
   function kept(root, dir, taken) {
     const folder = path.join(root, FOLDER, PAGES);
     const old = listOf(folder);
     if (!old.length) freshFolder(root, PAGES);
-    const pages = [...old, ...namedPages([...old.map((one) => one.path), ...taken])
+    const pages = [...old, ...namedPages([...old.map((one) => one.path),
+      ...taken.map((one) => one.page)])
       .filter((one) => !old.some(({ path: page }) => page === one.path))];
     writeJson(path.join(folder, PAGES_FILE), { pages });
-    const lines = taken.flatMap((page, at) => {
+    const lines = taken.flatMap(({ page, dir: from, number }) => {
       const { name } = pages.find((one) => one.path === page);
       const shots = WIDTHS.map((width) => {
         const file = path.join(folder, pictureFile(name, width));
-        place(path.join(dir, `pages-${at + 1}-${width}.png`), file);
+        place(path.join(from, `pages-${number}-${width}.png`), file);
         return { width, file, bytes: fs.statSync(file).size };
       });
       const fits = [...shots].sort((a, b) => a.bytes - b.bytes);

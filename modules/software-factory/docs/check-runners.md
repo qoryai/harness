@@ -383,10 +383,10 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:726-727`, `:1531-1532`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1571-1572`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:670-673`,
-`skills/running-a-software-workflow/lib/preflight.cjs:729-731`).
+`skills/running-a-software-workflow/lib/preflight.cjs:732-735`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`). The command can still
@@ -422,7 +422,7 @@ skill ends the run. When the app was loading for more than half of the time, `fi
 ## The size of a film
 
 The encode caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:239-274`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:247-282`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:160-169` asserts 300 at 535 s and 274 at
@@ -480,9 +480,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1206-1252`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1214-1260`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1275-1332`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1283-1340`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -517,7 +517,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:199-215`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -894,15 +894,16 @@ On the standard track, `film pages --due` lists the pages for the two reviewers 
 screens. The pictures are due when a file of the whole change matches the `paths` of a
 member of the group `reviewers` that the module of the demo surface provides, as
 `roles.json` has them. The pages are those of the lines "Pages:" of the developer's reports,
-the newest first, then those that the demo scripts open. A page with a current picture is
-not due: one that was pushed after the newest step with a new commit ended. A line "No
+the newest first, then those that the demo scripts open. A page of a line "No picture:" of a
+report has no picture, and the review and the build report name it. A page with a current
+picture is not due: one that was pushed after the newest step with a new commit ended. A line "No
 picture of <files>: <reason>." has the changed files when no page has an address. A line "No
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1408-1431`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1417-1441`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
-`skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:359-369`).
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:374-384`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `page-<words>-<width>.png` of the
@@ -919,7 +920,9 @@ shows the whole page, also below the window, with the images that a page loads o
 window: before each picture, `film pages` scrolls to the end of the page and back, and waits
 for the images that still load. The scroll goes on as images make the page longer, to at
 most 4 times its first height. The pictures of a page have 18 s for that, more in a call of
-one or two pages, and an image with no answer by then stays blank
+one or two pages, and an image with no answer by then stays blank. A picture of a page longer
+than the window makes the page 1 px wide for a moment, so the page can close an open part,
+such as a drawer, before it
 (`skills/running-a-software-workflow/lib/browser.cjs:1150-1205`,
 `skills/running-a-software-workflow/lib/budget.cjs:35-39`). A page has 120 s to answer and
 load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pages and the
@@ -930,18 +933,29 @@ page that does not open, that stops answering or that opens another origin gets 
 picture of <page>: <why>.", and the call ends there: the pages after it are still due. It
 also names each picture that is left out because those of its page have more than 10 MiB,
 the most of one version. For each page it prints a line `Push:`, and for each older picture
-of a page a line `Withdraw:`, with the arguments of `qory`. The pictures count only as the
-newest versions that the newest done `implement-fast-track` step with pictures lists under
-`pushed` in the build ledger, when its commit is the verified commit and its run pushed
-them. A later step with no pictures keeps them. With no such picture, the criterion is not
-met, with the evidence "No picture shows it.", and goes back to Build. A criterion with the
-check `Person` shows the same pictures, or with none "No picture or film shows it." The push
-check judges a row whose proof is such a picture the same way, and refuses a `Person` row
-without the pictures that Build took. It takes such a picture as proof only for a work item
-with a build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it
-reads the build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-357`,
-`skills/running-a-software-workflow/verbs/film.cjs:1334-1380`, `:1433-1455`,
+of a page a line `Withdraw:`, with the arguments of `qory`.
+
+A page whose address alone does not show the change, such as a cart with two products, has a
+name in the line "Pages:", in double quotes, and the file `.demo/pages/<name>.json` in the
+artifact folder: the `address` to open and the `setup`, at most 20 actions in the form of the
+`setup` of a demo script, with the sign-in. `film pages` opens these pages after those with an
+address, each in a new page of the browser. The first picture is at the width that the actions
+left, as a drawer can be open at that width only. A page that fails gets the line "No picture
+of <name>: <why>.", and the others go on. The developer then corrects its file, once
+(`skills/running-a-software-workflow/lib/demo-script.cjs:198-230`).
+
+The pictures of the fast track count only as the newest versions that the newest done
+`implement-fast-track` step with pictures lists under `pushed` in the build ledger, when its
+commit is the verified commit and its run pushed them. A later step with no pictures keeps
+them. With no such picture, the criterion is not met, with the evidence "No picture shows
+it.", and goes back to Build. A criterion with the check `Person` shows the same pictures, or
+with none "No picture or film shows it." The push check judges a row whose proof is such a
+picture the same way, and refuses a `Person` row without the pictures that Build took. It
+takes such a picture as proof only for a work item with a build ledger by
+`implement-fast-track`, as matrix takes it only on the fast track; it reads the build ledger
+and the screenshots
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-372`,
+`skills/running-a-software-workflow/verbs/film.cjs:1342-1388`, `:1443-1463`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).

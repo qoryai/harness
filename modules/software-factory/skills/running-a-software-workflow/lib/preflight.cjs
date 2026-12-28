@@ -715,7 +715,7 @@ module.exports = (lib) => {
   // runScript runs script, a demo script, once with video off through replay, the replay
   // program of the demo surface: it starts the app of serve, { command, url, cwd }, replays the
   // setup as a sign-in, then each step. It returns { missing } when the machine lacks the tool
-  // of the surface, as the program has it, else { app, run, log }: run is
+  // of the surface, as the program has it, else { app, run, runs, log }: run is
   // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no variable's value in it, or
   // null when the runner returned none. The pictures of SURE_PAGES pages share IMAGES_MS for
   // their images to load, and each page has OPEN_MS to open.
@@ -726,7 +726,11 @@ module.exports = (lib) => {
   // A call without keyFix is a fault of the code, and throws an Error. A film puts no file
   // back: it runs outside the session, on a checkout that nobody commits. film pages puts back
   // each file, a new one too (verbs/film.cjs).
-  function runScript(io, root, { serve, script, capture, dry = false, keyFix, replay }) {
+  // files, of film pages, is the pages that a file opens, each { actions, dir, widths }: each gets
+  // a run of its own after that of script, whose steps may then be none, and with it a new page
+  // of the browser. runs has the result of each run, and run the first of them.
+  function runScript(io, root, { serve, script, capture, dry = false, keyFix, replay,
+    files = [] }) {
     if (typeof keyFix !== 'string' || !keyFix) throw new Error('runScript needs keyFix');
     typedKey(io, script, keyFix);
     const options = io.preflight || {};
@@ -736,32 +740,39 @@ module.exports = (lib) => {
     const actionMs = options.actionMs || ACTION_MS;
     const signedInMs = options.signedInMs || SIGNED_IN_MS;
     const steps = script.steps.map((step) => step.actions);
-    const actions = [...script.setup, ...steps.flat()];
-    const names = typedNames([script]);
+    const actions = [...script.setup, ...steps.flat(), ...files.flatMap((one) => one.actions)];
+    const names = variablesOf(actions);
     const pages = Boolean(capture) && capture.kind === 'pages';
     const openMs = options.openMs || (pages ? OPEN_MS : undefined);
     let shared = capture;
+    let needMs = null;
     if (pages) {
       const { length } = capture.widths;
       const imagesMs = Math.floor((options.imagesMs || IMAGES_MS) /
-        (Math.min(steps.length, SURE_PAGES) * length));
+        (Math.min(steps.length + files.length, SURE_PAGES) * length));
       shared = { ...capture, imagesMs, pageMs: openMs + (imagesMs + PICTURE_MS) * length };
+      needMs = (list) => shared.pageMs + list.slice(1).reduce((sum, one) => sum +
+        (one.do === 'open' ? openMs : one.do === 'wait' ? one.timeout_ms || actionMs : 0), 0);
     }
     const result = waited(io, {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: [],
-      runs: [{ setup: script.setup, steps, names, capture: shared }], typed: names,
+      runs: [...(steps.length ? [{ setup: script.setup, steps, names, capture: shared }] : []),
+        ...files.map((one) => ({ setup: [], steps: [one.actions], names,
+          needMs: needMs(one.actions),
+          capture: { ...shared, dir: one.dir, widths: one.widths } }))],
+      typed: names,
       startMs, actionMs, signedInMs, openMs,
       limitMs: options.maxMs || maxMs(io.env), browserMs: options.browserMs, proc: options.proc,
     }, capture && !dry && ((ms, loadingMs) => stopped(script, capture.kind, ms, loadingMs)),
     replay, { files: capture && !dry ? undefined : serve.files });
     if (result.missing) return { missing: result.missing };
     const values = typedValues([{ names, actions }], io.env);
-    const [run] = hidden(result.runs || [], values);
-    if (run && run.capture && run.capture.refused) {
-      run.capture.refused = hidden(run.capture.refused, values);
+    const runs = hidden(result.runs || [], values);
+    for (const { capture: got } of runs) {
+      if (got && got.refused) got.refused = hidden(got.refused, values);
     }
-    return { app: result.app, run: run || null, log };
+    return { app: result.app, run: runs[0] || null, runs, log };
   }
 
   return { preflight, runScript, toolCheck, typedKey, serveOf, serveStart,

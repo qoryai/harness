@@ -1205,13 +1205,16 @@ class Page {
   }
 
   // whole returns the parameters of Page.captureScreenshot for the page from its top to its
-  // end, also below the window, at the width of the window.
+  // end, also below the window, at the width of the window. For a picture below the window,
+  // Chrome makes the page 1 px wide for a moment, so a script of a page longer than the window
+  // can close an open part before the picture. A page that fits the window keeps its width.
   async whole() {
     const { cssContentSize: size, cssLayoutViewport: view } =
       await this.send('Page.getLayoutMetrics');
     const width = await this.evaluate('window.innerWidth');
-    return { captureBeyondViewport: true, clip: { x: 0, y: 0, width,
-      height: Math.max(view.clientHeight, Math.ceil(size.height)), scale: 1 } };
+    const height = Math.max(view.clientHeight, Math.ceil(size.height));
+    return { captureBeyondViewport: height > view.clientHeight,
+      clip: { x: 0, y: 0, width, height, scale: 1 } };
   }
 
   // screenshot returns the PNG, or with format jpeg the JPEG, of the window of the page, or

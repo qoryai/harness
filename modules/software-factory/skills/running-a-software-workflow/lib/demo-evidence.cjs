@@ -12,7 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { PAGE_PICTURE, PAGES_NAME } = require('./page-names.cjs');
+const { PAGE_PICTURE, PAGES_NAME, plainName } = require('./page-names.cjs');
 
 module.exports = (lib) => {
   const { Missing, cleanLine, cut, isObject, parseJson, withoutMachine } = lib;
@@ -318,13 +318,27 @@ module.exports = (lib) => {
     .concat(pagesIn(`${one.check}\n${one.text}`).filter((page) => page !== '/'));
 
   // reportPages returns the pages of the line Pages: of the report of each of rows, rows of the
-  // build ledger, in their order.
-  const reportPages = (rows) => rows.flatMap((one) =>
-    pagesIn((/^Pages:(.*)$/m.exec(one.report || '') || [])[1]));
+  // build ledger, in their order: the address paths, then the names in double quotes, each of a
+  // page that a file opens (pageActions of lib/demo-script.cjs).
+  const reportPages = (rows) => rows.flatMap((one) => {
+    const line = (/^Pages:(.*)$/m.exec(one.report || '') || [])[1] || '';
+    return [...pagesIn(line), ...[...line.matchAll(/"([^"]*)"/g)]
+      .filter(([, name]) => !name.startsWith('/')).map(([, name]) => plainName(name))]
+      .filter(Boolean);
+  });
 
-  // pagesDue returns { shown, due, paths } for live, the live approved criteria on the fast
-  // track. shown is each criterion with the check Demo or Person. due is shown when it needs new
-  // pictures, else empty: when byPages finds none for commit, with commit null, for a change
+  // noPictures returns { page, why } of each line "No picture: <page>: <why>" of the report of
+  // each of rows, in their order, each page once and without those of paths. why is empty for a
+  // line that gives none.
+  const noPictures = (rows, paths) => rows.flatMap((one) =>
+    [...String(one.report || '').matchAll(/^No picture: (.+?)(?:: (.+))?$/gm)])
+    .map(([, page, why = '']) => ({ page: page.startsWith('/') ? page : plainName(page), why }))
+    .filter(({ page }, at, all) => page && !/^none$/i.test(page) && !paths.includes(page) &&
+      all.findIndex((one) => one.page === page) === at);
+
+  // pagesDue returns { shown, due, paths, without } for live, the live approved criteria on the
+  // fast track. shown is each criterion with the check Demo or Person. due is shown when it needs
+  // new pictures, else empty: when byPages finds none for commit, with commit null, for a change
   // that no commit has yet, or when findings, the open findings of readRound of
   // lib/report-build.cjs, have one of verification-reviewer or on a criterion of shown, and
   // another run than run took the pictures. The pictures show all criteria together, so one
@@ -335,7 +349,8 @@ module.exports = (lib) => {
   // criteria rest on. The pages of the steps of the points come after them.
   // Of each, the newest report comes first, as a later one corrects an address. report is the
   // report of the running step, or null, and heads is as standing of lib/feedback.cjs takes it.
-  // With no criterion in shown, paths has the pages of the reports, newest first.
+  // With no criterion in shown, paths has the pages of the reports, newest first. without is what
+  // noPictures returns for those reports.
   function pagesDue(context, ledger, { live, commit, report, heads, findings, run, inside }) {
     const shown = live.filter((one) => one.check === 'Person' || /^Demo: /.test(one.check));
     const again = findings.some(({ source }) => (source.kind === 'criterion'
@@ -352,8 +367,8 @@ module.exports = (lib) => {
     const change = (one) => one.id === 'small-change';
     const ordered = shown.length ? [...rows.filter(change), ...rows.filter((one) => !change(one))]
       : rows;
-    const paths = new Set([...shown.flatMap(pagesOf), ...reportPages(ordered)]);
-    return { shown, due: met && !again ? [] : shown, paths: [...paths].filter(inside) };
+    const paths = [...new Set([...shown.flatMap(pagesOf), ...reportPages(ordered)])].filter(inside);
+    return { shown, due: met && !again ? [] : shown, paths, without: noPictures(ordered, paths) };
   }
 
   // screenPages returns the paths of the pages that inside takes, for the screen reviewers of the
@@ -369,6 +384,6 @@ module.exports = (lib) => {
   }
 
   return { DEMO_FILM: FILM, MEDIA, RECORD_DEMOS, byDemo, byPages, currentPages, evidenceFiles,
-    failedScenarios, failedStart, failedStep, failedSteps, failedText, forPerson, pagesDue,
-    personPages, pushedPages, reportPages, screenPages, stepsOf, storedPages };
+    failedScenarios, failedStart, failedStep, failedSteps, failedText, forPerson, noPictures,
+    pagesDue, personPages, pushedPages, reportPages, screenPages, stepsOf, storedPages };
 };

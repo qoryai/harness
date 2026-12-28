@@ -135,7 +135,8 @@ Give the line "Working folder: read" at each start of the developer.
 
 ## The pictures alone
 
-Start no agent, change no file, and do this section once.
+Start no agent but in step 6 of "Pictures", change no file of a checkout, and do this
+section once.
 
 1. Run `step begin small-change implement-fast-track --inputs <inputs> --notes <file>...`,
    with the files of step 1 of "The step" and `<folder>/.reports/ledger.json`, which makes it
@@ -153,22 +154,26 @@ No exit of a call of this section ends the run or fails the step.
    With "Pages: none: <reason>", write "Pictures: <reason>" in your output, and end this
    section. With an exit other than 0, write "The run took no picture of the changed
    pages: " and its first line in your output, and end this section.
-3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
-   that last line, in its quotes, such as `film pages '/orders' '/settings' --inputs
-   <inputs>`, with `--folder <name>` for a folder of the change whose section of the
-   proposal has the `serve` row, and with a tool timeout of at least 600 s. With 0, write
-   each line on a page that answered with an error, and each that starts with "No picture
-   of", in your output. With another exit, write "The run took no picture of the changed
-   pages: " and its first line in your output, and end this section.
+3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path or
+   name of that last line, in its quotes, such as `film pages '/orders' 'The cart with two
+   products' --inputs <inputs>`, with `--folder <name>` for a folder of the change whose
+   section of the proposal has the `serve` row, and with a tool timeout of at least 600 s.
+   With 0, write each line on a page that answered with an error, and each that starts with
+   "No picture of", in your output. With another exit, write "The run took no picture of the
+   changed pages: " and its first line in your output, and end this section.
 4. Run each line `Push: <arguments>` that step 3 printed as `<qory> <arguments>`. With a
    failure other than 4, run it again, at most twice more. With 4, or after a third failure,
    remove the files of that line, and write "The run took pictures of <the path> and could
    not push them: " and the first line of the push in your output.
 5. When the last line of step 3 is `Still due: '<path>'...`, do steps 3 to 5 with those paths.
-6. When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` as `<qory>
-   <arguments>`. With a failure other than 4, run it again, at most twice more. When no call
-   exits with 0 or 4, write "The run could not withdraw older pictures: " and its first line
-   in your output.
+6. When lines "No picture of <name>: <why>" of step 3 have a name, not a path, do this once:
+   start the developer with all these lines, for no attempt, and do steps 3 to 5 with their
+   names. Its report is never the `--report` of the step. Of the lines "No picture of" for a
+   name, write only the last in your output.
+7. When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` of the last
+   call of step 3 as `<qory> <arguments>`. With a failure other than 4, run it again, at most
+   twice more. When no call exits with 0 or 4, write "The run could not withdraw older
+   pictures: " and its first line in your output.
 
 ## A session with no commit
 
