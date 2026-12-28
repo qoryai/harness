@@ -399,7 +399,7 @@ run.
    - With another exit, write "The run took no picture of the changed pages: " and its first
      line in your output, and end this section.
 2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
-   that last line, such as `film pages /orders /settings --inputs <inputs>`, and with a tool
+   that last line, in its quotes, such as `film pages '/orders' '/settings' --inputs <inputs>`, and with a tool
    timeout of at least 600 s. With any exit, write any line that starts with "Could not
    restore" in your output. With 0, also write each line on a page that answered with an
    error, and each that starts with "No picture of". With another exit, also write "No
@@ -408,7 +408,7 @@ run.
    failure other than 4, run it again, at most twice more. With 4, or after a third failure,
    remove the files of that line, and write "The run took pictures of <the path> and could
    not push them: " and the first line of the push in your output.
-4. When the last line of step 2 is `Still due: <path>...`, do steps 2 to 4 with those paths.
+4. When the last line of step 2 is `Still due: '<path>'...`, do steps 2 to 4 with those paths.
 5. When each push of step 3 exited with 0, run each line `Withdraw: <arguments>` as `<qory>
    <arguments>`. With a failure other than 4, run it again, at most twice more. When no call
    exits with 0 or 4, write "The run could not withdraw older pictures: " and its first line

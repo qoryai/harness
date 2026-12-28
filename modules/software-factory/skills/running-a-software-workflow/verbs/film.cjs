@@ -103,7 +103,7 @@
 //                         A page whose pictures are too large for one version loses its largest,
 //                         with a line for each. A line "Push: <arguments of qory>" pushes the
 //                         pictures of one page. The pages that the call did not open are on a
-//                         last line "Still due: <path>...", for another call. With none, a line
+//                         last line "Still due: '<path>'...", for another call. With none, a line
 //                         "Withdraw: <arguments of qory>" is for each stored artifact that shows
 //                         an older change and gets no push. The setup of the first demo script
 //                         that counts is the sign-in, if there is one. Each path of the checkout
@@ -119,7 +119,7 @@
 //                         the app is that of ## Commands in <name>, started in the checkout of
 //                         that folder, which is put back.
 //   film pages --due --inputs <path> [--report <file>]
-//                         takes no picture. Its last line decides: "Pages: /orders /settings"
+//                         takes no picture. Its last line decides: "Pages: '/orders' '/settings'"
 //                         lists the pages to film, and "Pages: none: <reason>." says that there
 //                         is none. With pictures due, a line "Picture due: " before it has the
 //                         cause, and the call empties <folder>/.film/pages/ and writes the pages
@@ -561,6 +561,10 @@ module.exports = (lib) => {
 
   // quoted returns text as one word of a shell line.
   const quoted = (text) => `'${text.replaceAll('\'', '\'\\\'\'')}'`;
+
+  // shellWords returns paths as words of a shell line, so that a session can type them as they
+  // stand: a path can have a & or a ;.
+  const shellWords = (paths) => paths.map(quoted).join(' ');
 
   // place moves file, written in the same folder, to its final name, as writeJson does.
   const place = (temporary, file) => fs.renameSync(temporary, file);
@@ -1437,7 +1441,7 @@ module.exports = (lib) => {
     }
     io.out.write(unpaged(io, lib.builtRows(steps, heads), screens, verb).join(''));
     // io.print cuts a long line, so a line that the session runs or reads whole is written here.
-    io.out.write(`Pages: ${due.map((one) => one.path).join(' ')}\n`);
+    io.out.write(`Pages: ${shellWords(due.map((one) => one.path))}\n`);
     return 0;
   }
 
@@ -1461,7 +1465,7 @@ module.exports = (lib) => {
       io.out.write(`Picture due: ${cause}.\n`);
       filmList(io, namedPages(paths));
     }
-    io.out.write(`Pages: ${why ? `none: ${why}.` : paths.join(' ')}\n`);
+    io.out.write(`Pages: ${why ? `none: ${why}.` : shellWords(paths)}\n`);
     return 0;
   }
 
@@ -1597,7 +1601,7 @@ module.exports = (lib) => {
         ...(taken.length ? [`Took ${plural(files.length, 'picture')} of ` +
           `${plural(taken.length, 'page')} in ${path.join(FOLDER, PAGES)}/ at ` +
           `${WIDTHS.join(', ')} px.`] : []),
-        ...kept(root, dir, taken), ...(left.length ? [`Still due: ${left.join(' ')}`]
+        ...kept(root, dir, taken), ...(left.length ? [`Still due: ${shellWords(left)}`]
           : withdrawals(io, root, serve.fast))];
       io.out.write(`${lines.join('\n')}\n`);
       return 0;

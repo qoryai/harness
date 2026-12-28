@@ -3933,7 +3933,7 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'also write "No picture of <the paths>: " and its first line, and end this section.',
     'Run each line `Push: <arguments>` that step 2 printed as `<qory> <arguments>`.',
     'With 4, or after a third failure, remove the files of that line',
-    'When the last line of step 2 is `Still due: <path>...`, do steps 2 to 4 with those paths.',
+    'When the last line of step 2 is `Still due: \'<path>\'...`, do steps 2 to 4 with those paths.',
     // A refused push leaves the older pictures of the pages in place.
     'When each push of step 3 exited with 0, run each line `Withdraw: <arguments>`',
     'write "The run could not withdraw older pictures: "');
@@ -4050,6 +4050,8 @@ function filmPages(w, call, ...paths) {
   return { lines: film.lines.filter((line) => !/^(?:Push|Withdraw|Restored)\b/.test(line)), pushed,
     withdrawn };
 }
+// DUE is the last line of film pages --due with paths.
+const DUE = (...paths) => `Pages: ${paths.map((one) => `'${one}'`).join(' ')}`;
 const TOOK = (pages) => `Took ${3 * pages} pictures of ${pages} page${pages === 1 ? '' : 's'} in ` +
   '.film/pages/ at 360, 768, 1280 px.';
 const NO_SCREEN = 'Pages: none: no screen file among the changed files.';
@@ -4059,7 +4061,7 @@ test('film pages --due on the standard track: a change to a screen gets its pict
   const w = screenWork();
   const call = session(w);
   screenStep(w, call, VIEW, '/orders');
-  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.', 'Pages: /orders']);
+  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.', DUE('/orders')]);
   // What the app writes in the checkout is put back, a new file too: "The end" commits all.
   const film = call('film', 'pages', '/orders', '--inputs', w.inputs);
   assert.equal(film.status, 0, film.out + film.err);
@@ -4077,13 +4079,13 @@ test('film pages --due on the standard track: a change to a screen gets its pict
   assert.equal(later('resume').status, 0);
   assert.deepEqual(duePages(w, later), [PICTURED]);
   doneStep(w, later, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
-  assert.equal(duePages(w, later).at(-1), 'Pages: /orders');
+  assert.equal(duePages(w, later).at(-1), DUE('/orders'));
   assert.deepEqual(filmPages(w, later, '/orders').pushed, [['page-orders', 0]]);
   assert.deepEqual(duePages(w, later), [PICTURED]);
   // With the pictures withdrawn, the stage has none.
   assert.equal(qory(w, later, 'artifact', 'push', 'screenshot', '--name', 'page-orders',
     '--withdraw').status, 0);
-  assert.equal(duePages(w, later).at(-1), 'Pages: /orders');
+  assert.equal(duePages(w, later).at(-1), DUE('/orders'));
 });
 
 test('film pages --due on the standard track: a fix in the second session of one run gets ' +
@@ -4100,7 +4102,7 @@ test('film pages --due on the standard track: a fix in the second session of one
     [['views/orders.html', '<h1>All orders</h1>\n']], []);
   // The report of the first session has the page of the file.
   assert.deepEqual(duePages(w, second), ['Picture due: 1 changed screen file.',
-    'Pages: /orders']);
+    DUE('/orders')]);
 });
 
 test('film pages: 13 pages in several calls, each page an artifact of its own', () => {
@@ -4109,18 +4111,18 @@ test('film pages: 13 pages in several calls, each page an artifact of its own', 
   const call = session(w);
   screenStep(w, call, VIEW, paths.join(', '));
   // The line has every path, however long it is.
-  assert.equal(duePages(w, call).at(-1), `Pages: ${paths.join(' ')}`);
+  assert.equal(duePages(w, call).at(-1), DUE(...paths));
   w.env.LIMIT = '6';
   const some = session(w, call, '1');
   const names = (from, to) => paths.slice(from, to)
     .map((one) => [`page-orders-${one.slice('/orders/'.length)}`, 0]);
   const first = filmPages(w, some, ...paths);
-  assert.deepEqual(first.lines, [TOOK(6), `Still due: ${paths.slice(6).join(' ')}`]);
+  assert.deepEqual(first.lines, [TOOK(6), DUE(...paths.slice(6)).replace('Pages', 'Still due')]);
   assert.deepEqual(first.pushed, names(0, 6));
   // A session that ended here leaves the other pages due, and the review names them.
-  assert.equal(duePages(w, some).at(-1), `Pages: ${paths.slice(6).join(' ')}`);
+  assert.equal(duePages(w, some).at(-1), DUE(...paths.slice(6)));
   const second = filmPages(w, some, ...paths.slice(6));
-  assert.deepEqual(second.lines, [TOOK(6), 'Still due: /orders/13']);
+  assert.deepEqual(second.lines, [TOOK(6), "Still due: '/orders/13'"]);
   assert.deepEqual(filmPages(w, some, '/orders/13'), { lines: [TOOK(1)], pushed: names(12, 13),
     withdrawn: [] });
   assert.deepEqual(duePages(w, some), [PICTURED]);
@@ -4133,7 +4135,7 @@ test('film pages: the largest picture of a page over 10 MiB is left out, and the
     const w = screenWork();
     const call = session(w);
     screenStep(w, call, VIEW, '/orders, /large');
-    assert.equal(duePages(w, call).at(-1), 'Pages: /orders /large');
+    assert.equal(duePages(w, call).at(-1), DUE('/orders', '/large'));
     const got = filmPages(w, call, '/orders', '/large');
     assert.deepEqual(got, { lines: [TOOK(2), 'No picture of /large at 1280 px: it is too large ' +
       'to store.'], pushed: [['page-orders', 0], ['page-large', 0]], withdrawn: [] });
@@ -4178,7 +4180,7 @@ test('one refused push of three withdraws nothing, and the review opens the othe
   assert.deepEqual(seen(w, second), ['No current pictures of the changed pages.',
     'Nobody looked at the layout of /orders, /settings and /old: the run has no picture of them.']);
   fs.writeFileSync(path.join(w.bin, 'refused'), 'page-settings');
-  assert.equal(duePages(w, second).at(-1), 'Pages: /orders /settings /old');
+  assert.equal(duePages(w, second).at(-1), DUE('/orders', '/settings', '/old'));
   const film = filmPages(w, second, '/orders', '/settings');
   assert.deepEqual([film.pushed, film.withdrawn], [[['page-orders', 0], ['page-settings', 4]], []]);
   assert.deepEqual(seen(w, second), [`Pictures of the changed pages: ${folder}`,
@@ -4188,7 +4190,7 @@ test('one refused push of three withdraws nothing, and the review opens the othe
     'page-orders-768.png']);
   // With each push stored, the older pictures of a page that got none are withdrawn.
   fs.rmSync(path.join(w.bin, 'refused'));
-  assert.equal(duePages(w, second).at(-1), 'Pages: /settings /old');
+  assert.equal(duePages(w, second).at(-1), DUE('/settings', '/old'));
   assert.deepEqual(filmPages(w, second, '/settings').withdrawn, [['page-old', 0]]);
 });
 
@@ -4202,7 +4204,7 @@ test('the artifact pages, from before each page had its own, shows no page and i
   assert.equal(qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages', '--note', 'Old',
     path.join(folder, 'pages-1-360.png')).status, 0);
   assert.equal(seen(w, call)[0], 'No current pictures of the changed pages.');
-  assert.equal(duePages(w, call).at(-1), 'Pages: /orders /settings');
+  assert.equal(duePages(w, call).at(-1), DUE('/orders', '/settings'));
   assert.deepEqual(filmPages(w, call, '/orders', '/settings').withdrawn, [['pages', 0]]);
 });
 
@@ -4237,7 +4239,7 @@ test('a step that commits only in another folder makes the pictures older ones',
   addRow(w, call, later);
   assert.deepEqual(duePages(w, call), [PICTURED]);
   addRow(w, call, { ...later, folder_bases: [{ folder: 'api', base: 'a'.repeat(40) }] });
-  assert.equal(duePages(w, call).at(-1), 'Pages: /orders');
+  assert.equal(duePages(w, call).at(-1), DUE('/orders'));
 });
 
 test('film pages --due on the standard track: a line names the screen files of a report with no ' +
@@ -4249,13 +4251,13 @@ test('film pages --due on the standard track: a line names the screen files of a
     [['views/orders.html', '<h1>All orders</h1>\n']], [], 'Pages: /orders\n\nLeft out: none');
   assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
     'No page known for views/help.html: the report of deliverable:d-2 has no address.',
-    'Pages: /orders']);
+    DUE('/orders')]);
   // A built row of a folder that this run lacks changes nothing.
   addRow(w, call, { id: 'deliverable:d-3', folder: 'gone', base: 'a'.repeat(40),
     commit: 'b'.repeat(40) });
   assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
     'No page known for views/help.html: the report of deliverable:d-2 has no address.',
-    'Pages: /orders']);
+    DUE('/orders')]);
 });
 
 test('film pages --due on the standard track: a change with no screen file gets no picture', () => {
@@ -4267,7 +4269,7 @@ test('film pages --due on the standard track: a change with no screen file gets 
   writeFile(w, 'views/orders.html', '<h1>Orders</h1>\n');
   git(w.repo, w.env, 'add', '-A');
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Merge the base');
-  assert.equal(duePages(w, call).at(-1), 'Pages: /orders');
+  assert.equal(duePages(w, call).at(-1), DUE('/orders'));
   const data = JSON.parse(read(w.inputs));
   composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, branch_base: {
     commit: git(w.repo, w.env, 'rev-parse', 'HEAD'),
@@ -4285,7 +4287,7 @@ test('film pages --due on the standard track: the pages of the report come first
   const call = session(w);
   screenStep(w, call, VIEW, '/orders, /settings');
   assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.',
-    'Pages: /orders /settings / /help']);
+    DUE('/orders', '/settings', '/', '/help')]);
 });
 
 test('film pages --due on the standard track: with no address, a line has the changed screens', () => {

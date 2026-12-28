@@ -296,7 +296,7 @@ test('a change that shows on a screen never stops the run, and the session takes
     '`serve` row, and with a tool timeout of at least 600 s.',
     'Run each line `Push: <arguments>` that step 3 printed as `<qory> <arguments>`.',
     'With 4, or after a third failure, remove the files of that line',
-    'When the last line of step 3 is `Still due: <path>...`, do steps 3 to 5 with those paths.',
+    'When the last line of step 3 is `Still due: \'<path>\'...`, do steps 3 to 5 with those paths.',
     'When each push of step 4 exited with 0, run each line `Withdraw: <arguments>`');
   // Each picture that is not taken has its reason in the output of the session.
   for (const line of ['write "Pictures: <reason>" in your output, and end this section', '"The run took no picture of the changed pages: " and its first ' +
@@ -1788,6 +1788,9 @@ const linesOf = (film, word) => film.lines.filter((line) => line.startsWith(`${w
   .map((line) => childProcess.execFileSync('/bin/sh', ['-c', `printf '%s\\0' ${line
     .slice(word.length + 2)}`], { encoding: 'utf8' }).split('\0').slice(0, -1));
 
+// DUE is the last line of film pages --due with paths.
+const DUE = (...paths) => `Pages: ${paths.map((one) => `'${one}'`).join(' ')}`;
+
 // pictures does "Pictures" of the skill, with written, the developer's report of the step, or
 // none: film pages --due, then film pages of the pages that it lists, and the push of each. It
 // returns the result of each call that ran, push the last one of a push, and pushed, the
@@ -1797,7 +1800,8 @@ function pictures(w, call, written) {
   const got = { pushed: [], due: call('film', 'pages', '--due', ...I(w),
     ...(written ? ['--report', written] : [])) };
   assert.equal(got.due.status, 0, got.due.out + got.due.err);
-  const pages = got.due.lines.at(-1).replace(/^Pages: /, '').split(' ');
+  const pages = got.due.lines.at(-1).replace(/^Pages: /, '').split(' ')
+    .map((one) => one.replace(/^'|'$/g, ''));
   if (pages[0] === 'none:') return got;
   got.film = call('film', 'pages', ...pages, ...I(w));
   if (got.film.status !== 0) return got;
@@ -1842,7 +1846,7 @@ test('a fast-track change with a screen file: the session takes pictures of its 
   const got = pictures(w, call, written);
   // No criterion needs a picture, so the screen files of the change decide.
   assert.deepEqual(got.due.lines, ['Picture due: 2 changed screen files.',
-    'Pages: /orders /settings']);
+    DUE('/orders', '/settings')]);
   // film pages reads the serve row and the App address of the approved proposal.
   assert.equal(got.film.status, 0, got.film.out + got.film.err);
   assert.equal(got.film.lines[1], 'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, ' +
@@ -2455,7 +2459,7 @@ test('a changed file that no screen rule matches still gets the picture of a cri
   assert.equal(begin(w, call).status, 0);
   const written = changed(w, call, LABELS, '/orders');
   const got = pictures(w, call, written);
-  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', 'Pages: /orders']);
+  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', DUE('/orders')]);
   assert.deepEqual(got.pushed, ['--pushed', 'screenshot/page-orders/1']);
   finish(w, call, written, got.pushed);
   assert.deepEqual(states(w), ['met']);
@@ -2465,7 +2469,7 @@ test('with the change there and nothing open, a session takes only the missing p
   const w = shop(DEMO, ['Tests'], ['Person', 'The label is easy to read.']);
   const call = built(w);
   assert.equal(begin(w, call).status, 0);
-  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-3.', 'Pages: /orders']);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-3.', DUE('/orders')]);
   const commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
   assert.equal(alone(w, call).push.status, 0);
   // The new row has no agent and no report, and the version of the pictures at the commit.
@@ -2558,7 +2562,7 @@ test('with the change there and its criterion open for want of a picture, a sess
   const lines = call('findings', 'open', open).lines.filter((line) => /^Fix first/.test(line));
   assert.match(lines[0], /^Fix first: f1 \(blocking, from report-tamper-reviewer\): /);
   assert.match(lines[1], /^Fix first: f2 \(blocking, from criterion ac-1\): /);
-  assert.deepEqual(due(w, call), ['Picture due: ac-1.', 'Pages: /orders']);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1.', DUE('/orders')]);
   assert.equal(way(w, call), 'Way: pictures');
   // A further finding, also one that a person accepted, is left to build.
   const both = read(open);
@@ -2643,7 +2647,7 @@ test('film pages --due finds a changed screen file in another folder of the run'
     'file among 0 changed files.']);
   const written = changed(w, call, [[`.qory/change-requests/${name}/locales/en.json`, EN('OK')]],
     '/orders');
-  const lines = ['Picture due: 1 changed screen file.', 'Pages: /orders'];
+  const lines = ['Picture due: 1 changed screen file.', DUE('/orders')];
   assert.deepEqual(due(w, call, '--report', written), lines);
   // A commit of the change leaves it a change of the run.
   commitChange(w, 'Change the label', path.join(w.repo, '.qory/change-requests', name));
@@ -2697,7 +2701,7 @@ test('an open finding on what the pictures show makes a session film again, once
   for (const source of [{ kind: 'criterion', name: 'ac-1' },
     { kind: 'reviewer', name: 'verification-reviewer' }]) {
     from(source);
-    assert.deepEqual(due(w, next), ['Picture due: ac-1.', 'Pages: /orders'], source.name);
+    assert.deepEqual(due(w, next), ['Picture due: ac-1.', DUE('/orders')], source.name);
     // Only the finding on the criterion is one of the picture alone.
     assert.equal(way(w, next), `Way: ${source.kind === 'criterion' ? 'pictures' : 'build'}`);
   }
@@ -2706,7 +2710,7 @@ test('an open finding on what the pictures show makes a session film again, once
   assert.equal(next('report', 'software-developer', written).status, 0);
   const got = pictures(w, next, written);
   // The newest report of the change gives the first page.
-  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', 'Pages: /orders/1 /orders']);
+  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', DUE('/orders/1', '/orders')]);
   assert.deepEqual(got.pushed, ['--pushed', 'screenshot/page-orders-1/1', '--pushed',
     'screenshot/page-orders/2']);
   assert.equal(next('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
@@ -2722,7 +2726,7 @@ test('film pages --due lists only pages of the app, and an error page is no pict
     ['Demo: Settings page', 'The page /settings shows "OK".']);
   const call = built(w, '/gone, /orders');
   assert.equal(begin(w, call).status, 0);
-  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-2.', 'Pages: /settings /gone /orders']);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-2.', DUE('/settings', '/gone', '/orders')]);
   const got = alone(w, call);
   assert.equal(got.film.lines[0], 'Check "/gone" against the app: it answered 404.');
   assert.deepEqual(fs.readdirSync(path.join(w.store, 'screenshot')), ['page-orders',
@@ -2731,7 +2735,7 @@ test('film pages --due lists only pages of the app, and an error page is no pict
   const home = shop(['Demo: /']);
   const first = session(home);
   assert.equal(begin(home, first).status, 0);
-  assert.deepEqual(due(home, first), ['Picture due: ac-1.', 'Pages: /']);
+  assert.deepEqual(due(home, first), ['Picture due: ac-1.', DUE('/')]);
 });
 
 test('the pages of the criteria come before the added pages, with no limit', () => {
@@ -2746,7 +2750,7 @@ test('the pages of the criteria come before the added pages, with no limit', () 
   const written = report(w, 'software-developer', developerReport(w, ['none'],
     '/help, /about, /orders'));
   assert.deepEqual(due(w, call, '--report', written), ['Picture due: ac-1, ac-2.',
-    'Pages: /settings /orders /help /about']);
+    DUE('/settings', '/orders', '/help', '/about')]);
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), commit);
 });
 

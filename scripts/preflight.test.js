@@ -3672,19 +3672,19 @@ test('film pages: a page that does not open is alone without a picture, and one 
   // Each call ends at the page that did not open, and the next one has the pages after it.
   assert.deepEqual(lines(pages({ openMs: 2000 }, '/orders', '/never', '/away', '/clock')),
     ['No picture of /never: the page did not answer within 2 s.', took(1),
-      'Still due: /away /clock']);
+      "Still due: '/away' '/clock'"]);
   assert.deepEqual(lines(pages({}, '/away', '/clock')), [`No picture of /away: ${away}.`,
-    'Still due: /clock']);
+    "Still due: '/clock'"]);
   // A script that leaves the app a moment after the load, and a frame of another origin, which
   // leaves the page as it is.
   assert.deepEqual(lines(pages({}, '/script-away', '/framed', '/clock')),
-    [`No picture of /script-away: ${away}.`, 'Still due: /framed /clock']);
-  assert.deepEqual(lines(pages({}, '/framed', '/clock')), [took(1), 'Still due: /clock']);
+    [`No picture of /script-away: ${away}.`, "Still due: '/framed' '/clock'"]);
+  assert.deepEqual(lines(pages({}, '/framed', '/clock')), [took(1), "Still due: '/clock'"]);
   assert.deepEqual(lines(pages({}, '/clock')), [took(1)]);
   assert.deepEqual(pictured().sort(), ['page-clock', 'page-framed', 'page-orders']);
   const next = pages({ maxMs: 40000 }, '/orders', '/never');
   assert.equal(next.status, 0, next.out + next.err);
-  assert.equal(next.out.trim().split('\n').at(-1), 'Still due: /never');
+  assert.equal(next.out.trim().split('\n').at(-1), "Still due: '/never'");
   const late = pages({ maxMs: 8000 }, '/never');
   assert.equal(late.status, 3, late.out + late.err);
   assert.deepEqual(late.out.split('\n').slice(0, 2), ['Open fewer pages, then run film pages ' +

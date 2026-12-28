@@ -151,7 +151,7 @@ No exit of a call of this section ends the run or fails the step.
    section. With an exit other than 0, write "The run took no picture of the changed
    pages: " and its first line in your output, and end this section.
 3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
-   that last line, such as `film pages /orders /settings --inputs <inputs>`, with `--folder
+   that last line, in its quotes, such as `film pages '/orders' '/settings' --inputs <inputs>`, with `--folder
    <name>` for a folder of the change whose section of the proposal has the `serve` row, and
    with a tool timeout of at least 600 s. With 0, write each line on a page that answered
    with an error, and each that starts with "No picture of", in your output. With another
@@ -161,7 +161,7 @@ No exit of a call of this section ends the run or fails the step.
    failure other than 4, run it again, at most twice more. With 4, or after a third failure,
    remove the files of that line, and write "The run took pictures of <the path> and could
    not push them: " and the first line of the push in your output.
-5. When the last line of step 3 is `Still due: <path>...`, do steps 3 to 5 with those paths.
+5. When the last line of step 3 is `Still due: '<path>'...`, do steps 3 to 5 with those paths.
 6. When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` as `<qory>
    <arguments>`. With a failure other than 4, run it again, at most twice more. When no call
    exits with 0 or 4, write "The run could not withdraw older pictures: " and its first line
