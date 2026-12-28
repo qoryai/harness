@@ -1223,7 +1223,8 @@ test('a defect of the app that a demo showed stays open for each later session u
   end(fifth, 'Reply: fixed: The export has each line.\nLook passed: scenario-10');
   const sixth = session(w);
   assert.deepEqual(lines(sixth), open);
-  fs.writeFileSync(file, 'Step 1: failed: The export has two lines.');
+  // Catches: a pass that did not repair the defect and replays with the same defect, so that the
+  // deliverable stays not built in each Build.
   end(sixth, 'Reply: fixed: The export has each line.\nLook passed: scenario-1');
   assert.deepEqual(lines(), ['Built: d-1.']);
 });

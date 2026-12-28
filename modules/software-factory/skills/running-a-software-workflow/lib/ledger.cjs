@@ -87,6 +87,7 @@ module.exports = (lib) => {
   const FINDING_STEP = /^fix:f[1-9][0-9]{0,8}$/;
   const POINT_STEP = /^fix:p[1-9][0-9]{0,8}$/;
   const REPLY = /^(?:\*\*)?Reply:(?:\*\*)?[ \t]+(fixed|disputed):[ \t]*(.*)$/;
+  const DISPUTED = /^(?:\*\*)?Reply:(?:\*\*)?[ \t]+disputed:/m;
   const REASON = 2000;
 
   // reply returns the reply of the report of the step id, { kind, reason }, from its first
@@ -300,6 +301,8 @@ module.exports = (lib) => {
   // checkout or an ancestor of it. A row before the newest revert of that folder that counts
   // replays none: the revert took its change back. A folder that the run lacks replays none, and
   // neither does a row that dueAgain of inputs reports, unless mine: this session started it.
+  // A pass of a deliverable with an open defect (openDefects of lib/demo-script.cjs) replays
+  // only when it disputed the defect: any other did not repair it.
   function replay(io, row, steps, folder = '.', { inputs, mine } = {}) {
     if (folderOf(row) !== folder || (!mine && dueAgain(io, row, inputs))) return false;
     let at;
@@ -310,6 +313,9 @@ module.exports = (lib) => {
       throw error;
     }
     const top = head(at);
+    if (row.kind === 'deliverable' && !DISPUTED.test(row.report || '') &&
+      lib.openDefects(steps, starts.headsOf(io, 'step begin'))
+        .some((one) => row.id === `deliverable:${one.deliverable}`)) return false;
     const rows = steps.filter((one) => folderOf(one) === folder);
     return rows.indexOf(row) >= lib.revertAt(rows, top) && follows(at, row.commit, top);
   }
