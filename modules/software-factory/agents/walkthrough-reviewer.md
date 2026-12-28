@@ -35,9 +35,9 @@ diff of the change. The verified commit is `target_version` of the draft `verifi
 at the top of the artifact folder, and the working folder is the checkout of the change at
 that commit.
 
-With the findings of round 1 and a line "Changed lines: <path>" in the prompt, read that file
-and the drafts, do "The second review" of `checking-walkthroughs`, and open each file listed
-below only when a finding or a changed line needs it.
+With a line "Changed lines: <path>" in the prompt, read that file and the drafts, do "The
+second review" of `checking-walkthroughs`, and open each file listed below only when a
+finding or a changed line needs it.
 
 The drafts are `walkthrough.md` and `look-at.json` at the top of the artifact folder. Read
 the list of the changed files at `.reports/changed-files.json` in the artifact folder, the

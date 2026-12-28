@@ -56,10 +56,10 @@ Fix.
 
 ## The second review
 
-With the findings of round 1 and a line "Changed lines: <path>" in the prompt, check only
-that each finding is fixed, and that each changed line in that file is true and follows this
-skill. Open only the parts of the diff and of the other sources that these need. Report a
-finding that is still open, and nothing else on an unchanged line.
+With a line "Changed lines: <path>" in the prompt, check only that each finding of round 1
+is fixed, and that each changed line in that file is true and follows this skill. Open only
+the parts of the diff and of the other sources that these need. Report a finding that is
+still open, and nothing else on an unchanged line.
 
 ## After the findings of round 2
 

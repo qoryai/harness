@@ -3100,9 +3100,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   on wording are left, the run puts the reviewer's new sentences in place itself. Before, the
   writer wrote both files again for each finding, and the second review read the whole change
   again. A fault that the first review missed in a line that nobody changed now stays.
-- `check-reviewer` reports the line on how a check tests its criterion (`observed`) when it
-  states more than that criterion asks. Before, the line could repeat that of another
-  criterion.
+- `check-reviewer` reports the line on how a check tests its criterion (`observed`), and the
+  result that the check writes, when it covers more than that criterion. Before, the text of
+  one criterion could repeat that of another.
 - The walkthrough says each fact once. A line about a file ends with the line number alone, such
   as `:17`, as the path is at its start. The table names each criterion in a few words, such as
   "AC-1, the cart's total", with its times in the film, such as 1:12, 1:30, in place of

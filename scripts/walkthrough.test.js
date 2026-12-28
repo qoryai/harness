@@ -593,12 +593,13 @@ test('round 2 changes and reviews only the lines that the findings concern', () 
     'removal, change only the lines that the findings concern, with Edit or, on Codex, ' +
     '`apply_patch`, and write no whole file again.'));
   // Catches: a second review that reads the whole change again.
-  assert.ok(flat('agents', 'walkthrough-reviewer.md').includes('With the findings of round 1 ' +
-    'and a line "Changed lines: <path>" in the prompt, read that file and the drafts, do "The ' +
-    'second review" of `checking-walkthroughs`,'));
+  assert.ok(flat('agents', 'walkthrough-reviewer.md').includes('With a line "Changed ' +
+    'lines: <path>" in the prompt, read that file and the drafts, do "The second review" of ' +
+    '`checking-walkthroughs`,'));
   const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
-  assert.ok(checking.includes('check only that each finding is fixed, and that each changed ' +
-    'line in that file is true and follows this skill.'));
+  assert.ok(checking.includes('With a line "Changed lines: <path>" in the prompt, check only ' +
+    'that each finding of round 1 is fixed, and that each changed line in that file is true ' +
+    'and follows this skill.'));
   assert.ok(checking.includes('Report a finding that is still open, and nothing else on an ' +
     'unchanged line.'));
 });

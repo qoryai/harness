@@ -3474,7 +3474,7 @@ test('the skill makes the walkthrough after the push of the verification', () =>
   // round 1, that reads only the changed lines.
   assert.ok(steps.includes('In round 2, after a review in round 1, run these two commands ' +
     'first, where 1 means that the file changed, and also give it the findings of that review, ' +
-    'unchanged, and the line "Changed lines: <folder>/.notes/new.diff":'));
+    'unchanged, and the line "Changed lines: <folder>/.notes/r2.diff":'));
   for (const reason of ['the list of changed files was not written',
     'an agent or the check script failed', 'the review of the walkthrough did not finish',
     'the check still failed after the removal', 'the push was refused 3 times']) {
@@ -3757,11 +3757,16 @@ test('a walkthrough session: the second review gets the changed lines of both fi
     .filter((line) => line.startsWith('diff '));
   assert.equal(diffs.length, 2, 'the two commands of the changed lines');
   for (const command of diffs) assert.equal(run(command).status, 1, command);
-  const changed = fs.readFileSync(path.join(wk.store, '.notes', 'new.diff'), 'utf8');
+  const changed = fs.readFileSync(path.join(wk.store, '.notes', 'r2.diff'), 'utf8');
   assert.deepEqual(changed.split('\n').filter((line) => /^[+-](?!--|\+\+)/.test(line)),
     ['-- Undo: revert the merge.', '+- Undo: revert the change.', '-  "The old sentence."',
       '+  "The new sentence."']);
   assert.ok(!changed.includes('What and why'), changed);
+  // Catches: sentences that nobody reads, when round 1 wrote no look-at.json.
+  fs.rmSync(path.join(wk.store, '.notes', 'look-at.json'));
+  for (const command of diffs) assert.equal(run(command).status, 1, command);
+  assert.match(fs.readFileSync(path.join(wk.store, '.notes', 'r2.diff'), 'utf8'),
+    /^\+ {2}"The new sentence\."$/m);
 });
 
 test('a walkthrough session: a check that stays red through the removal pushes none', () => {
