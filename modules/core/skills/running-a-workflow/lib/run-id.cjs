@@ -104,14 +104,12 @@ function inRun(one) {
   return (one.walled || walled)() || memberRun(one) !== null;
 }
 
-// sessionEnv returns the env of io with QORY_RUN_ID, QORY_SESSION and QORY_RUN_REPOSITORIES set to
-// qory.run_id, qory.session and qory.repositories of memberRun, or env as it is without it.
-// qory.repositories has the form of the variable: paths with a comma between two, the run's
-// repository first.
+// sessionEnv returns the env of io with QORY_RUN_ID and QORY_SESSION set to qory.run_id and
+// qory.session of memberRun, or env as it is without it.
 function sessionEnv(io) {
   const qory = memberRun(io);
-  return qory === null ? io.env : { ...io.env, QORY_RUN_ID: qory.run_id,
-    QORY_SESSION: String(qory.session), QORY_RUN_REPOSITORIES: qory.repositories };
+  return qory === null ? io.env
+    : { ...io.env, QORY_RUN_ID: qory.run_id, QORY_SESSION: String(qory.session) };
 }
 
 // reviewReports returns the folder of the reports of a review session,

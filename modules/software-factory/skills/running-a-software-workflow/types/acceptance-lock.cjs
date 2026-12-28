@@ -1236,15 +1236,15 @@ module.exports = (lib) => {
   // change request other than the working folder, by its name (lib/start.cjs).
   const FURTHER = '.qory/repositories';
 
-  // runRepositories returns { paths, lower }: the paths of QORY_RUN_REPOSITORIES in env as
+  // runRepositories returns { paths, lower }: the paths of list, as repositoriesOf returns it, as
   // written in the list, and the same paths in lower case, or null outside a run. The first
   // is the run's repository (qory CHANGELOG, "the first entry of `QORY_RUN_REPOSITORIES`"),
   // and the others are its further repositories. qory compares the paths in any letter case
   // on github.com (qory docs/run.md, "compared in any letter case"), so the lock compares
   // them in lower case, and reads a further repository from its folder as written in the
   // list.
-  function runRepositories(env) {
-    const paths = String(env.QORY_RUN_REPOSITORIES || '').split(',').map((one) => one.trim());
+  function runRepositories(list) {
+    const paths = String(list || '').split(',').map((one) => one.trim());
     return paths[0] ? { paths, lower: paths.map((one) => one.toLowerCase()) } : null;
   }
 
@@ -1376,7 +1376,7 @@ module.exports = (lib) => {
   // the session to a member. verb is `lock`, `lock --verify` or `step end`.
   function lockedFiles(data, env = {}, verb = 'lock', io = null, qory = undefined) {
     if (!isObject(data) || !Array.isArray(data.checks)) return null;
-    const listed = runRepositories(env);
+    const listed = runRepositories(starts.repositoriesOf(io, env));
     if (listed === null && io && starts.runId(io, verb)) {
       throw new Missing('Report to a member: the run has no list of its repositories, so ' +
         `${verb} cannot check them.`, [env.QORY_RUN_REPOSITORIES === undefined
