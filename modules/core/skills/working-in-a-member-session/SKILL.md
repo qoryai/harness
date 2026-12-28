@@ -44,8 +44,8 @@ work yourself.
 - Give a command 5 minutes, and `destination clone` the most that your program allows.
 - Start "done" through qory, then call `get_result` until it has the result.
 - When a needed program is missing, tell the member which one, before the work that needs it.
-- When a script prints "Install <program>, then take the work item again", stop the run with
-  that line, word for word, in place of the line that the workflow gives.
+- When a workflow stops the run after a script printed "Install <program>, restart this
+  program", stop it with that line, word for word, in place of its own.
 
 ## The end
 

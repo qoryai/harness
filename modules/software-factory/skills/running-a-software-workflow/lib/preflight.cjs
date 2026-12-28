@@ -170,10 +170,11 @@ module.exports = (lib) => {
   }
 
   // forMember returns text, and in a session on the computer of a member, which has no dev
-  // container, text with the line of LACKS in the words for the member.
+  // container, text with the line of LACKS in the words for the member. qory keeps the results of
+  // its steps while the member's program runs, so the member restarts it.
   const forMember = (io, text) => (lib.memberRun(io) ? text.replace(LACKS, (line, program) =>
-    `Install ${program === 'browser' ? 'Chrome' : program}, then take the work item again: the ` +
-    'film needs it.') : text);
+    `Install ${program === 'browser' ? 'Chrome' : program}, restart this program, then take the ` +
+    'work item again: the film needs it.') : text);
 
   // passes reports whether point passes the check of a point.
   function passes(point) {

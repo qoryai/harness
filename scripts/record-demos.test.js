@@ -2355,8 +2355,8 @@ test('a member reads which program to install, and a machine keeps its line', ()
     assert.equal(done.status, 3, done.out + done.err);
     return done.out.split('\n')[0];
   });
-  const FFMPEG = 'Install ffmpeg, then take the work item again: the film needs it.';
-  const CHROME = 'Install Chrome, then take the work item again: the film needs it.';
+  const [FFMPEG, CHROME] = ['ffmpeg', 'Chrome'].map((program) => `Install ${program}, restart ` +
+    'this program, then take the work item again: the film needs it.');
   const ADD_FFMPEG = 'Add ffmpeg to the dev container, then run film';
   const ADD_BROWSER = 'Add a browser to the dev container, then run preflight again.';
   assert.deepEqual(run(['film', 'scenario-1', ...given], noFfmpeg),
