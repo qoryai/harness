@@ -21,7 +21,10 @@ plan or an earlier demo script uses for the same value.
 
 A target is a CSS selector, or `text=<the visible words>` for the innermost element that
 shows those words. Take each target from the code of the screens, and use no XPath, script
-or `javascript:` address. Add a `wait` only when the page needs time to show a state.
+or `javascript:` address. Name a button or link by its words, or by an attribute that names
+it, such as `button[aria-label="Close"]`, when the words show more than once or it has none.
+Never name it by its place, such as `aside button`: a new button can take that place.
+Add a `wait` only when the page needs time to show a state.
 
 A step starts with the page as the step before left it, scrolled as it was, also after a
 `resize`. Scroll to each part of the expected result that is out of view, in its order.

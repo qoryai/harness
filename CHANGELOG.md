@@ -100,6 +100,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs resume` prints the defect.
   Before, `demo run` proved only that each action works, and each script whose frames did not
   show the result cost a filming and one more Build.
+- The demo author names a button or link by its words, or by an attribute such as `aria-label`,
+  and never by its place in the page. Before, a new button could take the click of an older demo.
 - `demo-reviewer` gives the cause of each failed step, not only of the first, and the demo
   author gets the finding of each. A correction of a demo script may add more than one `wait`
   or `scroll`. The demo author knows that a page stays scrolled from one step to the next.

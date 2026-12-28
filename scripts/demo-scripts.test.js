@@ -903,6 +903,9 @@ test('browser-screens ships the agent that fills the role demo-author and the sk
   const agent = fs.readFileSync(path.join(home, 'agents/browser-demo-author.md'), 'utf8');
   assert.match(agent, /^name: browser-demo-author$/m);
   assert.match(agent, /^model: \$\{qory:balanced\}$/m);
+  // Catches: a click on the first button of a box, which a later button takes.
+  inText(agent.replace(/\s+/g, ' '), 'Name a button or link by its words, or by an attribute that names it',
+    'Never name it by its place, such as `aside button`');
   assert.ok(fs.existsSync(path.join(home, 'skills/scripting-demos/SKILL.md')));
   // No entry of software-factory references the role, so a stack with no surface module
   // composes: a reference to a role that nothing fills fails the compose.
