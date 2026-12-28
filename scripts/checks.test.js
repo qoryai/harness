@@ -10544,9 +10544,10 @@ test('what keeps the asked work from its people after delivery is always a quest
   const writing = 'core/skills/writing-questions';
   has(writing, '4. keeps what the work asks for from the people it is for after it is ' +
     'delivered, such as "not before the summer sale" or a switch that stays off.');
-  has(writing, 'Only a member\'s word in Qory Apiary (an answer, a review comment or a note) ' +
-    'settles a point of reason 4, never the ticket or another source. Recommend that the ' +
-    'people get it as soon as it is delivered.');
+  has(writing, 'Only a member\'s word in Qory Apiary (an answer, a review comment, a ' +
+    'note or the instruction) settles a point of reason 4, never the ticket or another ' +
+    'source. Recommend that the people get it as soon as it is delivered. Write the draft ' +
+    'that way until a member says otherwise.');
   // Catches: a ticket's note that settles the point, or withdraws the question on it.
   has(writing, 'Except for reason 4, a point that a source settles changes no scope');
   has(writing, 'Except for reason 4, decide when the ticket,');
@@ -10564,7 +10565,19 @@ test('what keeps the asked work from its people after delivery is always a quest
     'when the ticket states it.');
   // Catches: a finding on a proposal that follows the recommended option of such a question.
   has('software-factory/skills/checking-proposals', 'An item that an open question covers is ' +
-    'not dropped when it has no recommended option, or for reason 4 of "Decide or ask"');
+    'not dropped when the question has no recommended option, or when the item keeps what the ' +
+    'work asks for from the people it is for after it is delivered.');
+  // Catches: a draft that copies the ticket's limit and asks nothing, so that no questions
+  // reviewer starts.
+  for (const [file, source] of [['checking-proposals', 'the ticket states it.'],
+    ['checking-specs', 'the ticket or the approved proposal states it.']]) {
+    has(`software-factory/skills/${file}`, 'with no open question on it and no member\'s word ' +
+      'that asks for it, is a finding marked `person`, `no direction` and `no break`, also ' +
+      `when ${source}`);
+  }
+  // Catches: a questions reviewer that reads "reason 4" without its text.
+  assert.ok(fs.readFileSync(path.join(MODULES, 'core/agents/questions-reviewer.md'), 'utf8')
+    .includes('- ${qory:skills/writing-questions}, when the draft has a new question.'));
 });
 
 test('a run recommends only an option that its draft does in full', () => {

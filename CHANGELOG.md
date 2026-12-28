@@ -3097,12 +3097,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - When a limit would keep the asked feature from the people it is for after the merge, such as
   "not before the summer sale" in the ticket or a switch that stays off, Explore and Shape ask
-  the member, and recommend that people get it at once. Only a member's answer, review comment
-  or note settles it. When it stays off, also by agreement, the first line of "Look at this
-  before you accept the work" says so and what turns it on. The first sentence of the writer now
-  stands before the lines on stand-ins, and with 5 such lines the last one gives way to it.
-  Build adds no such switch unless the spec asks for one. Before, a note in the ticket settled
-  the point, and nobody learned that the merged feature was off.
+  the member, and recommend that people get it at once. Only a member's answer, review comment,
+  note or instruction settles it. When it stays off, also by agreement, the first line of "Look
+  at this before you accept the work" says so and what turns it on. The first sentence of the
+  writer now stands before the lines on stand-ins, and with 5 such lines the last one gives way
+  to it. Build adds no such switch unless the spec, a criterion or a member asks for one.
+  Before, a note in the ticket settled the point, and nobody learned that the merged feature was
+  off.
 - Each run of Build can correct a demo script 2 times. Before, a script had 2 corrections over
   the whole work item, so a later Build could not repair a demo that had used them up. The build
   ledger takes the step ids `script:scenario-<N>#2` to `#99`.

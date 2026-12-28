@@ -25,18 +25,18 @@ For each open point, decide it yourself or ask a person. Ask a person when the p
 4. keeps what the work asks for from the people it is for after it is delivered, such as
    "not before the summer sale" or a switch that stays off.
 
-Only a member's word in Qory Apiary (an answer, a review comment or a note) settles a point
-of reason 4, never the ticket or another source. Recommend that the people get it as soon as
-it is delivered. A date that is part of the asked work, such as the start of a campaign, is
-no such point.
+Only a member's word in Qory Apiary (an answer, a review comment, a note or the instruction)
+settles a point of reason 4, never the ticket or another source. Recommend that the people
+get it as soon as it is delivered. Write the draft that way until a member says otherwise. A
+date that is part of the asked work, such as the start of a campaign, is no such point.
 
 Except for reason 4, a point that a source settles changes no scope, even when the ticket
 does not name it: a step that the asked work needs, shown by the target's records or by a
-public page that you read in this run. Decide it, and cite that source. A part
-released with the asked part at its version, or that the asked part requires beside it, comes
-with it: record no question on it, decided or open, and offer no option that leaves it
-behind. When a person's word, for reason 4 a member's, keeps that part back, follow that
-word, and never ask again about a point that a person answered.
+public page that you read in this run. Decide it, and cite that source. A part released with
+the asked part at its version, or that the asked part requires beside it, comes with it:
+record no question on it, decided or open, and offer no option that leaves it behind. When a
+person's word, for reason 4 a member's, keeps that part back, follow that word, and never
+ask again about a point that a person answered.
 
 Except for reason 4, decide when the ticket, the target's sources, a public page, a person's
 answers or a default that is safe to change later settles the point, and name it in the
