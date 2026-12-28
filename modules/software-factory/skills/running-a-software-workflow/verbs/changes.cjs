@@ -4,7 +4,7 @@
 // criteriaTarget returns (lib/build.cjs), prints the ids and writes
 // .qory/build/changes.json in the working folder:
 //   { mode, lock, criteria, target, changed, added, removed, unchanged, caused, tests, leaves,
-//     paths, commands, feedback }
+//     paths, commands, feedback, scenarios }
 // mode is `changes` or `none` when a lock and a build plan count, else `full`, as also for a
 // work item with no acceptance criteria (changeDescription of lib/build.cjs), with `reason`,
 // `target` when a criteria version counts, and, when a person's comment asks for other words
@@ -41,6 +41,12 @@
 // build plan in a session reads it; the tool guard reads none of it: `lock.writable` of the
 // type acceptance-lock decides the lift from the lock, the criteria and the causes of the run
 // (lib/rewrites.cjs).
+// scenarios is there only when a criterion that a demo shows changed and plan-implementation
+// brought no demo scenarios in line with the target yet: a group, as criterionGroups of
+// lib/amended.cjs returns one, with the points of the criteria that changed since the lock.
+// decision, the newest note that a criteria version after the lock is linked to, links the
+// demo scenarios too, or no later step reads them. With no such note, there is no decision and
+// no line "Scenarios to check:": the record of a reworded criterion links them then.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -217,6 +223,21 @@ module.exports = (lib) => {
       lib.fastPlan(new Context(start.artifacts, 'check', io.home), start.track));
   }
 
+  // scenariosOf returns the member scenarios for the criteria texts before, of the version was,
+  // and after, of target, or null.
+  function scenariosOf(context, before, after, was, target) {
+    const versions = context.counts('acceptance-criteria');
+    const { at } = versions.find((one) => one.number === target) || {};
+    if (context.counted('demo-scenarios') === null || context.counts('demo-scenarios')
+      .some((one) => lib.isObject(one.writer) && one.writer.workflow === 'plan-implementation' &&
+        lib.timeOf(one.at) >= lib.timeOf(at))) return null;
+    const points = lib.demoPoints(context, before, after);
+    if (!points.length) return null;
+    const linked = versions.filter((one) => one.number > was && one.number <= target &&
+      typeof one.decision === 'string').sort((a, b) => b.number - a.number)[0];
+    return { ...(linked ? { decision: linked.decision } : {}), output: 'demo-scenarios', points };
+  }
+
   function run(io) {
     const { lockType, readLock, pull, workingFolder } = lockReader;
     const def = lockType(io);
@@ -381,9 +402,11 @@ module.exports = (lib) => {
     const none = !diff.changed.length && !diff.added.length && !diff.removed.length &&
       !caused.length;
     const asks = feedbackAsks(io, context, live);
+    const scenarios = scenariosOf(context, before, after, was, target);
     const record = { mode: none ? 'none' : 'changes', lock: lock.number, criteria: was, target,
       changed: diff.changed, added: diff.added, removed: diff.removed,
-      unchanged: diff.unchanged, caused, tests, leaves, paths, commands, feedback: asks.ids };
+      unchanged: diff.unchanged, caused, tests, leaves, paths, commands, feedback: asks.ids,
+      ...(scenarios ? { scenarios } : {}) };
     const words = `acceptance-lock version ${lock.number}`;
     const under = { 'Causes of the run': why, [FEEDBACK]: asks.lines };
     const listed = (rows) => rows.filter(([, ids]) => ids.length).flatMap(([name, ids]) =>
@@ -394,7 +417,9 @@ module.exports = (lib) => {
     }
     const lines = listed([['Changed', diff.changed], ['Added', diff.added],
       ['Removed', diff.removed], ['Causes of the run', caused], ['Checks to write', tests],
-      ['Checks to drop', leaves], ['Commands to lock again', commands], [FEEDBACK, asks.ids]]);
+      ['Checks to drop', leaves], ['Commands to lock again', commands], [FEEDBACK, asks.ids],
+      ['Scenarios to check', scenarios && scenarios.decision
+        ? [...new Set(scenarios.points.map((point) => point.id))] : []]]);
     return done(record, lines, `Changes since ${words}: ${diff.changed.length} changed, ` +
       `${diff.added.length} added, ${diff.removed.length} removed.`);
   }

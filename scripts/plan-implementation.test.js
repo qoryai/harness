@@ -1300,6 +1300,15 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
     '`plan-implementation-<id>-scenario-reviewer` as `<name>`, with the scenario\'s id, such ' +
     'as `plan-implementation-scenario-2-scenario-reviewer`.');
   assert.ok(all > 0 && all < places[7] && again > places[8], shown);
+  // The other scenarios follow a changed criterion too, with the note as the link and no record.
+  assert.ok(flat(section(text, 'The order of the run')).includes('before step 5. Then, with the ' +
+    'line "Scenarios to check:" of the last `changes`, do "The demos of a changed criterion".'));
+  const others = flat(section(text, 'The demos of a changed criterion'));
+  assert.ok(others.includes('Skip this section when this session pushed the demo scenarios. ' +
+    'Otherwise do steps 2 to 4 of "A criterion that a demo checks" once, with no record and no ' +
+    'question.'), others);
+  assert.ok(others.includes('the push of step 4 has `--decision <decision>`'), others);
+  assert.ok(shown.includes('has `scenarios`, take its `points` instead'), shown);
   const made = flat(section(skill('running-a-software-workflow'), 'A change an agent made'));
   assert.ok(made.includes('`demo`: one more record for a reworded criterion that a demo ' +
     'checks, `<about>` `{"type": "demo-scenarios", "name": "main", "item": "<scenario-N>"}`'),

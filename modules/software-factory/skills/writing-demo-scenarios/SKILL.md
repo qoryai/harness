@@ -98,13 +98,15 @@ version, removed ones too, in id order. The reason is one short clause; quote a 
 ## A change from a person's feedback
 
 When the run gives you the line "A change from a person's feedback:" and one JSON group,
-change only the `item` of each of its points, in the copy of the newest demo scenarios, and
-keep every other byte. Read no other note, source or review comment.
+change only the `item` of each of its points and what this list adds, in the copy of the
+newest demo scenarios. Keep every other byte. Read no other note, source or review comment.
 
 - A point with no `item` adds one scenario at the end.
 - A point whose `id` is a criterion id, such as `ac-2`, has the row `before` and `after` in
   its `quote`: make the scenario show the row after. When that row is `null` or has the
   check `Tests`, remove the criterion from `Shows:`, and remove a scenario left with none.
+- When a row after, or a removed criterion, makes an `Intro:`, a Starting state, a step or a
+  result of another scenario wrong, change that part too, and only that.
 - When the checks script finds a Screen that is no screen of the mockup, set that Screen to
   a screen id of the mockup, also in another scenario.
 - List a point that the newest version already meets under "Already so:", with the words

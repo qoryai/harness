@@ -36,8 +36,7 @@ settle" and "Review comments", any `declines.md`, and the lines "What a demo can
 the harness has them. With the line "A change from a
 person's feedback:", one JSON group and the writer's list "Already so:" in place of the
 notes, review as `checking-demo-scenarios` lists in "Review of a change from a person's
-feedback": the scenarios of the points, and each Screen that the draft changed, also in
-another scenario.
+feedback": the scenarios of the points, and the parts of the others that it lists.
 
 The draft is `demo-scenarios.md` at the top of the artifact folder. Read the newest version,
 `<type>/main/v<N>/` with the largest `<N>`, of `demo-scenarios`, `acceptance-criteria`,

@@ -4810,6 +4810,66 @@ test('changes lists the added, changed and removed criteria, and the paths of th
     feedback: [] });
 });
 
+test('changes lists the changed criteria that a demo shows, until plan-implementation pushed ' +
+  'the demo scenarios', () => {
+  // Catches: a work item whose criteria changed after its lock, with one scenario in the new
+  // words and the others in the old ones, and no open point of its feedback: Build then has
+  // demos that contradict each other.
+  const words = (doc) => {
+    doc.criteria.find((one) => one.id === 'ac-1').text = 'The saved reply lists the new hours.';
+  };
+  const text = fs.readFileSync(path.join(MODULES, 'software-factory/testdata/demo-scenarios.md'),
+    'utf8');
+  // rooted returns a store whose criteria version 2 has change, and whose demo scenarios have a
+  // version at LATEST for each entry of versions.
+  const rooted = (change, ...versions) => {
+    const root = planned(twoRoot(change));
+    indexed(root, (index) => {
+      index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
+    });
+    versions.forEach((fields, at) => {
+      listed(root, 'demo-scenarios', at + 1, { at: LATEST, ...fields });
+      const dir = path.join(root, 'demo-scenarios', 'main', `v${at + 1}`);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'demo-scenarios.md'), text);
+    });
+    return root;
+  };
+  const by = (workflow) => ({ writer: { kind: 'run', run_id: 'run_7c3k1', workflow } });
+  const linked = { ...by('analyze-feedback'), decision: 'gd_1' };
+  const found = changes(rooted(words, {}, linked));
+  exitsWith(found, 0);
+  assert.ok(found.lines.includes('Scenarios to check: ac-1.'), found.out);
+  const { scenarios } = found.record;
+  assert.deepEqual([scenarios.decision, scenarios.output], ['gd_1', 'demo-scenarios']);
+  assert.deepEqual(scenarios.points.map((point) => [point.id, point.item, point.quote.after.text]),
+    [['ac-1', 'scenario-1', 'The saved reply lists the new hours.']]);
+  assert.notEqual(scenarios.points[0].quote.before.text, scenarios.points[0].quote.after.text);
+  // The push of plan-implementation ends it, for each later run too; an older one does not.
+  const none = (root) => {
+    const result = changes(root);
+    exitsWith(result, 0);
+    assert.doesNotMatch(result.out, /Scenarios to check/);
+    assert.equal('scenarios' in result.record, false);
+  };
+  none(rooted(words, {}, linked, by('plan-implementation')));
+  assert.match(changes(rooted(words, { ...by('plan-implementation'), at: LOCKED })).out,
+    /^Scenarios to check: ac-1\.$/m);
+  // With no note to link the push to, the session has the points for the scenario of a reworded
+  // criterion, and starts nothing by itself.
+  const unlinked = rooted(words, {});
+  indexed(unlinked, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0].decision = null;
+  });
+  const own = changes(unlinked);
+  assert.doesNotMatch(own.out, /Scenarios to check/);
+  assert.deepEqual(own.record.scenarios, { output: 'demo-scenarios', points: scenarios.points });
+  // No criterion with a demo changed, none changed at all, and no demo scenarios.
+  none(rooted(REWORDED, {}));
+  none(rooted(() => {}, {}));
+  none(rooted(words));
+});
+
 test('changes lists the criteria whose command is not the one the newest build plan builds', () => {
   const vitest = PLAN.replace('`npm test --`', '`npx vitest run`');
   // Only the targeted command changed: no criterion changed, and the lock is older than its plan.
