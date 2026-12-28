@@ -445,10 +445,11 @@ run.
      line in your output, and end this section.
 2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path or
    name of that last line, in its quotes, such as `film pages '/orders' 'The cart with two
-   products' --inputs <inputs>`, and with a tool timeout of at least 600 s. With any exit, write any line that
-   starts with "Could not restore" in your output. With 0, also write each line on a page
-   that answered with an error, and each that starts with "No picture of". With another
-   exit, also write "No picture of <the paths>: " and its first line, and end this section.
+   products' --inputs <inputs>`, and with a tool timeout of at least 600 s. With any exit,
+   write any line that starts with "Could not restore" in your output. With 0, also write
+   each line on a page that answered with an error, and each that starts with "No picture
+   of". With another exit, also write "No picture of <the paths>: " and its first line, and
+   end this section.
 3. Run each line `Push: <arguments>` that step 2 printed as `<qory> <arguments>`. With a
    failure other than 4, run it again, at most twice more. With 4, or after a third failure,
    remove the files of that line, and write "The run took pictures of <the path> and could

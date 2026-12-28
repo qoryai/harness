@@ -944,11 +944,11 @@ of <name>: <why>.", and the others go on. The developer then corrects its file, 
 
 The pictures of the fast track count only as the newest versions that the newest done
 `implement-fast-track` step with pictures lists under `pushed` in the build ledger, when its
-commit is the verified commit and its run pushed them. A later step with no pictures keeps them. With no such picture, the criterion is not
-met, with the evidence "No picture shows it.", and goes back to Build. A criterion with the
-check `Person` shows the same pictures, or with none "No picture or film shows it." The push
-check judges a row whose proof is such a picture the same way, and refuses a `Person` row
-without the pictures that Build took. It takes such a picture as proof only for a work item
+commit is the verified commit and its run pushed them. A later step with no pictures keeps
+them. With no such picture, the criterion is not met, with the evidence "No picture shows
+it.", and goes back to Build. A criterion with the check `Person` shows the same pictures, or
+with none "No picture or film shows it." The push check judges a row whose proof is such a picture the same way, and refuses a
+`Person` row without the pictures that Build took. It takes such a picture as proof only for a work item
 with a build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it
 reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:279-354`,

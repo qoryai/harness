@@ -334,8 +334,8 @@ module.exports = (lib) => {
       all.findIndex((one) => one.page === page) === at);
 
   // pagesDue returns { shown, due, paths, without } for live, the live approved criteria on the
-  // fast track. shown is each criterion with the check Demo or Person. due is shown when it needs new
-  // pictures, else empty: when byPages finds none for commit, with commit null, for a change
+  // fast track. shown is each criterion with the check Demo or Person. due is shown when it needs
+  // new pictures, else empty: when byPages finds none for commit, with commit null, for a change
   // that no commit has yet, or when findings, the open findings of readRound of
   // lib/report-build.cjs, have one of verification-reviewer or on a criterion of shown, and
   // another run than run took the pictures. The pictures show all criteria together, so one
