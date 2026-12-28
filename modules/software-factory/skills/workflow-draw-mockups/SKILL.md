@@ -19,11 +19,10 @@ Give the line "Working folder: read" at each start of every agent.
 
 ## The order of the run
 
-On a member's computer, first look whether Chrome or Chromium is installed. With neither, tell
-the member "Drawing mockups needs Chrome or Chromium. Install one, or hand the work item back
-to a machine.", and wait.
-
-1. Pull, then run `<qory> work-item show`.
+1. Pull, then run `<qory> work-item show`. On a member's computer, when the newest spec has a
+   `Mockup screen:`, look whether Chrome or Chromium is installed. With neither, tell the
+   member "Drawing mockups needs Chrome or Chromium. Install one, or hand the work item back to
+   a machine.", and wait.
 2. Start ${qory:agents/explorer} with the artifact folder, to find the target's styles and
    the screens nearest to those of the newest spec.
 3. Start ${qory:agents/designer} with the artifact folder, the run's number, the notes, any
