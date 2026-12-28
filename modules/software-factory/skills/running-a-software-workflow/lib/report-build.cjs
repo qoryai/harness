@@ -548,10 +548,10 @@ module.exports = (lib) => {
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
   }
 
-  // filmedPages returns { path, name, files } of each page that film pages had to take pictures
-  // of, in the order of its list, PAGES_FILE in .film/pages/ of the artifact folder root, with
+  // filmedPages returns { path, name, files, why } of each page that film pages had to take
+  // pictures of, in the order of its list, PAGES_FILE in .film/pages/ of the artifact folder root, with
   // files the names of its pictures that are regular files there, or that the list has as those
-  // of the stage.
+  // of the stage, and why the reason that the list has for a page with no picture, or empty.
   // A missing or unreadable list gives no page, and so does a path that PAGE_PATH does not match
   // and that is no name of plainName.
   // shortcut: the list shows the pictures that film pages took in this session, not those that
@@ -581,7 +581,8 @@ module.exports = (lib) => {
       PAGES_NAME.test(one.name)).map((one) => ({ path: one.path, name: one.name,
       files: PAGE_WIDTHS.map((width) => pictureFile(one.name, width))
         .filter((name) => regular(path.join(folder, name)) ||
-          (Array.isArray(one.files) && one.files.includes(name))) }));
+          (Array.isArray(one.files) && one.files.includes(name))),
+      why: typeof one.why === 'string' ? one.why : '' }));
   }
 
   // picturedPages returns { path, name, widths } of each page of filmedPages with a picture, with
@@ -590,16 +591,18 @@ module.exports = (lib) => {
     .map(({ path: page, name, files }) => ({ path: page, name, widths: PAGE_WIDTHS
       .filter((width) => files.includes(pictureFile(name, width))) }));
 
-  // unseenPages returns what lacking of lib/page-names.cjs returns for each page of filmedPages
-  // that lacks a picture.
-  const unseenPages = (root) => filmedPages(root).map((one) => lacking(one, one.files))
-    .filter(Boolean);
+  // unseenPages returns { words, why } of each page of filmedPages that lacks a picture: words is
+  // what lacking of lib/page-names.cjs returns, and why the reason of a page with none.
+  const unseenPages = (root) => filmedPages(root).map((one) => ({
+    words: lacking(one, one.files), why: one.files.length ? '' : one.why }))
+    .filter((one) => one.words);
 
-  // unseenLines returns the lines of the section UNSEEN for words, what unseenPages returned:
-  // one for each page, without those that the check of the report refuses, with machine as the
-  // pattern of context.machine.
-  const unseenLines = (words, machine) => words.map((one) => `- ${one}`)
-    .filter((line) => !refused(line, machine));
+  // unseenLines returns the lines of the section UNSEEN for pages, what unseenPages returned:
+  // one for each page, with its reason, or without it when the check of the report refuses that,
+  // with machine as the pattern of context.machine, and none when it refuses the page too.
+  const unseenLines = (pages, machine) => pages.flatMap(({ words, why }) =>
+    [...(why ? [`- ${words}: ${why}`] : []), `- ${words}`]
+      .filter((line) => !refused(line, machine)).slice(0, 1));
 
   // Where a member finds the pictures of a page in Qory Apiary: the stage tab of Build lists
   // each output under the heading Outputs, a version of a named artifact as its type and name,

@@ -53,9 +53,20 @@ function lacking({ path, name }, files) {
   return widths.length === PAGE_WIDTHS.length ? path : `${path} at ${listed(widths)} px`;
 }
 
-// unseenLine returns the sentence on words, what lacking returned for each page with no picture.
-const unseenLine = (words) => `Nobody looked at the layout of ${listed(words)}: the run has no ` +
-  `picture of ${words.length === 1 ? 'it' : 'them'}.`;
+// reasonOf returns why a page has no picture, for a person, from { status, outside, action }, what
+// lib/capture.cjs has in refused for it: action is the action that failed on the way there.
+const reasonOf = ({ status, outside, action }) => (status ? `the page showed an error, ${status}`
+  : outside ? 'the page left the app'
+    : action ? `a ${action === 'click' ? 'click' : 'step'} on the way there failed`
+      : 'the page did not load');
+
+// unseenLine returns the sentence on pages, { words, why } of each page that lacks a picture:
+// words is what lacking returned for it, and why the reason, when the run knows it.
+const unseenLine = (pages) => (pages.some((one) => one.why)
+  ? `Nobody looked at the layout of: ${pages.map(({ words, why }) =>
+    (why ? `${words} (${why})` : words)).join('; ')}.`
+  : `Nobody looked at the layout of ${listed(pages.map((one) => one.words))}: the run has no ` +
+    `picture of ${pages.length === 1 ? 'it' : 'them'}.`);
 
 module.exports = { PAGE_PICTURE, PAGES_NAME, changedOf, lacking, listed, namedPages, pictureFile,
-  plainName, unseenLine };
+  plainName, reasonOf, unseenLine };
