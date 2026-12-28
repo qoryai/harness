@@ -115,7 +115,7 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   assert.doesNotMatch(oneLine(section(WORKFLOW, 'The order of the run')), /`<suite>`/);
   says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
     '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
-  says(round, 'With 0, run no verdict, and end with the last line of `findings round`.');
+  says(round, 'With 0 otherwise, run no verdict, and end with the last line of `findings round`.');
   // Only an earlier exit records a verdict, and the skill never passed: the command of "Changes
   // requested", and the verdicts that go-back and built record: each other phrase states
   // that `qory run verdict` failed in one of them.
@@ -915,7 +915,15 @@ test('a part that a step left out and a person asked for is a blocking finding',
   says(section(WORKFLOW, 'The reviewers'), 'the line "The points of feedback: ' +
     '<folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it');
   says(agent('acceptance-reviewer'), 'It can also have the line "The points of feedback: ' +
-    '<path>", which step 8 there reads');
+    '<path>", which step 8 there reads, the line "The newest questions: <path>", a line ' +
+    '"Cannot be built: <step>" for each part that `judging-findings` counts as no finding');
+  // Nor has it an answer that no gate approved yet.
+  says(section(WORKFLOW, 'The reviewers'), 'It also gets each line "Cannot be built: <step>" ' +
+    'that `resume` printed, with the lines under it, and with a version of `questions` in ' +
+    '`<folder>/index.json` the line "The newest questions: ' +
+    '<folder>/questions/main/v<Q>/questions.json"');
+  says(section(checking, 'What the review reads'), 'Read the file on the line "The points of ' +
+    'feedback:" or "The newest questions:" of your prompt in place of that of `<start>`.');
   says(section(checking, 'Blocking in this area').split('- `non-blocking`')[0],
     '- `blocking`: a part of step 8 or of "The parts that a person asked for", with a ' +
       '`failing input` that shows what the change does not do. The `quote` is the words that ' +
@@ -924,6 +932,46 @@ test('a part that a step left out and a person asked for is a blocking finding',
     'part of the step that a criterion, a point, an answer or a decision asks for: build it, ' +
     'or report the change that the build plan needs. List no part that another row of the ' +
     'build plan builds.');
+});
+
+test('a part that cannot be built starts the reviewers, and the round records the stop', () => {
+  says(section(WORKFLOW, 'The ledger check'), 'and each row whose id `resume` printed after ' +
+    '"Cannot be built: ". A deliverable that it printed there counts as built in this section.');
+  for (const [text, names] of [[WORKFLOW, '<names>'],
+    [skill('workflow-review-fast-track'), 'code-reviewer']]) {
+    says(section(text, 'The round'), 'when `resume` printed a line "Cannot be built:", run ' +
+      '`<skill folder>/checks.cjs cannot-build --inputs <inputs> <reports> --reviewers ' +
+      `${names} <suite> <previous>\` once`);
+  }
+  // The session has built the rest, or nothing else was left: built starts the reviewers.
+  const row = { id: 'fix:f1', state: 'failed', report: 'Blocked: cannot be built: "Add a map" ' +
+    'can\'t be built: no place has an address.\n' };
+  for (const rows of [[row], [row, { id: 'fix:f2', state: 'done' }]]) {
+    const made = builtWork(rows);
+    const result = made.built();
+    assert.equal(result.status, 0, result.out + result.err);
+    assert.match(result.lines.at(-1), /^Review the change: /);
+    assert.match(goBack(made).lines[0], /^Go on: /);
+  }
+  // A finding of this review that the reviewer left open is the part; any other one is not.
+  const made = builtWork([row]);
+  const previous = path.join(made.w.artifacts, 'previous.json');
+  const reports = path.join(made.w.artifacts, 'reports');
+  fs.mkdirSync(reports);
+  fs.writeFileSync(path.join(reports, 'acceptance-reviewer.json'),
+    '{"reviewer": "acceptance-reviewer", "findings": []}');
+  const stop = (...ids) => {
+    fs.writeFileSync(previous, JSON.stringify({ round: 2, findings: ids.map((id) => ({ id,
+      stage: 'st_1', source: { kind: 'reviewer', name: 'acceptance-reviewer' },
+      severity: 'blocking', state: 'open', quote: 'Add a map', problem: 'P.', fix: 'F.',
+      proof: 'failing input: x', point: 'The map is missing.', disputed: false,
+      replies: [] })) }));
+    return made.call('cannot-build', '--inputs', made.w.inputs, reports, '--reviewers',
+      'acceptance-reviewer', '--previous', previous).lines;
+  };
+  assert.deepEqual(stop('f1', 'f3'), ['Go on: the next round fixes 1 other blocking finding first.']);
+  assert.deepEqual(stop('f1'), ['"Add a map" can\'t be built: no place has an address.',
+    'Stopped: the run recorded escalate with the points.']);
 });
 
 test('a newest row of implement-plan that failed gives the line of the open step', () => {

@@ -2868,6 +2868,46 @@ test('after Request changes at Verify\'s gate, the next session builds the point
     [row.id, row.state]), [['small-change', 'done'], ['fix:p1', 'done'], ['fix:p2', 'done']]);
 });
 
+// Catches: on the fast track, a point that no way can build ends the run as a failure, or the
+// next round tries it again.
+test('a point that cannot be built stops for a person after the review of the others', () => {
+  contains(section(WORKFLOW, 'The order of the run'), 'When this session ended or replayed no ' +
+    'step as done, do only "The end".');
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  writeNotes(w, [REQUEST, RETURN]);
+  sorted(w, 1, { sources: OKAY.sources, points: [{ ...OKAY.points[0], id: 'p1',
+    change: 'The button has the logo.' }, { ...OKAY.points[0], id: 'p2' }] });
+  const call = laterSession(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  const TEXT = '"Show the logo" can\'t be built: a label has only text.';
+  assert.equal(call('step', 'begin', 'fix:p1', 'implement-fast-track', ...I(w),
+    path.join(w.artifacts, 'feedback/main/v1/feedback.json')).status, 0);
+  const ended = call('step', 'end', 'fix:p1', 'failed', '--report', report(w, 'cannot-be-built',
+    `Blocked: cannot be built: ${TEXT}\n`), '--attempt', DEVELOPER);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  fixPoint(w, call, 'p2', 1, [['locales/en.json', EN('Okay')], ['locales/de.json', DE('Okay')]],
+    'The button reads "Okay".');
+  assert.ok(fs.readFileSync(submit(w, call).report, 'utf8')
+    .startsWith('# Build report: Fast track\n'));
+  // The next session of the run has nothing left to build, and the review records the stop.
+  assert.equal(qory(w, call, 'artifact', 'pull', 'build-ledger').status, 0);
+  assert.deepEqual(call('feedback', 'points').lines,
+    ['Open points: 0 to fix; 0 groups of criterion changes.']);
+  assert.equal(way(w, call), 'Way: report');
+  const again = call('resume').lines;
+  assert.deepEqual(again.slice(0, 2), ['Cannot be built: fix:p1', `  ${TEXT}`]);
+  const reports = fresh('reports');
+  fs.writeFileSync(path.join(reports, 'code-reviewer.json'),
+    '{"reviewer": "code-reviewer", "findings": []}');
+  call.env.QORY_SESSION = String(Number(call.env.QORY_SESSION || 1) + 1);
+  const stopped = call('cannot-build', ...I(w), reports, '--reviewers', 'code-reviewer');
+  assert.deepEqual(stopped.lines.slice(0, 1), [TEXT], stopped.out + stopped.err);
+  assert.match(stopped.lines.at(-1), /^Stopped: /);
+});
+
 // The line of ## Left out for a point outside the fast track, as lib/report-build.cjs writes it.
 const NOT_BUILT = (request) => `- Not built: ${request}, because the Fast track is only for ` +
   `${TEXT_KIND}.`;
@@ -3237,7 +3277,8 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   // else, and checks that the change meets each point.
   contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and the path ' +
     '`<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of the run" when it ' +
-    'has a point of feedback. Pass nothing else. The reviewer checks that the change meets ' +
+    'has a point of feedback, and each line "Cannot be built: <step>" that `resume` printed, ' +
+    'with the lines under it. Pass nothing else. The reviewer checks that the change meets ' +
     'each point.');
   assert.doesNotMatch(oneLine(REVIEW), /"the notes" of `running-a-workflow`/);
   // feedback points lists only the points that no step built, so the review reads the file.
@@ -3262,17 +3303,18 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   assert.match(agent('code-reviewer'), /\ndescription: [^\n]*as an agent of the review-fast-track session\./);
 });
 
-test('the review skill needs no build plan, no lock and no ledger, and sends no verdict', () => {
+test('the review skill needs no build plan and no lock, and sends no verdict of its own', () => {
   // review-implementation ends a work item with no build plan with this line; the fast track has
   // none.
   contains(skill('workflow-review-implementation'), 'The work item has no build plan, so the ' +
     'change was not reviewed.');
   assert.doesNotMatch(REVIEW, /so the change was not reviewed|Run Plan implementation/);
-  assert.doesNotMatch(REVIEW, /`lock --verify`|checks\.cjs resume|checks\.cjs panel|build-ledger\.json|build-plan\.md|Deliverables/);
-  contains(section(REVIEW, 'The order of the run'), 'and no `resume`.');
-  // The work item has a ledger, which implement-fast-track pushed: the session reads no row of it.
-  contains(REVIEW, 'reads no build plan, acceptance lock or build ledger.');
-  assert.doesNotMatch(oneLine(REVIEW), /no build ledger/);
+  assert.doesNotMatch(REVIEW, /`lock --verify`|checks\.cjs panel|build-ledger\.json|build-plan\.md|Deliverables/);
+  // resume prints each part that cannot be built from the ledger that implement-fast-track pushed.
+  contains(section(REVIEW, 'The order of the run'),
+    'then `<skill folder>/checks.cjs resume` once.');
+  contains(REVIEW, 'reads no build plan or acceptance lock.');
+  contains(REVIEW, 'Run no `step begin` and no `step end`.');
   const round = section(REVIEW, 'The round');
   contains(round, 'Run `<skill folder>/checks.cjs findings round <reports> --reviewers ' +
     'code-reviewer <suite> <previous>` once.');
@@ -3281,7 +3323,8 @@ test('the review skill needs no build plan, no lock and no ledger, and sends no 
     '`<previous>` is `--previous <qory.review_session.previous_findings>`, each when the ' +
     'input file has that member, else nothing.');
   assert.doesNotMatch(oneLine(section(REVIEW, 'The order of the run')), /`<suite>`/);
-  contains(round, 'With 0, run no verdict, and end with the last line of `findings round`.');
+  contains(round, 'With 0 otherwise, run no verdict, and end with the last line of ' +
+    '`findings round`.');
   contains(round, 'qory then sends the verdict: `changes-requested` while a blocking finding ' +
     'of the stage is open, else `passed`.');
   assert.doesNotMatch(REVIEW, /run verdict|## The end|## Changes requested/);
@@ -3306,7 +3349,8 @@ test('code-reviewer confirms each changed text value and reports a change of beh
   contains(text, 'Confirm that the change meets each point of feedback that counts. Report a ' +
     'point that the change does not meet as a `blocking` finding whose `point` quotes the ' +
     'words of the person in double quotes. In each text of the finding, write `\'` for a `"` ' +
-    'in their words.');
+    'in their words. What "A part that is asked for" of `judging-findings` lists as no finding ' +
+    'is none here.');
   contains(text, 'Confirm that each text value that the change changes in a code file is text ' +
     'that a person reads, and not a key, an address, a selector, a test id or a query.');
   contains(text, 'Report a change that can alter what the product does as a `blocking` finding ' +

@@ -36,6 +36,8 @@ module.exports = (lib) => {
     FINDINGS_BYTES, Missing, isObject, mostBytes, quote, reviewerFindings, schema, sha256,
   } = lib;
   const rewrites = require('./rewrites.cjs')(lib);
+  const { lastRound, sessionWorkflow } = require('./session.cjs')(lib);
+  const cannotBuild = require('./cannot-build.cjs')(lib);
 
   const TYPE = 'build-ledger';
   const LOADED = schema.load(SCHEMAS, TYPE);
@@ -63,32 +65,6 @@ module.exports = (lib) => {
   // and no change to it: a row under any other name counts, so a wrong name passes no limit.
   const planLimit = (steps, run) => steps.filter((row) => row.id === 'plan' &&
     row.workflow !== 'plan-implementation' && row.run === run).length >= PLAN_CHANGES;
-
-  // lastRound reports whether the stage of the work item is in the last round of its loop, so
-  // that no later round can build a change to the plan: Build then starts again at its plan. A
-  // `work-item show` that fails or gives no round counts as a round left.
-  function lastRound(io) {
-    const { item } = lib.workItemShow(io.qory || lib.qoryPath(), io.env, io.spawn);
-    const stage = isObject(item) ? item.stage : null;
-    return isObject(stage) && Number.isInteger(stage.round) && Number.isInteger(stage.rounds) &&
-      stage.round >= stage.rounds;
-  }
-
-  // sessionWorkflow returns the workflow of the session, qory.workflow.name of the
-  // inputs.json in the harness home of the plugin of io, which no argument of a call sets, or
-  // null with no home, with an inputs.json that cannot be read, or with no such name, as
-  // outside a run and with a qory that writes no qory.workflow.
-  function sessionWorkflow(io) {
-    const home = homeOf(io.plugin);
-    if (!home) return null;
-    try {
-      const { name } = JSON.parse(fs.readFileSync(path.join(home, 'inputs.json'), 'utf8'))
-        .qory.workflow;
-      return typeof name === 'string' ? name : null;
-    } catch {
-      return null;
-    }
-  }
 
   const LOCK = 'acceptance-lock.json';
   const REPORT_LINE = (file) => `The report of this file is ${file}.`;
@@ -928,8 +904,16 @@ module.exports = (lib) => {
   // row of one: the ids that are built, and those whose newest pass is done with a commit that
   // is not on the branch, as builtRows of lib/feedback.cjs reads them. A deliverable with an open
   // defect that a demo showed (openDefects of lib/demo-script.cjs) is not built, and the line
-  // "Repair <id>:" has the defect. A scenario that is removed counts for nothing.
+  // "Repair <id>:" has the defect. A scenario that is removed counts for nothing. Before them
+  // are the lines of each part that cannot be built (lib/cannot-build.cjs): "Cannot be built:
+  // <id>", with its text under it.
   function built(io, { steps }) {
+    const parts = cannotBuild.listed(io, steps).map(({ row, text }) =>
+      [`Cannot be built: ${row.id}`, ...text.match(WRAPPED)].join('\n'));
+    return [...parts, ...deliverables(io, steps)];
+  }
+
+  function deliverables(io, steps) {
     const newest = new Map();
     for (const row of steps.filter((one) => one.kind === 'deliverable')) {
       const top = newest.get(row.id);

@@ -1160,6 +1160,17 @@ test('feedback build: the fast track counts only the open fixes', () => {
     NEEDED);
 });
 
+// Catches: each later comment sends the work item back to Build for a part that no way can build
+// and that a person accepted.
+test('feedback build: a point that cannot be built needs no other Build', () => {
+  const parts = (...states) => builds(build({ feedback: [{ data: { sources: [S1], points: [P1] } }],
+    'build-ledger': ledger(...states) }));
+  const stopped = { id: 'fix:p1', state: 'failed', report: 'Blocked: cannot be built: "The ' +
+    'export has no header row" can\'t be built: the format has no header.\n' };
+  assert.deepEqual(parts(stopped), NOT_NEEDED);
+  assert.deepEqual(parts(stopped, { id: 'fix:p1', state: 'failed', report: 'blocked\n' }), NEEDED);
+});
+
 // In Build, the workflows after analyze-feedback build the work, and a changes-requested of
 // Build is a return: the session ends passed. outputs.json tells the stage of the run.
 test('feedback build: a run whose stage makes the build report needs no other Build', () => {

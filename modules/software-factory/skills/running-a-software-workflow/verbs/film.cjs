@@ -324,6 +324,7 @@ module.exports = (lib) => {
   const starts = startOf(lib);
   const { pull } = lib.lockReader;
   const { fetcher } = require('../lib/stored-locks.cjs')(lib);
+  const cannotBuild = require('../lib/cannot-build.cjs')(lib);
   const { changeScreens, changedEntries, changedFiles, rowEntries } =
     require('./screens.cjs').facts(lib);
   const restorer = require('../lib/restore.cjs')(lib);
@@ -1449,7 +1450,8 @@ module.exports = (lib) => {
   // wayOf is film pages --way: it prints the way that the session takes, from the records that
   // the session would else weigh. At the start, with no step begun:
   // - "Way: build" when the change is not built, that is, no done row small-change stands in the
-  //   build ledger, or when a point of feedback or a finding is left to build. With a finding
+  //   build ledger, or when a point of feedback or a finding is left to build, but no point that
+  //   cannot be built (lib/cannot-build.cjs). With a finding
   //   on a criterion whose picture is due, it is also the way when the newest done step of the
   //   commit is of an earlier run and pushed no picture: the address of the page may be wrong,
   //   and only a developer corrects it;
@@ -1482,7 +1484,9 @@ module.exports = (lib) => {
     context.spawn = io.spawn || null;
     context.fetch = fetcher(io, verb);
     const built = lib.builtRows(steps, heads).some((one) => one.id === 'small-change');
-    if (!built || lib.openFixes(context, lib.storedFeedback(context), heads).length) {
+    const parts = cannotBuild.left(io, steps).map(({ row }) => row.id);
+    if (!built || lib.openFixes(context, lib.storedFeedback(context), heads)
+      .some((point) => !parts.includes(`fix:${point.id}`))) {
       return tell('build');
     }
     const findings = round ? [...round.findings, ...round.accepted] : [];

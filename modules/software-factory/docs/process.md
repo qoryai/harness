@@ -588,9 +588,24 @@ do, when no criterion states it: `verification-reviewer` compares the change wit
 the answers, the decisions and the spec (`skills/judging-criteria/SKILL.md`, "The parts that a
 person asked for"). Build's `acceptance-reviewer` does the same check before it. Such a part
 may have a row with `none` in Criteria in a build plan that follows a stored one
-(`skills/running-a-software-workflow/types/build-plan.cjs`, `asked`). When no way can build it,
-`implement-plan` ends with `escalate` at Build, and the point `"<their words>" can't be built:
-<why>.` (`skills/workflow-implement-plan/SKILL.md`, "A part that cannot be built").
+(`skills/running-a-software-workflow/types/build-plan.cjs`, `asked`).
+
+When no way can build such a part, Build stops for a person, on both tracks:
+
+1. The session that builds ends the step failed, with the line `Blocked: cannot be built:` in
+   the row of the build ledger, does the other steps, and records no verdict
+   (`skills/running-a-software-workflow/SKILL.md`, "A part that cannot be built").
+2. The review of the loop runs. `resume` prints the part as "Cannot be built: <step>", and the
+   reviewer raises, repeats and closes no finding on it (`skills/judging-findings/SKILL.md`, "A
+   part that is asked for"). An open finding of the part stays open.
+3. While another blocking finding is open and a round is left, the next round fixes it first,
+   and does no step of the part again. Otherwise `checks.cjs cannot-build` records `escalate`
+   with one `run_again` point per part, `"<their words>" can't be built: <why>.`
+   (`skills/running-a-software-workflow/verbs/built.cjs`). In the last round, one more point
+   counts the other findings. The end check asks a review that forgot it.
+4. After a person accepts the stop, no later run of Build does the step, and Verify's reviewer
+   gets the part as in step 2. After Run another round, the step runs again
+   (`skills/running-a-software-workflow/lib/cannot-build.cjs`, `left`).
 
 A run knows only the step, the action and the reason of its failure. The script passed in
 Build, so the evidence has the class `product`; a script that no film can take has the class

@@ -121,6 +121,8 @@ const LIBRARY = Object.freeze({
   laterReturns: require('../verbs/fixes.cjs').laterReturns,
   reviewerFindings: require('../verbs/findings.cjs').reviewerFindings,
   readLimited: require('../verbs/findings.cjs').readLimited,
+  roundArgs: require('../verbs/findings.cjs').roundArgs,
+  openAfter: require('../verbs/findings.cjs').openAfter,
   outboxFolder: require('./outbox.cjs').outboxFolder,
   FAULT: require('./outbox.cjs').FAULT,
   faultFile: require('./outbox.cjs').faultFile,

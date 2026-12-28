@@ -3057,8 +3057,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   left out, and also for a work item with no acceptance criteria. The newest word of a person
   wins. Before, Build found such a part only when the comment of its own step asked for it, and
   Verify gave it to the member as a sentence.
-- When a part that a person asked for can't be built, the work item stops at Build with one
-  line: "<their words>" can't be built: <why>. Before, the run failed.
+- When a part that a person asked for can't be built, Build builds and reviews the rest, then
+  the work item stops at Build with one line for each such part: "<their words>" can't be
+  built: <why>. When a person accepts it, Verify does not send the work item back for the part,
+  and no later run tries it again. This also holds on the Fast track. Before, the run failed.
 - A step that needs a change to the build plan in the last round of a build starts Build again at
   its plan, and the finding stays open for the next build. Qory Apiary counts it as one of the 2
   returns. Before, the last round changed the plan, and the stage then stopped at its round limit

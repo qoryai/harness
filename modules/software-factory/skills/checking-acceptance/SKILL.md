@@ -28,8 +28,8 @@ and `..`, stop and write no file.
 
 For "The parts that a person asked for", read in the same way each of these that
 `<start>/index.json` lists: `questions.json` of `questions`, `decision-record.md` of
-`decision-record`, and `feedback.json` of `feedback`, unless your prompt has the line "The
-points of feedback:".
+`decision-record`, and `feedback.json` of `feedback`. Read the file on the line "The points
+of feedback:" or "The newest questions:" of your prompt in place of that of `<start>`.
 
 ## The area
 
