@@ -3818,6 +3818,22 @@ test('film pages: the reason of each page with no picture is in the list for the
     'a step on the way there failed']);
 });
 
+test('film pages: a sign-in that fails is the reason of each page of the call', { skip: NO_BROWSER }, async () => {
+  const here = await filming([{ ...scenario('scenario-1', ...ORDERS),
+    setup: [{ do: 'open', url: '/orders' }, { do: 'click', target: '#no-sign-in' }] }]);
+  pageFile(here, 'The cart', '/cart', []);
+  const folder = path.join(here.root, '.film', 'pages');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'pages.json'), JSON.stringify({ pages: ['/orders', 'The cart',
+    '/later'].map((one, at) => ({ path: one, name: `page-${at}` })) }));
+  const done = call(['film', 'pages', '/orders', 'The cart', '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 1, done.out + done.err);
+  assert.match(done.out, /failed in the sign-in\./);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'pages.json'), 'utf8')).pages
+    .map((one) => one.why), ['a step on the way there failed', 'a step on the way there failed',
+    undefined]);
+});
+
 test('film pages: the first picture is at the width that the actions of a file left', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const open = { do: 'click', target: '#open' };

@@ -802,6 +802,6 @@ module.exports = (lib) => {
   return { BUILD_REPORT_FILE: FILE, LEFT_FILE, NOT_SENT, UNSEEN, answered, escalation,
     escalationTitle,
     gatherReport: gather, leftItems, leftOut, newOutside, picturedPages, readLedger, readRecords,
-    renderFast, readRound, renderReport: render,
+    refused, renderFast, readRound, renderReport: render,
     repliesText, splitReport: split, whyHeading };
 };

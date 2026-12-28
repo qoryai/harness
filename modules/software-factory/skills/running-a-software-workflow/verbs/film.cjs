@@ -1613,6 +1613,10 @@ module.exports = (lib) => {
       }
       if (!run.ok) {
         fs.rmSync(dir, { recursive: true, force: true });
+        // The sign-in comes before each page of the call, so it is a step on the way to all.
+        if (run.step === 0) {
+          explained(root, new Map(all.map((page) => [page, reasonOf({ action: 'open' })])));
+        }
         return failure(io, run, 'pictures of pages', 'film pages', restored);
       }
       // A page that answers with an error, or that does not open, is no proof: it has no

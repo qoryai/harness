@@ -4588,6 +4588,22 @@ test('a page of a file gets its pictures under its name, and one with no picture
   assert.equal(seen(w, call).at(-1), `Nobody looked at the layout of this page. ${MAIL}`);
 });
 
+test('the review leaves out a reason of the developer that the build report cannot have', () => {
+  const told = (...lines) => {
+    const w = screenWork();
+    const call = session(w);
+    screenStep(w, call, VIEW, `none\n${lines.join('\n')}`);
+    duePages(w, call);
+    return seen(w, call).at(-1);
+  };
+  const LINK = 'No picture: The download page: only http://localhost:3000/download?t=abc opens it';
+  assert.equal(told(LINK, 'No picture: The help page: no action opens it'),
+    'Nobody looked at the layout of these pages. The download page: no picture. The help page: ' +
+    'no action opens it.');
+  assert.equal(told(LINK), 'Nobody looked at the layout of The download page: the run has no ' +
+    'picture of it.');
+});
+
 test('film pages: 13 pages in several calls, each page an artifact of its own', () => {
   const paths = Array.from({ length: 13 }, (_, at) => `/orders/${at + 1}`);
   const w = screenWork();
@@ -4800,6 +4816,11 @@ test('an app that does not start leaves no picture and no file, and ends nothing
   assert.equal(film.lines[0], 'Make "node app.cjs" start the app in the dev container, then run ' +
     'film pages again.');
   assert.deepEqual(fs.readdirSync(path.join(w.artifacts, '.film')), []);
+  // The app is no step on the way to the page: the page has no reason.
+  duePages(w, call);
+  assert.equal(call('film', 'pages', '/orders', '--inputs', w.inputs).status, 3);
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.film/pages/pages.json')).pages
+    .map(({ path: page, why }) => [page, why]), [['/orders', undefined]]);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
   submit(w, call);
 });

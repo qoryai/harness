@@ -100,14 +100,18 @@ module.exports = (lib) => {
 
   function run(io, inputs) {
     const root = lib.artifactFolder(io);
-    io.out.write(pagesLine(root, new lib.Context(root, 'check', io.home)));
+    const context = new lib.Context(root, 'check', io.home);
+    io.out.write(pagesLine(root, context));
     const { pages = [] } = changedPages(io, inputs, 'pictures');
     const unseen = pages.map((one) => ({ words: lacking(one, one.files), why: one.why }))
       .filter((one) => one.words);
     if (!unseen.length) return 0;
     const reason = reasonsOf(io);
+    // The developer's own reason counts only when the build report could have it: one with a link
+    // or a path of the machine is left out.
+    const own = (why) => (lib.refused(`- ${why}`, context.machine) ? '' : why);
     io.out.write(`${unseenLine(unseen.map(({ words, why }) => ({ words,
-      why: why || reason(words) })))}\n`);
+      why: why ? own(why) : reason(words) })))}\n`);
     return 0;
   }
 
