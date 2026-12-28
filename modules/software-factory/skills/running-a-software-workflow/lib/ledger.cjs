@@ -87,6 +87,7 @@ module.exports = (lib) => {
   const FINDING_STEP = /^fix:f[1-9][0-9]{0,8}$/;
   const POINT_STEP = /^fix:p[1-9][0-9]{0,8}$/;
   const REPLY = /^(?:\*\*)?Reply:(?:\*\*)?[ \t]+(fixed|disputed):[ \t]*(.*)$/;
+  const DISPUTED = /^(?:\*\*)?Reply:(?:\*\*)?[ \t]+disputed:/m;
   const REASON = 2000;
 
   // reply returns the reply of the report of the step id, { kind, reason }, from its first
@@ -300,6 +301,8 @@ module.exports = (lib) => {
   // checkout or an ancestor of it. A row before the newest revert of that folder that counts
   // replays none: the revert took its change back. A folder that the run lacks replays none, and
   // neither does a row that dueAgain of inputs reports, unless mine: this session started it.
+  // A pass of a deliverable with an open defect (openDefects of lib/demo-script.cjs) replays
+  // only when it disputed the defect: any other did not repair it.
   function replay(io, row, steps, folder = '.', { inputs, mine } = {}) {
     if (folderOf(row) !== folder || (!mine && dueAgain(io, row, inputs))) return false;
     let at;
@@ -310,6 +313,9 @@ module.exports = (lib) => {
       throw error;
     }
     const top = head(at);
+    if (row.kind === 'deliverable' && !DISPUTED.test(row.report || '') &&
+      lib.openDefects(steps, starts.headsOf(io, 'step begin'))
+        .some((one) => row.id === `deliverable:${one.deliverable}`)) return false;
     const rows = steps.filter((one) => folderOf(one) === folder);
     return rows.indexOf(row) >= lib.revertAt(rows, top) && follows(at, row.commit, top);
   }
@@ -884,9 +890,14 @@ module.exports = (lib) => {
       already_met: [...states].filter(([, one]) => one).map(([id]) => id).sort() } };
   }
 
+  // The parts of a long line, as resume cuts a line at 200 characters.
+  const WRAPPED = /\S.{0,179}(?=\s|$)|\S{1,180}/gu;
+
   // built returns the lines of resume on the deliverables of steps, or none when steps has no
   // row of one: the ids that are built, and those whose newest pass is done with a commit that
-  // is not on the branch, as builtRows of lib/feedback.cjs reads them.
+  // is not on the branch, as builtRows of lib/feedback.cjs reads them. A deliverable with an open
+  // defect that a demo showed (openDefects of lib/demo-script.cjs) is not built, and the line
+  // "Repair <id>:" has the defect. A scenario that is removed counts for nothing.
   function built(io, { steps }) {
     const newest = new Map();
     for (const row of steps.filter((one) => one.kind === 'deliverable')) {
@@ -894,12 +905,22 @@ module.exports = (lib) => {
       if (!top || row.pass > top.pass) newest.set(row.id, row);
     }
     if (!newest.size) return [];
-    const kept = lib.builtRows(steps, starts.headsOf(io, 'resume'));
-    const done = [...newest.values()].filter((row) => row.state === 'done');
+    const heads = starts.headsOf(io, 'resume');
+    const kept = lib.builtRows(steps, heads);
+    const shown = lib.openDefects(steps, heads);
+    const accepted = shown.length ? lib.acceptedScenarios(io, 'resume') : null;
+    const live = new Set((accepted ? lib.scenarios(accepted.text) : [])
+      .filter((one) => !one.removed).map((one) => one.id));
+    const open = shown.filter((one) => live.has(one.scenario));
+    const done = [...newest.values()].filter((row) => row.state === 'done' &&
+      !open.some((one) => row.id === `deliverable:${one.deliverable}`));
     const ids = (rows) => rows.map((row) => row.id.slice('deliverable:'.length)).join(', ');
     const lost = done.filter((row) => !kept.includes(row));
     return [`Built: ${ids(done.filter((row) => kept.includes(row))) || 'none'}.`,
-      ...(lost.length ? [`Not on the branch: ${ids(lost)}.`] : [])];
+      ...(lost.length ? [`Not on the branch: ${ids(lost)}.`] : []),
+      ...open.map(({ deliverable, scenario, lines }) => [`Repair ${deliverable}: the demo of ` +
+        `${scenario} shows a defect.`, ...lines.flatMap((line) => line.match(WRAPPED))]
+        .join('\n'))];
   }
 
   return {

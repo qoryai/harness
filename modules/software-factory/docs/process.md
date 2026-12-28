@@ -638,11 +638,13 @@ on them or on its draft.
 The same two agents write and review `look-at.json`: at most 5 sentences on what a person
 looks at before they accept the work, such as a choice or a part that was not tested.
 `checks.cjs look-at` checks them and puts them into `verification.json` as `look_at`
-(`skills/running-a-software-workflow/verbs/look-at.cjs`). After the review, the run stores the
-verification a second time, also when the walkthrough was not stored. With no sentence or no
-finished review, the first version stands. When the list still breaks a rule, the check of the
-verification fails or the second push is refused, it stands too, and the last message of the
-run adds "What to look at was not stored: <reason>."
+(`skills/running-a-software-workflow/verbs/look-at.cjs`). At the last write, a sentence whose
+findings are all on its words becomes the reviewer's new sentence, word for word. After the
+review, the run stores the verification a second time, also when the walkthrough was not
+stored. With no sentence or no finished review, the first version stands. When the list still
+breaks a rule or lacks a new sentence, the check of the verification fails or the second push
+is refused, it stands too, and the last message of the run adds "What to look at was not
+stored: <reason>."
 
 `review-verification` gives `verification-reviewer` the lines of `checks.cjs evidence`: for
 each scenario the path of its newest demo evidence that counts, by Record demos and of the
@@ -686,7 +688,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1477-1526`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1449-1498`).
 
 ## The fast track
 
@@ -766,7 +768,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:147-159`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:189-201`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -810,7 +812,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:122-145`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:164-187`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

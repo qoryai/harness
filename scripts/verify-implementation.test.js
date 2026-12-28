@@ -3361,7 +3361,10 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     'both are the findings of the round:'));
   assert.ok(steps.includes('When it is `clean` or `changes-needed`, its findings and those of ' +
     '`look-at` are the findings of the round:'));
-  assert.ok(steps.includes('In look-at.json, only remove sentences, as your skill lists."'));
+  // Catches: a true sentence that is left hard to read, or whose new words nobody read.
+  assert.ok(steps.includes('In look-at.json, replace a sentence with its Fix, word for word, ' +
+    'when each finding on it has the mark `sentence`. Otherwise only remove, as your skill ' +
+    'lists." Then run the two commands of step 3 once.'));
   for (const reason of ['the list of changed files was not written',
     'an agent or the check script failed', 'the review of the walkthrough did not finish',
     'the check still failed after the removal', 'the push was refused 3 times']) {
@@ -3399,7 +3402,10 @@ test('the skill stores what to look at after the review, in a second verificatio
     'before a removal, and ended with `clean`, or with `changes-needed` and the writer ' +
     'finished the removal.',
     'ends this section, and the stored verification stands.',
-    '1. When the last `look-at` had a finding, keep the reason "the check still failed".',
+    // Catches: new words that the reviewer did not write.
+    '1. When the last `look-at` had a finding, or a Fix that 6b puts in `look-at.json` is ' +
+    'not there word for word (JSON writes `"` as `\\"`), keep the reason "the check still ' +
+    'failed".',
     '2. Run the check of step 7 of "The order of the run" once.',
     '3. Push with `<qory> artifact push verification <folder>/verification.json`, with no ' +
     '`compare`.', 'keep the reason "the push was refused 3 times".');

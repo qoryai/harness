@@ -329,11 +329,11 @@ paths that the command changes.
 deliverable in the build plan. For `fix:f<N>`, `fix:p<N>` and `--plan`, the Files of every
 deliverable count; for `checks`, the Files of each deliverable whose Check is a test file. A
 path in Files is a file, or a folder that ends with `/`. A path under `.qory` counts as none
-unless it is in a commit. Committed paths are judged against the Files of the step and of
-each deliverable before it. `scope` changes no file: undo a change outside the scope, or end
-the step as failed. With no build plan, every changed path is outside: "Push a build plan
-before you change files". From a change request, the scope of each step but `checks` also
-has its files, also with no build plan.
+unless it is in a commit. Committed paths are judged against the Files of the step, of
+each deliverable before it and of each one that the session froze. `scope` changes no file:
+undo a change outside the scope, or end the step as failed. With no build plan, every changed
+path is outside: "Push a build plan before you change files". From a change request, the scope
+of each step but `checks` also has its files, also with no build plan.
 
 A committed path outside gets the line "Take "<path>" out of the commits since the base".
 Run `git reset --soft <c>`, where `<c>` is the last commit before the path came in, then

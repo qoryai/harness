@@ -81,6 +81,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the step shows it, in the order of the result. The picture at the start counts only for what
   shows before the first action. Before, the reviewer saw only the start and the end of a
   step, and a step with two results failed.
+- Build checks the frames of each demo script that it writes or corrects, as Verify checks those
+  of the film. `demo run` leaves the frames of each step in `.demo/<scenario>-frames/`, with no
+  film and no ffmpeg, and `demo-reviewer` compares them with the scenario. A fault of the
+  script goes to the demo author before the script is pushed, so it uses up none of the 2
+  corrections. A defect of the app goes to the developer as a new pass of the planned change.
+  Until such a pass repairs it, the change counts as not built, also in the next run, and
+  `checks.cjs resume` prints the defect.
+  Before, `demo run` proved only that each action works, and each script whose frames did not
+  show the result cost a filming and one more Build.
+- `demo-reviewer` gives the cause of each failed step, not only of the first, and the demo
+  author gets the finding of each. A correction of a demo script may add more than one `wait`
+  or `scroll`. The demo author knows that a page stays scrolled from one step to the next.
+- `scope` and `freeze` take a new pass of a planned change after later ones are built in the
+  same session. Before, they refused the commits of the later ones.
 - `checks.cjs run targeted --row <n>` runs only the n-th `targeted` row of `## Commands`, with
   no path, and prints the row's command. On the fast track it counts the rows of the approved
   proposal. The tool guard takes it as any `run targeted`. `fix-failed-checks` uses it to run
@@ -5102,6 +5116,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The last write of what to look at before a person accepts the work repairs a true sentence
+  that is hard to read. The reviewer writes the whole new sentence, the writer puts it in place
+  word for word, and the run checks that it is there. When it is not, the run stores no
+  sentences, and still stores the walkthrough. Before, the last write could only remove
+  sentences, so the hard one stayed.
 - Shape gets the criterion that a technical decision needs, with no question to the member and
   no stop. When `record-technical-decisions` decides what the product does for its users and no
   criterion covers it, `write-specification` follows `write-requirements` with that change, then

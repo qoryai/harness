@@ -221,11 +221,11 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   assert.doesNotMatch(WORKFLOW, /when the input file has no `qory\.start_artifacts`/);
 });
 
-test('the session starts only the developer, the debugger, the planner, the plan reviewer ' +
-  'and the submission writer', () => {
+test('the session starts only the developer, the debugger, the planner, the plan reviewer, ' +
+  'the demo reviewer and the submission writer', () => {
   const roles = [...new Set([...WORKFLOW.matchAll(/\$\{qory:agents\/([a-z0-9-]+)\}/g)]
     .map((one) => one[1]))].sort();
-  assert.deepEqual(roles, ['debugger', 'developer', 'plan-reviewer', 'planner',
+  assert.deepEqual(roles, ['debugger', 'demo-reviewer', 'developer', 'plan-reviewer', 'planner',
     'submission-writer']);
   // Each sentence on a verdict, so that no new one, such as a verdict command passed, comes in.
   const line = oneLine(WORKFLOW);
@@ -240,9 +240,10 @@ test('the session starts only the developer, the debugger, the planner, the plan
   contains(section(WORKFLOW, 'The end'), 'then "The end" of `running-a-workflow`');
   assert.doesNotMatch(WORKFLOW, /stage\.reviewers|has reviewers/);
   // A reviewer of the change starts in review-implementation, after the session, by any name or
-  // group role. The plan reviewer reviews only a change to the build plan.
+  // group role. The plan reviewer reviews only a change to the build plan, and demo-reviewer
+  // only the frames of a demo.
   assert.doesNotMatch(WORKFLOW.replace(section(WORKFLOW, 'A change to the build plan'), '')
-    .replace(/plan-reviewer|the plan reviewer/g, ''), /reviewer|group role/i);
+    .replace(/plan-reviewer|the plan reviewer|demo-reviewer/g, ''), /reviewer|group role/i);
   // The verdict of a go-back of Build is in inputs with from: return too, until Build's
   // gate passes: its points are for the plan, and give the developer no finding.
   contains(section(WORKFLOW, 'The facts of the steps'), 'for each entry of `inputs` that step ' +
@@ -345,7 +346,7 @@ test('the session withdraws the demo script of a removed scenario, approved ones
 test('the session scripts the demos after the last deliverable and before the first finding',
   () => {
     const order = section(WORKFLOW, 'The order of the run');
-    inOrder(order, 'each deliverable that is not built', 'then do "Demo scripts"',
+    inOrder(order, 'each deliverable that is not built', 'Then do "Demo scripts"',
       'then each feedback point, then each `Fix first` finding', 'in the order printed, ' +
       'as the step `fix:<id>`, such as `fix:p2` or `fix:f3`');
     const demos = section(WORKFLOW, 'Demo scripts');
@@ -368,6 +369,28 @@ test('the session scripts the demos after the last deliverable and before the fi
     contains(demos, 'When the skill ends the run, end as it lists, and skip "The submission". ' +
       'Otherwise run the call of step 1 again.');
   });
+
+test('the frames of a demo run get the review of Verify, and a defect goes to the developer', () => {
+  const frames = section(WORKFLOW, 'The frames of a demo');
+  inOrder(frames, 'notes demo-reviewer', 'starts <run> implement-plan-<id>-demo-reviewer 9',
+    'Start ${qory:agents/demo-reviewer}', '`<folder>/.demo/<id>.json`, the path of each file in ' +
+    '`<frames>`');
+  // Catches: a defect of the app that waits for Verify, or whose script is changed for it.
+  const defect = section(WORKFLOW, 'A defect that a demo shows');
+  inOrder(defect, 'When this session still does a step `fix:<f>` for the same defect',
+    'It does none for a finding that this correction of the script answers.',
+    'Write the line `Repair: <d>`', 'end its step with `<file>` as the `--report`',
+    'Do "A step" for `<d>` once more, with `<file>`, written when it is missing, as a further ' +
+      'file of `step begin`', 'When it ends done, run `hooks after-deliverable`.',
+    'to `<folder>/.demo/<id>.json`, run `demo run <id>`, and do "The frames of a demo"',
+    'With each step passed, add the line `Look passed: <id>` to the newest report of the agent',
+    'With `Reply: disputed: <why>`', 'count it as green', 'correct the script');
+  // Catches: a session that builds the deliverable again with no word of its known defect.
+  contains(section(WORKFLOW, 'The order of the run'), 'For each line "Repair <id>: the ' +
+    'demo of <scenario> shows a defect." of `resume` about one, do "A defect that a demo shows" ' +
+    'instead, from step 3 on, with the lines under it as the defect, unless `demo check ' +
+    '--inputs <inputs>` has a fault line about the scenario: its script comes first.');
+});
 
 test('the session starts no developer for a finding that a corrected demo script answers', () => {
   // Catches: a developer that gets the finding of a fault of the script, which no change of the
@@ -1084,7 +1107,8 @@ test('the session builds two deliverables as two frozen commits with two ledger 
 
 // scriptStep runs the step id of the demo script of scenario-1 with text, the draft that
 // check-reviewer passed, and stores it as version number, as the skill of the demo surface does.
-function scriptStep(w, call, id, number, text) {
+// more is further arguments of step end.
+function scriptStep(w, call, id, number, text, more = []) {
   const begun = call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
     ...stepFiles(w));
   assert.equal(begun.status, 0, begun.out + begun.err);
@@ -1094,7 +1118,7 @@ function scriptStep(w, call, id, number, text) {
   const passed = path.join(w.artifacts, '.step-reports', 'check-reviewer', `${sha}.json`);
   fs.mkdirSync(path.dirname(passed), { recursive: true });
   fs.writeFileSync(passed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
-  const ended = call('step', 'end', id, 'done', '--script-sha256', sha);
+  const ended = call('step', 'end', id, 'done', '--script-sha256', sha, ...more);
   assert.equal(ended.status, 0, ended.out + ended.err);
   version(w.store, 'demo-script', number, 'scenario-1.json', text, 'scenario-1');
   const index = path.join(w.store, 'index.json');
@@ -1110,20 +1134,108 @@ function scriptStep(w, call, id, number, text) {
   fs.cpSync(w.store, w.artifacts, { recursive: true });
 }
 
+// approveScenarios stores text as version number of the demo scenarios of w, unless it is the
+// one there, and has a member approve it.
+function approveScenarios(w, number = 2, text = SCENARIOS) {
+  const file = path.join(w.store, 'index.json');
+  if (number > 2) {
+    version(w.store, 'demo-scenarios', number, 'demo-scenarios.md', text);
+    listVersion(file, 'demo-scenarios', number, 'run-0',
+      path.join(w.store, `demo-scenarios/main/v${number}/demo-scenarios.md`));
+  }
+  const index = JSON.parse(read(file));
+  const listed = index.artifacts.find((one) => one.type === 'demo-scenarios');
+  listed.approved_version = listed.versions.at(-1).id;
+  listed.versions.at(-1).files = [{ filename: 'demo-scenarios.md',
+    sha256: crypto.createHash('sha256').update(text).digest('hex') }];
+  fs.writeFileSync(file, JSON.stringify(index));
+  fs.copyFileSync(file, path.join(w.artifacts, 'index.json'));
+}
+
+test('a defect of the app that a demo showed stays open for each later session until a pass ' +
+  'repairs it', () => {
+  // Catches: a known defect that Verify films, because the session that found it ended before
+  // the repair, or the repair failed, and the next one saw a built deliverable.
+  const w = work();
+  approveScenarios(w);
+  const id = 'deliverable:d-1';
+  const script = (target) => JSON.stringify({ scenario: 'scenario-1',
+    title: 'Export the orders', evidence: 'pictures', source: { version: 2 }, setup: [],
+    steps: [{ step: 1, title: 'Export the orders.',
+      expected: 'The export has one line per order.', actions: [{ do: 'click', target }] }] });
+  const first = session(w);
+  lockFirst(w, first);
+  assert.equal(first('resume').status, 0);
+  doneStep(w, first, id, 'src/orders.cjs', LINES, [], LOCKED_1);
+  const defect = ['Step 1: failed: The export has no line.', 'Cause: step 1: The list is empty.'];
+  const shown = () => ['--report',
+    report(w, 'scenario-1-defect', ['Repair: d-1', ...defect, ''].join('\n'))];
+  scriptStep(w, first, 'script:scenario-1', 1, script('text=Export'), shown());
+  const lines = (call = session(w)) => call('resume').lines.slice(0, -1);
+  const open = ['Built: none.', 'Repair d-1: the demo of scenario-1 shows a defect.',
+    ...defect.map((one) => `  ${one}`)];
+  // The run stopped before the pass.
+  const call = session(w);
+  assert.deepEqual(lines(call), open);
+  const file = path.join(w.artifacts, '.reports', 'scenario-1-defect.md');
+  fs.writeFileSync(file, defect.join('\n'));
+  const begin = (one) => one('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w), file).lines;
+  assert.equal(begin(call).at(-1), `Run ${id} as pass 2: start its agent, then run step end.`);
+  // The session died in the pass, then the next pass failed.
+  const next = session(w);
+  assert.deepEqual(lines(next).slice(-4), open);
+  begin(next);
+  assert.equal(next('step', 'end', id, 'failed').status, 0);
+  assert.deepEqual(lines(), open);
+  // The developer disputed the defect, and no session corrected the script yet: the pass replays
+  // its reply.
+  const end = (one, reply) => {
+    begin(one);
+    const ended = one('step', 'end', id, 'done', '--report',
+      report(w, 'software-developer', writerReport([], 'None.').replace('\ndone\n',
+        `\n${reply}\n\ndone\n`)), '--attempt', DEVELOPER);
+    assert.equal(ended.status, 0, ended.out + ended.err);
+  };
+  const third = session(w);
+  lines(third);
+  end(third, 'Reply: disputed: The list has the orders of the member.');
+  const last = session(w);
+  assert.deepEqual(lines(last), open);
+  assert.match(begin(last).join('\n'),
+    /Reply: disputed: The list has the orders of the member\.[^]*Replay deliverable:d-1 /);
+  // A scenario that Shape removed asks for no repair.
+  const kept = read(path.join(w.store, 'index.json'));
+  approveScenarios(w, 3, SCENARIOS.replace(/(### scenario-1: .*\n)[^]*?(?=### scenario-2)/,
+    '$1\nRemoved, because the export has no screen.\n\n'));
+  assert.deepEqual(lines(), ['Built: d-1.']);
+  fs.writeFileSync(path.join(w.store, 'index.json'), kept);
+  // A corrected script whose frames pass closes the defect, and so does a pass that repairs it.
+  const fourth = session(w);
+  lines(fourth);
+  scriptStep(w, fourth, 'script:scenario-1#2', 2, script('text=Export all'));
+  assert.deepEqual(lines(), ['Built: d-1.']);
+  const fifth = session(w);
+  lines(fifth);
+  scriptStep(w, fifth, 'script:scenario-1#3', 3, script('text=Export each'), shown());
+  fs.writeFileSync(file, 'Step 1: failed: The export has one line.');
+  // Catches: a pass whose last look faulted the script, or passed another demo.
+  end(fifth, 'Reply: fixed: The export has each line.\nLook passed: scenario-10');
+  const sixth = session(w);
+  assert.deepEqual(lines(sixth), open);
+  // Catches: a pass that did not repair the defect and replays with the same defect, so that the
+  // deliverable stays not built in each Build.
+  end(sixth, 'Reply: fixed: The export has each line.\nLook passed: scenario-1');
+  assert.deepEqual(lines(), ['Built: d-1.']);
+});
+
 test('a run that only corrected a demo script ends with its findings open and no step for them',
   () => {
     // Catches: an end check, or a check of the build report, that needs a step or a reply for
     // each open finding.
     const w = work();
-    // A member approved version 2 of the demo scenarios.
     const file = path.join(w.store, 'index.json');
-    const index = JSON.parse(read(file));
-    const listed = index.artifacts.find((one) => one.type === 'demo-scenarios');
-    listed.approved_version = listed.versions.at(-1).id;
-    listed.versions.at(-1).files = [{ filename: 'demo-scenarios.md',
-      sha256: crypto.createHash('sha256').update(SCENARIOS).digest('hex') }];
-    fs.writeFileSync(file, JSON.stringify(index));
-    fs.copyFileSync(file, path.join(w.artifacts, 'index.json'));
+    approveScenarios(w);
     const script = (target) => JSON.stringify({ scenario: 'scenario-1',
       title: 'Export the orders', evidence: 'pictures', source: { version: 2 }, setup: [],
       steps: [{ step: 1, title: 'Export the orders.',
@@ -1879,13 +1991,16 @@ test('the session passes the replies of a finding and counts the fixed and dispu
     '`Problem:` and `Proof:` lines, or its text, the `replies` and `disputed` of an open ' +
     'finding, the path of its file');
   contains(section(WORKFLOW, 'The end'), 'end with "The change is ready for review: <k> planned ' +
-    'changes built, <m> findings fixed, <d> disputed." `<k>` counts the steps `deliverable:` ' +
-    'that this session ended done, and `<m>` and `<d>` the steps `fix:` that it ended done ' +
+    'changes built, <m> findings fixed, <d> disputed." `<k>` counts the deliverables ' +
+    'with a step that this session ended done, each once, and `<m>` and `<d>` the steps `fix:` that it ended done ' +
     'whose report has the line `Reply: fixed:` or `Reply: disputed:`.');
   for (const agent of AGENT_FILES) {
     const text = oneLine(fs.readFileSync(agent, 'utf8'));
     contains(text, 'Reply: <fixed or disputed>: <what changed, or why the finding is not true>');
     contains(text, 'Only a fix of a finding has "Reply:"');
+    // Catches: a developer who finds the app right and never says so for a finding of a demo.
+    contains(text, 'A step `deliverable:` that you get with the finding of a demo has the line ' +
+      'too.');
     // A fix of a point of feedback has the reply fixed, which the build report lists.
     contains(text, 'A fix of a point of feedback, a step `fix:p<N>`, has the line ' +
       '`Reply: fixed: <what changed>` too. A person\'s point has no dispute: when you ' +

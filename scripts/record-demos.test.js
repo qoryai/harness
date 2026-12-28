@@ -1708,12 +1708,19 @@ test('demo check: a frozen script that Verify faulted is a correction, and the t
   const at = lines.findIndex((line) => line.startsWith('  Evidence: '));
   assert.deepEqual(lines.slice(0, 2), [
     'Fix the actions of scenario-2: Verify found the script at fault in step 1.',
-    '  Finding: The page shows no closed day.']);
+    '  Step 1: The page shows no closed day.']);
   assert.equal(lines.slice(2, at).map((line) => line.trim()).join(' '), `Cause: ${fault.cause}`);
   assert.ok(lines.every((line) => line.length <= 200), faulted.out);
   assert.deepEqual(lines.slice(at, at + 2), [
     `  Evidence: ${path.join(root, 'demo-evidence/scenario-2/v1/scenario-2.json')}`,
     'Write scenario-2 again as the step script:scenario-2#2, then run demo check scenario-2.']);
+  // Catches: a second failed step whose finding the author does not get, so that it is repaired
+  // only after one more film.
+  const two = checking(rows, { ...fault, steps: [...fault.steps, { step: 2, verdict: 'passed' },
+    { step: 3, verdict: 'failed', finding: 'The page shows no hours.' }] }).out.split('\n');
+  assert.deepEqual(two.slice(0, 3), [
+    'Fix the actions of scenario-2: Verify found the script at fault in steps 1, 3.',
+    '  Step 1: The page shows no closed day.', '  Step 3: The page shows no hours.']);
   // Evidence with no cause, as an earlier version of the harness wrote it, has no such line.
   const { cause, ...earlier } = fault;
   assert.ok(cause);
@@ -2394,14 +2401,17 @@ test('the skill: a scenario that failed ends changes-requested with points, and 
   // action of the script in the text for the member.
   assert.ok(checking.includes('what the frame shows, in its words, and what the step expects, ' +
     'and nothing of the script or its actions.'));
-  assert.ok(checking.includes('Write the cause of the first `failed` step for the one who ' +
+  assert.ok(checking.includes('Write the cause of each `failed` step for the one who ' +
     'repairs it: what in the script, the app or its state makes the step fail. Name the action ' +
     'and the frames that show it.'));
+  // Catches: a review that ends at the first failed step.
+  assert.ok(checking.includes('Judge every step, also after a `failed` one. A step that fails ' +
+    'only because an earlier step did has the finding "follows from step <N>" and no cause.'));
   // Catches: a defect of the product whose script is changed until the film passes.
-  assert.ok(checking.includes('When a failure fits two classes, pick `setup` before `product`, ' +
+  assert.ok(checking.includes('When two classes fit, pick `setup` before `product`, ' +
     '`product` before `script`.'));
   assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/agents/demo-reviewer.md'),
-    'utf8'), /\nClass: <[^\n]+>\nCause: <why the step failed, for the one who repairs it>\n/);
+    'utf8'), /\nClass: <[^\n]+>\nCause: step <N>: <why the step failed, for the one who repairs it>\n/);
   // The page at the start can still show the state of the step before.
   assert.ok(checking.includes('`start` counts only for what the result says shows before the ' +
     'first action.'));
