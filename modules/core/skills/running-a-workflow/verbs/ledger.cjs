@@ -32,11 +32,12 @@
 //   to read: step begin adds their hashes to the inputs after the files that the call lists;
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
-// - finish(io, { ledger, place, state, report, root, values, folder, origin }): at step end,
-//   { findings, members, answer, report }, where report is the text of --report, or null when
-//   the call has none or it is too long, root is the artifact folder, values has the values of
-//   flags by member, folder is the argument --folder, or undefined, and origin what origin
-//   returned at resume. A report that finish returns is the report that the row keeps.
+// - finish(io, { ledger, place, state, report, root, values, folder, origin, inputs }): at
+//   step end, { findings, members, answer, report }, where report is the text of --report, or
+//   null when the call has none or it is too long, root is the artifact folder, values has the
+//   values of flags by member, folder and inputs are the arguments --folder and --inputs, or
+//   undefined, and origin what origin returned at resume. A report that finish returns is the
+//   report that the row keeps.
 //   answer is true when the findings only answer the call, such as with the report to review;
 // - points: the kind of step by the name of each hook point inside a session: a done row of
 //   that kind, of the point's workflow, shows that the session reached the point, as the end
@@ -610,7 +611,7 @@ function endLocked(io, root, ledger, { id, state, options }) {
   }
   const finish = ledger.finish(io, { ledger: rows, place, state, report: text,
     reported: options.report !== undefined, root, values: options.values,
-    folder: options.folder, origin: mark.origin });
+    folder: options.folder, origin: mark.origin, inputs: options.inputs });
   const findings = [...finish.findings, ...(state === 'failed' ? [] : notes)];
   if (findings.length && finish.answer === true && findings.length === finish.findings.length) {
     return { status: 0, findings, last: 'Recorded nothing.' };
@@ -654,8 +655,7 @@ function endOptions(ledger, rest) {
       }
       options.folder = value;
     } else if (flag === '--inputs') {
-      // step end reads no input file: it takes --inputs, as step begin does, so that a call
-      // with it records the row.
+      // step end reads no input file: it gives the path to finish of the ledger.
       if (options.inputs !== undefined) {
         return { wrong: 'Give --inputs once, with the path of inputs.json from the prompt.' };
       }

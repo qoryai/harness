@@ -2546,6 +2546,29 @@ test('build-plan: a plan of implement-plan may add paths and rows, and keeps the
   passes(planCheck(planned(), WIDER), 'build-plan');
 });
 
+test('build-plan: a row added to a stored plan may have none in Criteria', () => {
+  // Catches: a part that a person asked for with no criterion, which no plan could have.
+  const none = `| d-4 | Keep the file downloads. | none | \`jobs/files.ts\`, ` +
+    '`tests/files.test.ts` | `tests/files.test.ts` |';
+  const added = PLAN.replace(D3, `${D3}\n${none}`);
+  const planner = { name: 'plan-implementation', judges: true };
+  const refused = (name) => new RegExp(`^Quote each criterion in ${name} of build-plan\\.md`);
+  passes(planPush(planned(['d-1']), added), 'build-plan');
+  passes(planCheck(planned(), added), 'build-plan');
+  passes(planPush(planned(), added, planner), 'build-plan');
+  // Each later plan keeps the row that the stored plan has.
+  const root = planned();
+  version(root, 'build-plan', 'main', 2, 'build-plan.md', added);
+  listed(root, 'build-plan', 2, 'av_bp2');
+  for (const workflow of [CHANGER, planner]) {
+    passes(planPush(root, added, workflow), 'build-plan');
+    passes(planCheck(root, added, workflow), 'build-plan');
+  }
+  // Not in the first plan, nor in place of the criteria of a row that the plan has.
+  fails(planPush(fixture(), added, planner), refused('d-4'));
+  fails(planPush(planned(), PLAN.replace(D3, D3.replace(CR3, 'none')), planner), refused('d-3'));
+});
+
 test('build-plan: a plan of implement-plan may add the column Rerun, with none in each row',
   () => {
   // Catches: a plan written before the column Rerun, which the planner could neither keep,
@@ -3797,6 +3820,14 @@ test('build-report: the sections of the standard track, or of the fast track', (
   fails(report(REPORT_SHORT.replace('## Left out', '## Not finished\n\nNone.\n\n## Left out')),
     noLeftOut);
   fails(report(`${REPORT_FULL}\n${section('Not finished')}`), noLeftOut);
+  // The pages with no picture come last, in each form, also with no part left out.
+  const unseen = '## Changed pages with no picture\n\n- /orders\n';
+  for (const md of [REPORT_FULL, REPORT_SHORT, ESCALATED]) {
+    for (const before of ['', '## Left out\n\nNone.\n\n']) {
+      passes(report(md.replace('## Left out\n\nNone.\n', before + unseen)), 'build-report');
+    }
+  }
+  fails(report(REPORT_FULL.replace('## Not finished', `${unseen}\n## Not finished`)), noLeftOut);
 });
 
 // The full test suite runs after the agent session, and the platform shows its result at the

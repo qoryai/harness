@@ -28,7 +28,10 @@
 //                         script with no fault, it prints "Start no developer for <ids>: the
 //                         script of <scenario> was corrected.", and for the class product
 //                         "Give the developer of <ids> the cause of the failed demo of
-//                         <scenario>.", with the path, and the cause if any. Its last line
+//                         <scenario>.", with the path, and the cause if any. When no other
+//                         blocking finding or point is open beside those of corrected scripts,
+//                         it prints ONLY_SCRIPTS, so that the session makes no commit and the
+//                         review of the commit still counts. Its last line
 //                         lists the scenarios that have no demo script yet, else counts the
 //                         faults. With a scenario, it checks that scenario's script alone.
 //                         The finding of a scenario that no evidence of the newest return has,
@@ -47,9 +50,13 @@
 //                         runs <folder>/.demo/<scenario>.json once with video off, through the
 //                         replay program of the demo surface: the serve command of the build
 //                         plan starts the app, the setup signs in, and each step runs its
-//                         actions. It prints the sha256 of the
-//                         script, which the session passes to step end as the freeze of the
-//                         script, or the fix first for an action that fails, with the last
+//                         actions. With a replay program that stores frames, it leaves those
+//                         of each step in <folder>/.demo/<scenario>-frames/ and prints that
+//                         folder: step-<N>-start.jpg, step-<N>-before-<A>.jpg and
+//                         step-<N>-reached.jpg, as film frames takes them. The folder has
+//                         only the frames of the last run, and goes when that run failed. It
+//                         prints the sha256 of the script, which the session passes to step
+//                         end as the freeze of the script, or the fix first for an action that fails, with the last
 //                         line "Ran <scenario> with video off: it failed in <where>.".
 //   demo surface         prints the demo surface of the composed harness: its name and
 //                         module, the kind of its address, the references of its action
@@ -71,16 +78,19 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { shotsOf } = require('../lib/capture.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
+// The line for a session with nothing to repair but demo scripts, which it corrected.
+const ONLY_SCRIPTS = 'Fix no finding left unfixed: only a demo script was at fault.';
 const USAGE = 'Give demo check or demo surface, or demo write or demo run with a scenario id.';
 
 module.exports = (lib) => {
   const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, NO_SURFACE,
     acceptedScenarios, artifactFolder, boundedText, cleanLine, cut, doneRows, draftScript,
-    failedStart, failedStep, isObject, newestNamed, plural, readLedger,
+    failedStart, failedStep, failedSteps, isObject, newestNamed, plural, readLedger,
     runVariables, scenarios, scriptErrors, scriptFindings, sha256, short, stepRows, surfaceOf,
     within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
@@ -201,13 +211,20 @@ module.exports = (lib) => {
   // unrecorded returns a finding when the pushed script of id, the newest version that counts,
   // has another sha256 than the newest done row of the ledger, whatever the draft is: a session
   // that pushed a script and skipped `step end`, or that pushed a change to a frozen script.
+  // So is a pushed script whose step never ended done and whose newest pass failed: the session
+  // stopped between the push and `step end`, so its frames may have shown a defect.
   // The exception is a draft that is a copy of the pushed file, the correction path of
   // scripting-demos, which gets the line for check-reviewer. It returns null with no row.
-  function unrecorded(root, io, got, id, rows, done) {
-    if (!rows.length || !done.has(id)) return null;
+  function unrecorded(root, io, got, id, { rows, done, ledger }) {
+    const first = ledger && ledger.steps.findLast((row) => row.id === `script:${id}`);
+    if (!done.has(id) || !(rows.length || (first && first.state === 'failed'))) return null;
     const shown = got.drafted ? pushedFile(root, io, id) : got.shown;
     const pushed = got.drafted ? boundedText(path.join(root, shown)) : { text: got.text };
     const last = rows[rows.length - 1];
+    if (!last) {
+      return `Push the frozen script of ${id} again as the step script:${id}.\nThe session that ` +
+        'pushed it stopped before the step ended.';
+    }
     if (pushed.why || sha256(pushed.text) === last.script_sha256 ||
       (got.drafted && sha256(got.text) === sha256(pushed.text))) return null;
     return `Push the frozen script of ${id} again, or run the step script:${id}#` +
@@ -252,15 +269,18 @@ module.exports = (lib) => {
 
   // faulted returns the finding for a script that Verify found at fault: the newest demo
   // evidence of id is failed with the class script, for the version of the script that counts.
+  // It has the finding of each failed step.
   // It returns null for no such evidence.
   function faulted(root, io, id) {
     const failed = failedDemo(root, io, id);
     if (!failed || failed.data.class !== 'script' ||
       failed.data.script.version !== failed.version) return null;
-    const step = failedStep(failed.data);
+    const steps = failedSteps(failed.data);
+    const named = steps.map((one) => one.step).join(', ');
     return [`Fix the actions of ${id}: Verify found the script at fault` +
-      `${step ? ` in step ${step.step}` : ''}.`,
-    ...(step && step.finding ? wrapped('Finding', step.finding) : []), ...failed.lines].join('\n');
+      `${named ? ` in step${steps.length > 1 ? 's' : ''} ${named}` : ''}.`,
+    ...steps.flatMap((one) => wrapped(`Step ${one.step}`, one.finding || '')),
+    ...failed.lines].join('\n');
   }
 
   // causedBy reports whether finding, an open finding of readRound or a point of a return, has
@@ -362,19 +382,26 @@ module.exports = (lib) => {
   // fault, an id of faulty, when the script was at fault or a developer disputed the failure; and
   // for another failure of the class product, its lines. An answered finding gets no line and
   // nobody, as findings open leaves it out, and any other finding gets no line, and a developer.
+  // The last line is ONLY_SCRIPTS when corrected scripts answer each blocking finding and point.
   function answers(io, { root, live, faulty, ledger, open }) {
-    return live.flatMap(({ id }) => failuresOf(root, io, id, open)
+    const settled = new Set();
+    const told = live.flatMap(({ id }) => failuresOf(root, io, id, open)
       .flatMap(({ findings, klass, corrected, lines }) => {
-        const ids = findings.filter((one) => !one.answered).map((one) => one.id).join(', ');
+        const waiting = findings.filter((one) => !one.answered);
+        const ids = waiting.map((one) => one.id).join(', ');
         if (!ids) return [];
         if (!faulty.has(id) && corrected &&
           (klass === 'script' || disputeOf(ledger, findings, open().back))) {
+          waiting.forEach((one) => settled.add(one.id));
           return [`Start no developer for ${ids}: the script of ${id} was corrected.`];
         }
         return klass === 'product'
           ? [[`Give the developer of ${ids} the cause of the failed demo of ${id}.`, ...lines]
             .join('\n')] : [];
       }));
+    const left = open().findings.some((one) => !one.answered && !settled.has(one.id) &&
+      (one.source.kind === 'point' || one.severity === 'blocking'));
+    return settled.size && !left ? [...told, ONLY_SCRIPTS] : told;
   }
 
   // inspect returns { findings, notes } of the script of scenario: its faults, with the fix
@@ -394,7 +421,7 @@ module.exports = (lib) => {
     const fault = rows.length > 0 && !changed ? faulted(root, io, id) ||
       unanswered(root, io, id, { ledger, open, last: rows[rows.length - 1] }) : null;
     if (fault) findings.push(fault);
-    const skipped = unrecorded(root, io, got, id, rows, done);
+    const skipped = unrecorded(root, io, got, id, { rows, done, ledger });
     if ((findings.length || changed || skipped) && rows.length >= MOST_ROWS) {
       return { findings: [`Keep the script of ${id} as it is: it has had 2 corrections, and a ` +
         `third is refused.\nThe build ledger has the done steps script:${id}, script:${id}#2 ` +
@@ -586,10 +613,23 @@ module.exports = (lib) => {
     return 0;
   }
 
+  // keepShots leaves in dir only the pictures of the steps of taken, the capture of a run that
+  // stored its frames there, and reports whether it has any.
+  function keepShots(dir, taken) {
+    const { frames } = taken || {};
+    if (!Array.isArray(frames) || !frames.length) return false;
+    for (const { step, name, file } of shotsOf(taken)) {
+      fs.copyFileSync(path.join(dir, file),
+        path.join(dir, `step-${step}-${name.replace(/\.png$/, '.jpg')}`));
+    }
+    for (const { file } of frames) fs.rmSync(path.join(dir, file), { force: true });
+    return true;
+  }
+
   // runDraft runs the draft script of scenario id, .demo/<id>.json, once with video off through
   // the replay program of the demo surface, as runScript of lib/preflight.cjs does. It exits 0
-  // with the sha256 of the script, or with the fix for the action that failed, and 3 when the
-  // app or the tool of the surface did not run.
+  // with the folder of the frames, if any, and the sha256 of the script, or with the fix for the
+  // action that failed, and 3 when the app or the tool of the surface did not run.
   function runDraft(io, id, given) {
     const root = artifactFolder(io);
     const shown = path.join(FOLDER, `${id}.json`);
@@ -603,8 +643,29 @@ module.exports = (lib) => {
         'run Plan implementation again.\nThe build plan has no serve command, so ' +
         `${id} has no app to run.`);
     }
-    const ran = checks.runScript(io, root, { serve, script: draft.data,
-      replay: surfaceOf(io.plugin, 'demo run').replay,
+    const frames = path.join(FOLDER, `${id}-frames`);
+    const dir = path.join(root, frames);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir);
+    let kept = false;
+    try {
+      const ran = ranDraft(io, root, { serve, draft, id, dir });
+      if (!ran) return 0;
+      kept = keepShots(dir, ran.capture);
+    } finally {
+      if (!kept) fs.rmSync(dir, { recursive: true, force: true });
+    }
+    io.print(kept ? [`The frames of each step are in ${frames}/.`] : [], `Ran ${id} with video ` +
+      `off: ${plural(draft.data.steps.length, 'step')} passed. The sha256 of ${shown} is ` +
+      `${sha256(draft.text)}.`);
+    return 0;
+  }
+
+  // ranDraft returns the run of draft, the draft script of scenario id, whose frames go to dir,
+  // or null for a run that failed in a step, after it prints the fix.
+  function ranDraft(io, root, { serve, draft, id, dir }) {
+    const ran = checks.runScript(io, root, { serve, script: draft.data, dry: true,
+      capture: { kind: 'film', dir }, replay: surfaceOf(io.plugin, 'demo run').replay,
       keyFix: `Remove the key from ${path.join(FOLDER, `${id}.actions.json`)}, then run demo ` +
         `write ${id}.` });
     if (ran.missing) {
@@ -623,11 +684,9 @@ module.exports = (lib) => {
       const where = ran.run.step === 0 ? 'the setup' : `step ${ran.run.step}`;
       io.print([`Fix ${where} in ${path.join(FOLDER, `${id}.actions.json`)}, then run demo ` +
         `write ${id}.\n${ran.run.why}.`], `Ran ${id} with video off: it failed in ${where}.`);
-      return 0;
+      return null;
     }
-    io.print([], `Ran ${id} with video off: ${plural(draft.data.steps.length, 'step')} passed. ` +
-      `The sha256 of ${shown} is ${sha256(draft.text)}.`);
-    return 0;
+    return ran.run;
   }
 
   const ID = /^scenario-[1-9][0-9]?$/;

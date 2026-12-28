@@ -124,6 +124,24 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
 
    After `step end failed`, go on to the next step.
 
+## A part that cannot be built
+
+For a report with `Blocked: cannot be built: <why>` in implement-plan or
+implement-fast-track:
+
+1. Write to `<folder>/.reports/cannot-be-built.md`, with Write or, on Codex, `apply_patch`,
+   the one line `Blocked: cannot be built: "<their words>" can't be built: <why>.` `<their
+   words>` is the `quote` of the finding or the point, or for a deliverable, of the finding
+   that it was added for, with `'` for each `"`. With more than 500 characters, cut their
+   words to the first 8 and "...".
+2. Run `step end <id> failed --report <that file>`, with one `--attempt` per start of an
+   attempt of the step.
+3. Go on with the next step. For a later step that asks for the same part, run its `step
+   begin`, start no agent, and run its `step end` with the same file and no `--attempt`.
+
+Run no verdict for it: the review after this session records the stop. Do no step that
+`resume` prints after "Cannot be built: ".
+
 ## A blocked criterion
 
 In a Build workflow, a "Blocked:" line of the planner, the check writer, the developer or

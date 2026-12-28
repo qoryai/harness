@@ -26,6 +26,11 @@ else the one entry left. Read `<start>/<type>/<name>/v<N>/<file>`: `<N>` is its
 read, or `<name>` is not a folder name of letters, digits, `.`, `_` and `-` other than `.`
 and `..`, stop and write no file.
 
+For "The parts that a person asked for", read in the same way each of these that
+`<start>/index.json` lists: `questions.json` of `questions`, `decision-record.md` of
+`decision-record`, and `feedback.json` of `feedback`. Read the file on the line "The points
+of feedback:" or "The newest questions:" of your prompt in place of that of `<start>`.
+
 ## The area
 
 The change against the acceptance criteria, the spec and the build plan. When a bug also
@@ -81,7 +86,13 @@ Change takes back what an earlier deliverable added.
    of your prompt, asks for that part. A part that is asked for and that the change does not
    do is a finding.
 9. A change that meets every criterion and builds every deliverable, with no finding of
-   step 7 or 8, gets an empty `findings` list.
+   step 7 or 8 or of the next section, gets an empty `findings` list.
+
+## The parts that a person asked for
+
+List each part that a point of feedback, an answer or a decision asks for, as "A part that is
+asked for" of `judging-findings` lists, and check each in the change, also when no step lists
+it. A part that the change does not do is a finding, unless a step above has it.
 
 ## No acceptance criteria
 
@@ -106,8 +117,8 @@ it.
   red locked check needs no finding: qory writes it. Also a deliverable of step 3 that the
   change does not build as its Change cell states, when a criterion of its Criteria cell is
   not met.
-- `blocking`: a part of step 8, with a `failing input` that shows what the change does not
-  do. The `quote` is the criterion, the rule or the point that asks for it.
+- `blocking`: a part of step 8 or of "The parts that a person asked for", with a `failing
+  input` that shows what the change does not do. The `quote` is the words that ask for it.
 - `blocking`: a screen file of step 7, one finding per file, with its path as `file`, in
   the form that `judging-findings` lists. The `point` is "The change alters a screen that
   the acceptance criteria plan no demo for: <path>." The `fix` is "Either a member adds a

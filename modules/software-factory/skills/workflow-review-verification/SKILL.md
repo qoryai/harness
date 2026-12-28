@@ -57,7 +57,9 @@ the foreground. Before each start, run `<skill folder>/checks.cjs notes <agent>`
 demo surface` once, and also give it the line "What a demo can show:" and the lines under
 it, unchanged; with exit 1, give none. Run `<skill folder>/checks.cjs evidence` once too,
 and give it each line that this prints, unchanged; with exit 2 or 3, end as "Failures" lists
-for the checks script. Read no report, start no reviewer again, and fix no report.
+for the checks script. Also give it each line "Cannot be built: <step>" that `resume`
+printed, with the lines under it. Read no report, start no reviewer again, and fix no
+report.
 
 ## The round
 

@@ -44,12 +44,15 @@ the planner and the plan reviewer.
 3. Do "The facts of the steps", then "Removed demo scenarios".
 4. Do "A step" for each deliverable that is not built, in the order of the plan, as the step
    `deliverable:<id>`, such as `deliverable:d-2`, and after each one that ends done, run
-   `<skill folder>/checks.cjs hooks after-deliverable`; then do "Demo scripts"; then each
-   feedback point, then each `Fix first` finding, the findings of Verify, and each `open`
+   `<skill folder>/checks.cjs hooks after-deliverable`. For each line "Repair <id>: the demo of
+   <scenario> shows a defect." of `resume` about one, do "A defect that a demo shows" instead,
+   from step 3 on, with the lines under it as the defect, unless `demo check --inputs <inputs>`
+   has a fault line about the scenario: its script comes first. Then do "Demo scripts"; then
+   each feedback point, then each `Fix first` finding, the findings of Verify, and each `open`
    `Left unfixed` finding that you choose to fix, in the order printed, as the step
    `fix:<id>`, such as `fix:p2` or `fix:f3`, but no finding that step 4 of "Demo scripts"
    leaves out. A step that ends otherwise than done ends the steps, unless it fixes a
-   `non-blocking` finding and needs a change to the build plan.
+   `non-blocking` finding and needs a change to the build plan, or its part cannot be built.
 5. Do "The end".
 
 ## The facts of the steps
@@ -116,6 +119,47 @@ the planner and the plan reviewer.
      `fix:<id>` of each, give `<agent>` the lines under it too, quoted. When that step ends
      done with the line `Reply: disputed: <why>`, start no other developer for these ids, and
      do steps 1 to 4 again: `demo check` then asks for a correction of the script.
+   - "Fix no finding left unfixed: only a demo script was at fault.": do no step `fix:<id>`
+     for a `Left unfixed` finding, so that the reviewed commit stays.
+
+## The frames of a demo
+
+After a `demo run` of `<id>` that printed "The frames of each step are in <frames>.":
+
+1. Run `<skill folder>/checks.cjs notes demo-reviewer`, and count the start with
+   `<skill folder>/checks.cjs starts <run> implement-plan-<id>-demo-reviewer 9`, such as
+   `implement-plan-scenario-2-demo-reviewer`.
+2. Start ${qory:agents/demo-reviewer} with `<inputs>`, `<folder>`, `<id>`,
+   `<folder>/.demo/<id>.json`, the path of each file in `<frames>`, and the path of the notes
+   file. Read no frame yourself.
+
+When `starts` exits with 1, or the report ends `blocked`, run `step end <step> failed` for the
+open step, and end as "Failures" lists.
+
+## A defect that a demo shows
+
+The review of the frames of `<id>` has `Class: product`. The defect is the lines of its failed
+steps and "Cause:". `<file>` is `<folder>/.reports/<id>-defect.md`.
+
+1. When this session still does a step `fix:<f>` for the same defect, that step repairs it:
+   push the script, end its step as the skill of "Demo scripts" lists, and go no further. It
+   does none for a finding that this correction of the script answers.
+2. Otherwise `<d>` is the deliverable whose Check cell is `<id>`, else the first with a
+   criterion of the line `Shows:` of `<id>`. Write the line `Repair: <d>`, such as `Repair:
+   d-1`, and the defect to `<file>`. Push the script, and end its step with `<file>` as the
+   `--report`, so that a later session knows the defect.
+3. Do "A step" for `<d>` once more, with `<file>`, written when it is missing, as a further
+   file of `step begin`, and the defect, quoted, as the finding to fix. When it ends done,
+   run `hooks after-deliverable`.
+4. After the targeted checks of this step, copy the pushed script with the largest `<N>`,
+   `<folder>/demo-script/<id>/v<N>/<id>.json`, to `<folder>/.demo/<id>.json`, run `demo run
+   <id>`, and do "The frames of a demo". A `demo run` that says "it failed in", `Class:
+   product` and `Class: setup` are red. With each step passed, add the line `Look passed: <id>`
+   to the newest report of the agent: only that or a new script closes the defect. With
+   `Reply: disputed: <why>` in that report, run none of this and count it as green.
+5. After a dispute, also one in a report that "Replay" printed, and after a last review with
+   `Class: script`, correct the script as the skill that `demo surface` names lists, with
+   `<why>`, or the lines of the failed steps and "Cause:", as the lines to fix.
 
 ## The folder of a step
 
@@ -148,10 +192,11 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
 `qory.change_requests` has the `why` `named`, in place of "A step":
 
 1. Do step 1 of "A step".
-2. Start no agent. Write `<folder>/.notes/named-folder.md` with the one line `Blocked:
-   <text>`, and run `step end <id> failed --report <folder>/.notes/named-folder.md`, with no
-   `--attempt`. `<text>` is "Build can't fix <file>: this run can only read its change
-   request.", with the `file` of the finding as `<file>`.
+2. Start no agent. Write to `<folder>/.reports/named-folder.md`, with Write or, on Codex,
+   `apply_patch`, the one line `Blocked: <text>`, and run `step end <id> failed --report
+   <folder>/.reports/named-folder.md`, with no `--attempt`. `<text>` is "Build can't fix
+   <file>: this run can only read its change request.", with the `file` of the finding as
+   `<file>`.
 3. For a `blocking` finding, do no later step, do "The submission", and end as "Points" of
    `running-a-workflow` lists, with `escalate` and one `run_again` point. Its text is
    `<text>`, and its `fix` is "Fix it in that change request."
@@ -179,8 +224,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
       demo" lists, and `Blocked: needs a change to criterion` or `Blocked: needs a change to
       the answer of` as "A plan that must change" lists. `Blocked: needs the acceptance
-      checks written again` ends it as "Lost acceptance checks" lists. Any other `blocked`
-      report ends the run as "Failures" lists.
+      checks written again` ends it as "Lost acceptance checks" lists, and `Blocked: cannot be
+      built:` as "A part that cannot be built" of `running-a-software-workflow` lists. Any
+      other `blocked` report ends the run as "Failures" lists.
    4. Write to `<folder>/.notes/step-files.txt` the lines that
       `git -c core.quotePath=false diff --name-only --no-renames <base>` and
       `git -c core.quotePath=false ls-files --others --exclude-standard --
@@ -290,15 +336,16 @@ acceptance checks must be written again." as the last sentence.
 
 ## A change to the build plan
 
-1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
-   start of an attempt of the step.
+1. Run `step end <id> failed --inputs <inputs> --report <file>`, with that report and one
+   `--attempt` per start of an attempt of the step.
 2. When the step fixes a finding that counts as `non-blocking`, change no plan, and go on
    with the next step.
 3. Run `step begin plan implement-plan --inputs <inputs> <file>...`, with the build plan and
    the report of step 1. With "Run git stash push", run that command, then `step begin`
    again. With "Change no plan", end as steps 2 and 3 of "A plan that must change" list,
    with "Qory could not change the build plan for <the step>, so it is not built." as the
-   last sentence.
+   last sentence, or after "No round is left", with "Build starts again at its plan, because
+   <the step> needs a change to it."
 4. Pull again, and copy the newest `build-plan`. Start ${qory:agents/planner} with the input
    file's path, the artifact folder, the run's number, the notes, the "Further repositories"
    line, the line "Working folder: read", the "Blocked:" line, quoted, the last report of
@@ -392,30 +439,35 @@ run.
 1. Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`.
    - With 0 and no line that starts with "Picture due:", end this section.
    - With 0 otherwise, write each of its lines that starts with "No picture of" or "No page
-     known for" in your output. When its last line starts with "Pages: none", go on with
-     step 4.
+     known for" in your output. When its last line starts with "Pages: none", end this
+     section.
    - With another exit, write "The run took no picture of the changed pages: " and its first
-     line in your output, and go on with step 4.
+     line in your output, and end this section.
 2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
-   that last line, such as `film pages /orders /settings --inputs <inputs>`, and with a tool
-   timeout of at least 600 s. With any exit, write any line that starts with "Could not
-   restore" in your output. With 0, also write each line on a page that answered with an
-   error. With another exit, also write "No picture of <the paths>: " and its first line, and
-   go on with step 4.
-3. Push the pictures with
-   `<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png`. With 0,
-   end this section. With 4, push no more; with another failure, push again, at most twice
-   more. When no push exits with 0, write "The run took pictures of the changed pages and
-   could not push them: " and the first line of the push in your output.
-4. Run `<qory> artifact push screenshot --name pages --withdraw`, so that the review opens no
-   older pictures. With 4, there are none to withdraw. With another failure, run it again, at
-   most twice more. When no call exits with 0 or 4, write "The run could not withdraw the
-   older pictures of the changed pages: " and its first line in your output.
+   that last line, in its quotes, such as `film pages '/orders' '/settings' --inputs
+   <inputs>`, and with a tool timeout of at least 600 s. With any exit, write any line that
+   starts with "Could not restore" in your output. With 0, also write each line on a page
+   that answered with an error, and each that starts with "No picture of". With another
+   exit, also write "No picture of <the paths>: " and its first line, and end this section.
+3. Run each line `Push: <arguments>` that step 2 printed as `<qory> <arguments>`. With a
+   failure other than 4, run it again, at most twice more. With 4, or after a third failure,
+   remove the files of that line, and write "The run took pictures of <the path> and could
+   not push them: " and the first line of the push in your output.
+4. When the last line of step 2 is `Still due: '<path>'...`, do steps 2 to 4 with those paths.
+5. When each push of step 3 exited with 0, run each line `Withdraw: <arguments>` as `<qory>
+   <arguments>`. With a failure other than 4, run it again, at most twice more. When no call
+   exits with 0 or 4, write "The run could not withdraw older pictures: " and its first line
+   in your output.
 
 ## The submission
 
 Skip this section where another says so and at an end as "Failures" lists. Do only step 5
 when this session ran no `step end <id> done`, unless the build plan has no deliverable.
+Do only step 5 too when each step that it ended done is a step `script:`, or a step `fix:`
+of a finding in a line "Start no developer for", and `head.address.path` in
+`<folder>/pull-request/<name>/v<N>/pull-request.json`, with the `name` and `newest_version`
+of its entry in `index.json`, is the commit that `git rev-parse HEAD` prints: that pull
+request and its build report stand.
 With a `change-description` in `index.json`, skip step 1: the change request is the record,
 and `report-build` writes `build-report.md` alone.
 <!-- shortcut: a session whose done steps froze no new commit still does "The submission";
@@ -464,9 +516,9 @@ skip it by `qory.start_commits` once qory writes it. -->
 
 Do "Pictures", then "The submission", then "The end" of `running-a-workflow`, and end with
 "The change is ready for review: <k> planned changes built, <m> findings fixed, <d>
-disputed." `<k>` counts the steps `deliverable:` that this session ended done, and `<m>` and
-`<d>` the steps `fix:` that it ended done whose report has the line `Reply: fixed:` or
-`Reply: disputed:`. Write "1 planned change" and "1 finding" for one. A step `fix:p<N>`
+disputed." `<k>` counts the deliverables with a step that this session ended done, each
+once, and `<m>` and `<d>` the steps `fix:` that it ended done whose report has the line
+`Reply: fixed:` or `Reply: disputed:`. Write "1 planned change" and "1 finding" for one. A step `fix:p<N>`
 counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ", and <p>
 points of feedback fixed" before the full stop, and "1 point of feedback fixed" for one. With
 no step of these kinds, and a line "Start no developer for" in step 4 of "Demo scripts", end
@@ -483,7 +535,7 @@ stay open, because their fix needs a change to the build plan." at the end of th
 "1 non-blocking finding stays open, because its fix needs a change to the build plan." for
 one. With no step of the other kinds, that sentence follows the line of the corrected
 scripts, or with none "The change is ready for review: each planned change was built before
-this run."
+this run." For each part that cannot be built, add its text at the end of that line.
 
 Commit every change before you end. When a merge or a cherry-pick is in progress,
 run `git reset -q` first. In each checkout with a change, run these two commands, with what

@@ -93,6 +93,10 @@ report, so that the session runs `film pages` for them.
   report `Blocked: needs a change to criterion <ac-N>: a member's note asks for <what the
   note asks>`. When the note differs only from the build plan, report `Blocked: needs a
   change to the build plan: a member's note asks for <what the note asks>`.
+- In a step `fix:f<N>` or `fix:p<N>`, in `small-change` with an open finding, or for a
+  deliverable with `none` in Criteria, if no way can build any part of the step that is
+  left, also not with a change to the build plan, a criterion or an answer, change no
+  file, and report `Blocked: cannot be built: <why, in words that a member knows>`.
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
@@ -123,7 +127,7 @@ Checks:
 
 Change: <what you changed, or why the finding is not true>
 Reply: <fixed or disputed>: <what changed, or why the finding is not true>
-Pages: <none, or the address path of each page that shows the change, at most 3>
+Pages: <none, or the address path of each page that shows the change>
 
 Changed:
 - <ac-N or question id>: <what changed> Why: <why>
@@ -141,6 +145,7 @@ Leave out "Changed:" when it has no item.
 Only a fix of a finding has "Reply:": `Reply: fixed: <what changed>`, or
 `Reply: disputed: <why the finding is not true>` when you changed no file for it. When a
 reviewer repeated a finding that a reply disputed, fix it or dispute it with a new reason.
+A step `deliverable:` that you get with the finding of a demo has the line too.
 A fix of a point of feedback, a step `fix:p<N>`, has the line `Reply: fixed: <what changed>`
 too. A person's point has no dispute: when you cannot build it in the paths of the build
 plan, report the "Blocked:" line of a change to the build plan, or the one that

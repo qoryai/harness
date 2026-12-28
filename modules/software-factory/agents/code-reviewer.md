@@ -37,7 +37,8 @@ Load each skill when its step comes, and no other:
   `broken rule` proof quotes. A finding on one of these rules is `non-blocking`, unless the
   finding also breaks a criterion.
 
-The prompt contains the path of the input file.
+The prompt contains the path of the input file. On the fast track, it also has a line "Cannot
+be built: <step>" for each part that `judging-findings` counts as no finding.
 
 When `track` of the input file is `fast-track`, the change is a small change on the fast
 track. In `<start>/index.json`, where `<start>` is
@@ -52,7 +53,8 @@ number, counts. Then:
 
 - Confirm that the change meets each point of feedback that counts. Report a point that the
   change does not meet as a `blocking` finding whose `point` quotes the words of the person
-  in double quotes. In each text of the finding, write `'` for a `"` in their words.
+  in double quotes. In each text of the finding, write `'` for a `"` in their words. What "A
+  part that is asked for" of `judging-findings` lists as no finding is none here.
 - Confirm that each text value that the change changes in a code file is text that a person
   reads, and not a key, an address, a selector, a test id or a query. Grep where code
   uses it.

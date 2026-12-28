@@ -450,9 +450,11 @@ function keyOf(given) {
 // element in none of these, on a control over it in the same positioned box, such as the link
 // that covers a card. It reaches a field also on what the widget of the field draws over it,
 // which is in no control and in a box of about the size of the field. With stay true, it
-// returns { moved } when the page undid the scroll within the two frames: the element went more
-// than a quarter of the window away, or out of a window that had it whole. A smaller move, as
-// of an animation, is none.
+// returns { moved } when the page undid the scroll within the two frames: the element is not where
+// the scroll put it, and the vertical scroll position of the page or of a box around it is not
+// the one that the scroll set. It also does when the element went more than a quarter of the
+// window away, or out of a window that had it whole. Any other move is none, as of an animation
+// or of a carousel, which scrolls sideways.
 const LOCATE = `async (target, only, click, stay) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
@@ -483,7 +485,13 @@ const LOCATE = `async (target, only, click, stay) => {
   };
   if (only) return centre();
   el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-  const put = centre();
+  // The vertical scroll positions of the page and of each box around the element.
+  const tops = () => {
+    const all = [];
+    for (let one = el.parentElement; one; one = one.parentElement) all.push(one.scrollTop);
+    return all.join();
+  };
+  const put = { ...centre(), tops: tops() };
   const frame = () => new Promise((done) => requestAnimationFrame(() => done(centre())));
   const first = await frame();
   const at = await frame();
@@ -501,7 +509,8 @@ const LOCATE = `async (target, only, click, stay) => {
     const { width, height } = el.getBoundingClientRect();
     const whole = ({ x, y }) => x >= width / 2 && y >= height / 2 &&
       x + width / 2 <= innerWidth && y + height / 2 <= innerHeight;
-    if (Math.abs(at.x - put.x) > innerWidth / 4 || Math.abs(at.y - put.y) > innerHeight / 4 ||
+    if ((Math.abs(at.y - put.y) > 1 && tops() !== put.tops) ||
+      Math.abs(at.x - put.x) > innerWidth / 4 || Math.abs(at.y - put.y) > innerHeight / 4 ||
       (whole(put) && !whole(at))) return { moved: true };
   }
   if (!shown(at)) return { why: 'did not come into the window' };

@@ -29,9 +29,10 @@ const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { rootOnly, firstOnPath } = require('./root-only.js');
 // PICTURE is the line of the build report of the fast track for the pictures of page.
-const PICTURE = (page) => `Check the pictures of the changed page ${page} at 360, 768 and 1280 ` +
-  'pixels wide, in screenshot pages under Outputs of Build.';
-const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require(path.join(__dirname, '..',
+const PICTURE = (page, widths = '360, 768 and 1280') => 'Check the pictures of the changed page ' +
+  `${page} at ${widths} pixels wide, in screenshot page-${page.slice(1).replace('/', '-')} ` +
+  'under Outputs of Build.';
+const { PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require(path.join(__dirname, '..',
   'modules/software-factory/skills/running-a-software-workflow/lib/capture.cjs'));
 const homes = require('./composed-home.js');
 
@@ -295,12 +296,13 @@ test('a change that shows on a screen never stops the run, and the session takes
     'that last line',
     'with `--folder <name>` for a folder of the change whose section of the proposal has the ' +
     '`serve` row, and with a tool timeout of at least 600 s.',
-    '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
-    'With 4, push no more; with another failure, push again, at most twice more. After a push ' +
-    'that exits with 4, or a third push that fails, remove `<folder>/.film/pages/`');
+    'Run each line `Push: <arguments>` that step 3 printed as `<qory> <arguments>`.',
+    'With 4, or after a third failure, remove the files of that line',
+    'When the last line of step 3 is `Still due: \'<path>\'...`, do steps 3 to 5 with those paths.',
+    'When each push of step 4 exited with 0, run each line `Withdraw: <arguments>`');
   // Each picture that is not taken has its reason in the output of the session.
   for (const line of ['write "Pictures: <reason>" in your output, and end this section', '"The run took no picture of the changed pages: " and its first ' +
-    'line in your output, and end this section', '"The run took pictures of the changed pages and could not ' +
+    'line in your output, and end this section', '"The run took pictures of <the path> and could not ' +
     'push them: "']) {
     contains(text, line);
   }
@@ -318,7 +320,7 @@ test('a change that shows on a screen never stops the run, and the session takes
   assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /screen|page|picture/i);
   // The developer lists the pages in its report.
   assert.match(section(agent('software-developer'), 'Expected output'), new RegExp('\\nPages: ' +
-    `<none, or the address path of each page that shows the change, at most ${MOST_PAGES}>\\n`));
+    '<none, or the address path of each page that shows the change>\\n'));
 });
 
 test('the developer takes ## Track with the points of feedback as the approved plan, and ends with Left out:', () => {
@@ -423,8 +425,8 @@ function git(repo, env, ...argv) {
 }
 
 // listVersion adds version number of the artifact name of type, which the run run wrote with
-// files, to the index.json at file, as qory lists a stored version. The qory stub runs it after
-// each push.
+// files, to the index.json at file, as qory lists a stored version; with no files, it adds a
+// withdrawn one. The qory stub runs it after each push.
 function listVersion(file, type, number, run, name = 'main', ...files) {
   const fs = require('node:fs');
   const index = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -435,7 +437,8 @@ function listVersion(file, type, number, run, name = 'main', ...files) {
   }
   entry.versions.push({ id: `av_${type}${number}_${process.pid}`, number: Number(number),
     writer: { kind: 'run', run_id: run || 'run-0', workflow: 'implement-fast-track' },
-    files: files.map((filename) => ({ filename })) });
+    at: new Date().toISOString(), files: files.map((filename) => ({ filename })),
+    ...(type === 'screenshot' && !files.length ? { withdrawn: true } : {}) });
   entry.newest_version = Math.max(...entry.versions.map((one) => one.number));
   const temporary = `${file}.${process.pid}`;
   fs.writeFileSync(temporary, JSON.stringify(index));
@@ -480,11 +483,17 @@ case "$1 $2" in
     [ "$4" = --name ] || exit 9
     name=$5
     shift 5
-    out=$('${process.execPath}' '${PUSH}' push screenshot "$@" 2>&1) ||
-      { printf '%s\\n' "$out" >&2; exit 4; }
     n=1
     while [ -d "screenshot/$name/v$n" ]; do n=$((n + 1)); done
-    mkdir -p "screenshot/$name/v$n" && cp "$@" "screenshot/$name/v$n/"
+    if [ "$1" = --withdraw ]; then
+      mkdir -p "screenshot/$name/v$n"
+    else
+      [ "$1" = --note ] || exit 9
+      shift 2
+      out=$('${process.execPath}' '${PUSH}' push screenshot "$@" 2>&1) ||
+        { printf '%s\\n' "$out" >&2; exit 4; }
+      mkdir -p "screenshot/$name/v$n" && cp "$@" "screenshot/$name/v$n/"
+    fi
     '${process.execPath}' '${path.join(w.bin, 'index.js')}' '${w.store}/index.json' screenshot \\
       "$n" "$QORY_RUN_ID" "$name" $(ls "screenshot/$name/v$n")
     echo "Pushed screenshot $name version $n."
@@ -1774,26 +1783,43 @@ fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: tr
 `);
 const PICTURES = { runner: PAGES_RUNNER, browsers: [process.execPath] };
 
+// linesOf returns the arguments of qory of each line of film, the result of film pages, that
+// starts with word, as a shell reads them.
+const linesOf = (film, word) => film.lines.filter((line) => line.startsWith(`${word}: `))
+  .map((line) => childProcess.execFileSync('/bin/sh', ['-c', `printf '%s\\0' ${line
+    .slice(word.length + 2)}`], { encoding: 'utf8' }).split('\0').slice(0, -1));
+
+// DUE is the last line of film pages --due with paths.
+const DUE = (...paths) => `Pages: ${paths.map((one) => `'${one}'`).join(' ')}`;
+
 // pictures does "Pictures" of the skill, with written, the developer's report of the step, or
-// none: film pages --due, then film pages of the pages that it lists, and the push. It returns
-// the result of each call that ran, and pushed, the arguments of step end.
+// none: film pages --due, then film pages of the pages that it lists, and the push of each. It
+// returns the result of each call that ran, push the last one of a push, and pushed, the
+// arguments of step end.
 function pictures(w, call, written) {
   fs.rmSync(path.join(w.artifacts, '.film', 'pages'), { recursive: true, force: true });
   const got = { pushed: [], due: call('film', 'pages', '--due', ...I(w),
     ...(written ? ['--report', written] : [])) };
   assert.equal(got.due.status, 0, got.due.out + got.due.err);
-  const pages = got.due.lines.at(-1).replace(/^Pages: /, '').split(' ');
+  const pages = got.due.lines.at(-1).replace(/^Pages: /, '').split(' ')
+    .map((one) => one.replace(/^'|'$/g, ''));
   if (pages[0] === 'none:') return got;
   got.film = call('film', 'pages', ...pages, ...I(w));
   if (got.film.status !== 0) return got;
-  const folder = path.join(w.artifacts, '.film', 'pages');
-  const shots = fs.readdirSync(folder).filter((one) => /^pages-.*\.png$/.test(one)).sort()
-    .map((one) => path.join(folder, one));
-  got.push = qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages', ...shots);
-  const version = /^Pushed screenshot pages version ([0-9]+)\./.exec(got.push.out);
-  if (version) got.pushed = ['--pushed', `screenshot/pages/${version[1]}`];
+  for (const line of linesOf(got.film, 'Push')) {
+    got.push = qory(w, call, ...line);
+    const version = /^Pushed screenshot (page-[a-z0-9-]+) version ([0-9]+)\./.exec(got.push.out);
+    if (version) got.pushed.push('--pushed', `screenshot/${version[1]}/${version[2]}`);
+  }
+  for (const line of linesOf(got.film, 'Withdraw')) {
+    assert.equal(qory(w, call, ...line).status, 0, line.join(' '));
+  }
   return got;
 }
+
+// filmed returns the paths of the pages that film pages --due and film pages listed.
+const filmed = (w) => JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')).pages
+  .map((one) => one.path);
 
 // finish does the rest of the step and the submission after "Pictures", and returns the text
 // of the build report.
@@ -1821,23 +1847,28 @@ test('a fast-track change with a screen file: the session takes pictures of its 
   const got = pictures(w, call, written);
   // No criterion needs a picture, so the screen files of the change decide.
   assert.deepEqual(got.due.lines, ['Picture due: 2 changed screen files.',
-    'Pages: /orders /settings']);
+    DUE('/orders', '/settings')]);
   // film pages reads the serve row and the App address of the approved proposal.
   assert.equal(got.film.status, 0, got.film.out + got.film.err);
-  assert.equal(got.film.lines.at(-1), 'Took 6 pictures of 2 pages in .film/pages/ at 360, ' +
-    '768, 1280 px: pages-<N>-<width>.png is the Nth path.');
+  assert.equal(got.film.lines[1], 'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, ' +
+    '1280 px.');
   // What the app wrote in the checkout is put back: the commit and the proof see only the change.
-  assert.equal(got.film.lines.at(-2), 'Restored 3 paths that the app changed: "README.md", ' +
+  assert.equal(got.film.lines[0], 'Restored 3 paths that the app changed: "README.md", ' +
     '"dev.log", "locales/en.json".');
   assert.equal(fs.existsSync(path.join(w.repo, 'dev.log')), false);
   assert.equal(read(w.repo, 'README.md'), 'The shop.\n');
   assert.equal(read(w.repo, 'locales/en.json'), EN('OK'));
-  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
-    { paths: ['/orders', '/settings'] });
-  assert.equal(got.push.status, 0, got.push.out + got.push.err);
-  assert.deepEqual(fs.readdirSync(path.join(w.store, 'screenshot', 'pages', 'v1')).sort(), [
-    'pages-1-1280.png', 'pages-1-360.png', 'pages-1-768.png', 'pages-2-1280.png',
-    'pages-2-360.png', 'pages-2-768.png']);
+  assert.deepEqual(filmed(w), ['/orders', '/settings']);
+  // Each page is an artifact of its own, whose note has the page.
+  assert.deepEqual(linesOf(got.film, 'Push').map((line) => line.slice(0, 7)), ['orders',
+    'settings'].map((one) => ['artifact', 'push', 'screenshot', '--name', `page-${one}`, '--note',
+    `/${one}`]));
+  assert.deepEqual(got.pushed, ['--pushed', 'screenshot/page-orders/1', '--pushed',
+    'screenshot/page-settings/1']);
+  for (const one of ['orders', 'settings']) {
+    assert.deepEqual(fs.readdirSync(path.join(w.store, 'screenshot', `page-${one}`, 'v1')).sort(),
+      [`page-${one}-1280.png`, `page-${one}-360.png`, `page-${one}-768.png`]);
+  }
   const text = finish(w, call, written);
   // The lines follow the table of the checks, in the first section of the report.
   assert.ok(text.includes('| No changed file is in a sensitive area | passed |\n\n' +
@@ -1846,8 +1877,8 @@ test('a fast-track change with a screen file: the session takes pictures of its 
   // The end check passes with the pictures in the artifact folder.
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ready.status, 0, ready.out + ready.err);
-  // report-build lists a page only when the check of the report takes its line, and only
-  // with a picture at each width, from a list that it can read.
+  // report-build lists a page only when the check of the report takes its line, with the widths
+  // of its pictures, from a list that it can read.
   const listed = path.join(w.artifacts, '.film', 'pages', 'pages.json');
   const lines = () => {
     const built = call('report-build', '--fast', ...I(w));
@@ -1855,13 +1886,19 @@ test('a fast-track change with a screen file: the session takes pictures of its 
     return read(w.artifacts, 'build-report.md').split('\n')
       .filter((line) => PICTURE_LINE.test(line));
   };
-  fs.writeFileSync(listed, JSON.stringify({ paths: ['/workspace/settings',
-    '/login?next=http://localhost:3000/x'] }));
+  const names = JSON.parse(fs.readFileSync(listed, 'utf8'));
+  fs.writeFileSync(listed, JSON.stringify({ pages: [
+    { path: '/workspace/settings', name: 'page-orders' },
+    { path: '/login?next=http://localhost:3000/x', name: 'page-settings' }] }));
   assert.deepEqual(lines(), []);
-  fs.writeFileSync(listed, JSON.stringify({ paths: ['/orders', '/settings'] }));
-  fs.rmSync(path.join(w.artifacts, '.film', 'pages', 'pages-2-768.png'));
+  fs.writeFileSync(listed, JSON.stringify(names));
+  fs.rmSync(path.join(w.artifacts, '.film', 'pages', 'page-settings-768.png'));
+  assert.deepEqual(lines(), [PICTURE('/orders'), PICTURE('/settings', '360 and 1280')]);
+  for (const width of [360, 1280]) {
+    fs.rmSync(path.join(w.artifacts, '.film', 'pages', `page-settings-${width}.png`));
+  }
   assert.deepEqual(lines(), [PICTURE('/orders')]);
-  fs.writeFileSync(listed, '{"paths": [');
+  fs.writeFileSync(listed, '{"pages": [');
   assert.deepEqual(lines(), []);
   // A run that fails prints the fix first, and the paths that it put back in the finding.
   const failed = call('film', 'pages', '/broken', ...I(w));
@@ -1891,15 +1928,12 @@ test('a later step with Pages: none takes the pictures of the pages of the earli
   const commit = commitChange(w, 'Describe the labels');
   const got = pictures(w, call);
   assert.equal(got.film.status, 0, got.film.out + got.film.err);
-  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
-    { paths: ['/orders'] });
-  assert.equal(got.push.status, 0, got.push.out + got.push.err);
-  assert.match(got.push.out, /^Pushed screenshot pages version /);
+  assert.deepEqual(filmed(w), ['/orders']);
+  assert.deepEqual(got.pushed, ['--pushed', 'screenshot/page-orders/2']);
   // The pages of this step come first, then those of the done steps, newest first.
   const later = report(w, 'software-developer', developerReport(w, ['README.md'], '/settings'));
   assert.equal(pictures(w, call, later).film.status, 0);
-  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
-    { paths: ['/settings', '/orders'] });
+  assert.deepEqual(filmed(w), ['/settings', '/orders']);
   assert.notEqual(commit, JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'))
     .steps[0].commit);
 });
@@ -1914,9 +1948,10 @@ test('a session that takes no picture lists none, also with pictures that an ear
   const stale = path.join(w.artifacts, '.film', 'pages');
   fs.mkdirSync(stale, { recursive: true });
   for (const width of PAGE_WIDTHS) {
-    fs.writeFileSync(path.join(stale, `pages-1-${width}.png`), 'png');
+    fs.writeFileSync(path.join(stale, `page-orders-${width}.png`), 'png');
   }
-  fs.writeFileSync(path.join(stale, 'pages.json'), JSON.stringify({ paths: ['/orders'] }));
+  fs.writeFileSync(path.join(stale, 'pages.json'), JSON.stringify({ pages: [{ path: '/orders',
+    name: 'page-orders' }] }));
   const written = changed(w, call, LABELS, '/orders');
   assert.deepEqual(Object.keys(pictures(w, call, written)), ['pushed', 'due']);
   assert.equal(fs.existsSync(stale), false);
@@ -1975,7 +2010,7 @@ test('a picture that cannot be taken ends nothing, and the build report lists no
   assert.equal(got.film.status, 3, got.film.out + got.film.err);
   assert.equal(`${got.film.out}${got.film.err}`.split('\n')[0], 'Add a serve row with a ' +
     'command to ## Commands of the proposal, then get it approved.');
-  assert.equal(fs.existsSync(path.join(w.artifacts, '.film', 'pages')), false);
+  assert.deepEqual(fs.readdirSync(path.join(w.artifacts, '.film', 'pages')), ['pages.json']);
   // The step goes on as the skill lists: the call ended nothing.
   assert.doesNotMatch(finish(w, call, written), PICTURE_LINE);
   // A serve row with no App address is no address either.
@@ -2001,7 +2036,7 @@ test('a picture that cannot be taken ends nothing, and the build report lists no
   bare.preflight = PICTURES;
   const none = session(bare)('film', 'pages', '/orders', ...I(bare));
   assert.equal(none.status, 0, none.out + none.err);
-  assert.match(none.lines.at(-1), /^Took 3 pictures of 1 page in \.film\/pages\//);
+  assert.match(none.lines.at(-2), /^Took 3 pictures of 1 page in \.film\/pages\//);
 });
 
 // RESTORE is lib/restore.cjs of film pages, with the library of core that it reads.
@@ -2133,29 +2168,24 @@ test('the type screenshot accepts the pictures of pages or of checks, and none o
     });
   };
   const check = (...names) => call('check', 'screenshot', ...shot(...names));
-  const passed = check('pages-1-360.png', 'pages-1-768.png', 'pages-1-1280.png');
-  assert.equal(passed.status, 0, passed.out + passed.err);
-  const lacks = check('pages-1-360.png', 'pages-1-1280.png', 'pages-2-360.png');
-  assert.equal(lacks.status, 0, lacks.out);
-  assert.match(lacks.out, /Add pages-1-768\.png, the picture of page 1 at 768 px\./);
-  assert.match(lacks.out, /Add pages-2-1280\.png, the picture of page 2 at 1280 px\./);
-  const wide = check('pages-1-360.png', 'pages-1-768.png', 'pages-1-1024.png');
+  // A picture that was too large to store is missing, and a version of an earlier work item has
+  // the pictures of several pages.
+  for (const names of [['page-orders-360.png', 'page-orders-768.png', 'page-orders-1280.png'],
+    ['page-orders-360.png'], ['pages-1-360.png', 'pages-2-360.png']]) {
+    const passed = check(...names);
+    assert.equal(passed.status, 0, passed.out + passed.err);
+    assert.match(passed.err, /; 0 findings\./, names.join(' '));
+  }
+  const wide = check('page-orders-360.png', 'page-orders-768.png', 'page-orders-1024.png');
   assert.equal(wide.status, 0, wide.out);
-  assert.match(wide.out, /Remove pages-1-1024\.png: film pages takes pictures 360, 768, 1280 px wide\./);
-  const mixed = check('pages-1-360.png', 'ac-2-1.png');
+  assert.match(wide.out, /Remove page-orders-1024\.png: film pages takes pictures 360, 768, 1280 px wide\./);
+  const mixed = check('page-orders-360.png', 'ac-2-1.png');
   assert.equal(mixed.status, 0, mixed.out);
   assert.match(mixed.out, /Give the screenshot version the pictures of pages or of checks alone\./);
-  // One version has the pictures of at most MOST_PAGES pages, which fit the file limit.
-  const most = Array.from({ length: MOST_PAGES + 1 }, (unused, at) => PAGE_WIDTHS.map((width) =>
-    `pages-${at + 1}-${width}.png`)).flat();
-  assert.ok(MOST_PAGES * PAGE_WIDTHS.length <= SCREENSHOT_MOST_FILES);
-  assert.ok(most.length > SCREENSHOT_MOST_FILES);
-  assert.equal(check(...most.slice(0, MOST_PAGES * PAGE_WIDTHS.length)).status, 0);
-  const many = check(...most);
+  const many = check(...[1, 2, 3, 4].flatMap((page) => PAGE_WIDTHS.map((width) =>
+    `pages-${page}-${width}.png`)));
   assert.equal(many.status, 0, many.out);
-  assert.match(many.out, new RegExp(`Give the screenshot version the pictures of at most ` +
-    `${MOST_PAGES} pages\\.\\s+A version has at most ${SCREENSHOT_MOST_FILES} files, and ` +
-    `each page has ${PAGE_WIDTHS.length} pictures\\. The version has page ${MOST_PAGES + 1}\\.`));
+  assert.match(many.out, /Give the screenshot version at most 10 pictures of pages\.\s+The version has 12\./);
   // The pictures of the locked checks need no script: at most the file limit, and no others.
   const taken = (count) => Array.from({ length: count }, (unused, at) => `ac-2-${at + 1}.png`);
   assert.match(check(...taken(SCREENSHOT_MOST_FILES)).err, /; 0 findings\./);
@@ -2430,8 +2460,8 @@ test('a changed file that no screen rule matches still gets the picture of a cri
   assert.equal(begin(w, call).status, 0);
   const written = changed(w, call, LABELS, '/orders');
   const got = pictures(w, call, written);
-  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', 'Pages: /orders']);
-  assert.deepEqual(got.pushed, ['--pushed', 'screenshot/pages/1']);
+  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', DUE('/orders')]);
+  assert.deepEqual(got.pushed, ['--pushed', 'screenshot/page-orders/1']);
   finish(w, call, written, got.pushed);
   assert.deepEqual(states(w), ['met']);
 });
@@ -2440,13 +2470,13 @@ test('with the change there and nothing open, a session takes only the missing p
   const w = shop(DEMO, ['Tests'], ['Person', 'The label is easy to read.']);
   const call = built(w);
   assert.equal(begin(w, call).status, 0);
-  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-3.', 'Pages: /orders']);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-3.', DUE('/orders')]);
   const commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
   assert.equal(alone(w, call).push.status, 0);
   // The new row has no agent and no report, and the version of the pictures at the commit.
   const row = rowsOf(w).at(-1);
   assert.deepEqual([row.state, row.commit, row.attempts, row.pushed], ['done', commit, [],
-    [{ type: 'screenshot', name: 'pages', version: 1 }]]);
+    [{ type: 'screenshot', name: 'page-orders', version: 1 }]]);
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), commit);
   // The report of the change of the branch lists the new picture.
   assert.ok(read(submit(w, call).report).includes(`\n${PICTURE('/orders')}\n`));
@@ -2498,7 +2528,7 @@ for (const [name, address, take, corrected] of [
     const written = report(w, 'software-developer', developerReport(w, ['none'], corrected));
     assert.equal(call('report', 'software-developer', written).status, 0);
     const got = pictures(w, call, written);
-    assert.deepEqual(got.pushed, ['--pushed', 'screenshot/pages/1'], JSON.stringify(got));
+    assert.deepEqual(got.pushed, ['--pushed', 'screenshot/page-orders/1'], JSON.stringify(got));
     // "A session with no commit": the step ends done, with the picture.
     assert.equal(call('prove', ...I(w)).lines[0], 'The branch already has the change.');
     const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
@@ -2533,7 +2563,7 @@ test('with the change there and its criterion open for want of a picture, a sess
   const lines = call('findings', 'open', open).lines.filter((line) => /^Fix first/.test(line));
   assert.match(lines[0], /^Fix first: f1 \(blocking, from report-tamper-reviewer\): /);
   assert.match(lines[1], /^Fix first: f2 \(blocking, from criterion ac-1\): /);
-  assert.deepEqual(due(w, call), ['Picture due: ac-1.', 'Pages: /orders']);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1.', DUE('/orders')]);
   assert.equal(way(w, call), 'Way: pictures');
   // A further finding, also one that a person accepted, is left to build.
   const both = read(open);
@@ -2618,7 +2648,7 @@ test('film pages --due finds a changed screen file in another folder of the run'
     'file among 0 changed files.']);
   const written = changed(w, call, [[`.qory/change-requests/${name}/locales/en.json`, EN('OK')]],
     '/orders');
-  const lines = ['Picture due: 1 changed screen file.', 'Pages: /orders'];
+  const lines = ['Picture due: 1 changed screen file.', DUE('/orders')];
   assert.deepEqual(due(w, call, '--report', written), lines);
   // A commit of the change leaves it a change of the run.
   commitChange(w, 'Change the label', path.join(w.repo, '.qory/change-requests', name));
@@ -2672,7 +2702,7 @@ test('an open finding on what the pictures show makes a session film again, once
   for (const source of [{ kind: 'criterion', name: 'ac-1' },
     { kind: 'reviewer', name: 'verification-reviewer' }]) {
     from(source);
-    assert.deepEqual(due(w, next), ['Picture due: ac-1.', 'Pages: /orders'], source.name);
+    assert.deepEqual(due(w, next), ['Picture due: ac-1.', DUE('/orders')], source.name);
     // Only the finding on the criterion is one of the picture alone.
     assert.equal(way(w, next), `Way: ${source.kind === 'criterion' ? 'pictures' : 'build'}`);
   }
@@ -2681,8 +2711,9 @@ test('an open finding on what the pictures show makes a session film again, once
   assert.equal(next('report', 'software-developer', written).status, 0);
   const got = pictures(w, next, written);
   // The newest report of the change gives the first page.
-  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', 'Pages: /orders/1 /orders']);
-  assert.deepEqual(got.pushed, ['--pushed', 'screenshot/pages/2']);
+  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', DUE('/orders/1', '/orders')]);
+  assert.deepEqual(got.pushed, ['--pushed', 'screenshot/page-orders-1/1', '--pushed',
+    'screenshot/page-orders/2']);
   assert.equal(next('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
     DEVELOPER, ...got.pushed).status, 0);
   // The pictures of this run count until Verify judges them.
@@ -2696,20 +2727,19 @@ test('film pages --due lists only pages of the app, and an error page is no pict
     ['Demo: Settings page', 'The page /settings shows "OK".']);
   const call = built(w, '/gone, /orders');
   assert.equal(begin(w, call).status, 0);
-  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-2.', 'Pages: /settings /gone /orders']);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-2.', DUE('/settings', '/gone', '/orders')]);
   const got = alone(w, call);
   assert.equal(got.film.lines[0], 'Check "/gone" against the app: it answered 404.');
-  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
-    { paths: ['/settings', '/orders'] });
-  assert.equal(fs.readdirSync(path.join(w.store, 'screenshot', 'pages', 'v1')).length, 6);
+  assert.deepEqual(fs.readdirSync(path.join(w.store, 'screenshot')), ['page-orders',
+    'page-settings']);
   // A / that is the whole title is the first page of the app.
   const home = shop(['Demo: /']);
   const first = session(home);
   assert.equal(begin(home, first).status, 0);
-  assert.deepEqual(due(home, first), ['Picture due: ac-1.', 'Pages: /']);
+  assert.deepEqual(due(home, first), ['Picture due: ac-1.', DUE('/')]);
 });
 
-test('the pages of the criteria come before the added pages, at the limit', () => {
+test('the pages of the criteria come before the added pages, with no limit', () => {
   // The address in the criterion comes first, then the pages of the change, then of a point.
   const w = shop(DEMO, ['Demo: Settings page', 'The page `/settings` shows "OK".']);
   const call = built(w, '/orders');
@@ -2721,8 +2751,7 @@ test('the pages of the criteria come before the added pages, at the limit', () =
   const written = report(w, 'software-developer', developerReport(w, ['none'],
     '/help, /about, /orders'));
   assert.deepEqual(due(w, call, '--report', written), ['Picture due: ac-1, ac-2.',
-    'Pages: /settings /orders /help']);
-  assert.equal(due(w, call, '--report', written)[1].split(' ').length - 1, MOST_PAGES);
+    DUE('/settings', '/orders', '/help', '/about')]);
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), commit);
 });
 
@@ -2867,6 +2896,51 @@ test('after Request changes at Verify\'s gate, the next session builds the point
     ['locales/de.json', DE('Okay!')]], 'The button reads "Okay!".');
   assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) =>
     [row.id, row.state]), [['small-change', 'done'], ['fix:p1', 'done'], ['fix:p2', 'done']]);
+});
+
+// Catches: on the fast track, a point that no way can build ends the run as a failure, or the
+// next round tries it again.
+test('a point that cannot be built stops for a person after the review of the others', () => {
+  contains(section(WORKFLOW, 'The order of the run'), 'When this session ended or replayed no ' +
+    'step as done, do only "The end".');
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  writeNotes(w, [REQUEST, RETURN]);
+  sorted(w, 1, { sources: OKAY.sources, points: [{ ...OKAY.points[0], id: 'p1',
+    change: 'The button has the logo.' }, { ...OKAY.points[0], id: 'p2' }] });
+  const call = laterSession(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  const TEXT = '"Show the logo" can\'t be built: a label has only text.';
+  assert.equal(call('step', 'begin', 'fix:p1', 'implement-fast-track', ...I(w),
+    path.join(w.artifacts, 'feedback/main/v1/feedback.json')).status, 0);
+  // The file is the one that the skill names, so that step end takes it.
+  const stop = path.join(w.artifacts, /Write to `<folder>\/([^`]+)`/.exec(section(
+    read(SOFTWARE, 'skills/running-a-software-workflow/SKILL.md'),
+    'A part that cannot be built'))[1]);
+  fs.mkdirSync(path.dirname(stop), { recursive: true });
+  fs.writeFileSync(stop, `Blocked: cannot be built: ${TEXT}\n`);
+  const ended = call('step', 'end', 'fix:p1', 'failed', '--report', stop, '--attempt', DEVELOPER);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  fixPoint(w, call, 'p2', 1, [['locales/en.json', EN('Okay')], ['locales/de.json', DE('Okay')]],
+    'The button reads "Okay".');
+  assert.ok(fs.readFileSync(submit(w, call).report, 'utf8')
+    .startsWith('# Build report: Fast track\n'));
+  // The next session of the run has nothing left to build, and the review records the stop.
+  assert.equal(qory(w, call, 'artifact', 'pull', 'build-ledger').status, 0);
+  assert.deepEqual(call('feedback', 'points').lines,
+    ['Open points: 0 to fix; 0 groups of criterion changes.']);
+  assert.equal(way(w, call), 'Way: report');
+  const again = call('resume').lines;
+  assert.deepEqual(again.slice(0, 2), ['Cannot be built: fix:p1', `  ${TEXT}`]);
+  const reports = fresh('reports');
+  fs.writeFileSync(path.join(reports, 'code-reviewer.json'),
+    '{"reviewer": "code-reviewer", "findings": []}');
+  call.env.QORY_SESSION = String(Number(call.env.QORY_SESSION || 1) + 1);
+  const stopped = call('cannot-build', ...I(w), reports, '--reviewers', 'code-reviewer');
+  assert.deepEqual(stopped.lines.slice(0, 1), [TEXT], stopped.out + stopped.err);
+  assert.match(stopped.lines.at(-1), /^Stopped: /);
 });
 
 // The line of ## Left out for a point outside the fast track, as lib/report-build.cjs writes it.
@@ -3238,7 +3312,8 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   // else, and checks that the change meets each point.
   contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and the path ' +
     '`<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of the run" when it ' +
-    'has a point of feedback. Pass nothing else. The reviewer checks that the change meets ' +
+    'has a point of feedback, and each line "Cannot be built: <step>" that `resume` printed, ' +
+    'with the lines under it. Pass nothing else. The reviewer checks that the change meets ' +
     'each point.');
   assert.doesNotMatch(oneLine(REVIEW), /"the notes" of `running-a-workflow`/);
   // feedback points lists only the points that no step built, so the review reads the file.
@@ -3263,17 +3338,18 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   assert.match(agent('code-reviewer'), /\ndescription: [^\n]*as an agent of the review-fast-track session\./);
 });
 
-test('the review skill needs no build plan, no lock and no ledger, and sends no verdict', () => {
+test('the review skill needs no build plan and no lock, and sends no verdict of its own', () => {
   // review-implementation ends a work item with no build plan with this line; the fast track has
   // none.
   contains(skill('workflow-review-implementation'), 'The work item has no build plan, so the ' +
     'change was not reviewed.');
   assert.doesNotMatch(REVIEW, /so the change was not reviewed|Run Plan implementation/);
-  assert.doesNotMatch(REVIEW, /`lock --verify`|checks\.cjs resume|checks\.cjs panel|build-ledger\.json|build-plan\.md|Deliverables/);
-  contains(section(REVIEW, 'The order of the run'), 'and no `resume`.');
-  // The work item has a ledger, which implement-fast-track pushed: the session reads no row of it.
-  contains(REVIEW, 'reads no build plan, acceptance lock or build ledger.');
-  assert.doesNotMatch(oneLine(REVIEW), /no build ledger/);
+  assert.doesNotMatch(REVIEW, /`lock --verify`|checks\.cjs panel|build-ledger\.json|build-plan\.md|Deliverables/);
+  // resume prints each part that cannot be built from the ledger that implement-fast-track pushed.
+  contains(section(REVIEW, 'The order of the run'),
+    'then `<skill folder>/checks.cjs resume` once.');
+  contains(REVIEW, 'reads no build plan or acceptance lock.');
+  contains(REVIEW, 'Run no `step begin` and no `step end`.');
   const round = section(REVIEW, 'The round');
   contains(round, 'Run `<skill folder>/checks.cjs findings round <reports> --reviewers ' +
     'code-reviewer <suite> <previous>` once.');
@@ -3282,7 +3358,8 @@ test('the review skill needs no build plan, no lock and no ledger, and sends no 
     '`<previous>` is `--previous <qory.review_session.previous_findings>`, each when the ' +
     'input file has that member, else nothing.');
   assert.doesNotMatch(oneLine(section(REVIEW, 'The order of the run')), /`<suite>`/);
-  contains(round, 'With 0, run no verdict, and end with the last line of `findings round`.');
+  contains(round, 'With 0 otherwise, run no verdict, and end with the last line of ' +
+    '`findings round`.');
   contains(round, 'qory then sends the verdict: `changes-requested` while a blocking finding ' +
     'of the stage is open, else `passed`.');
   assert.doesNotMatch(REVIEW, /run verdict|## The end|## Changes requested/);
@@ -3307,7 +3384,8 @@ test('code-reviewer confirms each changed text value and reports a change of beh
   contains(text, 'Confirm that the change meets each point of feedback that counts. Report a ' +
     'point that the change does not meet as a `blocking` finding whose `point` quotes the ' +
     'words of the person in double quotes. In each text of the finding, write `\'` for a `"` ' +
-    'in their words.');
+    'in their words. What "A part that is asked for" of `judging-findings` lists as no finding ' +
+    'is none here.');
   contains(text, 'Confirm that each text value that the change changes in a code file is text ' +
     'that a person reads, and not a key, an address, a selector, a test id or a query.');
   contains(text, 'Report a change that can alter what the product does as a `blocking` finding ' +

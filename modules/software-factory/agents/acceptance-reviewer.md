@@ -39,9 +39,10 @@ Load each skill when its step comes, and no other:
 The prompt contains the path of the input file and, in a review session, the lines of
 `checks.cjs screens` and `checks.cjs left-out` that steps 7 and 8 of `checking-acceptance`
 list. It can also have the line "The points of feedback: <path>", which step 8 there reads,
-and the lines of "A work item with no acceptance criteria" of `running-a-software-workflow`;
-then "No acceptance criteria" of `checking-acceptance` sets what you check the change against
-and what you read.
+the line "The newest questions: <path>", a line "Cannot be built: <step>" for each part that
+`judging-findings` counts as no finding, and the lines of "A work item with no acceptance
+criteria" of `running-a-software-workflow`; then "No acceptance criteria" of
+`checking-acceptance` sets what you check the change against and what you read.
 
 ## Stop conditions
 

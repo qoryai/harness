@@ -106,7 +106,9 @@ const p03Text = (names) => 'The run could not sign in to the app: the workspace 
 // to the form of another origin, the port OTHER_PORT, /link and /framed show a link to it and
 // a frame of it, /clock shows "Start" and, 1.5 s after its load, "Done", /popup posts the
 // form to it in a new window, /popup-same opens /orders in a new window at the submit, /leak
-// sends the password as a host name of that port at the submit, /alert shows the form with an
+// sends the password as a host name of that port at the submit, /script-away opens it 0.2 s
+// after the load, /stuck runs a script without end once the window gets the width 768 px,
+// /alert shows the form with an
 // alert at its load and at each key, /long-<word> shows the word 3000 px down, and /gone
 // answers with 404. The other origin adds a line to the file
 // OTHER_LOG for each request.
@@ -190,6 +192,14 @@ http.createServer((req, res) => {
     res.end(page('<div style="height: 3000px">Top</div><h1>' + req.url.slice(6) + '</h1>'));
   }
   else if (req.url === '/link') res.end(page('<a id="go" href="' + other + '">Go</a>'));
+  else if (req.url === '/script-away') {
+    res.end(page('<h1>Orders</h1><script>addEventListener("load", () => setTimeout(() => { ' +
+      'location.href = "' + other + '"; }, 200));</script>'));
+  }
+  else if (req.url === '/stuck') {
+    res.end(page('<h1>Orders</h1><script>addEventListener("resize", () => { ' +
+      'while (innerWidth === 768); });</script>'));
+  }
   else if (req.url === '/framed') res.end(page('<iframe src="' + other + '"></iframe>'));
   else if (req.url === '/popup-same') {
     res.end(form(false).replace('<form ', '<form onsubmit="event.preventDefault();' +
@@ -1875,8 +1885,11 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
   const text = draft([{ do: 'wait', text: 'Order 1042' }]);
   const done = call(['demo', 'run', 'scenario-1', '--artifacts', pinned], deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.equal(done.out.trim(), 'Ran scenario-1 with video off: 1 step passed. The sha256 of ' +
-    `.demo/scenario-1.json is ${crypto.createHash('sha256').update(text).digest('hex')}.`);
+  assert.deepEqual(done.out.trim().split('\n'), ['The frames of each step are in ' +
+    '.demo/scenario-1-frames/.', 'Ran scenario-1 with video off: 1 step passed. The sha256 of ' +
+    `.demo/scenario-1.json is ${crypto.createHash('sha256').update(text).digest('hex')}.`]);
+  const frames = path.join(here.root, '.demo', 'scenario-1-frames');
+  assert.deepEqual(fs.readdirSync(frames).sort(), ['step-1-reached.jpg', 'step-1-start.jpg']);
   draft([{ do: 'click', target: '#nothing' }]);
   const failed = call(['demo', 'run', 'scenario-1', '--artifacts', pinned], deps);
   assert.equal(failed.status, 0, failed.out + failed.err);
@@ -1885,6 +1898,7 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
     'scenario-1.');
   assert.match(lines[1], /^ {2}action 1 \(click #nothing\) failed: /);
   assert.equal(lines.at(-1), 'Ran scenario-1 with video off: it failed in step 1.');
+  assert.equal(fs.existsSync(frames), false);
   // A sign-in that fails is the setup.
   const one = script('scenario-1', [{ do: 'open', url: '/missing-page' },
     { do: 'click', target: '#nothing' }]);
@@ -2276,33 +2290,38 @@ test('a demo run has the window of the film: 1280 x 720 px, and a resize keeps t
 
 test('replay: a scroll that the page undoes is done again, and fails when the page undoes it each time', { skip: NO_BROWSER }, async () => {
   // Catches: a scroll that passes while the app holds the page at its top after a change of the
-  // route, so the text stays cut at the lower edge.
+  // route, so the text stays cut at the lower edge, or what is under a target that is whole in
+  // the window stays below it.
   await paged((req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`<!doctype html><body style="margin:0"><a href="#" id="go">Terms</a><div id="app">
       </div><script>go.onclick = (event) => { event.preventDefault();
         const query = new URLSearchParams(location.search);
         app.innerHTML = '<div style="height:' + query.get('gap') + 'px"></div><p id="note" ' +
-          'style="height:112px">The note</p><div style="height:3000px"></div>';
+          'style="height:' + (query.get('high') || 112) + 'px">The note</p><div ' +
+          'style="height:3000px"></div>';
         const end = performance.now() + Number(query.get('hold'));
         const hold = () => { if (performance.now() < end) { scrollTo(0, 0);
           requestAnimationFrame(hold); } };
         requestAnimationFrame(hold); };</script></body>`);
   }, async (page, origin) => {
-    const act = (hold, gap, actionMs) => replay.replay(page, [
-      { do: 'open', url: `/?hold=${hold}&gap=${gap}` }, { do: 'click', target: '#go' },
+    const act = (hold, gap, actionMs, high = 112) => replay.replay(page, [
+      { do: 'open', url: `/?hold=${hold}&gap=${gap}&high=${high}` }, { do: 'click', target: '#go' },
       { do: 'wait', text: 'The note' }, { do: 'scroll', target: 'text=The note' }],
     { base: origin, origin, actionMs });
-    assert.equal((await act(1000, 600, 5000)).failure, null);
-    const { top, bottom, height } = await page.evaluate(`(() => { const box =
-      note.getBoundingClientRect(); return { top: box.top, bottom: box.bottom,
-        height: innerHeight }; })()`);
-    assert.ok(top > 0 && bottom < height, `${top} to ${bottom} of ${height}`);
-    assert.ok(Math.abs((top + bottom) / 2 - height / 2) < 2, `${top} to ${bottom}`);
+    // The second element is whole in the window at the top of the page, 152 px under its middle.
+    for (const [gap, high] of [[600, 112], [360, 267]]) {
+      assert.equal((await act(1000, gap, 5000, high)).failure, null);
+      const { top, bottom, height } = await page.evaluate(`(() => { const box =
+        note.getBoundingClientRect(); return { top: box.top, bottom: box.bottom,
+          height: innerHeight }; })()`);
+      assert.ok(top > 0 && bottom < height, `${top} to ${bottom} of ${height}`);
+      assert.ok(Math.abs((top + bottom) / 2 - height / 2) < 2, `${top} to ${bottom}`);
+    }
     // The page never lets go: the scroll fails with its cause, also when the element goes out of
     // the window. A click passes as before on an element whose middle still shows.
-    for (const gap of [900, 600]) {
-      assert.equal((await act(60000, gap, 800)).failure.words, 'action 4 (scroll to ' +
+    for (const [gap, high] of [[900, 112], [600, 112], [360, 267]]) {
+      assert.equal((await act(60000, gap, 800, high)).failure.words, 'action 4 (scroll to ' +
         'text=The note) failed: the page kept moving the element of the target for 0.8 s');
     }
     await page.click('#note', 800);
@@ -2341,6 +2360,35 @@ test('replay: a scroll passes for a target that cannot stand in the middle or th
         assert.equal(done.failure && done.failure.words, null, `${url} ${id}`);
       }
     }
+  });
+});
+
+test('replay: a scroll passes beside a carousel that snaps back, an image that loads above and a header that shrinks', { skip: NO_BROWSER }, async () => {
+  // Catches: a scroll that fails because the page changes a scroll position for a good reason.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><style>body { margin: 0 } #head { position: sticky; top: 0;
+      height: 120px } #head.small { height: 60px } #row { width: 400px; overflow-x: auto }
+      #row div { display: flex; width: 1600px } #row p { flex: none; width: 200px }</style>
+      <div id="head"></div><div id="image"></div><div style="height:1500px"></div>
+      <div id="row"><div><p>one</p><p>two</p><p id="three">three</p><p>four</p></div></div>
+      <p id="low">low</p><div style="height:1500px"></div>
+      <script>window.snaps = 0;
+        row.onscroll = () => { const to = Math.round(row.scrollLeft / 200) * 200;
+          if (row.scrollLeft !== to) { snaps += 1; row.scrollLeft = to; } };
+        addEventListener('scroll', () => { head.className = scrollY > 0 ? 'small' : '';
+          if (scrollY > 0) image.style.height = '150px'; });</script>`);
+  }, async (page, origin) => {
+    for (const id of ['low', 'three']) {
+      await page.goto(`${origin}/`);
+      const done = await replay.replay(page, [{ do: 'scroll', target: `#${id}` }],
+        { base: origin, origin, actionMs: 3000 });
+      assert.equal(done.failure && done.failure.words, null, id);
+      const off = await page.evaluate(`(() => { const box = ${id}.getBoundingClientRect();
+        return Math.abs(box.top + box.height / 2 - innerHeight / 2); })()`);
+      assert.ok(off < 2, `${id} is ${off} px from the middle`);
+    }
+    assert.ok(await page.evaluate('snaps') > 0);
   });
 });
 
@@ -3464,15 +3512,15 @@ test('film pages: a picture of each page at each width, after the sign-in of the
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/orders', '/clock', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.equal(done.out.trim(), 'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, 1280 ' +
-    'px: pages-<N>-<width>.png is the Nth path.');
+  assert.equal(done.out.split('\n')[0], 'Took 6 pictures of 2 pages in .film/pages/ at 360, ' +
+    '768, 1280 px.');
   const names = fs.readdirSync(path.join(here.root, '.film', 'pages')).sort();
-  assert.deepEqual(names, ['pages-1-1280.png', 'pages-1-360.png', 'pages-1-768.png',
-    'pages-2-1280.png', 'pages-2-360.png', 'pages-2-768.png']);
+  assert.deepEqual(names, ['page-clock-1280.png', 'page-clock-360.png', 'page-clock-768.png',
+    'page-orders-1280.png', 'page-orders-360.png', 'page-orders-768.png', 'pages.json']);
   // The width of a PNG is at bytes 16 to 19 of its header.
   const width = (name) => fs.readFileSync(path.join(here.root, '.film', 'pages', name))
     .readUInt32BE(16);
-  assert.deepEqual(['pages-1-360.png', 'pages-1-768.png', 'pages-1-1280.png'].map(width),
+  assert.deepEqual(['page-orders-360.png', 'page-orders-768.png', 'page-orders-1280.png'].map(width),
     [360, 768, 1280]);
 });
 
@@ -3481,26 +3529,31 @@ test('film pages: a picture shows the text below the window, and a page with an 
   const done = call(['film', 'pages', '/gone', '/long-Old', '/long-New', '--artifacts',
     here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
-  assert.deepEqual(done.out.trim().split('\n'), [
+  assert.deepEqual(done.out.trim().split('\n').slice(0, 2), [
     'Check "/gone" against the app: it answered 404.',
-    'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, 1280 px: pages-<N>-<width>.png ' +
-      'is the Nth path of /long-Old /long-New.']);
+    'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, 1280 px.']);
   const folder = path.join(here.root, '.film', 'pages');
-  assert.equal(fs.readdirSync(folder).length, 6);
+  assert.equal(fs.readdirSync(folder).length, 7);
   for (const width of [360, 768, 1280]) {
-    const [old, next] = [1, 2].map((page) =>
-      fs.readFileSync(path.join(folder, `pages-${page}-${width}.png`)));
+    const [old, next] = ['old', 'new'].map((page) =>
+      fs.readFileSync(path.join(folder, `page-long-${page}-${width}.png`)));
     // The width and the height of a PNG are at bytes 16 to 23 of its header.
     assert.equal(old.readUInt32BE(16), width);
     assert.ok(old.readUInt32BE(20) > 3000);
     // The two pages differ only in the word 3000 px down.
     assert.notDeepEqual(old, next);
   }
-  const gone = call(['film', 'pages', '/gone', '--artifacts', here.plan], here.deps);
-  assert.equal(gone.status, 1, gone.out + gone.err);
-  assert.deepEqual(gone.out.trim().split('\n'), [
+  const gone = () => call(['film', 'pages', '/gone', '--artifacts', here.plan], here.deps);
+  // The pictures of an earlier call stay, as the calls take the pages that are due in turn.
+  const later = gone();
+  assert.equal(later.status, 0, later.out + later.err);
+  assert.equal(later.out, 'Check "/gone" against the app: it answered 404.\n');
+  assert.equal(fs.readdirSync(folder).length, 7);
+  fs.rmSync(folder, { recursive: true });
+  const none = gone();
+  assert.equal(none.status, 1, none.out + none.err);
+  assert.deepEqual(none.out.trim().split('\n'), [
     'Check "/gone" against the app: it answered 404.', 'Took no pictures of pages.']);
-  assert.equal(fs.existsSync(folder), false);
 });
 
 // The y of a line through each image of a page /images-<kind> of APP.
@@ -3534,11 +3587,11 @@ function pixels(file) {
   return { height, at: (x, y) => out.toString('hex', y * row + x * size, y * row + x * size + 3) };
 }
 
-// shownAt returns, for the picture of page number at width, the colours of its three images and
-// of its header, and its height.
-function shownAt(here, number, width) {
+// shownAt returns, for the picture of the page /images-<name> at width, the colours of its three
+// images and of its header, and its height.
+function shownAt(here, name, width) {
   const { height, at } = pixels(path.join(here.root, '.film', 'pages',
-    `pages-${number}-${width}.png`));
+    `page-images-${name}-${width}.png`));
   return { images: IMAGE_LINES.map((y) => at(150, y)), header: at(150, 20), height };
 }
 
@@ -3547,11 +3600,11 @@ test('film pages: a picture shows the images far down the page, which load late 
   const done = call(['film', 'pages', '/images-lazy', '/images-script', '/images-slow',
     '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
-  for (const number of [1, 2, 3]) {
+  for (const name of ['lazy', 'script', 'slow']) {
     for (const width of [360, 768, 1280]) {
       // The header, which left the window during the scroll, is back at the top.
-      assert.deepEqual(shownAt(here, number, width), { images: ['ff0000', 'ff0000', 'ff0000'],
-        header: '0000ff', height: 5800 }, `page ${number} at ${width} px`);
+      assert.deepEqual(shownAt(here, name, width), { images: ['ff0000', 'ff0000', 'ff0000'],
+        header: '0000ff', height: 5800 }, `${name} at ${width} px`);
     }
   }
 });
@@ -3561,7 +3614,7 @@ test('film pages: a picture shows each image of a page that images with no size 
   const done = call(['film', 'pages', '/images-bare', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   for (const width of [360, 768, 1280]) {
-    const { at } = pixels(path.join(here.root, '.film', 'pages', `pages-1-${width}.png`));
+    const { at } = pixels(path.join(here.root, '.film', 'pages', `page-images-bare-${width}.png`));
     assert.deepEqual(Array.from({ length: 11 }, (_, n) => at(150, 1000 + 1400 * n)),
       Array(11).fill('ff0000'), `${width} px`);
   }
@@ -3572,7 +3625,7 @@ test('film pages: a page that is busy for over 1 s as it scrolls still shows its
   const done = call(['film', 'pages', '/images-busy', '--artifacts', here.plan], here.deps);
   assert.equal(done.status, 0, done.out + done.err);
   for (const width of [360, 768, 1280]) {
-    assert.deepEqual(shownAt(here, 1, width), { images: ['ff0000', 'ff0000', 'ff0000'],
+    assert.deepEqual(shownAt(here, 'busy', width), { images: ['ff0000', 'ff0000', 'ff0000'],
       header: '0000ff', height: 5800 }, `${width} px`);
   }
 });
@@ -3583,13 +3636,13 @@ test('film pages: an image that never answers and a page that grows as it scroll
     { ...here.deps, preflight: { ...here.deps.preflight, imagesMs: 9000 } });
   assert.equal(never.status, 0, never.out + never.err);
   for (const width of [360, 768, 1280]) {
-    assert.deepEqual(shownAt(here, 1, width), { images: ['ff0000', 'ffffff', 'ff0000'],
+    assert.deepEqual(shownAt(here, 'never', width), { images: ['ff0000', 'ffffff', 'ff0000'],
       header: '0000ff', height: 5800 });
   }
   const grow = call(['film', 'pages', '/images-grow', '--artifacts', here.plan], here.deps);
   assert.equal(grow.status, 0, grow.out + grow.err);
   for (const width of [360, 768, 1280]) {
-    const { images, height } = shownAt(here, 1, width);
+    const { images, height } = shownAt(here, 'grow', width);
     assert.deepEqual(images, ['ff0000', 'ff0000', 'ff0000']);
     // The scroll stops at 4 times the first height, 23,200 px, and a scroll there adds the last
     // part: no width goes further.
@@ -3604,21 +3657,52 @@ test('film pages: a page whose first answer takes 12 s gets its picture', { skip
   assert.match(done.out, /^Took 3 pictures of 1 page in \.film\/pages\/ /);
 });
 
-test('film pages: a page that never answers, or pages past the limit of the call, end with their cause', { skip: NO_BROWSER }, async () => {
+test('film pages: a page that does not open, or stops answering, is alone without a picture, and one past the limit is still due', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const pages = (more, ...paths) => call(['film', 'pages', ...paths, '--artifacts', here.plan],
     { ...here.deps, preflight: { ...here.deps.preflight, ...more } });
-  const never = pages({ openMs: 2000 }, '/orders', '/never');
-  assert.equal(never.status, 1, never.out + never.err);
-  assert.deepEqual(never.out.trim().split('\n'), [
-    'Check step 2 against the app, then run film pages again.',
-    '  action 1 (open /never) failed: the page did not answer within 2 s.',
-    'Stored no pictures of pages: it failed in step 2.']);
-  const late = pages({ maxMs: 8000 }, '/orders', '/never');
+  const other = await freePort();
+  Object.assign(here.deps.env, { OTHER_PORT: String(other),
+    OTHER_LOG: path.join(tmp, `other-${++folders}.log`) });
+  // lines returns what a call with exit 0 printed, without the lines "Push:".
+  const lines = (got) => {
+    assert.equal(got.status, 0, got.out + got.err);
+    return got.out.trim().split('\n').filter((line) => !line.startsWith('Push: '));
+  };
+  const took = (number) => `Took ${3 * number} pictures of ${number} page${number > 1 ? 's' : ''} ` +
+    'in .film/pages/ at 360, 768, 1280 px.';
+  const away = `the page opened http://127.0.0.1:${other}, outside the app`;
+  const pictured = () => [...new Set(fs.readdirSync(path.join(here.root, '.film', 'pages'))
+    .filter((name) => name.endsWith('.png')).map((name) => name.replace(/-[0-9]+\.png$/, '')))];
+  const alone = pages({ openMs: 2000 }, '/never');
+  assert.equal(alone.status, 1, alone.out + alone.err);
+  assert.deepEqual(alone.out.trim().split('\n'), ['Check "/never" against the app: the page ' +
+    'did not answer within 2 s.', 'Took no pictures of pages.']);
+  // Each call ends at the page that did not open, and the next one has the pages after it.
+  assert.deepEqual(lines(pages({ openMs: 2000 }, '/orders', '/never', '/away', '/clock')),
+    ['No picture of /never: the page did not answer within 2 s.', took(1),
+      "Still due: '/away' '/clock'"]);
+  assert.deepEqual(lines(pages({}, '/away', '/clock')), [`No picture of /away: ${away}.`,
+    "Still due: '/clock'"]);
+  // A script that leaves the app a moment after the load, and a frame of another origin, which
+  // leaves the page as it is.
+  assert.deepEqual(lines(pages({}, '/script-away', '/framed', '/clock')),
+    [`No picture of /script-away: ${away}.`, "Still due: '/framed' '/clock'"]);
+  assert.deepEqual(lines(pages({}, '/framed', '/clock')), [took(1), "Still due: '/clock'"]);
+  assert.deepEqual(lines(pages({}, '/clock')), [took(1)]);
+  assert.deepEqual(pictured().sort(), ['page-clock', 'page-framed', 'page-orders']);
+  // The page stops after its first picture, which goes with it.
+  assert.deepEqual(lines(pages({ imagesMs: 9000 }, '/settings', '/stuck', '/clock')),
+    ['No picture of /stuck: the page stopped answering.', took(1), "Still due: '/clock'"]);
+  assert.deepEqual(pictured().sort(), ['page-clock', 'page-framed', 'page-orders',
+    'page-settings']);
+  const next = pages({ maxMs: 40000 }, '/orders', '/never');
+  assert.equal(next.status, 0, next.out + next.err);
+  assert.equal(next.out.trim().split('\n').at(-1), "Still due: '/never'");
+  const late = pages({ maxMs: 8000 }, '/never');
   assert.equal(late.status, 3, late.out + late.err);
   assert.deepEqual(late.out.split('\n').slice(0, 2), ['Open fewer pages, then run film pages ' +
     'again.', '  The pictures ran past their limit of 8 s.']);
-  assert.equal(fs.existsSync(path.join(here.root, '.film', 'pages')), false);
 });
 
 test('film pages: a path outside the App address is refused before any run', async () => {
@@ -4323,7 +4407,7 @@ test('capture: pages take the page after each step at each width', async () => {
   const other = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const wide = fakePage();
   const pages = await capture(wide, { kind: 'pages', dir: other,
-    widths: [360, 1280], imagesMs: 8000 });
+    widths: [360, 1280], imagesMs: 8000, pageMs: 60000, until: Date.now() + 90000 });
   await pages.begin(0);
   await pages.end(0);
   assert.deepEqual(wide.calls, ['watch images', 'resize 360', 'show images 8000',
@@ -4336,7 +4420,14 @@ test('capture: pages take the page after each step at each width', async () => {
   await pages.end(2);
   assert.deepEqual(await pages.finish(), { kind: 'pages', files: ['pages-1-360.png',
     'pages-1-1280.png', 'pages-2-360.png', 'pages-2-1280.png'],
-  refused: [{ step: 2, status: 404 }] });
+  refused: [{ step: 2, status: 404 }], reached: 1 });
+  // A page after the first is begun only when the time has room for the longest page.
+  assert.equal(await pages.begin(1), true);
+  const late = await capture(fakePage(), { kind: 'pages', dir: other, widths: [360], imagesMs: 1,
+    pageMs: 60000, until: Date.now() + 30000 });
+  assert.equal(await late.begin(0), true);
+  assert.equal(await late.begin(1), false);
+  assert.equal((await late.finish()).reached, 1);
 });
 
 // serveHome writes inputs.json with qory in a new home, and returns the env of a session in it.
@@ -4381,14 +4472,19 @@ test('preflight, demo run and film pages put back a tracked file that the app ch
     if (spec.serve) fs.appendFileSync(spec.serve.cwd + '/AGENTS.md', 'two\\n');
     fs.writeFileSync(spec.resultFile, JSON.stringify({ part: 'the browser', app: { started: true },
       signIns: (spec.setups || []).map(() => ({ ok: true })),
-      runs: (spec.runs || []).map(() => ({ ok: true, capture: { files: ['a'], sizes: [] } })) }));`);
+      runs: (spec.runs || []).map(({ capture }) => {
+        const widths = capture && capture.kind === 'pages' ? capture.widths : [];
+        const files = widths.map((width) => 'pages-1-' + width + '.png');
+        for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
+        return { ok: true, capture: { files, sizes: [], reached: 1 } };
+      }) }));`);
   const deps = { cwd: here.dir, artifacts: [here.root], preflight: { runner } };
   for (const argv of [['preflight'], ['demo', 'run', 'scenario-1'], ['film', 'pages', '/']]) {
     const got = call([...argv, '--artifacts', pinned], deps);
     assert.equal(got.status, 0, `${argv}: ${got.out}${got.err}`);
     const lines = got.out.trim().split('\n');
     if (argv[0] === 'film') {
-      assert.equal(lines.at(-2), 'Restored 1 path that the app changed: "AGENTS.md".');
+      assert.equal(lines[0], 'Restored 1 path that the app changed: "AGENTS.md".');
     } else {
       assert.deepEqual(lines.slice(-4, -2), ['Leave this file as it is: it changed during this ' +
         'check and was put back.', '  "AGENTS.md"'], `${argv}: ${got.out}`);

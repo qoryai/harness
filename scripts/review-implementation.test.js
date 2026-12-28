@@ -117,8 +117,11 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   assert.doesNotMatch(oneLine(section(WORKFLOW, 'The order of the run')), /`<suite>`/);
   says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
     '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
-  says(round, 'With 0, run no verdict, and end with the last line of `findings round`.');
-  // Only an earlier exit records a verdict, and never passed: the command of "Changes
+  says(round, 'With 0 otherwise, run no verdict, and end with the last line of `findings round`,');
+  // A stop for a part keeps the line on a layout that nobody looked at.
+  says(round, 'end with the lines that it printed before its last line, then the line that ' +
+    'starts with "Nobody looked at", when there is one.');
+  // Only an earlier exit records a verdict, and the skill never passed: the command of "Changes
   // requested", and the verdicts that go-back and built record: each other phrase states
   // that `qory run verdict` failed in one of them.
   assert.doesNotMatch(WORKFLOW, /changes-requested --points|run verdict passed|## The end/);
@@ -179,7 +182,7 @@ test('the session runs screens and passes the line of the files that the script 
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
     '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
-    'step 7 or 8, gets an empty `findings` list.');
+    'step 7 or 8 or of the next section, gets an empty `findings` list.');
   // The reviewer gets no line of a screen file that the script found, so nothing of the
   // skill tells it to write a finding for one.
   assert.doesNotMatch(checking, /needs a demo criterion for a screen change: ` of your prompt/);
@@ -316,22 +319,24 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
 test('each reviewer gets the folder of the pictures, and only the screen reviewers open them',
   () => {
     const reviewers = section(WORKFLOW, 'The reviewers');
-    inOrder(reviewers, 'search `<folder>/index.json` for the versions of `screenshot` with the ' +
-      '`name` `pages`, and take the one with the largest `number` and no `cancelled` set to ' +
-      '`true`. There are no pictures with no such version, or when it has `withdrawn` set to `true`.',
-    'Otherwise run `<skill folder>/checks.cjs pictures <folder>/screenshot/pages/v<number>`, ' +
-      'once: `<pictures>` is the folder that it prints, or with another exit than 0 the folder ' +
-      'that you gave it.',
+    inOrder(reviewers, 'run `<skill folder>/checks.cjs pictures --inputs <inputs>`, once. ' +
+      '`<pictures>` is the folder on its line "Pictures of the changed pages: <folder>". With no ' +
+      'such line, there are no pictures. Keep its line that starts with "Nobody looked at" for ' +
+      '"The round". With another exit than 0, go on with the lines that it printed.',
     'the line "Pictures of the changed pages: <pictures>", which each reviewer gets after it ' +
       'when there are pictures');
+    says(section(WORKFLOW, 'The round'), 'end with the last line of `findings round`, then the ' +
+      'line that starts with "Nobody looked at", when there is one.');
     says(skill('judging-findings'), 'Open those pictures only when the skill of your area ' +
       'lists them.');
     // The two reviewers of the screens, in the order of the area skills.
     for (const name of ['checking-interfaces', 'checking-accessibility']) {
       says(skill(name), 'The pictures, only when your prompt has ' +
         'the line "Pictures of the changed pages: <folder>": open each picture of that folder ' +
-        'as an image, `pages-<n>-<width in px>.png`. A long page is there in parts from top to ' +
+        'as an image, `page-<words>-<width in px>.png`. A long page is there in parts from top to ' +
         'bottom, `-part-<k>` before `.png`: a cut between two parts is no defect.');
+      // With no picture, neither writes on the layout.
+      assert.doesNotMatch(oneLine(skill(name)), /With no such line, judge/, name);
     }
     const others = fs.readdirSync(path.join(SOFTWARE, 'skills'))
       .filter((name) => name.startsWith('checking-'));
@@ -912,17 +917,80 @@ test('a part that a step left out and a person asked for is a blocking finding',
     'steps:", check whether a criterion, a rule of the spec or the point of its step ' +
     '`fix:p<N>`, in the file on the line "The points of feedback:" of your prompt, asks for ' +
     'that part. A part that is asked for and that the change does not do is a finding.');
+  // A part that no step lists counts too.
+  says(section(checking, 'The parts that a person asked for'), 'List each part that a point ' +
+    'of feedback, an answer or a decision asks for');
+  says(section(checking, 'The parts that a person asked for'), 'and check each in the change, ' +
+    'also when no step lists it.');
   // qory.start_artifacts lacks the feedback of this Build, as no gate approved it yet.
   says(section(WORKFLOW, 'The reviewers'), 'the line "The points of feedback: ' +
     '<folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it');
   says(agent('acceptance-reviewer'), 'It can also have the line "The points of feedback: ' +
-    '<path>", which step 8 there reads');
+    '<path>", which step 8 there reads, the line "The newest questions: <path>", a line ' +
+    '"Cannot be built: <step>" for each part that `judging-findings` counts as no finding');
+  // Nor has it an answer that no gate approved yet.
+  says(section(WORKFLOW, 'The reviewers'), 'It also gets each line "Cannot be built: <step>" ' +
+    'that `resume` printed, with the lines under it, and with a version of `questions` in ' +
+    '`<folder>/index.json` the line "The newest questions: ' +
+    '<folder>/questions/main/v<Q>/questions.json"');
+  // Each path is that of the file of its type in the pulled artifact folder.
+  for (const [type, file] of [['questions', path.join(CORE, 'skills', 'running-a-workflow')],
+    ['feedback', path.join(SOFTWARE, 'skills', 'running-a-software-workflow')]].map(([name, at]) =>
+    [name, path.join(at, 'types', `${name}.cjs`)])) {
+    const [, main] = /(?:\bmain: |const FILE = )'([^']+)'/.exec(read(file));
+    assert.match(oneLine(section(WORKFLOW, 'The reviewers')), new RegExp(
+      `<folder>/${type}/main/v<[A-Z]>/${main.replace('.', '\\.')}"`), type);
+  }
+  says(section(checking, 'What the review reads'), 'Read the file on the line "The points of ' +
+    'feedback:" or "The newest questions:" of your prompt in place of that of `<start>`.');
   says(section(checking, 'Blocking in this area').split('- `non-blocking`')[0],
-    '- `blocking`: a part of step 8, with a `failing input`');
+    '- `blocking`: a part of step 8 or of "The parts that a person asked for", with a ' +
+      '`failing input` that shows what the change does not do. The `quote` is the words that ' +
+      'ask for it.');
   says(section(skill('changing-code'), 'The list of what you left out'), 'Never leave out a ' +
     'part of the step that a criterion, a point, an answer or a decision asks for: build it, ' +
     'or report the change that the build plan needs. List no part that another row of the ' +
     'build plan builds.');
+});
+
+test('a part that cannot be built starts the reviewers, and the round records the stop', () => {
+  says(section(WORKFLOW, 'The ledger check'), 'and each row whose id `resume` printed after ' +
+    '"Cannot be built: ". A deliverable that it printed there counts as built in this section.');
+  for (const [text, names] of [[WORKFLOW, '<names>'],
+    [skill('workflow-review-fast-track'), 'code-reviewer']]) {
+    says(section(text, 'The round'), 'when `resume` printed a line "Cannot be built:", run ' +
+      '`<skill folder>/checks.cjs cannot-build --inputs <inputs> <reports> --reviewers ' +
+      `${names} <suite> <previous>\` once`);
+  }
+  // The session has built the rest, or nothing else was left: built starts the reviewers.
+  const row = { id: 'fix:f1', state: 'failed', report: 'Blocked: cannot be built: "Add a map" ' +
+    'can\'t be built: no place has an address.\n' };
+  for (const rows of [[row], [row, { id: 'fix:f2', state: 'done' }]]) {
+    const made = builtWork(rows);
+    const result = made.built();
+    assert.equal(result.status, 0, result.out + result.err);
+    assert.match(result.lines.at(-1), /^Review the change: /);
+    assert.match(goBack(made).lines[0], /^Go on: /);
+  }
+  // A finding of this review that the reviewer left open is the part; any other one is not.
+  const made = builtWork([row]);
+  const previous = path.join(made.w.artifacts, 'previous.json');
+  const reports = path.join(made.w.artifacts, 'reports');
+  fs.mkdirSync(reports);
+  fs.writeFileSync(path.join(reports, 'acceptance-reviewer.json'),
+    '{"reviewer": "acceptance-reviewer", "findings": []}');
+  const stop = (...ids) => {
+    fs.writeFileSync(previous, JSON.stringify({ round: 2, findings: ids.map((id) => ({ id,
+      stage: 'st_1', source: { kind: 'reviewer', name: 'acceptance-reviewer' },
+      severity: 'blocking', state: 'open', quote: 'Add a map', problem: 'P.', fix: 'F.',
+      proof: 'failing input: x', point: 'The map is missing.', disputed: false,
+      replies: [] })) }));
+    return made.call('cannot-build', '--inputs', made.w.inputs, reports, '--reviewers',
+      'acceptance-reviewer', '--previous', previous).lines;
+  };
+  assert.deepEqual(stop('f1', 'f3'), ['Go on: the next round fixes 1 other blocking finding first.']);
+  assert.deepEqual(stop('f1'), ['"Add a map" can\'t be built: no place has an address.',
+    'Stopped: the run recorded escalate with the points.']);
 });
 
 test('a newest row of implement-plan that failed gives the line of the open step', () => {
@@ -1566,6 +1634,23 @@ test('go-back records one go_back point for a step at the limit of changes to th
   assert.equal(goBack(other).status, 0);
 });
 
+test('go-back names the step that the last round could not plan', () => {
+  // The step of a finding has the words of its point; without them, no word of the finding.
+  const row = (id, words, change = 'the export needs `src/files.cjs`') => ({ id, state: 'failed',
+    report: `Blocked: needs the build plan done again: no round is left for ${words}.\n` +
+      `Blocked: needs a change to the build plan: ${change}.\nblocked\n` });
+  const made = builtWork([row('fix:f1', '"The file downloads are missing."'),
+    row('fix:f2', 'fix:f2'), row('deliverable:d-1', 'deliverable:d-1', '')]);
+  const result = goBack(made);
+  assert.equal(result.status, 0, result.out + result.err);
+  const points = JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json'));
+  assert.deepEqual(points.map((one) => one.action), ['go_back', 'go_back', 'go_back']);
+  assert.deepEqual(points.map((one) => one.text), ['"The file downloads are missing" ' +
+    'needs a change to the build plan: the export needs src/files.cjs.',
+  'The fix of a finding needs a change to the build plan: the export needs src/files.cjs.',
+  'The planned change d-1, "Keep the first rows up to the limit" needs a change to the build plan.']);
+});
+
 test('go-back records one go_back point when the acceptance checks were lost', () => {
   // The line of run locked, which the session gives as the report, and the line of a developer,
   // with the words of the report after it, of two steps: one point for both.
@@ -1772,6 +1857,105 @@ test('built goes on when the last session built a change or did not start at the
   fs.rmSync(path.join(w.artifacts, '.reports/build-ledger.json'));
   assert.equal(built().status, 0);
   assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/nothing-built.json')), false);
+});
+
+// scriptsOnly returns the lines of built and the verdicts that it ran, for a last session of
+// implement-plan with rows, by default one corrected demo script, after a return of Verify. The
+// review passed at 12:00, and versions are the versions of each type, by default from before it.
+// refuses has qory refuse passed, as one whose rule reads the newest verdict of the work item.
+// raised is the ids in previous_findings, the findings of the reviewers of Build.
+function scriptsOnly({ rows = [{ id: 'script:scenario-1#2', state: 'done' }], versions = {},
+  repositories, review = {}, refuses = false, raised } = {}) {
+  const { w, built } = builtWork(rows);
+  // A done row has a commit: with none given, the step made no new one.
+  const ledger = path.join(w.artifacts, '.reports/build-ledger.json');
+  const { steps, ...rest } = JSON.parse(read(ledger));
+  fs.writeFileSync(ledger, JSON.stringify({ steps: steps.map((row) => ({ commit: row.base,
+    ...row })), ...rest }));
+  const index = JSON.parse(read(w.artifacts, 'index.json'));
+  const before = '2026-11-15T11:00:00Z';
+  const by = (workflow) => ({ kind: 'run', run_id: 'run_0', workflow });
+  const all = { 'acceptance-criteria': [{ at: before }], 'acceptance-lock': [{ at: before }],
+    'build-plan': [{ at: before }], 'verdict': [
+      { at: '2026-11-15T12:00:00Z', writer: by('review-implementation'), ...review },
+      { at: '2026-11-15T13:00:00Z', writer: by('record-demos') },
+      { at: '2026-11-15T14:00:00Z', writer: by('write-acceptance-checks') }], ...versions };
+  index.artifacts = Object.entries(all).map(([type, list]) => ({ type, name: 'main',
+    approved_version: null,
+    newest_version: list.findLastIndex((one) => !one.cancelled) + 1 || null,
+    versions: list.map((one, at) => ({ id: `av_${type}_${at + 1}`, number: at + 1,
+      writer: by('plan-implementation'), files: [], ...one })) }));
+  fs.writeFileSync(path.join(w.artifacts, 'index.json'), JSON.stringify(index));
+  const inputs = JSON.parse(read(w.inputs));
+  if (repositories) inputs.qory.review_session.repositories = repositories;
+  if (raised) {
+    const file = path.join(path.dirname(w.inputs), 'previous-findings.json');
+    fs.writeFileSync(file, JSON.stringify({ round: 1, findings: raised.map((id) => ({ id })) }));
+    inputs.qory.review_session.previous_findings = file;
+  }
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  if (refuses) {
+    fs.writeFileSync(w.qory, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${w.log}'\nexit 4\n`);
+  }
+  const result = built();
+  assert.equal(result.status, 0, result.out + result.err);
+  return { lines: result.lines, verdicts: fs.existsSync(w.log)
+    ? logOf(w).filter((one) => one.startsWith('run verdict')) : [] };
+}
+
+test('built records passed when only demo scripts changed since the review that passed', () => {
+  // Catches: every reviewer on a commit that they passed, after a wrong demo script.
+  assert.deepEqual(scriptsOnly(), { verdicts: ['run verdict passed'], lines: [
+    'The last review still counts: only demo scripts changed.',
+    'Start no reviewer: the run recorded passed.'] });
+  // Catches: a session with no verdict and no reviewer under a qory that reads the newest
+  // verdict of the work item, here that of the checks session.
+  assert.deepEqual(scriptsOnly({ refuses: true }), { verdicts: ['run verdict passed'],
+    lines: ['Review the change: qory refused the verdict passed.'] });
+  // Another folder of the run with no commit after its base has no change to review.
+  const folder = (commit) => [{ name: 'r-2', folder: '.qory/change-requests/r-2',
+    base: 'd'.repeat(40), commit }];
+  assert.deepEqual(scriptsOnly({ repositories: folder('d'.repeat(40)) }).verdicts,
+    ['run verdict passed']);
+  const starts = (more, why) => {
+    const { lines, verdicts } = scriptsOnly(more);
+    assert.deepEqual(verdicts, [], why);
+    assert.match(lines.at(-1), /^Review the change: the last implement-plan session /, why);
+  };
+  const script = { id: 'script:scenario-1#2', state: 'done' };
+  starts({ repositories: folder('e'.repeat(40)) }, 'a change in another folder');
+  starts({ rows: [script, { id: 'fix:f3', state: 'done' }] }, 'a fix');
+  starts({ rows: [{ ...script, report: 'Repair: d-1\nStep 1: failed: No order.\n' }] },
+    'a defect that the demo showed');
+  // The developer disputed the failed demo f7, and the author then corrected its script.
+  const disputed = { id: 'fix:f7', state: 'done',
+    reply: { kind: 'disputed', reason: 'The page shows the order.' } };
+  for (const more of [{}, { raised: ['f3'] }]) {
+    assert.deepEqual(scriptsOnly({ rows: [disputed, script], ...more }).verdicts,
+      ['run verdict passed']);
+  }
+  // Catches: no reviewer for a dispute that only a reviewer can judge, or for a changed commit.
+  const other = { ...disputed, id: 'fix:f3' };
+  starts({ rows: [other, script], raised: ['f3'] }, 'a disputed finding of a reviewer');
+  starts({ rows: [other, disputed, script] }, 'a dispute that no script answers');
+  starts({ rows: [script, disputed] }, 'a dispute after the last script');
+  starts({ rows: [disputed] }, 'a dispute with no script');
+  starts({ rows: [{ ...disputed, commit: 'c'.repeat(40) }, script] }, 'a fix with a new commit');
+  starts({ rows: [{ ...disputed, reply: { kind: 'fixed', reason: 'x' } }, script] }, 'a repair');
+  starts({ rows: [script, { id: 'plan', state: 'done' }] }, 'a change to the plan');
+  starts({ rows: [{ ...script, base: 'c'.repeat(40) }] }, 'another commit');
+  starts({ rows: [] }, 'no step');
+  // qory checks the commit, not what the reviewers read beside it. Catches: a spec or a mockup
+  // that changed with no criterion, which no reviewer compares with the change.
+  const [before, after] = ['2026-11-15T11:00:00Z', '2026-11-15T14:00:00Z'];
+  for (const type of ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback',
+    'mockup', 'spec']) {
+    starts({ versions: { [type]: [{ at: before }, { at: after }] } }, `a newer ${type}`);
+    starts({ versions: { [type]: [{ at: before }, { at: before, cancelled: true }] } },
+      `a cancelled ${type}`);
+  }
+  starts({ review: { writer: { kind: 'run', run_id: 'run_0', workflow: 'review-verification' } } },
+    'no review of Build');
 });
 
 // Catches a session that built nothing in each folder but whose other folder's first row is

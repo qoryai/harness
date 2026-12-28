@@ -19,14 +19,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plain `.ts`, `.js`, `.py` or `.go` file starts neither. The `software` stack has both, and
   a change with no such file starts neither. Before, no reviewer compared the built screen
   with the mockup or checked whether a keyboard reaches it.
-- `implement-plan` takes pictures of at most 3 changed pages for these two reviewers, 360, 768
-  and 1280 px wide, and pushes them as `screenshot` `pages`, an output of Build. `film pages
-  --due` lists the pages on the standard track too: those that the developer reports, then those
-  that the demo scripts open. No failure of the pictures ends the run. The log has the pages
-  past the limit, the pages that failed, and the changed screen files for which no report has
-  a page. A later session takes new pictures only after a change to a screen file. A
-  change with no screen file starts no app. On the standard track too, `film pages` now puts
-  back each file that the app changed or added in the checkout and that git does not ignore.
+- `implement-plan` takes pictures of the changed pages for these two reviewers, 360, 768 and
+  1280 px wide, and pushes each page as a `screenshot` of its own, such as `page-orders` with
+  the note `/orders`. `film pages --due` lists the pages on the standard track too: those that
+  the developer reports, then those that the demo scripts open. `film pages` takes as many as
+  the time of one call allows and names the others, for the next call. A page that does not
+  open gets no picture and a line with the cause, and the others get theirs. It leaves out the
+  largest pictures of a page over 10 MiB, and names them. No failure of the pictures ends the
+  run. The log has the pages that failed, and the changed screen files for which no report has
+  a page. The older pictures are withdrawn only once each push went through. A later session
+  takes new pictures after any new commit. A change with no screen file starts no app. On the
+  standard track too, `film pages` now puts back each file that the app changed or added in the
+  checkout and that git does not ignore.
+- `review-implementation` and the review of Verify open only pictures of the change as it is.
+  When a changed page has no such picture, the last message of `review-implementation` has the
+  line "Nobody looked at the layout of /orders and /settings: the run has no picture of them."
+- The build report has a section `## Changed pages with no picture` when a changed page lacks
+  one. The walkthrough of Verify reads it, so that a person can hear of it before they accept
+  the work.
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
   members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
   criterion, and on an output with a name of its own. `feedback open` prints its review comment
@@ -81,6 +91,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the step shows it, in the order of the result. The picture at the start counts only for what
   shows before the first action. Before, the reviewer saw only the start and the end of a
   step, and a step with two results failed.
+- Build checks the frames of each demo script that it writes or corrects, as Verify checks those
+  of the film. `demo run` leaves the frames of each step in `.demo/<scenario>-frames/`, with no
+  film and no ffmpeg, and `demo-reviewer` compares them with the scenario. A fault of the
+  script goes to the demo author before the script is pushed, so it uses up none of the 2
+  corrections. A defect of the app goes to the developer as a new pass of the planned change.
+  Until such a pass repairs it, the change counts as not built, also in the next run, and
+  `checks.cjs resume` prints the defect.
+  Before, `demo run` proved only that each action works, and each script whose frames did not
+  show the result cost a filming and one more Build.
+- `demo-reviewer` gives the cause of each failed step, not only of the first, and the demo
+  author gets the finding of each. A correction of a demo script may add more than one `wait`
+  or `scroll`. The demo author knows that a page stays scrolled from one step to the next.
+- `scope` and `freeze` take a new pass of a planned change after later ones are built in the
+  same session. Before, they refused the commits of the later ones.
 - `checks.cjs run targeted --row <n>` runs only the n-th `targeted` row of `## Commands`, with
   no path, and prints the row's command. On the fast track it counts the rows of the approved
   proposal. The tool guard takes it as any `run targeted`. `fix-failed-checks` uses it to run
@@ -1131,25 +1155,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   qory, so a member who changes the name they show changes no key. When `work-item show`
   fails, `step begin` starts no row and exits 3.
 - A change on the fast track that shows on a screen does not stop the run, and its build
-  report has pictures of the changed pages as proof. The session runs `screens` on the
-  paths that the step changed. With a screen file, the developer lists the pages that show
-  the change in the line "Pages:" of its report, and the session runs `film pages` for them
-  and pushes the pictures with `screenshot --name pages`. `report-build --fast` then adds
-  one line per page to `## Checks that the change is <kind>`, such as "Check the pictures
-  of the changed page /orders at 360, 768 and 1280 pixels wide, in screenshot pages under
+  report has pictures of the changed pages as proof. The session runs `screens` on the paths
+  that the step changed. With a screen file, the developer lists the pages that show the
+  change in the line "Pages:" of its report, and the session runs `film pages` for them and
+  pushes each page as a `screenshot` of its own. `report-build --fast` then adds one line
+  per page to `## Checks that the change is <kind>`, such as "Check the pictures of the
+  changed page /orders at 360, 768 and 1280 pixels wide, in screenshot page-orders under
   Outputs of Build." The pictures are an optional output `screenshot` of Build, so the stage
   tab of Build lists them under Outputs. A change with no screen file takes no picture, and
   so does a change in a repository whose modules have no rules that find screens: of the
   modules of this repository, only `nextjs` has them. A picture that cannot be taken ends
   nothing: the report has no line for it, and the output of the session says why. The
-  developer lists at most 3 pages, and the session takes pictures of the first 3, as the
-  type `screenshot` lists. The session first removes `.film/pages/`, so that the report
-  lists only the pictures of that session, and a line that the check of the report does not
-  pass, such as one with a path of the machine or a link, is left out. No step withdraws
-  `screenshot pages` of an earlier round.
+  session first removes `.film/pages/`, so that the report lists only the pictures of that
+  session, and a line that the check of the report does not pass, such as one with a path of
+  the machine or a link, is left out.
 - On the fast track, `film pages` puts back each path of the top checkout that the app
   changed while it ran, its content and permission bits, and prints "Restored <n> paths
-  that the app changed: <paths>.", after the fix on a failure and before the last line on
+  that the app changed: <paths>.", after the fix on a failure and as the first line on
   success, so that a file that the app writes, such as a log, goes into no commit of the
   run. A path that cannot be restored
   keeps the content of the app and is listed as "Could not restore: <paths>.". A further
@@ -1162,11 +1184,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   list of its paths, for `report-build --fast`. In a review session of the fast track,
   `film pages` stops with the one line "Run film pages in the session that builds the
   change, not in a review session.".
-- The type `screenshot` accepts a version of pictures of pages, `pages-<N>-<width>.png`, at
-  each width that `film pages` takes, for each page from 1 to the highest, and at most 3
-  pages, because a `screenshot` version has at most 10 files in Qory Apiary. A version with
-  pictures of pages and of a scenario is a finding, and the pictures of a scenario are
-  checked as before.
+- The type `screenshot` accepts a version of pictures of a page, `page-<words>-<width>.png`,
+  at the widths that `film pages` takes, with at most 10 files, the limit of Qory Apiary. A
+  version with pictures of pages and of a scenario is a finding, and the pictures of a
+  scenario are checked as before.
 - The workflow `review-fast-track` of `software-factory`, the review session of the
   fast track. The stack lists it with `tier: thinking`, `access: read` and `review_group:
   small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill
@@ -3046,6 +3067,27 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   "Full suite: unknown." is gone, as the suite runs after the report is written. An item with a
   word that the report cannot show has "…" for that word. Before, the report listed parts and
   steps that later steps had done, and named the ledger, which a member cannot open.
+- A part that a person asked for and that no acceptance criterion states goes back to Build when
+  it is not built. The reviewer of the change and the reviewer of the verification compare the
+  change with each point of feedback, answer and decision, also when no step lists the part as
+  left out, and also for a work item with no acceptance criteria. The newest word of a person
+  wins. Before, Build found such a part only when the comment of its own step asked for it, and
+  Verify gave it to the member as a sentence.
+- When a part that a person asked for can't be built, Build builds and reviews the rest, then
+  the work item stops at Build with one line for each such part: "<their words>" can't be
+  built: <why>. When a person accepts it, Verify does not send the work item back for the part,
+  and no later run tries it again. This also holds on the Fast track. Before, the run failed.
+- A part that the change builds another way that meets its intent, one that a person's words or
+  an approved artifact leave to a person, such as a step at release, and a request that the Fast
+  track does not take are no missing parts.
+- A finding in a change request that the run can only read keeps its reason in the build ledger.
+  Before, the step ended without it.
+- A step that needs a change to the build plan in the last round of a build starts Build again at
+  its plan, and the finding stays open for the next build. Qory Apiary counts it as one of the 2
+  returns. Before, the last round changed the plan, and the stage then stopped at its round limit
+  with nothing built.
+- A row that is added to a stored build plan may have `none` in Criteria, for a part that a
+  person asked for and no criterion states. Its test is an ordinary test of the change.
 - `review-implementation` starts up to 10 reviewers at once, so the nine reviewers of a change
   with a screen start together. Before, they started in groups of 4, and each group waited for
   the slowest reviewer of the one before it. On Codex, the core module sets
@@ -5052,6 +5094,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs` with one rule, and `scripts/checks.test.js` breaks each rule in a copy of the
   testdata and watches the check fail. `8c3df7a` is the first qory commit that reads
   `push_checks`.
+- The demo reviewer gives a failed step that fits the classes `product` and `script` the class
+  `product`, and its cause names the action and the frames. Before, it gave `script`, so a
+  defect of the product could get its demo script changed until the film passed.
+- After a return of Verify for which only demo scripts were at fault, Build corrects the scripts
+  and leaves the open non-blocking findings. `demo check` prints "Fix no finding left unfixed:
+  only a demo script was at fault." Before, the session could fix such a finding, and the new
+  commit needed a review of the whole change and new demo evidence for every scenario.
+- `review-implementation` starts no reviewer when Build only corrected demo scripts since the
+  review that passed: `built` records `passed`. The commit, the acceptance criteria, the lock,
+  the build plan, the feedback, the mockup and the spec must be those of that review. A
+  developer may have disputed the failed demo that the corrected script answers. Before, a
+  wrong demo script started every reviewer over the whole change again. With a qory that refuses
+  the verdict, the reviewers start as before.
+- `implement-plan` writes no new pull request and no build report when it only corrected demo
+  scripts and the newest pull request has the same head commit. Before, it wrote both again for
+  a change that was the same.
 
 ### Removed
 
@@ -5095,6 +5153,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The last write of what to look at before a person accepts the work repairs a true sentence
+  that is hard to read. The reviewer writes the whole new sentence, the writer puts it in place
+  word for word, and the run checks that it is there. When it is not, the run stores no
+  sentences, and still stores the walkthrough. Before, the last write could only remove
+  sentences, so the hard one stayed.
 - Shape gets the criterion that a technical decision needs, with no question to the member and
   no stop. When `record-technical-decisions` decides what the product does for its users and no
   criterion covers it, `write-specification` follows `write-requirements` with that change, then
@@ -5207,9 +5270,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `failed`. Before, such a step of a completed run was `not-reached`, and `film record`
   refused the report each time.
 - The action `scroll` of a demo script passes only when the page leaves the element where the
-  scroll put it: a move of more than a quarter of the window, or out of a window that had the
-  element whole, makes it scroll again within its time. When the page moves the element each
-  time, the action fails with "the page kept moving the element of the target for 5 s".
+  scroll put it. It scrolls again within its time when the element moved more than a quarter of
+  the window, moved out of a window that had it whole, or moved at all because the page changed
+  the vertical scroll position that the scroll set. When the page moves the element each time,
+  the action fails with "the page kept moving the element of the target for 5 s".
   Before, an app that holds the page at its top for a moment after a change of the route undid
   the scroll, the action passed, and the text stayed cut off.
 - `demo run` and `preflight` use the window of the film, 1280 x 720 px. Before, theirs was 80 px

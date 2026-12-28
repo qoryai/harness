@@ -36,6 +36,8 @@ module.exports = (lib) => {
     FINDINGS_BYTES, Missing, isObject, mostBytes, quote, reviewerFindings, schema, sha256,
   } = lib;
   const rewrites = require('./rewrites.cjs')(lib);
+  const { lastRound, sessionWorkflow } = require('./session.cjs')(lib);
+  const cannotBuild = require('./cannot-build.cjs')(lib);
 
   const TYPE = 'build-ledger';
   const LOADED = schema.load(SCHEMAS, TYPE);
@@ -52,6 +54,10 @@ module.exports = (lib) => {
   // has it (types/build-ledger.cjs, REPORT_BYTES).
   const PLAN_LIMIT_LINE = 'Blocked: needs the build plan done again: the run started ' +
     `${PLAN_CHANGES} changes to the build plan.`;
+  // The start of the line that finish writes in the last round of the build instead. After it is
+  // the point of the finding of a step fix:f<N> in double quotes, else the id of the step
+  // (verbs/built.cjs, ROUND_STOP).
+  const PLAN_ROUND_LINE = 'Blocked: needs the build plan done again: no round is left for ';
   const REPORT_BYTES = 8192;
   const PLAN_STOP = /^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+needs a change to the build plan:/;
   // planLimit reports whether the rows steps have PLAN_CHANGES rows plan with the run run, in
@@ -59,22 +65,6 @@ module.exports = (lib) => {
   // and no change to it: a row under any other name counts, so a wrong name passes no limit.
   const planLimit = (steps, run) => steps.filter((row) => row.id === 'plan' &&
     row.workflow !== 'plan-implementation' && row.run === run).length >= PLAN_CHANGES;
-
-  // sessionWorkflow returns the workflow of the session, qory.workflow.name of the
-  // inputs.json in the harness home of the plugin of io, which no argument of a call sets, or
-  // null with no home, with an inputs.json that cannot be read, or with no such name, as
-  // outside a run and with a qory that writes no qory.workflow.
-  function sessionWorkflow(io) {
-    const home = homeOf(io.plugin);
-    if (!home) return null;
-    try {
-      const { name } = JSON.parse(fs.readFileSync(path.join(home, 'inputs.json'), 'utf8'))
-        .qory.workflow;
-      return typeof name === 'string' ? name : null;
-    } catch {
-      return null;
-    }
-  }
 
   const LOCK = 'acceptance-lock.json';
   const REPORT_LINE = (file) => `The report of this file is ${file}.`;
@@ -87,6 +77,7 @@ module.exports = (lib) => {
   const FINDING_STEP = /^fix:f[1-9][0-9]{0,8}$/;
   const POINT_STEP = /^fix:p[1-9][0-9]{0,8}$/;
   const REPLY = /^(?:\*\*)?Reply:(?:\*\*)?[ \t]+(fixed|disputed):[ \t]*(.*)$/;
+  const DISPUTED = /^(?:\*\*)?Reply:(?:\*\*)?[ \t]+disputed:/m;
   const REASON = 2000;
 
   // reply returns the reply of the report of the step id, { kind, reason }, from its first
@@ -300,6 +291,8 @@ module.exports = (lib) => {
   // checkout or an ancestor of it. A row before the newest revert of that folder that counts
   // replays none: the revert took its change back. A folder that the run lacks replays none, and
   // neither does a row that dueAgain of inputs reports, unless mine: this session started it.
+  // A pass of a deliverable with an open defect (openDefects of lib/demo-script.cjs) replays
+  // only when it disputed the defect: any other did not repair it.
   function replay(io, row, steps, folder = '.', { inputs, mine } = {}) {
     if (folderOf(row) !== folder || (!mine && dueAgain(io, row, inputs))) return false;
     let at;
@@ -310,6 +303,9 @@ module.exports = (lib) => {
       throw error;
     }
     const top = head(at);
+    if (row.kind === 'deliverable' && !DISPUTED.test(row.report || '') &&
+      lib.openDefects(steps, starts.headsOf(io, 'step begin'))
+        .some((one) => row.id === `deliverable:${one.deliverable}`)) return false;
     const rows = steps.filter((one) => folderOf(one) === folder);
     return rows.indexOf(row) >= lib.revertAt(rows, top) && follows(at, row.commit, top);
   }
@@ -367,6 +363,15 @@ module.exports = (lib) => {
     }
   }
 
+  // roundLine returns the line of PLAN_ROUND_LINE for the step id, with inputs as findingOf
+  // takes it.
+  function roundLine(io, id, inputs) {
+    const found = FINDING_STEP.test(id) ? findingOf(io, id, inputs) : null;
+    const point = found && typeof found.point === 'string'
+      ? found.point.replace(/\s+/g, ' ').trim() : '';
+    return `${PLAN_ROUND_LINE}${point ? `"${point}"` : id}.`;
+  }
+
   // severityOf returns the severity of the finding of a step fix:f<N>: non-blocking when
   // findingOf finds it as non-blocking, else blocking. The row then leaves the fix out of the
   // counts of review-implementation; qory keeps the finding open either way. A finding of Verify
@@ -408,7 +413,8 @@ module.exports = (lib) => {
   // line, so that the session stashes nothing for a step that does not start. The workflow
   // is that of the session (sessionWorkflow), and a session of implement-plan names it in
   // the argument too. Where the session's workflow is not known, the argument counts, and
-  // only plan-implementation has no limit.
+  // only plan-implementation has no limit. start refuses it in the last round of the build too
+  // (lastRound).
   //
   // folder is the name of --folder, or undefined for the working folder: the rows, the origin
   // and the checkout above are those of that folder, and the row gets the member folder. The
@@ -425,6 +431,11 @@ module.exports = (lib) => {
       return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
         `plan" lists.\nThe run started ${PLAN_CHANGES} changes to the build plan, the most ` +
         'for one run.'], members: {} };
+    }
+    if (id === 'plan' && real === 'implement-plan' && lastRound(io)) {
+      return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
+        'plan" lists.\nNo round is left to build a changed plan, so Build starts again at its ' +
+        'plan.'], members: {} };
     }
     if (id === 'checks') rewrites.recordInput(io, lib.artifactFolder(io), inputs);
     const place = placeOf(io, folder, 'step begin');
@@ -713,7 +724,7 @@ module.exports = (lib) => {
   // of the row, whose checkout the checks of a done row read. origin is what origin returned
   // at resume, the heads of the folders where the session started.
   function finish(io, { ledger, place, state, report, reported, root, values, folder = '.',
-    origin }) {
+    origin, inputs }) {
     const row = ledger.steps[place];
     const began = folderOf(row);
     if (folder !== began) {
@@ -725,19 +736,21 @@ module.exports = (lib) => {
     }
     if (state === 'failed') {
       // A failed step of implement-plan whose writer needs a change to the build plan,
-      // in a run at the limit of such changes: the row keeps PLAN_LIMIT_LINE as the first
-      // line of its report, cut at its end to the bytes of a report, so that go-back of the
-      // review session sends Build back to its plan. A fix of a non-blocking finding
-      // changes no plan, so it gets no line. The workflow is that of the session where it
-      // is known, as in start, so a step begun under another name gets the line too.
-      const limit = (sessionWorkflow(io) || row.workflow) === 'implement-plan' &&
+      // in a run at the limit of such changes or in the last round of the build: the row keeps
+      // PLAN_LIMIT_LINE or PLAN_ROUND_LINE as the first line of its report, cut at its end to
+      // the bytes of a report, so that go-back of the review session sends Build back to its
+      // plan. A fix of a non-blocking finding changes no plan, so it gets no line. The
+      // workflow is that of the session where it is known, as in start, so a step begun under
+      // another name gets the line too.
+      const stopped = (sessionWorkflow(io) || row.workflow) === 'implement-plan' &&
         row.id !== 'plan' &&
         row.severity !== 'non-blocking' && typeof report === 'string' &&
-        report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim())) &&
-        planLimit(ledger.steps, row.run);
+        report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim()));
+      const limit = !stopped ? null : planLimit(ledger.steps, row.run) ? PLAN_LIMIT_LINE
+        : lastRound(io) ? roundLine(io, row.id, inputs) : null;
       const moved = movedBases(io, row);
       if (!limit) return { findings: [], members: moved };
-      let text = `${PLAN_LIMIT_LINE}\n${report}`;
+      let text = `${limit}\n${report}`;
       while (Buffer.byteLength(JSON.stringify(text), 'utf8') - 2 > REPORT_BYTES) {
         text = [...text].slice(0, -64).join('');
       }
@@ -884,22 +897,45 @@ module.exports = (lib) => {
       already_met: [...states].filter(([, one]) => one).map(([id]) => id).sort() } };
   }
 
+  // The parts of a long line, as resume cuts a line at 200 characters.
+  const WRAPPED = /\S.{0,179}(?=\s|$)|\S{1,180}/gu;
+
   // built returns the lines of resume on the deliverables of steps, or none when steps has no
   // row of one: the ids that are built, and those whose newest pass is done with a commit that
-  // is not on the branch, as builtRows of lib/feedback.cjs reads them.
+  // is not on the branch, as builtRows of lib/feedback.cjs reads them. A deliverable with an open
+  // defect that a demo showed (openDefects of lib/demo-script.cjs) is not built, and the line
+  // "Repair <id>:" has the defect. A scenario that is removed counts for nothing. Before them
+  // are the lines of each part that cannot be built (lib/cannot-build.cjs): "Cannot be built:
+  // <id>", with its text under it.
   function built(io, { steps }) {
+    const parts = cannotBuild.listed(io, steps).map(({ row, text }) =>
+      [`Cannot be built: ${row.id}`, ...text.match(WRAPPED)].join('\n'));
+    return [...parts, ...deliverables(io, steps)];
+  }
+
+  function deliverables(io, steps) {
     const newest = new Map();
     for (const row of steps.filter((one) => one.kind === 'deliverable')) {
       const top = newest.get(row.id);
       if (!top || row.pass > top.pass) newest.set(row.id, row);
     }
     if (!newest.size) return [];
-    const kept = lib.builtRows(steps, starts.headsOf(io, 'resume'));
-    const done = [...newest.values()].filter((row) => row.state === 'done');
+    const heads = starts.headsOf(io, 'resume');
+    const kept = lib.builtRows(steps, heads);
+    const shown = lib.openDefects(steps, heads);
+    const accepted = shown.length ? lib.acceptedScenarios(io, 'resume') : null;
+    const live = new Set((accepted ? lib.scenarios(accepted.text) : [])
+      .filter((one) => !one.removed).map((one) => one.id));
+    const open = shown.filter((one) => live.has(one.scenario));
+    const done = [...newest.values()].filter((row) => row.state === 'done' &&
+      !open.some((one) => row.id === `deliverable:${one.deliverable}`));
     const ids = (rows) => rows.map((row) => row.id.slice('deliverable:'.length)).join(', ');
     const lost = done.filter((row) => !kept.includes(row));
     return [`Built: ${ids(done.filter((row) => kept.includes(row))) || 'none'}.`,
-      ...(lost.length ? [`Not on the branch: ${ids(lost)}.`] : [])];
+      ...(lost.length ? [`Not on the branch: ${ids(lost)}.`] : []),
+      ...open.map(({ deliverable, scenario, lines }) => [`Repair ${deliverable}: the demo of ` +
+        `${scenario} shows a defect.`, ...lines.flatMap((line) => line.match(WRAPPED))]
+        .join('\n'))];
   }
 
   return {

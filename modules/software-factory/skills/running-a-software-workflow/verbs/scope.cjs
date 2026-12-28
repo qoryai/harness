@@ -4,7 +4,8 @@
 // push step, the Files of every deliverable too: a push has the commits of every step. With
 // the base from --inputs, a path of a commit since the base is judged by the Files of the
 // deliverable and of each deliverable before it in the build plan, as the commits freeze the
-// earlier steps; a path that is also changed now, by the step. Without --inputs, the step
+// earlier steps, and in a later pass of a deliverable, of each one that the session froze
+// (lastFrozen); a path that is also changed now, by the step. Without --inputs, the step
 // judges every changed path, committed or not. No file
 // has a separate rule: qory.yaml, a hook program or a module counts as any path. A changed
 // path under .qory counts as none, because qory leaves .qory out of its commit, and freeze
@@ -235,6 +236,23 @@ module.exports = (lib) => {
     return row ? row.base : null;
   }
 
+  // lastFrozen returns the step whose Files, with those of each deliverable before it, judge
+  // the committed paths of step, a deliverable step: the last in the build plan of step and of
+  // the deliverables that the session of its running row ended done, by the build ledger of
+  // io. So a later pass of d-1 takes the commit of d-2. After a fix, whose scope is the Files of
+  // each deliverable, it is the last one of the plan. A forged row takes no path outside the
+  // build plan, whose Files are the scope of qory's push.
+  function lastFrozen(io, plan, step) {
+    const steps = (ledgerSteps(io) || []).filter(lib.isObject);
+    const row = steps.findLast((one) => one.id === step && one.state === 'running');
+    const done = new Set(steps.filter((one) => row && one.state === 'done' &&
+      one.run === row.run && one.session === row.session).map((one) => one.id));
+    const fixed = [...done].some((id) => /^fix:/.test(id));
+    const last = plan.deliverables.map(({ id }) => `deliverable:${id}`)
+      .findLast((id) => fixed || id === step || done.has(id));
+    return last || step;
+  }
+
   // alsoOf returns what a write scope allows besides the Files of plan, a function of a path:
   // with start.source, the files of the change request, which differ between start.branchBase
   // and the commit that Build's first step in the folder name started on (builtOn), else base,
@@ -327,7 +345,7 @@ module.exports = (lib) => {
   // scope. name is the name of the folder of --folder, '.' without one. With a base, the paths
   // of the commits since the base count too. With the base from --inputs, narrow is true for a
   // deliverable step, and committedScope, the Files of that deliverable and of each one before
-  // it in the build plan, judges the committed paths; in every other case,
+  // it in the build plan (lastFrozen), judges the committed paths; in every other case,
   // committedScope is scope. A path that is also changed now is judged by scope.
   // committedOutside is the set of the outside paths that no change now has. A path under .qory
   // is outside. revert is true when the commits since the base are the revert of an attempt, as
@@ -378,8 +396,11 @@ module.exports = (lib) => {
     // deliverable, and no build plan has none: only a deliverable has a narrower scope.
     const narrow = Boolean(start.commits && start.commits.length && given.step && !plan.none &&
       lib.STEP.exec(given.step)[1]);
-    const committedScope = narrow
-      ? { ...lib.writeScope(plan, given.step, true, verb, place.name), also } : scope;
+    const through = (step) => ({ ...lib.writeScope(plan, step, true, verb, place.name), also });
+    let committedScope = narrow ? through(given.step) : scope;
+    if (narrow && committed.some((file) => !now.has(file) && !within(committedScope, file))) {
+      committedScope = through(lastFrozen(io, plan, given.step));
+    }
     // The tree of the revert is read only where a revert counts: with no build plan, on a
     // track other than the fast track.
     const tree = plan.none && base && start.track !== lib.TRACK_LISTS.track

@@ -10,9 +10,9 @@ You change the code of one step and report. You commit nothing and push nothing.
 ## The step
 
 - A deliverable: its row in the build plan. Read the plan at the path you get, never a
-  draft. With `none` in Criteria, the outcome is what the description and the `fix` points
-  ask; keep the rest of the change request's code. Write the test of the Check cell in this
-  step.
+  draft. With `none` in Criteria, the outcome is its Change cell, as the person's words ask,
+  such as the description and the `fix` points; keep the rest of the change request's code.
+  Write the test of the Check cell in this step.
 - A finding: its text is in the open findings file whose path you get. When it is not true,
   change no file, and give the reason in your line `Change:`. A failed demo is not true when
   the app does what the step expects: the reason is what its script must do instead.
@@ -90,7 +90,8 @@ build and each `shortcut:` comment, with its path and line.
 
 Never leave out a part of the step that a criterion, a point, an answer or a decision asks
 for: build it, or report the change that the build plan needs. List no part that another row
-of the build plan builds.
+of the build plan builds. When no way can build a part of the step, list it with the reason,
+and build the rest.
 
 - With no item: the one line `Left out: none`.
 - With items: the line `Left out:`, one line per item, then the line `# End`.

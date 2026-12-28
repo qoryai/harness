@@ -18,8 +18,8 @@ scenarios with no script, in order, and the version `<S>` of the demo scenarios.
 scenario" for each scenario of that list, then for each other scenario that a fault line or
 a line "Start check-reviewer" is about.
 A fault line of `demo check` is a line before its last line that starts at column 0 and
-starts with none of "Start check-reviewer", "Start no developer", "Give the developer" and
-"Load the skill".
+starts with none of "Start check-reviewer", "Start no developer", "Give the developer", "Fix
+no finding" and "Load the skill".
 
 ## For each scenario
 
@@ -32,7 +32,8 @@ done steps `script:<id>`, `script:<id>#2` and `script:<id>#3` in
 When the line of `demo check` for `<id>` starts with "Start check-reviewer", do step 1, then
 go on from step 5. When it starts with "Push the frozen script", copy the pushed file
 `<folder>/demo-script/<id>/v<N>/<id>.json`, with the largest `<N>`, to
-`<folder>/.demo/<id>.json`, do step 1, and go on from step 5 on that copy, as a correction.
+`<folder>/.demo/<id>.json`, do step 1, and go on from step 5 on that copy, as the step that
+the line names.
 
 Before the first start of the demo author, run `<skill folder>/checks.cjs demo surface`
 once. Give the author its line "What a demo can show:" and the lines under it, unchanged, at
@@ -70,7 +71,7 @@ each start; with exit 1, give none.
      <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other review,
      `starts <run> implement-plan-<id>-check-reviewer 2`, such as
      `implement-plan-scenario-2-check-reviewer`. For the review of a change after a failed
-     `demo run`, it is only `starts <run>
+     `demo run` or review of its frames, it is only `starts <run>
      implement-plan-check-reviewer-<id>-run-<k> 7`. When a `starts` but the first exits with
      1, run `step end <step> failed`, and stop the run with the line of "Any other case" of
      "Failures". Start ${qory:agents/check-reviewer} with the input file's path, `<folder>`,
@@ -102,7 +103,15 @@ each start; with exit 1, give none.
 8. Run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`. When its last line
    ends with the sha256 of the script, keep it. When its last line says "it failed in", do
    "Start the author again", with the first line quoted. With 3, run `step end <step>
-   failed`, and end as "Failures" lists for the checks script.
+   failed`, and end as "Failures" lists for the checks script. When it prints "The frames of
+   each step are in <frames>.", do "The frames of a demo" of `workflow-implement-plan`:
+   - With each step passed, go on with step 9.
+   - With `Class: script`, do "Start the author again", with the lines of the failed steps and
+     the line "Cause:" quoted.
+   - With `Class: product`, do "A defect that a demo shows" of `workflow-implement-plan`,
+     which does steps 9 and 10.
+   - With `Class: setup`, run `step end <step> failed`, and end as "Points" lists, with the
+     line of "Any other case" of "Failures" and the first finding as the cause.
 9. Run `<skill folder>/checks.cjs step end <step> done` once more. With a line that starts
    with "Start check-reviewer" or "Fix the blocking findings", go back to step 5.
    Otherwise push the script:
@@ -115,7 +124,8 @@ each start; with exit 1, give none.
    more. When the third push also fails, run `step end <step> failed`, and stop the run as
    "Failures" lists, with "The run could not push the demo script of <id>, <the title>."
 10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>` with the
-    sha256 of step 8, `--report` with the path of the demo author's last report, and one
+    sha256 of step 8, `--report` with the path of the demo author's last report, or the file
+    that "A defect that a demo shows" names, and one
     `--attempt browser-demo-author,demo-author,balanced` per start of the author. With a
     line that starts with "Run demo run", do steps 8 to 10 again, once; with that line
     again, run `step end <step> failed`, and stop the run with the line of "Any other case"
@@ -130,9 +140,9 @@ step 4. For one script before its first push, or for one correction, start it at
 - twice for the lines of `demo write`, `demo check` and the review. When the script still
   breaks a rule after that, run `step end <step> failed`, and end as "Failures" lists, with
   the cause "its actions still break the rules for a demo script after two fixes".
-- five times more for a failed `demo run`. When it still fails after that, run `step end
-  <step> failed`, and end as "Points" lists, with the line of "Any other case" of "Failures"
-  and the cause "its demo still fails after five fixes".
+- five times more for a failed `demo run` or review of its frames. When it still fails after
+  that, run `step end <step> failed`, and end as "Points" lists, with the line of "Any other
+  case" of "Failures" and the cause "its demo still fails after five fixes".
 
 When every scenario has its script, go back to step 3 of "Demo scripts" of
 `workflow-implement-plan`.

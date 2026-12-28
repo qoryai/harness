@@ -4345,7 +4345,7 @@ test('the checks script runs each verb of a review session there', () => {
   const verbs = ['resume', 'matrix --version 1',
     `check verification ${folder}/verification.json`, `check questions ${folder}/questions.json`,
     'files', `check walkthrough ${folder}/walkthrough.md`, 'look-at', 'evidence',
-    `pictures ${folder}/screenshot/pages/v1`, 'left-out', 'notes walkthrough-writer',
+    `pictures --inputs ${inHome}`, 'left-out', 'notes walkthrough-writer',
     'starts run-1 verify-implementation-1-walkthrough-reviewer 3',
     `findings round ${review.reports} --reviewers tamper-reviewer,verification-reviewer`,
     'notes tamper-reviewer', 'starts run-1 verify-implementation-1-tamper-reviewer 3',
@@ -4385,15 +4385,17 @@ test('the checks script runs each verb of a review session there', () => {
     null);
 });
 
-// review-implementation runs feedback points, and built and go-back with the path of the input
-// file, which may lie in the harness home.
-test('the checks script runs feedback points, built and go-back of review-implementation in a ' +
-  'review session', () => {
+// review-implementation runs feedback points, and built, go-back and cannot-build with the path of
+// the input file, which may lie in the harness home.
+test('the checks script runs feedback points, built, go-back and cannot-build of ' +
+  'review-implementation in a review session', () => {
   const review = sessionSetup();
   const inHome = path.join(review.home, 'in', 'inputs.json');
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} feedback points`)), null);
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} built --inputs ${inHome}`)), null);
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} go-back --inputs ${inHome}`)), null);
+  assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} cannot-build --inputs ${inHome} ` +
+    `${review.reports} --reviewers code-reviewer`)), null);
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} go-back --inputs ${inHome} ` +
     '--screens .notes/screen-files.txt')), null);
 });
@@ -4512,6 +4514,15 @@ test('each agent writes its own report file, and the session copies one', () => 
   const session = (target) => [claude('Write', { file_path: target, content: 'clean\n' }),
     codex('apply_patch', { command: add(target) })];
   for (const input of session(file)) assert.equal(call(input), null);
+  // It writes the reports that the skills of a build name for a step with no report of an agent.
+  for (const skill of ['running-a-software-workflow', 'workflow-implement-plan']) {
+    const text = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', skill,
+      'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+    const [, name] = /Write to `<folder>\/([^`]+)`, with Write or, on Codex, `apply_patch`/.exec(
+      text);
+    assert.equal(path.dirname(name), '.reports');
+    for (const input of session(path.join(runFolder, name))) assert.equal(call(input), null, name);
+  }
   // A shell command reaches .reports/ only as the checks script.
   firstLine(call(bashAs(`echo clean > ${file}`, 'harness:spec-reviewer')), SHELL_START);
 });

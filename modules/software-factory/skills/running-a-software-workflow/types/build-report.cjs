@@ -8,9 +8,9 @@
 // --inputs. At push time, outside the session, and in end --offline, it checks the order alone.
 //
 // shortcut: the check runs no proof of the kind, which runs in the session as checkTrack, so
-// in a report of the fast track that went to a member, it compares only ## Not run and the
-// parts left out: the title and the results of its checks come from that proof. Replace when the
-// proof records its result.
+// in a report of the fast track that went to a member, it compares only ## Not run, the parts
+// left out and the pages with no picture: the title and the results of its checks come from
+// that proof. Replace when the proof records its result.
 //
 // A report of the fast track with ## Escalation is that of a session that went to a member.
 // The check finds a title and a ### heading that differ from those of the track of
@@ -20,16 +20,16 @@
 
 module.exports = (lib) => {
   const {
-    Context, NOT_SENT, cut, escalationTitle, gatherReport, headings, lines, markdownText,
+    Context, NOT_SENT, UNSEEN, cut, escalationTitle, gatherReport, headings, lines, markdownText,
     picturedPages, registryOf, renderFast, renderReport, same, sectionTitles,
     sections, splitReport, whyHeading,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
   const FILE = 'build-report.md';
-  // The sections of the standard track (FULL), and those of the fast track (SHORT). The report
-  // has a section of the parts left out (LEFT), and on the standard track NOT_FINISHED before
-  // it, only with an item.
+  // The sections of the standard track (FULL), and those of the fast track (SHORT). After them
+  // come, each only with an item, on the standard track NOT_FINISHED, then the parts left out
+  // (LEFT) and the pages with no picture (UNSEEN).
   const FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts'];
   const NOT_FINISHED = 'Not finished';
   const LEFT = ['Left out', 'Left out when each step ended'];
@@ -69,7 +69,7 @@ module.exports = (lib) => {
     }
     const rounds = ['Summary', 'Review rounds', 'Counts'];
     differs(run, 'report-build', renderReport(data),
-      [...FULL.filter((one) => inputs || !rounds.includes(one)), NOT_FINISHED, ...LEFT]);
+      [...FULL.filter((one) => inputs || !rounds.includes(one)), NOT_FINISHED, ...LEFT, UNSEEN]);
   }
 
   // differs finds each section of titles whose raw text differs from that of want, the text
@@ -122,8 +122,8 @@ module.exports = (lib) => {
 
   // renderedFast finds each part of a report of the fast track that differs from the render of
   // the records (renderFast): the opening, the text before the first ## heading, and each
-  // section. With sent, a report that went to a member, it compares only ## Not run and
-  // the parts left out, as the shortcut at the top lists.
+  // section. With sent, a report that went to a member, it compares only ## Not run,
+  // the parts left out and UNSEEN, as the shortcut at the top lists.
   function renderedFast(run, sent) {
     const { context } = run;
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
@@ -145,7 +145,7 @@ module.exports = (lib) => {
     const verb = `report-build --fast${sent ? ' --escalate' : ''}`;
     const want = renderFast(data, kind, null, picturedPages(context.root));
     differs(run, verb, want, [...(sent ? [] : [`${CHECKS}${kind}`]), 'Not run',
-      ...LEFT], sent);
+      ...LEFT, UNSEEN], sent);
     const opening = (text) => text.slice(0, text.search(/^## /m));
     if (!sent && opening(run.raw.get(FILE)) !== opening(want)) {
       run.find(`Run ${verb} to write the opening of ${FILE} again.\nThe text before the ` +
@@ -173,12 +173,10 @@ module.exports = (lib) => {
     }
   }
 
-  // needed returns titles without the sections that a report has only with an item: the parts
-  // left out at the end, and before them the section optional.
-  function needed(titles, optional) {
-    const end = LEFT.includes(titles.at(-1)) ? titles.slice(0, -1) : titles;
-    return optional && end.at(-1) === optional ? end.slice(0, -1) : end;
-  }
+  // needed returns titles without the sections at the end that a report has only with an item:
+  // the section optional, the parts left out and UNSEEN, in this order.
+  const needed = (titles, optional) => [[UNSEEN], LEFT, [optional]].reduce((end, last) =>
+    (last.includes(end.at(-1)) ? end.slice(0, -1) : end), titles);
 
   function buildReport(run, files) {
     const md = files.get(FILE);

@@ -530,7 +530,7 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     for (const words of ['For `look-at.json`, read also each of these files that `<start>/index.json` ' +
       'lists. Here `<name>` and `<N>` are the `name` and `newest_version` of its entry there:',
     '- `<start>/build-report/<name>/v<N>/build-report.md`: the section that starts with ' +
-      '`## Left out`, when it has one.',
+      '`## Left out`, and `## Changed pages with no picture`, each when it has one.',
     '- `<start>/pull-request/<name>/v<N>/pull-request.json`: `text`,',
     '- `<start>/questions/<name>/v<N>/questions.json`: what a person answered.']) {
       assert.ok(text.includes(words), `${name}: ${words}`);
@@ -549,7 +549,8 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
   for (const words of [
     `a JSON list of at most ${maxItems} sentences on what a person looks at before they accept ` +
       'the work, the most important first, or `[]` when there is nothing: a choice that they ' +
-      'may want otherwise, a part that is left out or not tested, or a risk.',
+      'may want otherwise, a part that is left out or not tested, a page that nobody looked ' +
+      'at, or a risk.',
     `on one line, in ${items.minLength} to ${items.maxLength} characters and at most 25 words.`,
     'no file path, command, check name or run number. Write "accept the work", not "merge".',
     // Catches: a sentence on a point that a person settled, on a part that is built, or on the
@@ -561,9 +562,10 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     'Leave out what only the agent that fixes the code acts on, unless it affects the release ' +
       'or the users, such as "Orders placed during the release are not counted."',
     // Catches: a removal that takes out a true sentence for its style.
-    'At the removal, only remove sentences of `look-at.json`: what the check script finds, ' +
-      'and each sentence that a finding shows to be false, unchecked or of no help to the ' +
-      'person.']) {
+    'At the removal, replace a sentence of `look-at.json` with its Fix, word for word, when ' +
+      'each finding on it has the mark `sentence`. Otherwise only remove: what the check ' +
+      'script finds, and each sentence that a finding shows to be false, unchecked or of no ' +
+      'help to the person.']) {
     assert.ok(writing.includes(words), words);
   }
   const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
@@ -571,7 +573,10 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     'follows "What to look at" of ${qory:skills/writing-walkthroughs}, and no important point ' +
     'is missing.',
   // Catches: a review that ends with `clean` and a sentence that nobody checked.
-  'A sentence that you cannot check is a finding, not `Unverified:`.']) {
+  'A sentence that you cannot check is a finding, not `Unverified:`.',
+  // Catches: two new sentences for one, of which the writer can put in only one.
+  'The Fix of a finding marked `sentence` is the whole new sentence and nothing else. Findings ' +
+    'with this mark on one sentence have the same Fix.']) {
     assert.ok(checking.includes(words), words);
   }
 });

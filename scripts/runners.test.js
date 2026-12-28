@@ -10209,6 +10209,49 @@ test('scope and freeze with --inputs: a step after a frozen step passes, a commi
     'Froze nothing: 2 changed paths are outside the files of d-2.');
 });
 
+test('scope and freeze: a later pass of d-1 takes the commit of d-2 that its session froze', () => {
+  // Catches: a deliverable that no later pass can repair once a deliverable after it is frozen.
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const inputs = started(dir, start);
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs]).status, 0);
+  write(dir, 'qory.yaml', 'harness: {modules: []}\n');
+  assert.equal(call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs]).status, 0);
+  const base = sh(dir, 'rev-parse', 'HEAD');
+  const row = (id, pass, state, session) => ({ id: `deliverable:${id}`, pass, run: 'r', session,
+    kind: 'deliverable', workflow: 'implement-plan', inputs: 'a'.repeat(64), state, base,
+    ...(state === 'done' ? { commit: base, ended_at: '2026-11-15T10:00:00Z' } : {}),
+    attempts: [], replays: 0, started_at: '2026-11-15T10:00:00Z' });
+  const ledger = (session, between = []) => write(dir,
+    '.qory/artifacts/.reports/build-ledger.json', JSON.stringify({ steps: [
+      row('d-1', 1, 'done', 2), row('d-2', 1, 'done', session), ...between,
+      row('d-1', 2, 'running', 2)], escalations: [] }));
+  write(dir, 'src/a.js', 'exports.add = (a, b) => a + b + 0;\n');
+  // A deliverable that another session froze is no commit of this one.
+  ledger(1);
+  assert.match(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]).lines[0],
+    /^Take "qory\.yaml" out of the commits since the base/);
+  ledger(2);
+  const checked = call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]);
+  assert.equal(checked.lines.at(-1), 'Passed: 2 changed paths in the files of d-1 (commits: d-1 ' +
+    'and d-2), 2 commits with no key.');
+  // A fix has the files of every deliverable, so its commit may have a file of d-2.
+  const fix = { ...row('d-2', 1, 'done', 2), id: 'fix:f1', kind: 'fix' };
+  ledger(1, [fix]);
+  assert.deepEqual(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]).lines.at(-1),
+    checked.lines.at(-1));
+  ledger(2);
+  // The pass itself still changes only the Files of d-1.
+  write(dir, 'qory.yaml', 'harness: {}\n');
+  assert.match(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]).lines[0],
+    /^Undo the change to "qory\.yaml"/);
+  sh(dir, 'checkout', '--', 'qory.yaml');
+  const frozen = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs]);
+  assert.doesNotMatch(frozen.lines.at(-1), /^Froze n/, frozen.out);
+  assert.equal(sh(dir, 'rev-list', '--count', `${start}..HEAD`), '3');
+});
+
 test('scope and freeze with --inputs: a commit in d-1 with a file of d-2 is refused, and d-2 takes it', () => {
   const dir = checkout();
   const start = sh(dir, 'rev-parse', 'HEAD');
@@ -11151,6 +11194,52 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
   const plain = fastRepo();
   assert.equal(bcall(plain.dir, ['report-build', '--fast']).status, 0);
   assert.doesNotMatch(reportOf(plain.dir), /Left out/);
+});
+
+test('report-build: the pages with no picture follow Left out on each track', () => {
+  // Catches: a layout that no picture shows and that no person hears of before they accept.
+  const section = (...words) => ['## Left out', '', 'Nothing.', '',
+    '## Changed pages with no picture', '', ...words.map((one) => `- ${one}`), '']
+    .join('\n');
+  for (const [repo, ...fast] of [[() => buildRepo('Built it.\n\nLeft out: none\n')],
+    [fastRepo, '--fast']]) {
+    const { dir } = repo();
+    const film = (...parts) => ['.qory/artifacts/.film/pages', ...parts].join('/');
+    // checked returns what the check of the report prints, which is nothing with no finding.
+    const checked = () => {
+      const got = call(dir, ['check', 'build-report', '--inputs',
+        path.join(dir, '.qory/in/inputs.json'), path.join(dir, '.qory/artifacts/build-report.md')]);
+      assert.equal(got.status, 0, got.out + got.err);
+      return got.out;
+    };
+    const built = () => {
+      const got = bcall(dir, ['report-build', ...fast]);
+      assert.equal(got.status, 0, got.out + got.err);
+      assert.equal(checked(), '');
+      return reportOf(dir);
+    };
+    write(dir, film('pages.json'), JSON.stringify({ pages: [
+      { path: '/orders', name: 'page-orders' }, { path: '/settings', name: 'page-settings' },
+      { path: '/large', name: 'page-large',
+        files: ['page-large-360.png', 'page-large-768.png'] },
+      // A page in any language, a page with a [, and one that Markdown reads as a link.
+      { path: '/заказы[1]', name: 'page-1' }, { path: '/a[b](http://localhost)', name: 'page-a' },
+      { path: '/<b>', name: 'page-b' }] }));
+    for (const width of [360, 768]) write(dir, film(`page-orders-${width}.png`), 'png');
+    assert.ok(built().endsWith(section('/orders at 1280 px', '/settings',
+      '/large at 1280 px', '/заказы[1]')), reportOf(dir));
+    write(dir, film('page-orders-1280.png'), 'png');
+    assert.ok(built().endsWith(section('/settings',
+      '/large at 1280 px', '/заказы[1]')), reportOf(dir));
+    // The check finds a section that the records no longer give.
+    for (const width of [360, 768, 1280]) write(dir, film(`page-settings-${width}.png`), 'png');
+    write(dir, film('page-large-1280.png'), 'png');
+    for (const name of ['page-1', 'page-a']) {
+      for (const width of [360, 768, 1280]) write(dir, film(`${name}-${width}.png`), 'png');
+    }
+    assert.match(checked(), /The records give the report no section with that heading\./);
+    assert.doesNotMatch(built(), /with no picture/);
+  }
 });
 
 // The feedback of a fast-track run with a point outside the fast track for each [source,

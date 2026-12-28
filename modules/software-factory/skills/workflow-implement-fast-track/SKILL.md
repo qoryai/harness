@@ -61,7 +61,8 @@ Give the line "Working folder: read" at each start of the developer.
 7. Do "A point of feedback" for each open point of step 4, in order.
 8. Run `<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints
    "Way: pictures", do "The pictures alone". After that, and after any other line or exit,
-   do "The submission", then "The end".
+   do "The submission", then "The end". When this session ended or replayed no step as done,
+   do only "The end".
 
 `<step>` is `small-change` in "The step", and `fix:p<N>` in "A point of feedback".
 
@@ -87,9 +88,11 @@ Give the line "Working folder: read" at each start of the developer.
    ends the step as "A step that fails" lists. One that starts with `Blocked: needs a
    change to the answer of` ends the run as "A blocked answer" of
    `running-a-software-workflow` lists, with `step end <step> failed --report <file>` as its
-   step 1. Any other `blocked` report: run `step end <step> failed --report <file>`, then
-   end as "Failures" lists. When the report lists a change under "Changed:", do "A change
-   an agent made" of `running-a-software-workflow` before `step end <step> done`.
+   step 1. One that starts with `Blocked: cannot be built:` ends the step as "A part that
+   cannot be built" there lists. Any other `blocked` report: run `step end <step> failed
+   --report <file>`, then end as "Failures" lists. When the report lists a change under
+   "Changed:", do "A change an agent made" of `running-a-software-workflow` before `step
+   end <step> done`.
 5. Do "Pictures".
 6. Commit the change as "The end" lists, with the exact change as the message, in the
    working folder and in each folder of the change. Make no commit in a checkout with no
@@ -117,9 +120,9 @@ Give the line "Working folder: read" at each start of the developer.
      record, `<folder>/.reports/runs/<id>.json`.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 8. Run `step end <step> done --report <file>`, with the report of the developer,
-   `--attempt <agent>,developer,thinking` and, when "Pictures" pushed in this step,
-   `--pushed screenshot/pages/<N>`, with the version that the push printed. Verify shows
-   those pictures as the proof of each criterion.
+   `--attempt <agent>,developer,thinking` and, for each push of "Pictures" in this step,
+   `--pushed screenshot/<name>/<N>`, with the name and the version that the push printed.
+   Verify shows those pictures as the proof of each criterion.
 
 ## A point of feedback
 
@@ -151,17 +154,21 @@ No exit of a call of this section ends the run or fails the step.
    section. With an exit other than 0, write "The run took no picture of the changed
    pages: " and its first line in your output, and end this section.
 3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
-   that last line, such as `film pages /orders /settings --inputs <inputs>`, with `--folder
-   <name>` for a folder of the change whose section of the proposal has the `serve` row, and
-   with a tool timeout of at least 600 s. With 0, write each line on a page that answered
-   with an error in your output. With another exit, write "The run took no picture of the
-   changed pages: " and its first line in your output, and end this section.
-4. Push the pictures with
-   `<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png`. With 4,
-   push no more; with another failure, push again, at most twice more. After a push that
-   exits with 4, or a third push that fails, remove `<folder>/.film/pages/`, and write "The
-   run took pictures of the changed pages and could not push them: " and the first line of
-   the push in your output.
+   that last line, in its quotes, such as `film pages '/orders' '/settings' --inputs
+   <inputs>`, with `--folder <name>` for a folder of the change whose section of the
+   proposal has the `serve` row, and with a tool timeout of at least 600 s. With 0, write
+   each line on a page that answered with an error, and each that starts with "No picture
+   of", in your output. With another exit, write "The run took no picture of the changed
+   pages: " and its first line in your output, and end this section.
+4. Run each line `Push: <arguments>` that step 3 printed as `<qory> <arguments>`. With a
+   failure other than 4, run it again, at most twice more. With 4, or after a third failure,
+   remove the files of that line, and write "The run took pictures of <the path> and could
+   not push them: " and the first line of the push in your output.
+5. When the last line of step 3 is `Still due: '<path>'...`, do steps 3 to 5 with those paths.
+6. When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` as `<qory>
+   <arguments>`. With a failure other than 4, run it again, at most twice more. When no call
+   exits with 0 or 4, write "The run could not withdraw older pictures: " and its first line
+   in your output.
 
 ## A session with no commit
 
