@@ -86,9 +86,7 @@ A deliverable with an open defect that a demo showed is not built either: `resum
 (`openDefects` of `skills/running-a-software-workflow/lib/demo-script.cjs`). The defect is the
 report of the newest done step `script:` of the scenario, whose first line is `Repair: <id>`.
 Only a newer done step `script:` closes it, or a later done pass of the deliverable whose
-report has the line `Look passed: <scenario>`. When the build plan no longer has the
-deliverable, `demo check` asks for a run of the script as a correction (`orphansOf` of
-`skills/running-a-software-workflow/verbs/demo.cjs`).
+report has the line `Look passed: <scenario>`.
 
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting

@@ -130,19 +130,19 @@ module.exports = (lib) => {
     return { inputs, artifacts, rest };
   }
 
-  // planOf returns the build plan in --inputs or --artifacts, else in the artifact folder, as
-  // readPlan reads it, or null when it cannot be read. The sign-in of a script is checked
-  // against its App address only when it has one. In a run with no --inputs, startOnly stops demo
+  // addressOf returns the App address of the build plan in --inputs or --artifacts, else in
+  // the artifact folder, or null when there is no plan or it has no address. The sign-in of
+  // a script is checked against it only then. In a run with no --inputs, startOnly stops demo
   // check before it reads a build plan.
   // shortcut: with no readable build plan or no App address, the sign-in is not compared; the
   // run of demo run still loads only pages of the origin of the app, so replace this with a
   // refusal when a Build session can start with no plan.
-  function planOf(io, given) {
+  function addressOf(io, given) {
     const starts = require('../lib/start.cjs')(lib);
     starts.startOnly(io, given.inputs, 'demo check');
     try {
       const start = starts.readStart(io.cwd, given.inputs, io.env);
-      return lib.readPlan(starts.planIo(io, given.artifacts, start), { none: true });
+      return lib.readPlan(starts.planIo(io, given.artifacts, start), { none: true }).address;
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       return null;
@@ -404,26 +404,13 @@ module.exports = (lib) => {
     return settled.size && !left ? [...told, ONLY_SCRIPTS] : told;
   }
 
-  // orphansOf returns a Map of each scenario with an open defect whose deliverable plan, the
-  // build plan or null, no longer has, and that deliverable: no step of the plan repairs it, so
-  // its demo runs again. A scenario whose newest script step runs is not one: that is this run.
-  function orphansOf(io, ledger, plan) {
-    if (!ledger || !plan || plan.none) return new Map();
-    const heads = require('../lib/start.cjs')(lib).headsOf(io, 'demo check');
-    const runs = (id) => ledger.steps.findLast((row) => row.kind === 'script' &&
-      row.id.split('#')[0] === `script:${id}`).state === 'running';
-    return new Map(lib.openDefects(ledger.steps, heads)
-      .filter((one) => !plan.deliverables.some((row) => row.id === one.deliverable) &&
-        !runs(one.scenario)).map((one) => [one.scenario, one.deliverable]));
-  }
-
   // inspect returns { findings, notes } of the script of scenario: its faults, with the fix
   // first, then the line for check-reviewer when a draft changes a script that a pass froze,
   // whether the author wrote it or it is a copy of the pushed file. A change to a script that
   // has had 2 corrections is a fault, and so is a pushed change to a frozen script that the
   // draft does not copy.
   function inspect(scenario, got, where) {
-    const { address, ledger, root, io, done, open, orphans } = where;
+    const { address, ledger, root, io, done, open } = where;
     const id = scenario.id;
     const rows = doneRows(ledger, id);
     const findings = [...scriptFindings(scenario, got.data, `${id}.json`),
@@ -435,8 +422,7 @@ module.exports = (lib) => {
       unanswered(root, io, id, { ledger, open, last: rows[rows.length - 1] }) : null;
     if (fault) findings.push(fault);
     const skipped = unrecorded(root, io, got, id, { rows, done, ledger });
-    const orphan = orphans.get(id);
-    if ((findings.length || changed || skipped || orphan) && rows.length >= MOST_ROWS) {
+    if ((findings.length || changed || skipped) && rows.length >= MOST_ROWS) {
       return { findings: [`Keep the script of ${id} as it is: it has had 2 corrections, and a ` +
         `third is refused.\nThe build ledger has the done steps script:${id}, script:${id}#2 ` +
         `and script:${id}#3.` + (skipped ? `\nPush the frozen script of ${id} again, the file ` +
@@ -448,10 +434,6 @@ module.exports = (lib) => {
       findings.push(`Write ${id} again as the step ${step}, then run demo check ${id}.`);
     }
     if (skipped) findings.push(skipped);
-    if (orphan && !findings.length) {
-      findings.push(`Push the frozen script of ${id} again as the step ${step}.\nIts demo ` +
-        `showed a defect of ${orphan}, which the build plan no longer has.`);
-    }
     return { findings, notes: changed && !findings.length
       ? [`Start check-reviewer on the change to ${id}, then run the step ${step}.`] : [] };
   }
@@ -477,10 +459,8 @@ module.exports = (lib) => {
     }
     const done = scripted(root, io);
     // Only a surface whose address is a url opens pages, which outsideOpens checks.
-    const plan = planOf(io, given);
-    const address = plan && surface.address.kind === 'url' ? plan.address : null;
+    const address = surface.address.kind === 'url' ? addressOf(io, given) : null;
     const ledger = readLedger(root);
-    const orphans = orphansOf(io, ledger, plan);
     const open = openOf(io, given);
     const findings = [];
     const notes = [];
@@ -490,7 +470,7 @@ module.exports = (lib) => {
       const got = scriptOf(root, io, scenario.id, done, surface);
       if (got.none) continue;
       const found = got.findings ? got
-        : inspect(scenario, got, { address, ledger, root, io, done, open, orphans });
+        : inspect(scenario, got, { address, ledger, root, io, done, open });
       findings.push(...found.findings);
       if (found.findings.length) faulty.add(scenario.id);
       notes.push(...(found.notes || []));
