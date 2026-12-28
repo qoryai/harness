@@ -62,9 +62,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `review-implementation` and the review of Verify open only pictures of the change as it is.
   When a changed page has no such picture, the last message of `review-implementation` has the
   line "Nobody looked at the layout of /orders and /settings: the run has no picture of them."
+  With a reason, the line is "Nobody looked at the layout of this page. /settings: the page
+  showed an error (500)."
 - The build report has a section `## Changed pages with no picture` when a changed page lacks
-  one. The walkthrough of Verify reads it, so that a person can hear of it before they accept
-  the work.
+  one, with the reason, such as `- /settings: the page showed an error (500)`. The walkthrough
+  of Verify reads it, so that a person can hear of it before they accept the work.
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
   members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
   criterion, and on an output with a name of its own. `feedback open` prints its review comment
@@ -3102,6 +3104,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   only when the words leave a real choice open or contradict each other. A comment on the
   pull request changes no locked criterion this way. Before, a note without ticks ended in a
   question to the member for each criterion.
+- The second review of the walkthrough reads only the findings of the first review and the
+  lines that changed since. A fix changes only the lines of its finding, and when only findings
+  on wording are left, the run puts the reviewer's new sentences in place itself. Before, the
+  writer wrote both files again for each finding, and the second review read the whole change
+  again. A fault that the first review missed in a line that nobody changed now stays.
+- `check-reviewer` reports the line on how a check tests its criterion (`observed`), and the
+  result that the check writes, when it covers more than that criterion. Before, the text of
+  one criterion could repeat that of another.
 - Each run of Build can correct a demo script 2 times. Before, a script had 2 corrections over
   the whole work item, so a later Build could not repair a demo that had used them up. The build
   ledger takes the step ids `script:scenario-<N>#2` to `#99`.
@@ -5205,6 +5215,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A member who answers questions about two criteria gets both changes in one run. Before, the
+  version with the first change closed the second answer, so the run was refused, and so was
+  each later run. An answer now lets a run change its criterion until a version is linked to
+  the answer or a person approves the criteria. A run that was stopped that way goes on in the
+  next run of `analyze-feedback`, with no new question.
 - A picture of `film pages` shows an open drawer or menu on a page that fits the window. Before,
   the picture made the page 1 px wide for a moment, and a page that closes such a part on a
   narrow screen could close it first.

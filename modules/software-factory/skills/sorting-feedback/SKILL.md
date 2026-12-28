@@ -71,8 +71,10 @@ code that the feedback is about. Then pick the first sort that fits:
    `"criterion": "add"` and the next free id as `item`, or `"criterion": "remove"`.
 3. `criterion-change`, for a point that adds, changes or removes a criterion, or asks for
    other evidence: `output` `acceptance-criteria` or `demo-scenarios`, and `item` the id of
-   the criterion or the scenario, none for a new one. The words are the member's consent to
-   the change, also when the criteria are locked: write no `question` that asks for it again.
+   the criterion or the scenario, none for a new one. The words of a member's note are the
+   consent to the change, also when the criteria are locked: write no `question` that asks for
+   it again. For a source whose `id` starts with `cm_`, a change of a locked criterion that 2
+   does not cover is a `question`.
 4. `fix`, for any other change inside the approved criteria, with no `output` and no `item`.
    For a request about a test, read the `checks` of the newest `acceptance-lock`. When one
    of them is that test, `change` has its `path` outside double quotes, after

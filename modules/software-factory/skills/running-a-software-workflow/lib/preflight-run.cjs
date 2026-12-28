@@ -354,7 +354,8 @@ const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
       const done = await replay(page, step, { ...options, origin });
       if (done.failure && taken && taken.refuse) {
         const { place: at, action, why, outside } = done.failure;
-        taken.refuse(place, at ? `${describe(action, at - 1)} failed: ${why}` : why, outside);
+        taken.refuse(place, at ? `${describe(action, at - 1)} failed: ${why}` : why, outside,
+          at ? action.do : undefined);
         break;
       }
       if (done.failure) {
