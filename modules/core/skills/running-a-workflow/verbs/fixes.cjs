@@ -124,7 +124,7 @@ function returned(io, qory, all, stage) {
 // return the same. A return whose verdict has no point left its failures as open findings.
 // Outside a run, as inRun of lib/run-id.cjs reports it, it returns [].
 function laterReturns(io, verb) {
-  if (!inRun(io, verb)) return [];
+  if (!inRun(io)) return [];
   const { qory, stage, returns } = lookup(io, verb,
     `Run ${verb} again, and end as a failure when it prints this again.`);
   return returns.filter(({ listed }) => listed.found.stage_id !== stage)

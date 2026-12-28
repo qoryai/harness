@@ -21,7 +21,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   changes.
 - The checks work in a run on the computer of a member, which has no container and no `QORY_*`
   variable: they take the run and the number of the session from `qory.run_id` and
-  `qory.session` of `inputs.json` in the harness home. A run on a machine works as before.
+  `qory.session` of `inputs.json` in the harness home. Every other run works as before.
   Before, the checks of such a run read no work item and counted each session as the first one.
 - A criterion that several steps of a demo show in parts has a link to each of these moments in
   the film, such as "Watch at 1:12" and "1:30". `demo-reviewer` names each step that shows a

@@ -79,29 +79,35 @@ function runQory(io, verb) {
   return qory;
 }
 
-// inRun reports whether a call is in a run: inside the wall of a run, as one.walled or walled of
-// lib/base.cjs reports it, or in a harness home whose inputs.json has a run id, as on the
-// computer of a member, which has no wall. one is the io of a verb or the Context of a check, and
-// verb is the command that the lines of runId name.
-function inRun(one, verb) {
-  return (one.walled || walled)() || runId({ ...one, homeless: 'outside' }, verb) !== null;
-}
-
-// sessionEnv returns env with QORY_RUN_ID and QORY_SESSION set to qory.run_id and qory.session of
-// inputs.json in the harness home of plugin, or env as it is when the file has no qory.session.
-// qory writes that member only for a session on the computer of a member, whose shell has no
-// variable of the run. For a file that cannot be read, env stays as it is: each verb that needs
-// the file has its own line for it.
-function sessionEnv(env, plugin) {
+// memberRun returns the member qory of inputs.json in the harness home of plugin when it has
+// qory.session, which qory writes only for a session on the computer of a member, whose shell has
+// no variable of the run, else null. A file that cannot be read gives null too: each verb that
+// needs the file has its own line for it.
+function memberRun(plugin) {
   let qory;
   try {
     qory = runQory({ plugin, homeless: 'outside' }, 'the call');
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
-    return env;
+    return null;
   }
-  if (qory === null || qory.session === undefined) return env;
-  return { ...env, QORY_RUN_ID: qory.run_id, QORY_SESSION: String(qory.session) };
+  return qory !== null && qory.session !== undefined ? qory : null;
+}
+
+// inRun reports whether a call is in a run whose work item the checks read: inside the wall of a
+// run, as one.walled or walled of lib/base.cjs reports it, or in a session on the computer of a
+// member, which has no wall (memberRun). Any other run with no wall may have no work item, so it
+// counts as none. one is the io of a verb or the Context of a check.
+function inRun(one) {
+  return (one.walled || walled)() || memberRun(one.plugin) !== null;
+}
+
+// sessionEnv returns env with QORY_RUN_ID and QORY_SESSION set to qory.run_id and qory.session of
+// memberRun, or env as it is without it.
+function sessionEnv(env, plugin) {
+  const qory = memberRun(plugin);
+  return qory === null ? env
+    : { ...env, QORY_RUN_ID: qory.run_id, QORY_SESSION: String(qory.session) };
 }
 
 // reviewReports returns the folder of the reports of a review session,

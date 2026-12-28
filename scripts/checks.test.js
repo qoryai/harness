@@ -10618,11 +10618,14 @@ test('questions: end --offline and a push read no run number', () => {
   assert.equal(runNumber({ ...context, mode: 'push' }), null);
   assert.equal(runNumber({ ...context, walled: () => false }), null);
   assert.deepEqual(started, ['work-item show']);
-  // On the computer of a member, which has no wall, inputs.json shows the run.
+  // On the computer of a member, which has no wall, qory.session shows the run: a run with
+  // neither reads no work item.
   const outside = { ...context, walled: () => false };
   const home = (name) => path.join(tmp, `${name}-${++folders}`);
   assert.equal(runNumber({ ...outside, plugin: composed.compose(home('no-run')) }), null);
-  assert.equal(runNumber({ ...outside, plugin: composed.runHome(home('member-run')) }), 5);
+  assert.equal(runNumber({ ...outside, plugin: composed.runHome(home('no-wall')) }), null);
+  assert.equal(runNumber({ ...outside,
+    plugin: composed.runHome(home('member-run'), { session: 1 }) }), 5);
 });
 
 test('questions: a new question has its limits of characters', () => {

@@ -7814,11 +7814,16 @@ test('a check in a run reads the stage and the notes, and names the criteria to 
   const passed = checkCriteria(root, reworded(['ac-3']), show);
   accepted(passed);
   assert.deepEqual(passed.started, ['work-item show']);
-  // On the computer of a member, which has no wall, inputs.json shows the run.
+  // On the computer of a member, which has no wall, qory.session shows the run.
   const member = checkCriteria(root, reworded(['ac-3']), show, undefined,
-    runHome());
+    runHome({ session: 1 }));
   accepted(member);
   assert.deepEqual(member.started, passed.started);
+  // Catches: a person's run with no wall and no work item, whose changed criteria are refused
+  // because the work item could not be read.
+  const plain = checkCriteria(root, reworded(['ac-3']), null, undefined, runHome());
+  accepted(plain);
+  assert.deepEqual(plain.started, []);
   assert.deepEqual(checkCriteria(root, reworded(['ac-3']), show, undefined,
     compose(path.join(tmp, `no-run-${++folders}`))).started, []);
   const refused = checkCriteria(root, reworded(['ac-2', 'ac-3']), show);

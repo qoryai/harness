@@ -501,7 +501,7 @@ function baseVersions(index, runs) {
 // in a run, as inRun reports it, reads it: a push, end --offline and a check outside a run get
 // null, and so does a work item that cannot be read or that has no whole number of 1 or more there.
 function runNumber(context) {
-  if (context.mode !== 'check' || context.offline || !inRun(context, 'check')) return null;
+  if (context.mode !== 'check' || context.offline || !inRun(context)) return null;
   const { item } = lockCache.workItem(lockCache.ioOf(context), 'check',
     () => workItemShow(qoryPath(), context.env, context.spawn));
   const number = isObject(item) && isObject(item.run) ? item.run.number : undefined;

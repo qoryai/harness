@@ -760,8 +760,9 @@ test('ledger: the fix of a point runs again after a second return, and replays w
   };
   const [first, second] = [idOf(12), idOf(13)];
   assert.deepEqual([first, second], ['fix:f12001', 'fix:f13001']);
-  // On the computer of a member, which has no wall, inputs.json shows the run.
-  assert.equal(idOf(12, { walled: () => false, plugin: composed.runHome(fresh('home')) }), first);
+  // On the computer of a member, which has no wall, qory.session shows the run.
+  assert.equal(idOf(12, { walled: () => false,
+    plugin: composed.runHome(fresh('home'), { session: 1 }) }), first);
   deliver(call, w, first);
   assert.match(begin(call, w, first).lines.at(-1), /^Replay fix:f12001 from pass 1/);
   assert.doesNotMatch(begin(call, w, second).out, /Replay/);
@@ -3544,16 +3545,17 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
     assert.equal(rewrites.checking(root, none), false);
   }
   assert.deepEqual(fs.readdirSync(path.join(root, '.reports', 'rewrites')), ['run-a']);
-  // Outside a run, no verdict is read. On the computer of a member, which has no wall, the
-  // inputs.json of the harness home shows the run.
+  // Outside a run, no verdict is read. On the computer of a member, which has no wall,
+  // qory.session shows the run: a run with neither reads no work item.
   const at = (number, plugin) => {
     const own = { ...env, QORY_SESSION: number };
     rewrites.recordInput({ env: own, registry, plugin, walled: () => false }, root, null);
     return [...rewrites.causes(root, own)];
   };
   assert.deepEqual(at('3', composed.compose(fresh('home'))), []);
-  const home = composed.runHome(fresh('home'));
+  const home = composed.runHome(fresh('home'), { session: 4 });
   assert.deepEqual(at('4', home), ['ac-3']);
+  assert.deepEqual(at('5', composed.runHome(fresh('home'))), []);
   // accepted finds the member's accept of an escalation in the same runs.
   item.notes = [{ kind: 'escalation', stage_id: 'st_build', at: '2026-10-19T10:00:00Z',
     resolution: 'accepted' }];

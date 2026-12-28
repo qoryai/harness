@@ -160,7 +160,7 @@ module.exports = (lib) => {
   // inRun reports whether a check of context reads the work item: a check in a run, as inRun of
   // lib/run-id.cjs of core reports it.
   const inRun = (context) => context.mode === 'check' && !context.offline &&
-    lib.inRun(context, 'check');
+    lib.inRun(context);
 
   // ticksOf returns the ids in `criteria` of the notes of the kinds of TICKING: a value that is
   // no list, and an entry that is no criterion id, opens nothing.

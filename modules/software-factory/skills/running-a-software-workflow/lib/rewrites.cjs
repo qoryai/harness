@@ -299,7 +299,7 @@ module.exports = (lib) => {
   // of lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for `fixes`.
   // With every, it returns each run_again point, one that names no criterion with no ids.
   function pointCauses(io, root, every = false, locked = NO_LOCK) {
-    if (!lib.inRun(io, 'step begin')) return [];
+    if (!lib.inRun(io)) return [];
     let item;
     let verdict;
     try {
@@ -384,7 +384,7 @@ module.exports = (lib) => {
   // that one was accepted; replace it when the note has the run of its escalation.
   function accepted(io, row) {
     const ended = Date.parse(row.ended_at);
-    if (!lib.inRun(io, 'step begin') || Number.isNaN(ended)) return false;
+    if (!lib.inRun(io) || Number.isNaN(ended)) return false;
     let item;
     try {
       ({ item } = lib.lockCache.workItem(io, 'step begin',
