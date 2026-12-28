@@ -90,7 +90,8 @@ build and each `shortcut:` comment, with its path and line.
 
 Never leave out a part of the step that a criterion, a point, an answer or a decision asks
 for: build it, or report the change that the build plan needs. List no part that another row
-of the build plan builds.
+of the build plan builds. When no way can build a part of the step, list it with the reason,
+and build the rest.
 
 - With no item: the one line `Left out: none`.
 - With items: the line `Left out:`, one line per item, then the line `# End`.

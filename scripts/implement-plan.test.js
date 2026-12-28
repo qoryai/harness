@@ -2566,6 +2566,33 @@ test('in the last round, a step that needs a change to the build plan sends Buil
   action: 'go_back' }]);
 });
 
+test('a part that cannot be built stops at Build with one point in the words of the person', () => {
+  const part = section(WORKFLOW, 'A part that cannot be built');
+  inOrder(part, '1. Run `step end <id> failed --report <file>`',
+    '2. Do no later step, do "The submission", and end as "Points" of `running-a-workflow` ' +
+      'lists, with `escalate` and one `run_again` point.',
+    'Its text is `"<their words>" can\'t be built: <why>.`, with the person\'s words in the ' +
+      '`quote` of the finding or the point');
+  contains(section(WORKFLOW, 'A step'),
+    '`Blocked: cannot be built:` as "A part that cannot be built" lists.');
+  for (const agent of ['software-developer', 'software-debugger']) {
+    contains(read(SOFTWARE, 'agents', `${agent}.md`), 'In a step `fix:f<N>` or `fix:p<N>`, if ' +
+      'no way can build the part that a person asked for, also not with a change to the build ' +
+      'plan, a criterion or an answer, change no file, and report `Blocked: cannot be built: ' +
+      '<why, in words that a member knows>`.');
+  }
+  contains(read(SOFTWARE, 'skills/changing-code/SKILL.md'),
+    'When no way can build a part of the step, list it with the reason, and build the rest.');
+  const w = work();
+  const call = session(w);
+  const points = path.join(w.artifacts, 'points.json');
+  fs.writeFileSync(points, JSON.stringify([{ text: '"Keep the file downloads" can\'t be ' +
+    'built: the host stores no files.', action: 'run_again' }]));
+  const checked = call('check', 'points', points);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.equal(checked.out, '');
+});
+
 // ---- A screen file with no demo, a criterion a writer cannot meet, an answer it cannot follow
 
 // screensOf returns a call of `checks.cjs screens` in the session of w, from a harness home with

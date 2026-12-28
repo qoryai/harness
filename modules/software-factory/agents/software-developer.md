@@ -93,6 +93,9 @@ report, so that the session runs `film pages` for them.
   report `Blocked: needs a change to criterion <ac-N>: a member's note asks for <what the
   note asks>`. When the note differs only from the build plan, report `Blocked: needs a
   change to the build plan: a member's note asks for <what the note asks>`.
+- In a step `fix:f<N>` or `fix:p<N>`, if no way can build the part that a person asked for,
+  also not with a change to the build plan, a criterion or an answer, change no file, and
+  report `Blocked: cannot be built: <why, in words that a member knows>`.
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the

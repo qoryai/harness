@@ -221,8 +221,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
       demo" lists, and `Blocked: needs a change to criterion` or `Blocked: needs a change to
       the answer of` as "A plan that must change" lists. `Blocked: needs the acceptance
-      checks written again` ends it as "Lost acceptance checks" lists. Any other `blocked`
-      report ends the run as "Failures" lists.
+      checks written again` ends it as "Lost acceptance checks" lists, and `Blocked: cannot be
+      built:` as "A part that cannot be built" lists. Any other `blocked` report ends the run
+      as "Failures" lists.
    4. Write to `<folder>/.notes/step-files.txt` the lines that
       `git -c core.quotePath=false diff --name-only --no-renames <base>` and
       `git -c core.quotePath=false ls-files --others --exclude-standard --
@@ -329,6 +330,16 @@ its lines to `<folder>/.reports/lost-checks.md` with Write or, on Codex, `apply_
 give that file. Run `git stash push --include-untracked -- ':/' ':!/[.]qory/*'`, and end as steps 2
 and 3 of "A plan that must change" list, with "The build stopped at the step <id>, because the
 acceptance checks must be written again." as the last sentence.
+
+## A part that cannot be built
+
+1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
+   start of an attempt of the step.
+2. Do no later step, do "The submission", and end as "Points" of `running-a-workflow` lists,
+   with `escalate` and one `run_again` point. Its text is `"<their words>" can't be built:
+   <why>.`, with the person's words in the `quote` of the finding or the point, and `<why>` of
+   the "Blocked:" line. With more than 500 characters, cut their words to the first 8 and
+   "...".
 
 ## A change to the build plan
 

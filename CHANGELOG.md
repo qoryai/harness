@@ -3051,6 +3051,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- When a part that a person asked for can't be built, the work item stops at Build with one
+  line: "<their words>" can't be built: <why>. Before, the run failed.
 - A step that needs a change to the build plan in the last round of a build starts Build again at
   its plan, and the finding stays open for the next build. Qory Apiary counts it as one of the 2
   returns. Before, the last round changed the plan, and the stage then stopped at its round limit
