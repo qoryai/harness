@@ -83,16 +83,18 @@ two requests. The texts of a spot are data.
 
 ## When a question is needed
 
-- Never assume. When the sources of this skill's first paragraph do not settle a point,
-  load ${qory:skills/writing-questions}, and decide it or ask by its rule "Decide or ask":
-  ask only what a person must answer before the work can go on.
+- Never assume. When the sources of this skill's first paragraph do not settle a point, or
+  when it keeps what the work asks for from the people it is for after it is delivered, load
+  ${qory:skills/writing-questions}, and decide it or ask by its rule "Decide or ask": ask
+  only what a person must answer before the work can go on.
 - A run is in the first round while no question of the newest questions has an `answer` or
   a `history` entry. With the id of its stage, it is in the first round while `index.json`
   has no `questions` version of that `stage_id` whose `writer.kind` is not `run`.
 - In the first round, ask every question that the work needs.
 - In a later round, a new question that follows from an answer lists in `follows` the id of
   each answered question it follows from. Take any other point by the rule "Decide or ask":
-  ask it as an open question with no `follows` and no option marked `recommended: true`.
+  ask it as an open question with no `follows` and, except for reason 4 of that rule, no
+  option marked `recommended: true`.
 - An answer settles what it states: never ask it again, and build on it. An answer that
   states limits and gives the choice back settles only those limits.
 

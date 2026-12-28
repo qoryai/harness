@@ -58,9 +58,11 @@ A reviewer does these three steps before the check list:
 
 1. Before you read the draft, list everything the person's words ask. Each item that the
    draft drops, narrows or widens beyond the person's latest word is a finding. An item that
-   an open question with no recommended option covers is not dropped. A package that a
-   person asks to move is a main package, as `managing-dependencies` lists. A choice inside
-   the limits of an answer that gives the choice back widens nothing.
+   an open question covers is not dropped when the question has no recommended option, or
+   when the item keeps what the work asks for from the people it is for after it is
+   delivered. A package that a person asks to move is a main package, as
+   `managing-dependencies` lists. A choice inside the limits of an answer that gives the
+   choice back widens nothing.
 2. Check each claim that the direction rests on against its source. A file `<name>: <path>`,
    or a `sources.json` entry with `container` `<name>`, is at `<path>` in the folder of
    `<name>` when it is a destination id under "Destinations:", else at
@@ -146,6 +148,10 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   - Only a part whose open question has no recommended option has no solution, and one
     point says that it waits for that answer.
   - A change to something that a person sees, such as a page or an email, has a wireframe.
+- A limit in the draft that keeps what the work asks for from the people it is for after it
+  is delivered, such as "not before the summer sale", with no open question on it and no
+  member's word that asks for it, is a finding marked `person`, `no direction` and
+  `no break`, also when the ticket states it.
 - The proposed solution states outcomes that a person can observe, one direction for each
   part, no steps, not who does the work, and no choice for the person.
 - Each of these is a finding marked `writer`, `no direction` and `no break`:

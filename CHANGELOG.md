@@ -3097,6 +3097,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- When a limit would keep the asked feature from the people it is for after the merge, such as
+  "not before the summer sale" in the ticket or a switch that stays off, Explore and Shape ask
+  the member, and recommend that people get it at once. Only a member's answer, review comment,
+  note or instruction settles it. When it stays off, also by agreement, the first line of "Look
+  at this before you accept the work" says so and what turns it on. The first sentence of the
+  writer now stands before the lines on stand-ins, and with 5 such lines the last one gives way
+  to it. Build adds no such switch unless the spec, a criterion or a member asks for one.
+  Before, a note in the ticket settled the point, and nobody learned that the merged feature was
+  off.
 - The second review of the walkthrough reads only the findings of the first review and the
   lines that changed since. A fix changes only the lines of its finding, and when only findings
   on wording are left, the run puts the reviewer's new sentences in place itself. Before, the

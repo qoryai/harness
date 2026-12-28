@@ -682,12 +682,15 @@ was not stored: <reason>." The type marks its two agents as `optional`
 (`skills/running-a-software-workflow/types/walkthrough.cjs`), so the end check finds nothing
 on them or on its draft.
 
-The same two agents write and review `look-at.json`: at most 5 sentences on what a person
-looks at before they accept the work, such as a choice or a part that was not tested.
-`checks.cjs look-at` checks them and puts them into `verification.json` as `look_at`
-(`skills/running-a-software-workflow/verbs/look-at.cjs`), after the lines on stand-ins that
-`matrix` wrote, such as "Not tested with the real payment service." Both together have at most
-5 sentences, and the lines of `matrix` stand without any review.
+The same two agents write and review `look-at.json`: at most 5 sentences on what a person looks
+at before they accept the work, such as a choice or a part that was not tested. When something
+that the work asked for stays off or hidden after the merge, the first sentence says so and
+what turns it on, also when a member agreed. `checks.cjs look-at` checks them and puts them
+into `verification.json` as `look_at` (`skills/running-a-software-workflow/verbs/look-at.cjs`):
+the first sentence, then the lines on stand-ins that `matrix` wrote, such as "Not tested with
+the real payment service.", then the other sentences. All together are at most 5: with 5 lines
+of `matrix`, the last one gives way to the first sentence. The lines of `matrix` stand without
+any review.
 
 The second review of the two files checks only the findings of the first review and the lines
 that changed since. The session writes these lines with `diff` to `.notes/r2.diff` of the
