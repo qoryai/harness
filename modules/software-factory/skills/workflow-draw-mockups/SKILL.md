@@ -19,9 +19,9 @@ Give the line "Working folder: read" at each start of every agent.
 
 ## The order of the run
 
-On a member's computer, first run `render-mockups.cjs --check`, which is beside the text of
-${qory:skills/designing-mockups}. With exit status 3, tell the member "Drawing mockups needs
-Chrome or Chromium. Install one, or hand the work item back to a machine.", and wait.
+On a member's computer, first look whether Chrome or Chromium is installed. With neither, tell
+the member "Drawing mockups needs Chrome or Chromium. Install one, or hand the work item back
+to a machine.", and wait.
 
 1. Pull, then run `<qory> work-item show`.
 2. Start ${qory:agents/explorer} with the artifact folder, to find the target's styles and
