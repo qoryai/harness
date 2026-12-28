@@ -11196,13 +11196,15 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
   assert.doesNotMatch(reportOf(plain.dir), /Left out/);
 });
 
-test('report-build: the pages with no picture follow Left out on each track', () => {
+test('report-build: the pages with no picture come last on each track, after the parts left out', () => {
   // Catches: a layout that no picture shows and that no person hears of before they accept.
-  const section = (...words) => ['## Left out', '', 'Nothing.', '',
-    '## Changed pages with no picture', '', ...words.map((one) => `- ${one}`), '']
-    .join('\n');
-  for (const [repo, ...fast] of [[() => buildRepo('Built it.\n\nLeft out: none\n')],
-    [fastRepo, '--fast']]) {
+  const some = 'Built it.\n\nLeft out:\n- Footer: nobody sees it.\n';
+  const list = ['## Left out when each step ended', '',
+    '- deliverable:d-1: Footer: nobody sees it.', ''];
+  for (const [repo, left, ...fast] of [[() => buildRepo(some), list],
+    [() => buildRepo('Built it.\n\nLeft out: none\n'), []], [fastRepo, [], '--fast']]) {
+    const section = (...words) => [...left, '## Changed pages with no picture', '',
+      ...words.map((one) => `- ${one}`), ''].join('\n');
     const { dir } = repo();
     const film = (...parts) => ['.qory/artifacts/.film/pages', ...parts].join('/');
     // checked returns what the check of the report prints, which is nothing with no finding.
@@ -11239,6 +11241,7 @@ test('report-build: the pages with no picture follow Left out on each track', ()
     }
     assert.match(checked(), /The records give the report no section with that heading\./);
     assert.doesNotMatch(built(), /with no picture/);
+    assert.equal(/## Left out/.test(reportOf(dir)), left.length > 0);
   }
 });
 
