@@ -832,8 +832,7 @@ module.exports = (lib) => {
     if (paths.some((one) => git.isQory(one))) {
       return skip('one of them is under .qory, which no commit has');
     }
-    const further = String(starts.repositoriesOf(io, io.env) || '').split(',')
-      .map((one) => one.trim()).filter(Boolean).slice(1)
+    const further = starts.repositoriesOf(io, io.env).filter(Boolean).slice(1)
       .map((one) => path.join(top, '.qory', 'repositories', one));
     if (paths.some((one) => further.some((folder) => fs.existsSync(path.join(folder, one))))) {
       return skip('one of them is in a further repository');

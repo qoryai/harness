@@ -1236,15 +1236,14 @@ module.exports = (lib) => {
   // change request other than the working folder, by its name (lib/start.cjs).
   const FURTHER = '.qory/repositories';
 
-  // runRepositories returns { paths, lower }: the paths of list, as repositoriesOf returns it, as
+  // runRepositories returns { paths, lower }: paths, as repositoriesOf returns them, as
   // written in the list, and the same paths in lower case, or null outside a run. The first
   // is the run's repository (qory CHANGELOG, "the first entry of `QORY_RUN_REPOSITORIES`"),
   // and the others are its further repositories. qory compares the paths in any letter case
   // on github.com (qory docs/run.md, "compared in any letter case"), so the lock compares
   // them in lower case, and reads a further repository from its folder as written in the
   // list.
-  function runRepositories(list) {
-    const paths = String(list || '').split(',').map((one) => one.trim());
+  function runRepositories(paths) {
     return paths[0] ? { paths, lower: paths.map((one) => one.toLowerCase()) } : null;
   }
 
@@ -1357,14 +1356,21 @@ module.exports = (lib) => {
     return !got.problem && isObject(got.qory) ? got.qory : null;
   }
 
+  // listCause returns why the run of io has no list of its repositories.
+  function listCause(io, env) {
+    if (lib.memberRun(io)) return 'inputs.json of the harness home has no qory.repositories.';
+    return env.QORY_RUN_REPOSITORIES === undefined ? 'QORY_RUN_REPOSITORIES is not set.'
+      : `QORY_RUN_REPOSITORIES is "${env.QORY_RUN_REPOSITORIES}".`;
+  }
+
   // lockedFiles returns the files that the lock data lists for checks.cjs lock and lock
   // --verify: the file of each check, with name, as repositoryFolder gives it, for a check with
   // `repository`. A file with no `repository` is in the run's repository, the working folder;
   // a file with `repository` is in the folder that repositoryFolder gives, with the folders of
-  // the run in qory (runQory), QORY_RUN_REPOSITORIES of env and the working folder of io, or
-  // has the problem of its cause. In a run, the run's repository is the working folder, and its
-  // files have no `repository`. It returns null when data has no list of checks, so that lock
-  // reports the finding of the schema.
+  // the run in qory (runQory), the repositories of the run (repositoriesOf of lib/start.cjs) and
+  // the working folder of io, or has the problem of its cause. In a run, the run's repository is
+  // the working folder, and its files have no `repository`. It returns null when data has no
+  // list of checks, so that lock reports the finding of the schema.
   //
   // Only lock, lock --verify, step end and the tool guard call it with io. The push check of
   // the type (checks.cjs push) gives qory from its --inputs and does not test the rest of
@@ -1379,9 +1385,7 @@ module.exports = (lib) => {
     const listed = runRepositories(starts.repositoriesOf(io, env));
     if (listed === null && io && starts.runId(io, verb)) {
       throw new Missing('Report to a member: the run has no list of its repositories, so ' +
-        `${verb} cannot check them.`, [env.QORY_RUN_REPOSITORIES === undefined
-        ? 'QORY_RUN_REPOSITORIES is not set.'
-        : `QORY_RUN_REPOSITORIES is "${env.QORY_RUN_REPOSITORIES}".`]);
+        `${verb} cannot check them.`, [listCause(io, env)]);
     }
     const known = runQory(io, verb, qory);
     const top = io && io.cwd ? topOf(io) : null;

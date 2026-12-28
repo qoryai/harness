@@ -200,7 +200,7 @@ function offline(io, args) {
   const inputs = args['--inputs'] ? path.resolve(io.cwd, args['--inputs']) : null;
   const drafts = endDrafts(root, io.home, registry.types,
     { store, view, base: context.base, checked, plugin: io.plugin,
-      place: { workingFolder: path.resolve(io.cwd), inputs, env: io.env },
+      place: { workingFolder: path.resolve(io.cwd), inputs, env: io.env, walled: io.walled },
       verdict: () => (recorded === null ? null : body), workflow: workflowIn(inputs).name });
   const needed = reviewNeeded(root, context.index, args['--run'], earlier, checked,
     registry.types);

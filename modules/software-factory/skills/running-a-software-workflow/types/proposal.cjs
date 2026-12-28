@@ -240,8 +240,7 @@ module.exports = (lib) => {
       const top = topOf(context);
       return (repository) => furtherRepository(top, repository);
     }
-    const names = new Set(String(repositoriesOf(context, context.env || {}) || '').split(',')
-      .map((one) => one.trim()).filter(Boolean).slice(1));
+    const names = new Set(repositoriesOf(context, context.env || {}).filter(Boolean).slice(1));
     return (repository) => names.has(repository);
   }
 

@@ -15,7 +15,7 @@ run, as the tests of the project do, so that code gets no access that the agent 
 wall and its proxy limit the network, and the `writes` globs of the row and the verb
 `scope` limit the files.
 The verb adds no flag that turns such scripts off: it runs the `command` of the row with
-the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:138-140`). A
+the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:146-149`). A
 module that wants such a flag writes it into the `command` of its row in
 `change-commands.json`.
 
@@ -25,7 +25,7 @@ run that a person starts with no wall still runs no change command.
 
 With `--folder <name>`, the verb runs the row in the checkout of that folder of the run,
 with its files, the settings of its entry in `qory.change_requests` and its limits
-(`skills/running-a-software-workflow/verbs/command.cjs:99-108`, `:131-132`), so that a
+(`skills/running-a-software-workflow/verbs/command.cjs:104-113`, `:136-137`), so that a
 writer of a step there adds a package to that folder. The folder is inside the working
 folder, where the wall lets the writer write, so qory needs no new form for it.
 
