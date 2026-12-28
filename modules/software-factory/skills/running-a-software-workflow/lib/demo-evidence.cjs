@@ -325,11 +325,12 @@ module.exports = (lib) => {
   });
 
   // noPictures returns { page, why } of each line "No picture: <page>: <why>" of the report of
-  // each of rows, in their order, each page once and without those of paths. why is empty for a
-  // line that gives none.
+  // each of rows, in their order, each page once and without those of paths. why is one line with
+  // no full stop, empty for a line that gives none.
   const noPictures = (rows, paths) => rows.flatMap((one) =>
     [...String(one.report || '').matchAll(/^No picture: (.+?)(?:: (.+))?$/gm)])
-    .map(([, page, why = '']) => ({ page: page.startsWith('/') ? page : plainName(page), why }))
+    .map(([, page, why = '']) => ({ page: page.startsWith('/') ? page : plainName(page),
+      why: cut(cleanLine(why), 150).replace(/[.;]+$/, '') }))
     .filter(({ page }, at, all) => page && !/^none$/i.test(page) && !paths.includes(page) &&
       all.findIndex((one) => one.page === page) === at);
 

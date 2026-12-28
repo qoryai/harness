@@ -58,8 +58,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `review-implementation` and the review of Verify open only pictures of the change as it is.
   When a changed page has no such picture, the last message of `review-implementation` has the
   line "Nobody looked at the layout of /orders and /settings: the run has no picture of them."
+  With a reason, the line is "Nobody looked at the layout of: /settings (the page showed an
+  error, 500)."
 - The build report has a section `## Changed pages with no picture` when a changed page lacks
-  one. The walkthrough of Verify reads it, so that a person can hear of it before they accept
+  one, with the reason, such as `- /settings: the page showed an error, 500`. The walkthrough of Verify reads it, so that a person can hear of it before they accept
   the work.
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
   members `comment` and `on` can be on a screen, an element of a screen, a sentence or a

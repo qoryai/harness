@@ -200,8 +200,8 @@ takes pictures of the changed pages after its last step and pushes each page as 
 of its own, such as `page-orders` for `/orders`
 (`skills/workflow-implement-plan/SKILL.md`, "Pictures"). A picture is current until a later
 step makes a commit. `review-implementation` gives the folder of the current pictures to each
-reviewer, and ends with the line "Nobody looked at the layout of <pages>: the run has no
-picture of them." for the others (`checks.cjs pictures`). No failure of the pictures ends the
+reviewer, and ends with a line that starts with "Nobody looked at the layout of" for the
+others, each with its reason when a report has one (`checks.cjs pictures`). No failure of the pictures ends the
 run: the log has the pages that failed and the cause. The older pictures are withdrawn only
 once each push went through. The log also has the changed screen files for which no report has
 a page.
@@ -726,7 +726,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1462-1513`).
+(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1463-1514`).
 
 ## The fast track
 

@@ -383,7 +383,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1568-1569`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1572-1573`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:670-673`,
 `skills/running-a-software-workflow/lib/preflight.cjs:732-735`).
@@ -591,7 +591,7 @@ the items of that list
 
 When a page that `film pages --due` listed in the session lacks a picture, the report of each
 track ends with `## Changed pages with no picture`, one line for each page, such as
-`- /settings` or `- /orders at 1280 px`. The walkthrough writer reads it for `look-at.json`.
+`- /settings: the page showed an error, 500` or `- /orders at 1280 px`. The walkthrough writer reads it for `look-at.json`.
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
@@ -901,9 +901,9 @@ picture of <files>: <reason>." has the changed files when no page has an address
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1414-1438`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1415-1439`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
-`skills/running-a-software-workflow/lib/demo-evidence.cjs:250-277`, `:371-381`).
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:250-277`, `:372-382`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `page-<words>-<width>.png` of the
@@ -952,8 +952,8 @@ picture the same way, and refuses a `Person` row without the pictures that Build
 takes such a picture as proof only for a work item with a build ledger by
 `implement-fast-track`, as matrix takes it only on the fast track; it reads the build ledger
 and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:279-369`,
-`skills/running-a-software-workflow/verbs/film.cjs:1339-1385`, `:1440-1460`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:279-370`,
+`skills/running-a-software-workflow/verbs/film.cjs:1339-1385`, `:1441-1461`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).

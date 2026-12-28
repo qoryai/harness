@@ -1936,7 +1936,23 @@ test('a page of a file and a page with no picture are in the build report by the
   const text = finish(w, call, written, got.pushed);
   assert.ok(text.includes(`Check the pictures of the changed page ${name} at 360, 768 and 1280 ` +
     'pixels wide, in screenshot page-the-labels-after-a-search under Outputs of Build.\n'), text);
-  assert.ok(text.includes('## Changed pages with no picture\n\n- The download page\n'), text);
+  assert.ok(text.includes('## Changed pages with no picture\n\n- The download page: ' +
+    'only the link in the mail opens it\n'), text);
+  // The reason of a page that answered with an error, and none that the report cannot have.
+  const lines = (...paths) => {
+    fs.writeFileSync(path.join(w.artifacts, '.film', 'pages', 'pages.json'), JSON.stringify({
+      pages: paths.map((one) => ({ path: one, name: `page-${one.slice(1)}` })) }));
+    assert.equal(call('film', 'pages', ...paths, ...I(w)).status, 1);
+    assert.equal(call('report-build', '--fast', ...I(w)).status, 0);
+    return read(w.artifacts, 'build-report.md').split('## Changed pages with no picture\n\n')[1]
+      .split('\n')[0];
+  };
+  assert.equal(lines('/gone'), '- /gone: the page showed an error, 404');
+  const list = path.join(w.artifacts, '.film', 'pages', 'pages.json');
+  fs.writeFileSync(list, JSON.stringify({ pages: [{ path: '/help', name: 'page-help',
+    why: 'see <http://localhost:3000/x>' }] }));
+  assert.equal(call('report-build', '--fast', ...I(w)).status, 0);
+  assert.match(read(w.artifacts, 'build-report.md'), /\n- \/help\n/);
   // With no other page, nothing is due, and the report still names it.
   const none = report(w, 'software-developer', developerReport(w, ['README.md'],
     `none\n${unseen}`));

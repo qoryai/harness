@@ -4361,7 +4361,7 @@ if (!spec.serve) {
       return file;
     }));
     const refused = JSON.stringify(steps).includes('#broken')
-      ? [{ step: 1, why: 'action 1 (click #broken) failed: no element' }] : [];
+      ? [{ step: 1, why: 'action 1 (click #broken) failed: no element', action: 'click' }] : [];
     return { ok: true, step: null, why: null, outside: null,
       capture: { kind: 'pages', files, refused, reached } };
     });
@@ -4496,6 +4496,13 @@ test('film pages --due on the standard track: a fix in the second session of one
     DUE('/orders')]);
 });
 
+// storeReport stores text as version 1 of the build report of the stage of w.
+function storeReport(w, call, text) {
+  version(w.store, 'build-report', 1, 'build-report.md', text);
+  listVersion(path.join(w.store, 'index.json'), 'build-report', 1, call.run,
+    path.join(w.store, 'build-report/main/v1/build-report.md'));
+}
+
 test('a page of a file gets its pictures under its name, and one with no picture is named', () => {
   const w = screenWork(['/orders']);
   const call = session(w);
@@ -4516,16 +4523,22 @@ test('a page of a file gets its pictures under its name, and one with no picture
   assert.deepEqual(got.pushed, [['page-cart-t-test', 0], ['page-orders', 0],
     ['page-the-cart-with-two-products', 0]]);
   assert.deepEqual(JSON.parse(read(w.artifacts, '.film/pages/pages.json')).pages
-    .map((one) => one.path), [...names, 'The download page']);
+    .map(({ path: page, why }) => [page, why]), [...names.map((one) => [one, one === 'The menu'
+    ? 'a click on the way there failed' : undefined]), ['The download page',
+    'only the link in the mail opens it']]);
   assert.equal(duePages(w, call).at(-1), DUE('The menu'));
-  assert.equal(seen(w, call).at(-1), 'Nobody looked at the layout of The menu and The download ' +
-    'page: the run has no picture of them.');
+  // The review takes the reason of a page of a file from the stored build report.
+  const NOT_SEEN = 'Nobody looked at the layout of: The menu';
+  const MAIL = 'The download page (only the link in the mail opens it).';
+  assert.equal(seen(w, call).at(-1), `${NOT_SEEN}; ${MAIL}`);
+  storeReport(w, call, '# Build report\n\n## Changed pages with no picture\n\n' +
+    '- The menu: a click on the way there failed\n- The download page\n');
+  assert.equal(seen(w, call).at(-1), `${NOT_SEEN} (a click on the way there failed); ${MAIL}`);
   // The developer corrects the file, and the next call has only that page.
   file('The menu', '#open');
   assert.deepEqual(filmPages(w, call, 'The menu').pushed, [['page-the-menu', 0]]);
   assert.deepEqual(duePages(w, call), [PICTURED]);
-  assert.equal(seen(w, call).at(-1), 'Nobody looked at the layout of The download page: the run ' +
-    'has no picture of it.');
+  assert.equal(seen(w, call).at(-1), `Nobody looked at the layout of: ${MAIL}`);
 });
 
 test('film pages: 13 pages in several calls, each page an artifact of its own', () => {
