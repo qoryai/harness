@@ -18,8 +18,9 @@ const { pathToFileURL } = require('node:url');
 // contain a line break, an ESC or a mark such as U+202E.
 const { artifactFolder, lineWriter } = require('./pack-mockups.cjs');
 
-// BROWSERS, executable and findBrowser are copies of those of running-a-software-workflow
-// (lib/browser.cjs), which a test compares with these: this script reads no file of another skill.
+// BROWSERS, executable, findBrowser and sandboxFlags are copies of those of
+// running-a-software-workflow (lib/browser.cjs), which a test compares with these: this script
+// reads no file of another skill.
 const BROWSERS = ['/usr/bin/chromium', 'chromium', 'chromium-browser', 'google-chrome',
   'google-chrome-stable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium'];
@@ -39,14 +40,13 @@ const STOP_MS = 2000;
 // Never add --allow-file-access-from-files: with it, a page script reads any file.
 const NETWORK_FLAGS = ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND'];
 // --hide-scrollbars, because a page taller than the window lays out 15 px narrower with a
-// scrollbar, and the picture of the whole page has none. --no-sandbox, because the browser
-// of the run's image does not start without it, as the image's docs state. The pack refuses
-// every script in a page, and refusalOf blocks each request but the page itself, data: and
+// scrollbar, and the picture of the whole page has none. The pack refuses every
+// script in a page, and refusalOf blocks each request but the page itself, data: and
 // about:blank, so a page runs no script and loads nothing from outside.
 // --use-mock-keychain and --password-store=basic, because Chrome on macOS otherwise opens the
 // keychain and can show a dialog to the person at the screen.
 const FLAGS = [
-  '--headless=new', '--hide-scrollbars', '--no-sandbox', '--remote-debugging-pipe', ...NETWORK_FLAGS,
+  '--headless=new', '--hide-scrollbars', '--remote-debugging-pipe', ...NETWORK_FLAGS,
   '--use-mock-keychain', '--password-store=basic',
 ];
 
@@ -148,7 +148,8 @@ class Browser {
       XDG_CONFIG_HOME: path.join(this.dir, 'config'),
       XDG_CACHE_HOME: path.join(this.dir, 'cache'),
     };
-    const args = [...FLAGS, `--user-data-dir=${path.join(this.dir, 'profile')}`, 'about:blank'];
+    const args = [...FLAGS, ...sandboxFlags(),
+      `--user-data-dir=${path.join(this.dir, 'profile')}`, 'about:blank'];
     this.proc = spawn(this.bin, args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'], env });
     // A process that exits with the browser still running, as by process.exit, kills it and
     // removes its temporary folder.
@@ -610,6 +611,13 @@ function findBrowser(env = process.env, candidates = BROWSERS) {
   return null;
 }
 
+// sandboxFlags returns --no-sandbox inside the wall of a run and for root, where Chrome does not
+// start without it. On the computer of a person, the sandbox of the browser stays on.
+function sandboxFlags(walled = fs.existsSync('/qory/qory'),
+  root = Boolean(process.getuid) && process.getuid() === 0) {
+  return walled || root ? ['--no-sandbox'] : [];
+}
+
 function parseArguments(argv) {
   const options = {};
   for (const argument of argv) {
@@ -671,5 +679,5 @@ if (require.main === module) {
 
 module.exports = {
   BROWSERS, DERIVED_LINE, FLAGS, MAX_SCREENS, STYLE_PROPS, executable, findBrowser,
-  insidePicture, isStyled, main, markedName, refusalOf, sameFile, unbuiltMarkers,
+  insidePicture, isStyled, main, markedName, refusalOf, sameFile, sandboxFlags, unbuiltMarkers,
 };

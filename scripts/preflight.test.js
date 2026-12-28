@@ -73,8 +73,13 @@ const pluginIn = (home) => {
   return path.join(home, 'modules', 'core');
 };
 
-// A browser of this machine for the sign-in tests, as the preflight looks for it.
-const BROWSER = findBrowser(process.env);
+// A browser of this machine for the sign-in tests, as the preflight looks for it. On Linux, a
+// script starts it with --no-sandbox, as the Chromium of a CI runner may not start without it.
+const FOUND = findBrowser(process.env);
+const BROWSER = FOUND && process.platform === 'linux' ? path.join(tmp, 'browser') : FOUND;
+if (BROWSER !== FOUND) {
+  fs.writeFileSync(BROWSER, `#!/bin/sh\nexec '${FOUND}' --no-sandbox "$@"\n`, { mode: 0o755 });
+}
 const NO_BROWSER = BROWSER ? false
   : 'no browser such as /usr/bin/chromium is installed, so no sign-in can run';
 // The most time for a real browser to start in these tests. A run keeps the 15 s of
@@ -1583,7 +1588,7 @@ test('preflight: a browser that fails at its start writes the point of the brows
 });
 
 test('preflight: the browser starts with the flags that keep it from the macOS keychain', async () => {
-  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const { Browser, sandboxFlags } = require(path.join(SKILL, 'lib/browser.cjs'));
   const here = checkout();
   const args = path.join(here.dir, 'args');
   // A browser that writes its arguments, one per line, and exits.
@@ -1596,6 +1601,7 @@ test('preflight: the browser starts with the flags that keep it from the macOS k
     assert.ok(given.includes('--use-mock-keychain'), given.join(' '));
     assert.ok(given.includes('--password-store=basic'), given.join(' '));
     assert.ok(given.includes('--headless=new'), given.join(' '));
+    assert.equal(given.includes('--no-sandbox'), sandboxFlags().length > 0, given.join(' '));
   }
 });
 
