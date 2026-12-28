@@ -383,10 +383,10 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:726-727`, `:1528-1529`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1568-1569`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:670-673`,
-`skills/running-a-software-workflow/lib/preflight.cjs:729-731`).
+`skills/running-a-software-workflow/lib/preflight.cjs:732-735`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`). The command can still
@@ -422,7 +422,7 @@ skill ends the run. When the app was loading for more than half of the time, `fi
 ## The size of a film
 
 The encode caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:239-274`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:247-282`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:160-169` asserts 300 at 535 s and 274 at
@@ -480,9 +480,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1203-1249`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1211-1257`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1272-1329`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1280-1337`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -517,7 +517,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:199-215`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -901,9 +901,9 @@ picture of <files>: <reason>." has the changed files when no page has an address
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1405-1428`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1414-1438`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
-`skills/running-a-software-workflow/lib/demo-evidence.cjs:250-277`, `:356-366`).
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:250-277`, `:371-381`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `page-<words>-<width>.png` of the
@@ -947,12 +947,13 @@ The pictures of the fast track count only as the newest versions that the newest
 commit is the verified commit and its run pushed them. A later step with no pictures keeps
 them. With no such picture, the criterion is not met, with the evidence "No picture shows
 it.", and goes back to Build. A criterion with the check `Person` shows the same pictures, or
-with none "No picture or film shows it." The push check judges a row whose proof is such a picture the same way, and refuses a
-`Person` row without the pictures that Build took. It takes such a picture as proof only for a work item
-with a build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it
-reads the build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:279-354`,
-`skills/running-a-software-workflow/verbs/film.cjs:1331-1377`, `:1430-1452`,
+with none "No picture or film shows it." The push check judges a row whose proof is such a
+picture the same way, and refuses a `Person` row without the pictures that Build took. It
+takes such a picture as proof only for a work item with a build ledger by
+`implement-fast-track`, as matrix takes it only on the fast track; it reads the build ledger
+and the screenshots
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:279-369`,
+`skills/running-a-software-workflow/verbs/film.cjs:1339-1385`, `:1440-1460`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).
