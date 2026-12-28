@@ -34,7 +34,8 @@ Load each skill when its step comes, and no other:
 The prompt contains the path of the input file, and for a work item with no acceptance
 criteria, the lines of that item, or the line "No criterion with the check Tests." Read
 `qory.review_session` and `qory.start_artifacts` in it. The prompt has the lines "What a
-demo can show:" when the harness has them, and the lines "Evidence of this commit:".
+demo can show:" when the harness has them, and the lines "Evidence of this commit:". It has
+a line "Cannot be built: <step>" for each part that `judging-findings` counts as no finding.
 `suite_result`, when it exists, is the path of the file with the suite result. The
 working folder is empty; read the change in the read-only folder at `commit_folder`.
 `repositories`, when it exists, lists the other folders of the change, as

@@ -335,7 +335,20 @@ test('a part that a person asked for and that no criterion states is a finding o
     assert.ok(flat('skills', name, 'SKILL.md').includes('as "A part that is asked for" of ' +
       '`judging-findings` lists'), name);
   }
-  // A finding that a person accepted at Build does not come back.
+  // Verify's reviewer has only the findings of its own stage, so a part that stopped at Build
+  // does not come back by the line of the build ledger, and its finding stays open for the person.
+  for (const phrase of ['- A part that the change builds another way that meets its intent.',
+    '- A part that a person does outside the change, such as at release.',
+    '- A point of feedback with the sort `outside`: it asks for no part.',
+    '- A part under a line "Cannot be built: <step>" of your prompt: the work item stops for ' +
+      'it, and a person decides. Neither repeat nor close an open finding of that part.']) {
+    assert.ok(findings.includes(phrase), phrase);
+  }
+  assert.ok(flat('skills', 'workflow-review-verification', 'SKILL.md').includes('Also give it ' +
+    'each line "Cannot be built: <step>" that `resume` printed, with the lines under it.'));
+  assert.ok(flat('agents', 'verification-reviewer.md').includes('It has a line "Cannot be built: ' +
+    '<step>" for each part that `judging-findings` counts as no finding.'));
+  // A finding of its own stage that a person accepted does not come back either.
   assert.ok(read('..', 'core', 'skills', 'reviewing-changes', 'SKILL.md').replace(/\s+/g, ' ')
     .includes('Never repeat a finding whose `state` is `accepted` or whose `closed_by` is ' +
       '`person`, and raise no new finding on its problem.'));
