@@ -60,8 +60,9 @@ Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lo
    one with the latest `started_at`, and of two with the same `started_at`, the later in
    `steps`. Leave out each `failed` row `fix:f<N>` whose `severity` is `non-blocking` and
    whose `report` has a line that starts with `Blocked: needs a change to the build plan:`,
-   and each row whose id `resume` printed after "Cannot be built: ". A deliverable that it
-   printed there counts as built in this section.
+   each `failed` row `script:<scenario>#<k>` whose `report` has the line
+   `Replay: the pushed script stays.`, and each row whose id `resume` printed after "Cannot be
+   built: ". A deliverable that it printed there counts as built in this section.
    When that row's id is plan, take the row before it. The open step is the `id` of that
    row when its `state` is `failed`.
 5. The points of feedback: run `<skill folder>/checks.cjs feedback points` once, from the

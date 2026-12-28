@@ -328,8 +328,8 @@ test('the session writes the text of the change after the last step, and not on 
   contains(section(WORKFLOW, 'The order of the run'), 'A step that ends otherwise than done ' +
     'ends the steps, unless it fixes a `non-blocking` finding and needs a change to the build ' +
     'plan, or its part cannot be built.');
-  contains(section(WORKFLOW, 'The end'), 'Do "Pictures", then "The submission", then "The end" ' +
-    'of `running-a-workflow`');
+  contains(section(WORKFLOW, 'The end'), 'Do "The demos of the final code", then "Pictures", ' +
+    'then "The submission", then "The end" of `running-a-workflow`');
   // Such a finding stays open, so the end line says so, also when no step ended done.
   inOrder(section(WORKFLOW, 'The end'), 'and no finding is open."',
     'or, when the last line of `findings open` counts answered findings, "The change is ready ' +
@@ -4295,6 +4295,50 @@ test('the session gives the writers the change description of a work item with n
     '`fix` points; keep the rest of the change request\'s code.');
 });
 
+// ---- The demos of the final code ------------------------------------------------------------
+
+test('the demos that ran before the last change of the code play again, and none ends the run',
+  () => {
+    // Catches: a fix that breaks an older demo, which Verify is the first to see, and a Build
+    // that ends with nothing submitted because a demo script has no correction left.
+    const demos = section(WORKFLOW, 'The demos of the final code');
+    inOrder(demos, 'No demo ends the run here: Verify films each demo.',
+      '1. Take the last step `deliverable:` or `fix:` that this session ended done with a ' +
+        'change of the code. With none, end this section.',
+      'of which this session ran no `demo run` after that step.',
+      '2. Copy the pushed script with the largest `<N>`',
+      'run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`, alone in its call',
+      // Catches: a demo that played before the app stopped, and that nobody looks at or names.
+      'With another exit than 0, play no other demo. For this one and each that you did not ' +
+        'play, write `The demo "<title>" did not run: `',
+      // Catches: a script that plays to its end while the frames do not show the result.
+      '3. Then do "The frames of a demo" for each that printed its frames',
+      'cannot start, fails or ends `blocked`, write `Nobody looked at the demo "<title>": `',
+      '4. Repair each demo that fails, once',
+      'do "A defect that a demo shows" from step 3 on, for the `<d>` that its step 2 names.',
+      // Catches: a built deliverable that a repair of its demo ends as failed, so that the
+      // review finds it not built and the work never reaches Verify.
+      '`<d>` was built before, and stays built: take the attempt as green, with the demo not ' +
+        'repaired, when only that demo is red after the third attempt or a `blocked` report.',
+      // Catches: code that no check saw and that goes on to Verify.
+      'When a blocked agent changed a file, run the checks of the attempt first.',
+      // Catches: a repair that breaks the start of the app and that no developer gets again.
+      'A demo that does not run is red.', 'Run `freeze` only when the checkout has a change.',
+      'Otherwise, load the skill that `demo surface` names',
+      // Catches: a defect that stays open in the ledger, so that resume takes a built
+      // deliverable as not built.
+      'write no line `Repair:`, and give the author\'s last report as `--report`.',
+      // Catches: an author who starts for a script with no correction left.
+      'With a done step `script:<id>#3`', 'the script has no correction left: start no author.',
+      'Give each `step end <step> failed` of a script here `--report ' +
+        '<folder>/.reports/<id>-replay.md`, a file with the one line `Replay: the pushed ' +
+        'script stays.`',
+      'or a step of the skill would end or stop the run, run that `step end`',
+      'copy the pushed script to `<folder>/.demo/<id>.json` again', 'go on with the next.',
+      // Catches: demos that play and get repaired with no end.
+      '5. When step 4 changed the code, do steps 1 to 3 once more. Then repair nothing');
+  });
+
 // ---- The pictures of the changed pages ------------------------------------------------------
 
 test('the skill takes the pictures before the submission, and no exit of a call ends the run', () => {
@@ -4315,7 +4359,7 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'When each push of step 3 exited with 0, run each line `Withdraw: <arguments>`',
     'write "The run could not withdraw older pictures: "');
   contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
-    '"Pictures", end the run');
+    '"The demos of the final code" and "Pictures", end the run');
   // The developer lists the pages in each step, not only on the fast track.
   contains(agent('software-developer'), 'In every step whose change shows on a screen, list its ' +
     'pages in the line "Pages:" of your report');

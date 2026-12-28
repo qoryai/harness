@@ -122,6 +122,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs resume` prints the defect.
   Before, `demo run` proved only that each action works, and each script whose frames did not
   show the result cost a filming and one more Build.
+- At the end of Build, each demo script plays again when the code changed after its last run, and
+  `demo-reviewer` checks the frames. A demo that fails is repaired once in the same Build: the
+  demo author corrects the script, or the developer repairs the app. Before, such a demo first
+  failed in Verify, which sent the work item back.
+- A demo that still fails at the end of Build does not end Build: Verify films the script that
+  was pushed. This holds for a script that cannot be corrected, for a repair of the app after
+  which only the demo is red, and for an app that did not start for the demo.
+- The demo author names a button or link by its words, or by an attribute such as `aria-label`,
+  and never by its place in the page. Before, a new button could take the click of an older demo.
 - `demo-reviewer` gives the cause of each failed step, not only of the first, and the demo
   author gets the finding of each. A correction of a demo script may add more than one `wait`
   or `scroll`. The demo author knows that a page stays scrolled from one step to the next.
