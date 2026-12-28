@@ -527,7 +527,7 @@ module.exports = (lib) => {
   }
 
   // answered returns { has(id) }: whether the criterion id has an answered question in the
-  // newest version of the questions, whose answer is later than since, a time in milliseconds,
+  // newest version of the questions, whose answer is later than since(question), in milliseconds,
   // and whose pick changes, withdraws or keeps that criterion. A question counts when its
   // `about` is the type acceptance-criteria and the name main, its `state` is answered, and its
   // `answer.at` parses as a time later than since. A question with an item counts for its item
@@ -554,7 +554,7 @@ module.exports = (lib) => {
     }
     const given = list.filter((one) => one.state === 'answered' && isObject(one.answer) &&
       isObject(one.about) && one.about.type === 'acceptance-criteria' &&
-      one.about.name === 'main' && timeOf(one.answer.at) > since);
+      one.about.name === 'main' && timeOf(one.answer.at) > since(one));
     const ids = new Set(given.filter((one) => typeof one.about.item === 'string' && picks(one))
       .map((one) => one.about.item));
     const undos = version === null ? [] : given.filter((one) => undoes(context, one))
@@ -828,7 +828,7 @@ module.exports = (lib) => {
         'lacks the questions, so which questions have an answer is unknown.',
       command: pulls('questions'), lacks: true };
     }
-    const answers = answered(context, last.time, { entry: version, hashes });
+    const answers = answered(context, () => last.time, { entry: version, hashes });
     const open = ids.filter((id) => !answers.has(id));
     if (!open.length) return null;
     return { reason: `Version ${num(version.number)} changes ${shown(open)}, and no answer ` +

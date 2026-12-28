@@ -23,7 +23,8 @@
 // An answer. An answered question opens the criterion of its about, when the answer is later
 // than the newest approval of the criteria and its pick changes, withdraws or keeps the
 // criterion, as criteriaAnswered of lib/build.cjs reads it: "Make it met another way" opens
-// nothing.
+// nothing. An answer whose change no version links yet stays open after another version is
+// stored, such as that of a second answer, until a person approves the criteria (answerSince).
 //
 // An added criterion. It opens by a point of the newest feedback that adds a criterion,
 // which the run sorted from a member's note or answer, as addedBy counts them, one criterion
@@ -57,13 +58,13 @@
 //
 // The time of a record. Qory Apiary serves the version that a record links as the approved
 // version, with no approval of its own (docs/contract/run-api.md of Qory Apiary, "GET
-// artifacts"): for such a version, the answers and the records count from the time that it
-// was stored. A run takes the time of a record with no push of its own as the largest `at`
-// of index.json (running-a-workflow, "The versions script"), so the record that the version
-// links is earlier than it and opens no second change, and a later record of the session can
-// have its time, to the second: that one counts. The run writes that time, so check
-// questions of core refuses a new decision that is later than the largest `at`, and a record
-// that is later opens nothing here.
+// artifacts"): for such a version, the records, and the answers but those that no version links
+// yet, count from the time that it was stored. A run takes the time of a record with no push of
+// its own as the largest `at` of index.json (running-a-workflow, "The versions script"), so the
+// record that the version links is earlier than it and opens no second change, and a later
+// record of the session can have its time, to the second: that one counts. The run writes that
+// time, so check questions of core refuses a new decision that is later than the largest `at`,
+// and a record that is later opens nothing here.
 //
 // A record and a removal. A record opens the removal of its criterion only with a fix point
 // of the newest feedback that removes that criterion (`criterion: remove`), when the record
@@ -176,14 +177,14 @@ module.exports = (lib) => {
     return ids;
   }
 
-  // approvedSince returns the time in milliseconds from which an answer or a record opens a
-  // criterion: the newest approval of the approved criteria version, or -Infinity with no
-  // approved version. An approved version with no approval is one that a note or a record
-  // links, which Qory Apiary serves as approved: its time is when it was stored. Both times
-  // are less one millisecond, so that a record with that time, to the second, counts: a run
-  // takes the time of a record as the largest `at` of index.json, which is that time until
-  // something else is stored. An approval or a version with no time that parses gives
-  // Infinity, so that then no answer opens a criterion.
+  // approvedSince returns the time in milliseconds from which a record opens a criterion, and
+  // an answer unless answerSince gives it an earlier one: the newest approval of the approved
+  // criteria version, or -Infinity with no approved version. An approved version with no
+  // approval is one that a note or a record links, which Qory Apiary serves as approved: its
+  // time is when it was stored. Both times are less one millisecond, so that a record with
+  // that time, to the second, counts: a run takes the time of a record as the largest `at` of
+  // index.json, which is that time until something else is stored. An approval or a version
+  // with no time that parses gives Infinity, so that then no answer opens a criterion.
   // shortcut: an answer opens its criterion for every push until the next approval, also in a
   // later round, because a question records when it was answered but not in which round, while
   // a tick belongs to one round; replace it when an answer has a round.
@@ -225,6 +226,37 @@ module.exports = (lib) => {
       .flatMap((one) => (Array.isArray(one.approvals) ? one.approvals : []))
       .filter(lib.isObject).map((one) => lib.timeOf(one.at));
     return times.some(Number.isNaN) ? Infinity : Math.max(-Infinity, ...times);
+  }
+
+  // answerSince returns a function of a question: the time in milliseconds from which its
+  // answer opens a criterion. It is that of approvedSince, but for an answer with a criterion
+  // change of the newest feedback on the criterion of the question that no version links yet
+  // (changeEnded of lib/amended.cjs): that answer counts from gateApproved, so that the
+  // version of another answer does not close it. The source of the change must have the time
+  // of the answer, since an earlier answer of a question stays in its history.
+  function answerSince(context) {
+    const since = approvedSince(context);
+    const waiting = new Set();
+    try {
+      const data = lib.storedFeedback(context);
+      const found = context.newest('questions', 'questions.json');
+      const questions = found ? lib.parseJson(found.text, `questions version ${found.number}`,
+        'questions').questions.filter(lib.isObject) : [];
+      const second = (at) => Math.floor(lib.timeOf(at) / 1000);
+      for (const [id, paired] of lib.questionsOf(data.sources, questions)) {
+        const source = data.sources.find((one) => one.id === id);
+        const question = questions.find((one) => one.id === paired.question);
+        if (lib.isObject(question.about) && lib.isObject(question.answer) &&
+          second(question.answer.at) === second(source.at) &&
+          data.points.some((point) => point.source === id && point.sort === 'criterion-change' &&
+            point.output === 'acceptance-criteria' && point.item === question.about.item &&
+            !lib.changeEnded(context, point))) waiting.add(question.id);
+      }
+    } catch (error) {
+      if (!(error instanceof lib.Missing)) throw error;
+    }
+    const early = Math.min(since, gateApproved(context));
+    return (question) => (waiting.has(question.id) ? early : since);
   }
 
   // recorder reports whether the workflow of the inputs of context is RECORDED_BY.
@@ -468,7 +500,7 @@ module.exports = (lib) => {
         'criteria a member answered.');
       return;
     }
-    const answers = lib.criteriaAnswered(context, approvedSince(context),
+    const answers = lib.criteriaAnswered(context, answerSince(context),
       { entry: null, hashes, before });
     open = open.filter((id) => !answers.has(id));
     // Each added criterion needs an opening of its own: one of the points that add a
@@ -555,7 +587,7 @@ module.exports = (lib) => {
     const old = lib.criterionHashes(before.replace(/\r\n?/g, '\n'));
     return (id) => {
       try {
-        return lib.criteriaAnswered(context, approvedSince(context),
+        return lib.criteriaAnswered(context, answerSince(context),
           { entry: null, hashes, before: old }).back(id);
       } catch (error) {
         if (!(error instanceof lib.Missing)) throw error;

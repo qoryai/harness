@@ -5208,6 +5208,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A member who answers questions about two criteria gets both changes in one run. Before, the
+  version with the first change closed the second answer, so the run was refused, and so was
+  each later run. An answer now lets a run change its criterion until a version is linked to
+  the answer or a person approves the criteria. A run that was stopped that way goes on in the
+  next run of `analyze-feedback`, with no new question.
 - A picture of `film pages` shows an open drawer or menu on a page that fits the window. Before,
   the picture made the page 1 px wide for a moment, and a page that closes such a part on a
   narrow screen could close it first.
