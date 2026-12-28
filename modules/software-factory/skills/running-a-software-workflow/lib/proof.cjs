@@ -145,7 +145,7 @@ module.exports = (lib) => {
   // mode and blob.
   function fileChanges(ctx, from, to) {
     const out = git.names(git.ok(Missing, ctx.top, ['diff', '--raw', '-z', '--no-renames',
-      '--no-abbrev', from, to, '--'], FIX,
+      '--no-abbrev', '--ignore-submodules=none', from, to, '--'], FIX,
       { env: ctx.env, raw: true, timeout: objects.left(ctx) }));
     const found = [];
     for (let at = 0; at + 1 < out.length; at += 2) {

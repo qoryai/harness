@@ -144,8 +144,9 @@ module.exports = (lib) => {
   // path, parts }: the modes of the two sides, the status letter of git, the path and its parts,
   // all as bytes, since a name need not be UTF-8.
   function differing(io, top, head, commit) {
-    const out = cut(git.ok(Missing, top, ['diff-tree', '-r', '--no-renames', '-z', head, commit],
-      'Run revert-attempt again', { env: io.env, raw: true }), 0);
+    const out = cut(git.ok(Missing, top, ['diff-tree', '-r', '--no-renames',
+      '--ignore-submodules=none', '-z', head, commit], 'Run revert-attempt again',
+    { env: io.env, raw: true }), 0);
     const found = [];
     for (let at = 0; at + 1 < out.length; at += 2) {
       const [old, now, , , status] = out[at].toString('latin1').slice(1).split(' ');

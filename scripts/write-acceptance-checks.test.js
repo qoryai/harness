@@ -4615,6 +4615,32 @@ test('run targeted in the step checks reads the path of a --flag={path} word', (
     'build.'), ran.out);
 });
 
+// Catches a moved submodule, committed by the step checks, that its ignore setting hides from
+// the comparison of the tests of a shared check file.
+test('a moved submodule with ignore = all can change what the tests of a criterion check', () => {
+  const w = work();
+  const { LIBRARY } = require(path.join(__dirname,
+    '../modules/core/skills/running-a-workflow/lib/registry.cjs'));
+  const { sameTests } = require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/own-tests.cjs'))(LIBRARY);
+  writeFile(w, '.gitmodules', '[submodule "sub"]\n\tpath = sub\n' +
+    '\turl = https://example.com/sub.git\n\tignore = all\n');
+  writeFile(w, 'tests/shared.check.cjs', SHARED);
+  git(w.repo, w.env, 'add', '.gitmodules', 'tests');
+  const at = (digit) => {
+    git(w.repo, w.env, 'update-index', '--add', '--cacheinfo', `160000,${digit.repeat(40)},sub`);
+    git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'checks');
+    return git(w.repo, w.env, 'rev-parse', 'HEAD');
+  };
+  const check = { criterion: 'ac-2', path: 'tests/shared.check.cjs',
+    sha256: crypto.createHash('sha256').update(SHARED).digest('hex') };
+  const lock = (commit) => ({ commit, checks: [check] });
+  const [old, now] = [lock(at('1')), lock(at('2'))];
+  const io = { cwd: w.repo, env: w.env };
+  assert.equal(sameTests(io, old, old, check, check), true);
+  assert.equal(sameTests(io, old, now, check, check), false);
+});
+
 // The "Files:" of every report of the writer in the run must list each path that changed since
 // the base of the step: step end finds a change that none lists, as a line for the writer.
 test('step end checks done finds a change that no report of the writer lists', () => {
