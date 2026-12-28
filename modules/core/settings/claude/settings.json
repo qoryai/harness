@@ -58,6 +58,7 @@
       "Skill(harness:run-artifacts)",
       "Skill(harness:simple-communication)",
       "Skill(harness:visuals)",
+      "Skill(harness:working-in-a-member-session)",
       "Skill(harness:writing-questions)",
       "Agent(harness:questions-writer)",
       "Agent(harness:questions-reviewer)",

@@ -22,6 +22,7 @@ write to a report file of the checks. Every stack of this harness has this modul
 | [`reviewing-changes`][] | skill | How a reviewer checks a change, with proofs. |
 | [`run-artifacts`][] | skill | What a run is; how an agent reads and pushes files. |
 | [`running-a-workflow`][] | skill | The main session of a workflow; the checks script. |
+| [`working-in-a-member-session`][] | skill | A workflow in a member's own session. |
 | [`visuals`][] | skill | Diagrams and wireframes that Qory Apiary shows. |
 | [`questions-writer`][], [`questions-reviewer`][] | agent | Write and check questions. |
 | [`reply-writer`][] | agent | Writes the replies to open review comments. |
@@ -42,6 +43,7 @@ write to a report file of the checks. Every stack of this harness has this modul
 [`reviewing-changes`]: skills/reviewing-changes/SKILL.md
 [`run-artifacts`]: skills/run-artifacts/SKILL.md
 [`running-a-workflow`]: skills/running-a-workflow/SKILL.md
+[`working-in-a-member-session`]: skills/working-in-a-member-session/SKILL.md
 [`visuals`]: skills/visuals/SKILL.md
 [`questions-writer`]: agents/questions-writer.md
 [`questions-reviewer`]: agents/questions-reviewer.md

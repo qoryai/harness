@@ -1,0 +1,47 @@
+---
+name: working-in-a-member-session
+description: Load only when qory's answer names it, in the main session of a member on their own computer, before the workflow. Never load it in an agent or on a machine.
+---
+
+# Working in a member's session
+
+You run a workflow for a member, on their computer. The workflow's skills are written for a
+machine. Where one of them and this text differ, follow this text.
+
+## What the member asked for
+
+The member asked for this workflow, so each of its steps is part of the request. These steps
+send something from the computer:
+
+- The workflow stores its outputs, reports and verdict in Qory Apiary.
+- After "done", qory sends what its answer names, then asks the member for the approval.
+
+Never approve, and never answer for the member. Put an open question into the questions file,
+as the workflow says.
+
+## Names in the texts
+
+- `/qory/qory` and `<qory>` are `qory`, and `inputs.json` is the file that qory's answer names.
+- A skill named without a path is `<name>/SKILL.md` in the folder of all skills, where
+  `run-artifacts` is ${qory:skills/run-artifacts}. An agent named without a path is `<name>.md`
+  in the folder `agents` beside it.
+
+## Agents
+
+The workflow needs separate agents, often two or more reviewers. Start each one as a new agent.
+Give it the path of its text, which it reads first and follows, and both facts of "Names in the
+texts", with the full paths. Use the model in that text if the program can. Never do an agent's
+work yourself.
+
+## Files and commands
+
+- Write only where the workflow says, below `.qory/`, and in the member's own files only when
+  the workflow changes them.
+- Give a command 5 minutes, and `destination clone` 11.
+- Start the project's own checks and "done" through qory, then ask qory for the result.
+- When a needed program is missing, tell the member which one, before the work that needs it.
+
+## The end
+
+Where a skill says to end the session or stop the run with a line, show the member that line and
+call "done". Fix what "done" returns and call it again. Then ask qory what is next.

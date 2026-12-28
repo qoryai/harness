@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The skill `working-in-a-member-session` of `core` tells the main session how to run a workflow
+  on a member's computer: which steps send something from it, how to find a skill or an agent
+  that a text names, how to start each agent, where to write, how long to wait and how to end.
+  No workflow loads it: qory's answer names it before the workflow. On a machine, nothing
+  changes.
 - The checks work in a run on the computer of a member, which has no container and no `QORY_*`
   variable: they take the run and the number of the session from `qory.run_id` and
   `qory.session` of `inputs.json` in the harness home. A run on a machine works as before.

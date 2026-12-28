@@ -24,7 +24,8 @@ allowed_skills: [artifact-text, changing-code, checking-acceptance,
   workflow-review-fast-track, workflow-review-implementation,
   workflow-review-verification, workflow-verify-implementation,
   workflow-write-acceptance-checks, workflow-write-demo-scenarios,
-  workflow-write-requirements, workflow-write-specification, writing-acceptance-checks,
+  workflow-write-requirements, workflow-write-specification,
+  working-in-a-member-session, writing-acceptance-checks,
   writing-decisions, writing-demo-scenarios, writing-proposals, writing-questions,
   writing-specs, writing-submissions, writing-walkthroughs]
 # The agent of each role that a module, such as a plugin of the software factory, may
