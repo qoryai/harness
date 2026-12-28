@@ -89,8 +89,8 @@ module.exports = (lib) => {
   // similarity, binary, added, deleted }, in the order of git.
   function changes(io, top, base, head) {
     const options = { env: io.env, magic: true, raw: true };
-    const range = ['-M', '--no-color', '--no-ext-diff', '--no-textconv', '-z', base, head, '--',
-      '.', ':(exclude).qory'];
+    const range = ['-M', '--no-color', '--no-ext-diff', '--no-textconv',
+      '--ignore-submodules=none', '-z', base, head, '--', '.', ':(exclude).qory'];
     const fix = 'Run files again';
     const status = entries(git.ok(Missing, top, ['diff', '--name-status', ...range], fix,
       options));

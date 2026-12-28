@@ -39,6 +39,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `.qory/runs/<run id>/` of the checkout; before, one mark in the home folder held for every
   later run. The checks take the repositories of the run from `qory.repositories` of
   `inputs.json`. On a machine, nothing changes.
+- `scope --plan` takes `--clone <folder>`, the absolute path of the clone to check, so it can
+  start in another folder. Then no file of the repository, such as `.tool-versions`, picks the
+  `node` that runs the check. Without `--clone`, nothing changes.
 - A criterion that several steps of a demo show in parts has a link to each of these moments in
   the film, such as "Watch at 1:12" and "1:30". `demo-reviewer` names each step that shows a
   part, and `film record` and `matrix` keep them all. A step that shows the criterion whole is
@@ -5242,6 +5245,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A picture of `film pages` shows an open drawer or menu on a page that fits the window. Before,
   the picture made the page 1 px wide for a moment, and a page that closes such a part on a
   narrow screen could close it first.
+- The checks of a change see a submodule that moved to another commit also when its `ignore`
+  setting, in `.gitmodules` or in the git config, is `all`. The scope check, `freeze`, the scan
+  for keys, the proof of the fast track, the diff and the file list of the reviewers include
+  it. Before, they missed it, so a push could move such a submodule outside the scope.
 - The last write of what to look at before a person accepts the work repairs a true sentence
   that is hard to read. The reviewer writes the whole new sentence, the writer puts it in place
   word for word, and the run checks that it is there. When it is not, the run stores no

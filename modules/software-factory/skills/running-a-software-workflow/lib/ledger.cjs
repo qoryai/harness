@@ -133,7 +133,8 @@ module.exports = (lib) => {
   // top of the checkout, also from a subfolder, and a rename has its source in the next part.
   // qory keeps .qory out of every commit, so its files count as none.
   function changed(io) {
-    const ran = git(io, ['status', '--porcelain=v1', '-z', '--untracked-files=all']);
+    const ran = git(io, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
+      '--ignore-submodules=none']);
     if (ran.status !== 0) {
       throw new Missing('Run checks.cjs step in the checkout of the work.\ngit status failed in ' +
         'the working folder.');
@@ -218,7 +219,8 @@ module.exports = (lib) => {
     });
     const missing = [];
     for (const place of places) {
-      const diff = git(place.io, ['diff', '--name-only', '--no-renames', '-z', place.base]);
+      const diff = git(place.io, ['diff', '--name-only', '--no-renames',
+        '--ignore-submodules=none', '-z', place.base]);
       const shown = git(place.io, ['rev-parse', '--show-toplevel']);
       if (diff.status !== 0 || shown.status !== 0 || !shown.stdout.trim()) continue;
       const top = realOf(shown.stdout.trim());

@@ -87,7 +87,7 @@ module.exports = (lib) => {
         fs.rmSync(temporary, { recursive: true, force: true });
       }
     }
-    const range = [from, to, '--', '.', ':(exclude).qory'];
+    const range = ['--ignore-submodules=none', from, to, '--', '.', ':(exclude).qory'];
     const options = { env: io.env, magic: true };
     const bytes = git.ok(Missing, work.top, ['diff', '--no-color', '--no-ext-diff',
       '--no-textconv', '--binary', '--full-index', ...range], fix, { ...options, raw: true });

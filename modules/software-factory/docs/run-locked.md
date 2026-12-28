@@ -27,7 +27,7 @@ checks, except one that was changed before or is in the Files of the running ste
 (`skills/running-a-software-workflow/lib/put-back.cjs`). A changed locked file still makes the
 run red. A change that stays on disk counts once a commit takes it in: `checks.cjs scope`
 finds a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:569-597`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:586-614`).
 
 ## What tamper-reviewer reads in Verify
 
@@ -131,7 +131,7 @@ another folder of the run is the head of that folder when the checks were locked
 
 - A flaky check, or a check whose result depends on its absolute path, can give a false
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
-  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:616`),
+  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:617`),
   and a step container of qory in Verify. In Build, each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:642-647`). In Verify, when the app
   started, a check that exits with a status other than 0 runs once more in the same pass, and

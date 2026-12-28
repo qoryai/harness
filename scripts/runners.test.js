@@ -6405,6 +6405,108 @@ test('the push step runs with only node and git: no hook, file system monitor or
   assert.ok(!fs.existsSync(marker), 'a program of the clone ran');
 });
 
+// Catches a part of scope --plan that reads the folder of the call in place of the clone.
+test('scope --plan --clone: from another folder, the result is that of a call in the clone', () => {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const artifacts = snapshot(dir);
+  commitFiles(dir, 'step 1', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+  const good = clean(dir);
+  commitFiles(dir, 'step 2', { 'docs/a.md': `Key ${TOKEN}\n` });
+  const bad = clean(dir);
+  // The folder of the call is a checkout with a build plan and with changes of its own.
+  const cwd = checkout();
+  write(cwd, 'other.txt', 'other\n');
+  // A link to the clone gives the result of its real path, also for a relative path with "..".
+  const link = path.join(tmp, `links-${count}`, 'clone');
+  fs.mkdirSync(path.dirname(link));
+  for (const [clone, status] of [[good, 0], [bad, 1]]) {
+    fs.rmSync(link, { force: true });
+    fs.symlinkSync(clone, link);
+    fs.cpSync(artifacts, path.join(clone, '.qory/artifacts'), { recursive: true });
+    const folder = '.qory/change-requests/r-2';
+    write(clone, '.qory/in/inputs.json', fs.readFileSync(inputsFile({ qory: {
+      harness_extensions: {}, start_commits: [{ path: clone, commit: start }],
+      start_artifacts: artifacts, change_requests: [{ name: 'r-2', folder, why: 'named',
+        branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }] } })));
+    const inputs = ['--inputs', '.qory/in/inputs.json'];
+    for (const more of [['--base', start], ['--base', start, '--artifacts', '.qory/artifacts'],
+      ['--base', start, '--artifacts', `../${path.basename(artifacts)}`], inputs,
+      [...inputs, '--folder', 'r-2']]) {
+      const inside = call(clone, ['scope', '--plan', ...more]);
+      for (const at of [clone, link]) {
+        const got = call(clone, ['scope', '--plan', '--clone', at, ...more], { cwd });
+        assert.deepEqual([got.status, got.lines, got.err], [inside.status, inside.lines, inside.err]);
+      }
+      // Nothing is in the scope of that folder, whose change request has no file.
+      assert.equal(inside.status, more.includes('--folder') ? 1 : status, inside.out);
+    }
+  }
+});
+
+// Catches a program that a commit of the repository picks: a version manager reads the version
+// from a file of the folder that a program starts in, and a PATH can have the folder itself.
+test('scope --plan --clone: no program starts in the clone, whose files pick none', () => {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const artifacts = snapshot(dir);
+  commitFiles(dir, 'step 1', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+  const clone = clean(dir);
+  const marker = path.join(tmp, `marker-clone-${count}`);
+  const program = (file, text) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+  };
+  const bin = path.join(tmp, `shims-${count}`);
+  const git = childProcess.execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  for (const [name, real] of [['node', process.execPath], ['git', git]]) {
+    program(path.join(bin, name), `[ -e .tool-versions ] && echo ${name} >> '${marker}'\n` +
+      `exec '${real}' "$@"`);
+  }
+  program(path.join(clone, 'node'), `echo planted >> '${marker}'\nexec '${process.execPath}' "$@"`);
+  fs.writeFileSync(path.join(clone, '.tool-versions'), 'nodejs 1.0.0\n');
+  sh(clone, 'add', '-A');
+  sh(clone, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'tools');
+  const away = path.join(tmp, `away-${count}`);
+  fs.mkdirSync(away);
+  const run = (cwd, search, ...more) => {
+    fs.rmSync(marker, { force: true });
+    const ran = childProcess.spawnSync('/usr/bin/env', ['node',
+      path.join(OUTSIDE, 'skills/running-a-workflow/checks.cjs'), 'scope', '--plan', ...more,
+      '--base', start, '--artifacts', artifacts],
+    { cwd, encoding: 'utf8', env: { ...ENV, PATH: `${search}:${process.env.PATH}` } });
+    return { status: ran.status, out: ran.stdout, err: ran.stderr,
+      ran: fs.existsSync(marker) ? [...new Set(fs.readFileSync(marker, 'utf8').trim().split('\n'))] : [] };
+  };
+  // In the clone, both ways pick a program; from another folder with --clone, none does.
+  assert.deepEqual(run(clone, bin).ran, ['node', 'git']);
+  assert.deepEqual(run(clone, '.').ran, ['planted']);
+  for (const search of [bin, '.']) {
+    const got = run(away, search, '--clone', clone);
+    assert.deepEqual(got.ran, [], search);
+    assert.equal(got.status, 1, got.out + got.err);
+    assert.match(got.out, /^Take "\.tool-versions" out of the commits since the base: /);
+  }
+});
+
+test('--clone: only scope --plan takes it, once, with the absolute path of a folder', () => {
+  const dir = checkout();
+  const once = 'Give --clone once, with the absolute path of the folder of the clone.';
+  for (const [argv, line] of [
+    [['scope', '--plan', '--clone'], once],
+    [['scope', '--plan', '--clone', '.'], once],
+    [['scope', '--plan', '--clone', path.join(dir, 'none')], once],
+    [['scope', '--plan', '--clone', path.join(dir, 'qory.yaml')], once],
+    [['scope', '--plan', '--clone', dir, '--clone', dir], once],
+    [['scope', 'fix:f1', '--clone', dir], 'Give --clone with --plan.'],
+    [['freeze', '--plan', '--clone', dir], 'Give freeze deliverable:d-<N>, fix:f<N>, fix:p<N>, ' +
+      'checks, --plan or, fast track only, small-change.']]) {
+    const got = call(dir, argv);
+    assert.equal(got.status, 2, argv.join(' '));
+    assert.equal(got.err.split('\n')[0], line);
+  }
+});
+
 // planless returns a folder of pulled artifacts whose index.json lists no build plan, as qory
 // pulls them for a session that starts with none.
 function planless() {
@@ -10415,6 +10517,100 @@ test('scope --plan: diff.ignoreSubmodules in the config of the checkout leaves n
   assert.ok(got.lines.some((line) => /^Rewrite commit [0-9a-f]{12} without the repository "evilsub": scope scans no repository\.$/.test(line)), got.out);
 });
 
+// movedSub commits in dir the submodule name with ignore = all in file, .gitmodules or
+// .git/config, then a commit that moves it, and returns the two commits as [from, to]. Its
+// folder is empty, as in a clone with no submodule checked out, which git counts as no change.
+function movedSub(dir, name, file = '.gitmodules') {
+  const entry = (digit) => Buffer.from(`160000 ${digit.repeat(40)}\t${name}\0`);
+  const set = (where, key, value) => sh(dir, 'config', '-f', path.join(dir, where),
+    `submodule.${name}.${key}`, value);
+  set('.gitmodules', 'path', name);
+  set('.gitmodules', 'url', 'https://example.com/sub.git');
+  set(file, 'ignore', 'all');
+  sh(dir, 'add', '.gitmodules');
+  fs.mkdirSync(path.join(dir, name), { recursive: true });
+  commitIndex(dir, entry('1'), 'sub');
+  const from = sh(dir, 'rev-parse', 'HEAD');
+  commitIndex(dir, entry('2'), 'move sub');
+  assert.equal(sh(dir, 'diff', '--name-only', from, 'HEAD'), '', 'git lists the submodule');
+  return [from, sh(dir, 'rev-parse', 'HEAD')];
+}
+
+// Catches a call of git that lists changed paths with the ignore setting of a submodule.
+test('a moved submodule with ignore = all is a changed path of each check', () => {
+  const git = require(path.join(SKILL, 'lib/git.cjs'));
+  for (const file of ['.gitmodules', '.git/config']) {
+    const dir = checkout();
+    const [from, to] = movedSub(dir, 'sub', file);
+    const tree = sh(dir, 'rev-parse', `${from}^{tree}`);
+    const merge = { start: from, draft: from, tip: from, unfinished: new Set() };
+    assert.deepEqual(git.changedSince(LIB.Missing, dir, ENV, from, to), ['sub'], file);
+    assert.deepEqual(git.changedSince(LIB.Missing, dir, ENV, from, to, undefined, merge), ['sub'], file);
+    assert.deepEqual(git.treeChanges(LIB.Missing, dir, ENV, tree, to), ['sub'], file);
+    assert.deepEqual(git.resolved(LIB.Missing, { top: dir, commit: to, untracked: new Set() }, ENV,
+      merge), ['sub'], file);
+    // The scope check of qory's push, and its scan of each commit.
+    const got = call(dir, ['scope', '--plan', '--base', from]);
+    assert.equal(got.status, 1, got.out);
+    assert.equal(got.lines[0], 'Take "sub" out of the commits since the base: it is outside the scope.');
+    assert.ok(got.lines.some((line) => /^Rewrite commit [0-9a-f]{12} without the repository "sub": /
+      .test(line)), got.out);
+    const patch = call(dir, ['diff', '--from', from]);
+    assert.match(patch.lines[0], /: 1 file changed, /);
+    assert.match(fs.readFileSync(path.join(dir, /^Read (.*)\.$/.exec(patch.lines[1])[1]), 'utf8'),
+      /^\+Subproject commit 2{40}$/m);
+    const back = call(dir, ['revert-attempt', '--base', from]);
+    assert.equal(back.status, 3, back.out);
+    assert.equal(back.lines[1], '  "sub" is a submodule in HEAD or in the base.');
+    // The files of the whole change, and of a step, that decide which screens need a film.
+    const facts = require(path.join(SKILL, 'verbs/screens.cjs')).facts(LIB);
+    const io = { cwd: dir, env: ENV, plugin: OUTSIDE };
+    const shown = (entries) => entries.map((one) => one.shown);
+    assert.deepEqual(shown(facts.changedEntries(io, [{ base: from }], [], 'film')), ['sub'], file);
+    assert.deepEqual(shown(facts.rowEntries(io, { base: from, commit: to }, 'film')), ['sub'], file);
+    // The paths that film pages puts back.
+    sh(dir, 'init', '-q', 'sub');
+    sh(path.join(dir, 'sub'), '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q',
+      '--allow-empty', '-m', 'one');
+    const { changes } = require(path.join(SKILL, 'lib/restore.cjs'))(LIB);
+    assert.deepEqual([...changes(ENV, dir, path.join(dir, '.qory/artifacts'), false).keys()], ['sub'], file);
+  }
+});
+
+// Catches a tree of the checkout that git add leaves a moved submodule out of.
+test('freeze and diff --uncommitted: a moved submodule with ignore = all is in the change', () => {
+  const dir = checkout();
+  const [, start] = movedSub(dir, 'lib/sub');
+  const sub = path.join(dir, 'lib/sub');
+  sh(dir, 'init', '-q', 'lib/sub');
+  sh(sub, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'one');
+  const patch = call(dir, ['diff', '--from', start, '--uncommitted']);
+  assert.match(patch.lines[0], /: 1 file changed, /);
+  assert.ok(fs.readFileSync(path.join(dir, /^Read (.*)\.$/.exec(patch.lines[1])[1]), 'utf8')
+    .includes(`\n+Subproject commit ${sh(sub, 'rev-parse', 'HEAD')}\n`));
+  // The refusal is the one that the submodule gets with no ignore setting, also beside a file.
+  const freeze = () => {
+    const got = call(dir, ['freeze', 'deliverable:d-1']);
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), start);
+    return got.lines;
+  };
+  const hidden = freeze();
+  assert.equal(hidden[0], 'Remove the repository "lib/sub" from the change, or end the step as failed.');
+  assert.equal(hidden.at(-1), 'Froze nothing: the change has 1 repository.');
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  assert.deepEqual(freeze(), hidden);
+  sh(dir, 'config', 'submodule.lib/sub.ignore', 'none');
+  assert.deepEqual(freeze(), hidden);
+});
+
+test('run locked --second-run: a moved submodule with ignore = all is in the record', () => {
+  const { dir } = againCheckout();
+  const [from] = movedSub(dir, 'checks/sub');
+  moveLock(dir, from);
+  twice(dir);
+  assert.equal(folders(dir)[0].files.find((one) => one.path === 'checks/sub').status, 'M');
+});
+
 test('scope --base: the id of an annotated tag is no commit, so it is no base', () => {
   const dir = checkout();
   const start = sh(dir, 'rev-parse', 'HEAD');
@@ -10590,7 +10786,7 @@ test('scope and freeze print no line over 100 characters for a long argument, pa
   // A wrong argument exits 2 and the checks script adds its own usage text, which has no
   // limit here: only the lines of the verb count.
   const ours = (got) => got.lines.filter((line) => /^(Give |"x+|"foo")/.test(line) ||
-    /is none of them, nor --base, --inputs, --artifacts or --folder\.$/.test(line));
+    /is none of them, nor --base, --inputs, --artifacts(?: or --folder|, --folder or --clone)\.$/.test(line));
   assert.deepEqual(outputs.slice(0, 2).map(({ got }) => ours(got).length), [2, 2]);
   for (const { argv, got } of outputs) {
     assert.ok(got.lines.length > 0, argv.join(' '));

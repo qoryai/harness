@@ -27,7 +27,7 @@ module.exports = (lib) => {
   // with root as the top, those under .film, where the pictures are.
   function changes(env, top, root, write) {
     const out = git.ok(Missing, top, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
-      '--no-renames'], FIX, { env });
+      '--no-renames', '--ignore-submodules=none'], FIX, { env });
     const inside = path.relative(fs.realpathSync(top), fs.realpathSync(root));
     const outside = inside.startsWith('..') || path.isAbsolute(inside);
     const kept = (file) => !under(file, '.qory') &&

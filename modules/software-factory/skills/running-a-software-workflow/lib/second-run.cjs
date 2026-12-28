@@ -490,8 +490,8 @@ module.exports = (lib) => {
         checks: [...new Set([...checks, ...below(file)])].sort() } : {});
       const fix = 'Run run locked --second-run in the checkout of the work';
       const out = git.ok(Missing, repo.top, ['diff', '--no-ext-diff', '--no-textconv',
-        '--no-renames', '--name-status', '-z', repo.base, repo.head, '--'], fix,
-      { env: io.env }).split('\0');
+        '--no-renames', '--ignore-submodules=none', '--name-status', '-z', repo.base, repo.head,
+        '--'], fix, { env: io.env }).split('\0');
       for (let at = 0; at + 1 < out.length; at += 2) {
         const status = out[at].charAt(0);
         const file = out[at + 1];
@@ -509,7 +509,8 @@ module.exports = (lib) => {
       // such a file in the record when a test misses it.
       const listed = new Set(repo.files.map((one) => one.path));
       const edited = git.ok(Missing, repo.top, ['diff', '--no-ext-diff', '--no-textconv',
-        '--no-renames', '--name-only', '-z', 'HEAD', '--'], fix, { env: io.env }).split('\0');
+        '--no-renames', '--ignore-submodules=none', '--name-only', '-z', 'HEAD', '--'], fix,
+      { env: io.env }).split('\0');
       for (const file of edited.filter((one) => one && !listed.has(one) && !isLocked(one))) {
         const checks = checksOf(file);
         if (!checks.length) continue;

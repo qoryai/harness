@@ -431,6 +431,34 @@ test('scope --plan: a fast-track proposal proves the commits of its kind', () =>
   assert.equal(wrong.status, 3, wrong.out);
 });
 
+// Catches a moved submodule that the proof of the kind leaves out by its ignore setting.
+test('prove: a moved submodule with ignore = all and the name of a document is none', () => {
+  const run = scene({ ...BASE, '.gitmodules': '[submodule "sub"]\n\tpath = docs/sub.md\n' +
+    '\turl = https://example.com/sub.git\n\tignore = all\n' });
+  const at = (digit) => {
+    sh(run.dir, 'update-index', '--add', '--cacheinfo', `160000,${digit.repeat(40)},docs/sub.md`);
+    sh(run.dir, 'commit', '-q', '-m', 'sub');
+    return sh(run.dir, 'rev-parse', 'HEAD');
+  };
+  fs.mkdirSync(path.join(run.dir, 'docs/sub.md'));
+  const base = at('1');
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  at('2');
+  fails(prove(run, base), /^Take "docs\/sub\.md" out of the commits since the base: /);
+});
+
+test('scope --plan --clone: from another folder, the proof is that of a call in the clone', () => {
+  const run = scene(BASE);
+  const argv = ['scope', '--plan', '--inputs', run.inputs(), '--artifacts', run.artifacts];
+  for (const files of [{ 'docs/hours.md': 'Open from 9 to 20.\n' }, { 'src/app.js': 'exports.a = 2;\n' }]) {
+    commit(run.dir, files);
+    const inside = call(run.dir, argv);
+    const got = call(run.dir, [...argv, '--clone', run.dir], { cwd: tmp });
+    assert.deepEqual([got.status, got.lines, got.err], [inside.status, inside.lines, inside.err]);
+    assert.equal(got.status, files['src/app.js'] ? 1 : 0, got.out + got.err);
+  }
+});
+
 test('scope --plan: inputs.json gives the same base, and another --base exits 3', () => {
   const run = scene(BASE);
   const middle = commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
@@ -747,12 +775,12 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
   assert.deepEqual(lines(wrong), [
     'Give scope deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, fast track only, ' +
       'small-change.',
-    '  "small-change:a" is none of them, nor --base, --inputs, --artifacts or --folder.']);
+    '  "small-change:a" is none of them, nor --base, --inputs, --artifacts, --folder or --clone.']);
   // A fix is of a finding, f, or of a point of a member's feedback, p, numbered from 1.
   for (const id of ['fix:p0', 'fix:q1', 'fix:p', 'fix:fp1']) {
     const other = call(standard.dir, ['scope', id, '--inputs', standard.inputs()]);
     assert.deepEqual([other.status, lines(other)[1]],
-      [2, `  "${id}" is none of them, nor --base, --inputs, --artifacts or --folder.`]);
+      [2, `  "${id}" is none of them, nor --base, --inputs, --artifacts, --folder or --clone.`]);
   }
   // A step and --plan together, and neither, get the line of the two forms.
   for (const [verb, argv] of [['scope', ['fix:f1', '--plan']], ['freeze', []]]) {

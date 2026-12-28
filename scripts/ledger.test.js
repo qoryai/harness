@@ -3960,6 +3960,41 @@ test('ledger: the step checks finds a change in another folder that no report li
   assert.equal(asked.lines.at(-1), 'Recorded nothing.');
 });
 
+// Catches a moved submodule that the step begins with, or that the writer of checks leaves, and
+// that the ignore setting of the submodule hides.
+test('ledger: a moved submodule with ignore = all is a change of a step', () => {
+  const w = work();
+  const git = (...args) => {
+    const ran = childProcess.spawnSync('git', ['-C', w.repo, ...args], { env: w.env,
+      encoding: 'utf8' });
+    assert.equal(ran.status, 0, ran.stderr);
+  };
+  const at = (digit) => git('update-index', '--add', '--cacheinfo',
+    `160000,${digit.repeat(40)},sub`);
+  const save = () => git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'sub');
+  fs.mkdirSync(path.join(w.repo, 'sub'));
+  fs.writeFileSync(path.join(w.repo, '.gitmodules'), '[submodule "sub"]\n\tpath = sub\n' +
+    '\turl = https://example.com/sub.git\n\tignore = all\n');
+  git('add', '.gitmodules');
+  at('1');
+  save();
+  const call = resumed(w);
+  const start = () => call('step', 'begin', 'checks', 'write-acceptance-checks', ...w.inputs);
+  // The submodule is checked out at another commit than the one that HEAD has.
+  git('init', '-q', 'sub');
+  git('-C', 'sub', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'One');
+  const refused = start();
+  assert.equal(refused.status, 1, refused.out);
+  assert.match(refused.out, /"sub"/);
+  fs.rmSync(path.join(w.repo, 'sub/.git'), { recursive: true });
+  assert.equal(start().status, 0);
+  reviewedFile(call, 'checks');
+  at('2');
+  save();
+  const ended = call('step', 'end', 'checks', 'done');
+  assert.equal(ended.lines[1], '  1 changed path is in no such list, such as "sub".', ended.out);
+});
+
 // Catches a refusal of a folder of a change request with why named.
 test('ledger: a step begins in the folder of a named change request', () => {
   const { w, f } = folderWork();
