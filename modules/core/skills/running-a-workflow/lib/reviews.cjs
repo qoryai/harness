@@ -21,14 +21,16 @@ const keyOf = (one) => `${one.type}/${one.name}`;
 
 // notedOutputs reads the member outputs of .reports/end.json: for each session number, the
 // newest version of each output of the run that an end call of that session found, by keyOf. A
-// file that cannot be read has none.
+// file that cannot be read has none, and an entry that is not a map is left out.
 function notedOutputs(file) {
+  let data = null;
   try {
-    const { outputs } = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return isObject(outputs) ? outputs : {};
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
     return {};
   }
+  return Object.fromEntries(Object.entries(isObject(data) && isObject(data.outputs)
+    ? data.outputs : {}).filter(([, numbers]) => isObject(numbers)));
 }
 
 // newestOutputs returns the newest number of each output of versions, by keyOf.
@@ -69,11 +71,11 @@ function dueReviews(root, { registry, home, reviewers, stored, session }) {
     return [...new Set(reviewersOf(def, home))]
       .filter((name) => reviewers.includes(name) && !reported.has(name))
       .map((name) => ({
-        line: `Start ${short(name)} on the ${def.type} draft.\nThis session recorded no report ` +
-          `of ${name}. Its report goes to .reports/${name}-<n>.md, and checks.cjs report ` +
-          'records it.',
+        line: `Start ${short(name)} on the ${def.words}${def.plural ? '' : ' draft'}.\n` +
+          `This session recorded no report of ${name}. Its report goes to ` +
+          `.reports/${name}-<n>.md, and checks.cjs report records it.`,
         point: NOT_REVIEWED,
-        item: { words: def.words, plural: def.plural === true },
+        item: { type: def.type, words: def.words, plural: def.plural === true },
         agent: name,
       }));
   });

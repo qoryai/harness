@@ -621,16 +621,13 @@ function end(io, folder) {
         'session ends with no verdict.' };
     }
     const reports = endReports(root, io.plugin, reviewSession(io.inputs), types);
-    // The reviews that are due on the computer of a member. After a verdict of the session other
-    // than passed the stage does not pass, so none is due, and a reviewer that started has its
-    // line in reports.
+    // The reviews that are due on the computer of a member: none beside findings on points.json,
+    // through which the session ends. A reviewer that started has its line in reports.
     const due = () => {
-      if (!member || stored().failed) return [];
+      if (!member || stored().failed || pointResults.length) return [];
       const { name, reviewers } = workflowOf(io);
       const mine = storedHere(stored().versions,
         { workflow: name, session: member.session, noted });
-      if (ended() && mine.some((one) => one.type === 'verdict' &&
-        one.number === stored().number)) return [];
       return dueReviews(root, { registry: io.registry(), home: pluginHome(io.plugin), reviewers,
         session: member.session, stored: mine })
         .filter(({ agent }) => !reports.some((one) => one.item === agent));

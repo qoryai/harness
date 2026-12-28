@@ -78,8 +78,10 @@ const REVIEW_NONE = (items) => {
 };
 
 // The point of end in a session on the computer of a member for the outputs that the session
-// stored with no report of a reviewer that is due, each as its words and whether they are plural.
-const NOT_REVIEWED = (items) => {
+// stored with no report of a reviewer that is due, each as its type, its words and whether they
+// are plural. The words of verdict mean every output of the session, so they stand only alone.
+const NOT_REVIEWED = (all) => {
+  const items = all.length > 1 ? all.filter((one) => one.type !== 'verdict') : all;
   const outputs = items.map(({ words: output }) => `the ${output}`);
   const list = outputs.length < 2 ? outputs[0]
     : `${outputs.slice(0, -1).join(', ')} and ${outputs.at(-1)}`;
