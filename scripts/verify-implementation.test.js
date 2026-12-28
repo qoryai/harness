@@ -319,8 +319,9 @@ test('judging-criteria lowers a state, never raises one, and states the quote fo
 test('a part that a person asked for and that no criterion states is a finding of Verify', () => {
   const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
   const judging = flat('skills', 'judging-criteria', 'SKILL.md');
-  for (const phrase of ['Start from `## Left out` of the build report, the sentences of ' +
-    '`look_at` of the verification, and each row of the build plan with `none` in Criteria.',
+  for (const phrase of ['Start from the section of the build report that starts with `## Left ' +
+    'out`, when it has one, the sentences of `look_at` of the verification, and each row of the ' +
+    'build plan with `none` in Criteria.',
   'A part that the change does not do is one finding.',
   '- `blocking`: a part of "The parts that a person asked for", with a `failing input`',
   '`feedback.json` of `feedback`, `build-plan.md` of `build-plan` and `build-report.md` of ' +

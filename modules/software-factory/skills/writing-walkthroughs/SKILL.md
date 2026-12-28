@@ -75,7 +75,7 @@ a risk. For example:
   number. Write "accept the work", not "merge".
 - Leave out what the criteria already show, the sensitive areas, which Qory Apiary shows,
   what a person already answered, the result of lint, types, build or tests, and each item
-  of `## Left out` that a later step built or fixed.
+  of a section that starts with `## Left out` that a later step built or fixed.
 - Leave out what only the agent that fixes the code acts on, unless it affects the release
   or the users, such as "Orders placed during the release are not counted."
 

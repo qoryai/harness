@@ -278,7 +278,9 @@ test('the text of the change states only why the change is needed and what chang
   const written = skill('writing-submissions');
   contains(section(written, 'The file'), 'The text after it has two parts and nothing else: ' +
     '`## Problem`, why the change is needed, and `## Change`, what changed.');
-  assert.doesNotMatch(oneLine(written), /Disclosed|Left out|known limit|did not run|not built/);
+  // The parts that the steps left out go to a file of their own, not to the text of the change.
+  assert.doesNotMatch(oneLine(written.replace(section(written, 'The parts that the steps left ' +
+    'out'), '')), /Disclosed|Left out|known limit|did not run|not built/);
 });
 
 test('a change that shows on a screen never stops the run, and the session takes pictures of a criterion or a screen file', () => {
@@ -1042,11 +1044,10 @@ test('the check of the short report compares its opening and sections with the r
     return call('check', 'build-report', ...flags, file);
   };
   const again = 'Run report-build --fast to write ';
-  const left = checked((md) => md.replace('## Left out\n\nNothing.', '## Left out\n\n- d-1: a text'),
-    ...I(w));
+  const left = checked((md) => `${md}\n## Left out\n\n- A text.\n`, ...I(w));
   assert.equal(left.status, 0, left.out + left.err);
-  assert.deepEqual(left.lines.slice(0, 2), [`${again}## Left out of build-report.md again.`,
-    '  The section differs from the records at line 3 of the section.']);
+  assert.deepEqual(left.lines.slice(2, 4), [`${again}## Left out of build-report.md again.`,
+    '  The records give the report no section with that heading.']);
   const table = checked((md) => md.replace('| passed |', '| failed |'), ...I(w));
   assert.equal(table.status, 0, table.out + table.err);
   assert.equal(table.lines[0], `${again}## Checks that the change is a text th... of ` +
@@ -1056,7 +1057,7 @@ test('the check of the short report compares its opening and sections with the r
   assert.deepEqual(opening.lines.slice(0, 2), [`${again}the opening of build-report.md again.`,
     '  The text before the first ## heading differs from the records.']);
   // Without --inputs, the kind of the proposal is unknown: the check compares nothing.
-  const bare = checked((md) => md.replace('## Left out\n\nNothing.', '## Left out\n\n- d-1: a text'));
+  const bare = checked((md) => `${md}\n## Left out\n\n- A text.\n`);
   assert.equal(bare.status, 0, bare.out + bare.err);
   assert.match(bare.err, /^Pass --inputs with inputs\.json of a fast-track session: the fast-track sections were not checked\.$/m);
   assert.equal(checked((md) => md, ...I(w)).status, 0);
@@ -2839,8 +2840,8 @@ test('after Request changes at Verify\'s gate, the next session builds the point
     [['small-change', 1, 'done'], ['fix:p1', 1, 'done']]);
   assert.deepEqual(ledger[1].reply, { kind: 'fixed', reason: 'The button reads "Okay".' });
   // The submission writer gets the point too, and states the change that met it.
-  contains(section(WORKFLOW, 'The submission'), 'the path of the proposal, and each point of ' +
-    'feedback of step 4 of "The order of the run", as its two lines, unchanged.');
+  contains(section(WORKFLOW, 'The submission'), 'the path of the proposal, the lines that ' +
+    '`left-out` printed, unchanged, or none when it failed, and each point of feedback of step 4 of "The order of the run", as its two lines, unchanged.');
   const fast = section(skill('writing-submissions'), 'The fast track');
   contains(fast, 'When the session also passes you points of feedback of members, that item ' +
     'states the whole change from the base, with its final values: the exact change of ' +
