@@ -152,6 +152,19 @@ test('files: writes the added, changed, deleted, moved, binary and generated fil
   assert.equal(doc.changed_lines, 2 + 2 + 3 + 5 + 1 + 1);
 });
 
+test('files: a moved submodule with ignore = all in .gitmodules is listed', () => {
+  const wk = work({ change: (dir) => {
+    const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args]);
+    write(path.join(dir, '.gitmodules'), '[submodule "sub"]\n\tpath = sub\n' +
+      '\turl = https://example.com/sub.git\n\tignore = all\n');
+    git('add', '.gitmodules');
+    git('update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`);
+    return true;
+  } });
+  assert.equal(files(wk).status, 0);
+  assert.deepEqual(Object.keys(byPath(record(wk))).sort(), ['.gitmodules', 'sub']);
+});
+
 test('files: a moved file with an edit has a similarity below 100', () => {
   const wk = work({ change: (dir) => {
     fs.mkdirSync(path.join(dir, 'new'));

@@ -130,8 +130,9 @@ module.exports = (lib) => {
     const near = git.treeChanges(lib.Missing, io.cwd, io.env, old.commit, now.commit)
       .filter((one) => (folder === '.' || one.startsWith(`${folder}/`)) && !kept.has(one));
     const written = git.ok(lib.Missing, io.cwd, ['log', '--format=', '--name-only', '-z',
-      '--no-renames', '--grep=^checks$', `${old.commit}..${now.commit}`], 'Run the check again',
-    { env: io.env }).split('\0').map((one) => one.trim()).filter(Boolean);
+      '--no-renames', '--ignore-submodules=none', '--grep=^checks$',
+      `${old.commit}..${now.commit}`], 'Run the check again', { env: io.env })
+      .split('\0').map((one) => one.trim()).filter(Boolean);
     const checks = new Set([...old.checks, ...now.checks].filter((one) => isObject(one) &&
       one.repository === undefined).map((one) => spelled(one).path));
     const named = (one) => texts.some((text) => text.includes(path.posix.parse(one).name));

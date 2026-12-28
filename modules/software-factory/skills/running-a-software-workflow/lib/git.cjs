@@ -399,7 +399,7 @@ function inProgress(cwd, env, merge) {
 function resolved(Missing, work, env, merge) {
   const from = countsFrom(merge, null, [work.commit, merge.tip]);
   const paths = from.flatMap((one) => ok(Missing, work.top, ['diff', '--name-only', '-z',
-    '--no-renames', '--no-ext-diff', '--no-textconv', one, '--'],
+    '--no-renames', '--ignore-submodules=none', '--no-ext-diff', '--no-textconv', one, '--'],
   'Run the verb in the checkout of the work', { env }).split('\0'));
   return [...new Set([...paths, ...work.untracked])].filter((file) => file && !isQory(file));
 }
@@ -476,12 +476,12 @@ function changedSince(Missing, cwd, env, base, head, timeout, merge = null) {
   if (!merge) {
     return [...new Set(split(ok(Missing, cwd, ['log', '--no-show-signature', '--no-ext-diff',
       '--no-textconv', '--format=', '--name-only', '-z', '--no-renames', '-m',
-      `${base}..${head}`, '--'], fix, { env, timeout })))];
+      '--ignore-submodules=none', `${base}..${head}`, '--'], fix, { env, timeout })))];
   }
   // git diff-tree compares the first commit of a line with each commit after it.
   const paths = (lines) => split(ok(Missing, cwd, ['diff-tree', '--stdin', '--root', '-r', '-m',
-    '--no-commit-id', '--name-only', '-z', '--no-renames'], fix, { env, timeout,
-    input: lines.map((line) => `${line.join(' ')}\n`).join('') }));
+    '--no-commit-id', '--name-only', '-z', '--no-renames', '--ignore-submodules=none'], fix,
+  { env, timeout, input: lines.map((line) => `${line.join(' ')}\n`).join('') }));
   const all = commitsSince(Missing, cwd, env, base, head, merge, timeout);
   const made = all.filter((one) => one.qory);
   return [...new Set([
@@ -494,9 +494,9 @@ function changedSince(Missing, cwd, env, base, head, timeout, merge = null) {
 // treeChanges returns each path that the tree of head, a commit id, changes from the tree
 // tree. It reads no commit, so a checkout with no history works.
 function treeChanges(Missing, cwd, env, tree, head, timeout) {
-  return ok(Missing, cwd, ['diff-tree', '-r', '--name-only', '-z', '--no-renames', tree,
-    `${head}^{tree}`, '--'], 'Run the proof again', { env, timeout })
-    .split('\0').filter(Boolean);
+  return ok(Missing, cwd, ['diff-tree', '-r', '--name-only', '-z', '--no-renames',
+    '--ignore-submodules=none', tree, `${head}^{tree}`, '--'], 'Run the proof again',
+  { env, timeout }).split('\0').filter(Boolean);
 }
 
 // unpushed returns the commits that qory pushes, oldest first, at most most + 1 of them:
@@ -529,14 +529,19 @@ function emptyBlob(Missing, cwd, env) {
 // stagedTree writes the tree of head with each path of paths as the checkout has it, through
 // the index file index, and returns its id: freeze commits that tree, and diff --uncommitted
 // compares with it. An untracked .gitignore file that git ignores, a path of ignores, needs
-// -f; no other path gets it, so that git add takes no ignored file below a folder of the
-// change.
+// -f, and so does a submodule of head, which git add leaves out, with exit 0, when its ignore
+// setting is all. No other path gets it, so that git add takes no ignored file below a folder
+// of the change.
 function stagedTree(Missing, cwd, env, head, paths, ignores, index, fix) {
   const options = { env, index };
   ok(Missing, cwd, ['read-tree', head], fix, options);
-  const forced = paths.filter((file) => ignores.has(file));
-  const plain = paths.filter((file) => !ignores.has(file));
-  for (const [list, flags] of [[plain, ['-A']], [forced, ['-f']]]) {
+  const links = new Set(ok(Missing, cwd, ['ls-files', '-s', '-z'], fix,
+    { ...options, maxBuffer: MAX_LIST }).split('\0').filter((one) => one.startsWith('160000 '))
+    .map((one) => one.slice(one.indexOf('\t') + 1)));
+  const isForced = (file) => ignores.has(file) || links.has(file);
+  const forced = paths.filter(isForced);
+  const plain = paths.filter((file) => !isForced(file));
+  for (const [list, flags] of [[plain, ['-A']], [forced, ['-A', '-f']]]) {
     if (!list.length) continue;
     ok(Missing, cwd, ['add', ...flags, '--pathspec-from-file=-', '--pathspec-file-nul'], fix,
       { ...options, input: list.join('\0') });
