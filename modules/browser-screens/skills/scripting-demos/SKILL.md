@@ -29,9 +29,6 @@ for its first script, and `script:<id>#<k+1>` for a correction, where `<k>` is t
 done steps `script:<id>`, `script:<id>#2` and `script:<id>#3` in
 `<folder>/.reports/build-ledger.json`.
 
-With `<k>` 3, the script has no correction left: start no author and go on with the next
-scenario, unless a line of `demo check` for `<id>` starts with "Push the frozen script".
-
 When the line of `demo check` for `<id>` starts with "Start check-reviewer", do step 1, then
 go on from step 5. When it starts with "Push the frozen script", copy the pushed file
 `<folder>/demo-script/<id>/v<N>/<id>.json`, with the largest `<N>`, to
@@ -64,7 +61,8 @@ each start; with exit 1, give none.
    lines about `<id>`.
    - With a fault line that starts with "Keep the script of": when a line starts with
      "Push the frozen script", push the file of the frozen script again, then do this step
-     again. Otherwise run `step end <step> failed`, and go on with the next scenario.
+     again. Otherwise run `step end <step> failed`, and end as "Failures" lists, with the
+     cause "its script needs a third correction, and a script has 2".
    - With another fault line, the first line of each fault is the fix: do "Start the author
      again", with those lines.
    - With 1, run `step end <step> failed`, and end as "Failures" lists.

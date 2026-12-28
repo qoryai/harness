@@ -4311,9 +4311,11 @@ test('the demos that ran before the last change of the code play again, and none
       'With another 0, the demo passed: start no ${qory:agents/demo-reviewer}.',
       'With another exit, write "The demo of <id> did not run: " and its second line in your ' +
         'output, and end this section.',
-      '3. Load the skill that `demo surface` names',
+      // Catches: an author who starts for a script with no correction left.
+      '3. With a done step `script:<id>#3`', 'start no author, and do only steps 3.2 and 3.3.',
+      'Otherwise load the skill that `demo surface` names',
       'as a correction, with the lines of `demo run` as the lines that asked for it.',
-      'When the script has no correction left, or a step there would end or stop the run:',
+      'When a step there would end or stop the run:',
       'Run `step end <step> failed` when `<step>` is open.',
       'Copy the pushed script to `<folder>/.demo/<id>.json` again.', 'go on with the next scenario.',
       '4. When step 3 changed the code, do this section again.');

@@ -177,10 +177,11 @@ Verify films each demo.
    - With another 0, the demo passed: start no ${qory:agents/demo-reviewer}.
    - With another exit, write "The demo of <id> did not run: " and its second line in your
      output, and end this section.
-3. Load the skill that `demo surface` names, and do its "For each scenario" for `<id>` as a
-   correction, with the lines of `demo run` as the lines that asked for it. Leave out the
-   `preflight`: the app ran. When the script has no correction left, or a step there would end
-   or stop the run:
+3. With a done step `script:<id>#3` in `<folder>/.reports/build-ledger.json`, the script has no
+   correction left: start no author, and do only steps 3.2 and 3.3. Otherwise load the skill
+   that `demo surface` names, and do its "For each scenario" for `<id>` as a correction, with
+   the lines of `demo run` as the lines that asked for it. Leave out the `preflight`: the app
+   ran. When a step there would end or stop the run:
    1. Run `step end <step> failed` when `<step>` is open.
    2. Copy the pushed script to `<folder>/.demo/<id>.json` again.
    3. Write "The demo of <id> fails: " and the second line of `demo run` in your output, and
