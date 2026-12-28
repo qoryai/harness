@@ -14,7 +14,8 @@ The member asked for this workflow, so each of its steps is part of the request.
 send something from the computer:
 
 - The workflow stores its outputs, reports and verdict in Qory Apiary.
-- After "done", qory sends what its answer names, then asks the member for the approval.
+- After "done", where the work is code, qory pushes it to the place that its answer names. Then
+  qory asks the member for the approval.
 
 Never approve, and never answer for the member. Put an open question into the questions file,
 as the workflow says.
