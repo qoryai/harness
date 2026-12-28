@@ -41,11 +41,12 @@ work yourself.
 
 - Write only where the workflow says, below `.qory/`, and in the member's own files only when
   the workflow changes them.
-- Give a command 5 minutes, and `destination clone` 11.
+- Give a command 5 minutes, and `destination clone` the most that your program allows.
 - Start "done" through qory, then call `get_result` until it has the result.
 - When a needed program is missing, tell the member which one, before the work that needs it.
 
 ## The end
 
 Where a skill says to end the session or stop the run with a line, show the member that line and
-call "done". Fix what "done" returns and call it again. Then ask qory what is next.
+call "done". Fix what "done" returns and call it again. Then call `take` with no argument
+for what is next.
