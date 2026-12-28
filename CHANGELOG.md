@@ -1904,8 +1904,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   fix first. The new verb `demo run <scenario>` runs a script once with video off and prints
   its sha256. `scripting-demos` freezes a script at its first pass in the build ledger,
   starts `check-reviewer` on the first script and on each change to a frozen script, and
-  `demo check` exits 1 for a third correction. The call of `preflight` moved from the run of
-  the locked checks to before the first run of a script, and it reads the drafts in
+  `demo check` exits 1 for a third correction in one run. The call of `preflight` moved from the
+  run of the locked checks to before the first run of a script, and it reads the drafts in
   `.demo/`. `demo check` and the push check of `demo-script` also refuse a script whose
   waits add up to more than 415 s: "Shorten the waits in <script> to at most 415 s in
   total.", with the line "They add up to <m> s (a wait with no timeout_ms counts 5 s), and a
@@ -1996,9 +1996,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the `demo-evidence` file.
 - The push check of `demo-script` reads the newest `build-ledger`. It fails a script that
   differs from the one that the newest done step `script:<id>` froze, unless the ledger has
-  the step of the next correction, and it fails a change after 2 corrections. `demo check` treats a
-  frozen script that the newest `demo-evidence` faults with the class `script` as a fault to
-  correct.
+  the step of the next correction, and it fails a change after 2 corrections in one run.
+  `demo check` treats a frozen script that the newest `demo-evidence` faults with the class
+  `script` as a fault to correct.
 - The module `browser-screens`, which the `software` stack lists after `software-factory`.
   It ships the agent `browser-demo-author`, on the tier `balanced`, which fills the role
   `demo-author`, and the skill `scripting-demos`. `workflow-implement-plan` loads that

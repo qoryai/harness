@@ -3915,6 +3915,12 @@ test('build-ledger: each id in the form of its kind', () => {
       new RegExp(`^Write the id of row 1 of build-ledger.json in the form of its kind ${kind}\\. ` +
         `The id is "${id}"\\. An example of the form is `));
   }
+  // A later run numbers the corrections of a script on from those of the runs before it.
+  for (const id of ['script:scenario-1#4', 'script:scenario-1#99']) {
+    const doc = clone(LEDGER);
+    Object.assign(doc.steps[0], { id, kind: 'script', script_sha256: H });
+    passes(push(fixture(), 'build-ledger', ledgerFile(doc)), 'build-ledger');
+  }
   // The step that reverts an attempt has the one id of its kind.
   const reverted = clone(LEDGER);
   Object.assign(reverted.steps[0], { id: 'revert', kind: 'revert' });
