@@ -7205,11 +7205,13 @@ test('undoneBack lets no removed criterion back when the questions cannot be rea
   class Missing extends Error {}
   const reading = (error) => require(path.join(MODULES, 'software-factory/skills/' +
     'running-a-software-workflow/lib/criteria-limit.cjs'))({ Missing,
-    criterionHashes: () => ({}), approvedNumber: () => null,
-    criteriaAnswered: () => { throw error; } }).undoneBack({}, '{}', '{}');
+    criterionHashes: () => ({}), approvedNumber: () => null, countedOf: () => [],
+    isObject: () => true, storedFeedback: () => ({ sources: [], points: [] }),
+    questionsOf: () => new Map(),
+    criteriaAnswered: () => { throw error; } }).undoneBack({ newest: () => null }, '{}', '{}');
   assert.equal(reading(new Missing('The questions cannot be read.'))('ac-4'), false);
   // Any other error is a fault of the check, and stays one.
-  assert.throws(() => reading(new TypeError('fault'))('ac-4'), TypeError);
+  assert.throws(() => reading(new TypeError('fault'))('ac-4'), /^TypeError: fault$/);
 });
 
 test('a criterion that a comment added opens to one record once its version is approved', () => {

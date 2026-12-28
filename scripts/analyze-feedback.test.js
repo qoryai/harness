@@ -2900,6 +2900,153 @@ test('a stub of the Analyze feedback step for a question answered with Change AC
   assert.deepEqual(changedLines, [CRITERIA.split('\n').findIndex((line) => line.includes('"ac-4"'))]);
 });
 
+// ---- Two answers on two criteria, in the order of a run in a stage that locks the criteria ----
+
+const NEW_WORDS = { 'ac-3': 'The reply states that support is closed on 26 December.',
+  'ac-4': PROPOSAL };
+const CHANGE_IT = 'Change the criterion';
+const ANSWERED = '2026-11-25T09:30:00Z';
+const LOCKS = { criteria_locked: true };
+// PICKS are the notes of the answers to both questions, given in one second.
+const PICKS = ['an_1', 'an_2'].map((id) => note(id, 'answer', CHANGE_IT, ANSWERED));
+// twoAnswers returns the store after the triager sorted the two answers: q3 is about ac-3 and
+// q4 about ac-4, and each answer picks "Change the criterion". more replaces members of q4.
+function twoAnswers(more = {}) {
+  const ask = (id, item, own = {}) => ({ id, question: `Do you want to change ${id}?`,
+    about: { type: 'acceptance-criteria', name: 'main', item },
+    options: [{ title: CHANGE_IT, explanation: 'The criterion reads so.',
+      proposal: NEW_WORDS[item] }, { title: 'Keep the criterion', explanation: 'It stays.' }],
+    state: 'answered', asked: { run: 1, at: AT },
+    answer: { option: CHANGE_IT, by: SAM, at: ANSWERED }, ...own });
+  const point = (id, source, item) => ({ id, source, quote: CHANGE_IT, sort: 'criterion-change',
+    output: 'acceptance-criteria', item, change: 'Change the criterion as approved.',
+    reply: 'The run changes the criterion as you approved.' });
+  return store({
+    feedback: [{ data: { sources: ['an_1', 'an_2'].map((id) =>
+      sourceOf(id, 'answer', CHANGE_IT, ANSWERED)),
+    points: [point('p1', 'an_1', 'ac-3'), point('p2', 'an_2', 'ac-4')] } }],
+    questions: [{ data: { questions: [ask('q3', 'ac-3'), ask('q4', 'ac-4', more)] } }] });
+}
+// criteriaOf returns the text of the newest criteria of root with the new words of item.
+function criteriaOf(root, item, words = NEW_WORDS[item]) {
+  const { newest_version: newest } = JSON.parse(fs.readFileSync(path.join(root, 'index.json'),
+    'utf8')).artifacts.find((one) => one.type === 'acceptance-criteria');
+  const text = fs.readFileSync(path.join(root, 'acceptance-criteria', 'main', `v${newest}`,
+    'acceptance-criteria.json'), 'utf8');
+  const { text: old } = JSON.parse(text).criteria.find((one) => one.id === item);
+  return text.replace(JSON.stringify(old), JSON.stringify(words));
+}
+// inSession runs the check of draft inside the wall of a run, and atPush the push check, whose
+// store has the newest criteria and no earlier version that is not the approved one.
+function inSession(root, draft) {
+  const file = path.join(root, 'acceptance-criteria.json');
+  write(file, draft);
+  return call({ cwd: tmp, artifacts: [root], walled: () => true, spawn: () => ({ status: 0,
+    stdout: JSON.stringify({ stage: LOCKS, notes: PICKS }), stderr: '' }) },
+  ['check', 'acceptance-criteria', file]);
+}
+function atPush(root, draft) {
+  const cwd = fresh('push');
+  fs.cpSync(root, cwd, { recursive: true });
+  fs.rmSync(path.join(cwd, 'acceptance-criteria.json'), { force: true });
+  const { versions } = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'))
+    .artifacts.find((one) => one.type === 'acceptance-criteria');
+  for (const { number } of versions.slice(0, -1)) {
+    fs.rmSync(path.join(cwd, 'acceptance-criteria', 'main', `v${number}`), { recursive: true });
+  }
+  write(path.join(cwd, 'notes.json'), PICKS);
+  write(path.join(cwd, 'stage.json'), LOCKS);
+  const file = path.join(fresh('files'), 'acceptance-criteria.json');
+  write(file, draft);
+  return call({ cwd, artifacts: [] }, ['push', 'acceptance-criteria', file]);
+}
+// serve stores draft as the next version, linked to decision, which Qory Apiary then serves as
+// approved with no approval.
+function serve(root, draft, decision, at) {
+  pushed(root, draft, { decision, decision_at: ANSWERED, at });
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  entry.approved_version = entry.versions.at(-1).id;
+  write(path.join(root, 'index.json'), index);
+}
+const criteriaGroups = (root) => sourcesIn(points(root))
+  .filter((one) => one.output === 'acceptance-criteria');
+const closedTo = (item) => new RegExp(`^Leave ${item} as version \\d+ has it, or ask a question`);
+
+test('two answers on two criteria are both stored in one run, and nothing asks again', () => {
+  // Catches: the version of the first answer closes the second, so each run is refused.
+  const root = twoAnswers();
+  const served = [['an_1', 'ac-3', '2026-11-25T10:00:00Z'], ['an_2', 'ac-4', '2026-11-25T10:05:00Z']];
+  for (const [place, [decision, item, at]] of served.entries()) {
+    assert.deepEqual(criteriaGroups(root).map((one) => [one.decision, one.points[0].item,
+      one.wording, 'waiting' in one]), served.slice(place).map(([id, on]) =>
+      [id, on, NEW_WORDS[on], false]));
+    const draft = criteriaOf(root, item);
+    write(path.join(root, 'acceptance-criteria.json'), draft);
+    passes(run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision', decision]));
+    passes(inSession(root, draft));
+    passes(atPush(root, draft));
+    serve(root, draft, decision, at);
+  }
+  // Both changes are stored. A demo checks ac-3, so its scenario follows, linked to the same
+  // answer. Then no group and no question is left, and Build has work.
+  const last = JSON.parse(criteriaOf(root, 'ac-3')).criteria;
+  for (const [item, words] of Object.entries(NEW_WORDS)) {
+    assert.equal(last.find((one) => one.id === item).text, words);
+  }
+  assert.deepEqual(sourcesIn(points(root)).map((one) => [one.decision, one.output]),
+    [['an_1', 'demo-scenarios']]);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  index.artifacts.push({ type: 'demo-scenarios', name: 'main', approved_version: 'av_d1',
+    newest_version: 1, versions: [{ id: 'av_d1', number: 1, at: '2026-11-25T10:10:00Z',
+      decision: 'an_1', decision_at: ANSWERED, writer: { kind: 'run', run_id: 'run_2' } }] });
+  write(path.join(root, 'index.json'), index);
+  write(path.join(root, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'), SCENARIOS);
+  assert.deepEqual(sourcesIn(points(root)), []);
+  const left = open(root, PICKS);
+  assert.equal(left.lines.length, 1, left.out);
+  assert.match(left.out, /^Open feedback: 0 sources; 0 questions not asked; 0 questions with no/);
+  const outcome = run(root, PICKS, ['feedback', 'build'], homes.runHome(fresh('home')));
+  assert.deepEqual(outcome.lines, ['Build: needed']);
+  // Each answer is used: neither opens its criterion again.
+  for (const item of ['ac-3', 'ac-4']) {
+    const again = criteriaOf(root, item, 'The reply has other words.');
+    fails(inSession(root, again), closedTo(item));
+    fails(atPush(root, again), closedTo(item));
+  }
+});
+
+test('a run that was refused after the first of two answers goes on in the next run', () => {
+  const root = twoAnswers();
+  serve(root, criteriaOf(root, 'ac-3'), 'an_1', '2026-11-25T10:00:00Z');
+  // The next run finds no new source and no question, and one group: it goes to step 9.
+  assert.equal(open(root, PICKS).lines.length, 1);
+  assert.deepEqual(criteriaGroups(root).map((one) => one.decision), ['an_2']);
+  assert.ok(flat(WORKFLOW).includes('or `<skill folder>/checks.cjs feedback points` prints a ' +
+    'JSON line, start no agent, and go to step 9; otherwise start no agent'));
+  passes(atPush(root, criteriaOf(root, 'ac-4')));
+  // The used answer, and the other answer once a person approved the criteria, open nothing.
+  fails(atPush(root, criteriaOf(root, 'ac-3', 'The reply has other words.')), closedTo('ac-3'));
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[1].approvals =
+    [{ by: SAM, automatic: false, stage_id: 'st_1', at: '2026-11-25T11:00:00Z' }];
+  write(path.join(root, 'index.json'), index);
+  fails(atPush(root, criteriaOf(root, 'ac-4')), closedTo('ac-4'));
+});
+
+test('an answer to keep a criterion, and an earlier answer of its question, stay closed', () => {
+  const after = (more) => {
+    const root = twoAnswers(more);
+    serve(root, criteriaOf(root, 'ac-3'), 'an_1', '2026-11-25T10:00:00Z');
+    return atPush(root, criteriaOf(root, 'ac-4'));
+  };
+  fails(after({ answer: { option: 'Keep the criterion', by: SAM, at: ANSWERED } }),
+    closedTo('ac-4'));
+  // The source is the answer in the history; the newer one has no point yet.
+  fails(after({ answer: { option: CHANGE_IT, by: SAM, at: '2026-11-25T09:40:00Z' },
+    history: [{ option: CHANGE_IT, by: SAM, at: ANSWERED }] }), closedTo('ac-4'));
+});
+
 test('a question answered with the wording that the criteria already have ends with a push of the same text', () => {
   const root = answerStore([blocked({})]);
   const same = edit(CRITERIA, [AC4, `"text": ${JSON.stringify(PROPOSAL)}`]);
