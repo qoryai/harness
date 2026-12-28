@@ -26,11 +26,14 @@ as the workflow says.
 - A skill named without a path is `<name>/SKILL.md` in the folder of all skills, where
   `run-artifacts` is ${qory:skills/run-artifacts}. An agent named without a path is `<name>.md`
   in the folder `agents` beside it.
+- Where a text runs `checks.cjs` with `run`, `preflight`, `probe`, `demo run`, `film` or
+  `command`, call qory's `run_checks` with the words after `checks.cjs`, without `--inputs` and
+  its path. Then call `get_result` until it has the result.
 
 ## Agents
 
 The workflow needs separate agents, often two or more reviewers. Start each one as a new agent.
-Give it the path of its text, which it reads first and follows, and both facts of "Names in the
+Give it the path of its text, which it reads first and follows, and the facts of "Names in the
 texts", with the full paths. Use the model in that text if the program can. Never do an agent's
 work yourself.
 
@@ -39,7 +42,7 @@ work yourself.
 - Write only where the workflow says, below `.qory/`, and in the member's own files only when
   the workflow changes them.
 - Give a command 5 minutes, and `destination clone` 11.
-- Start the project's own checks and "done" through qory, then ask qory for the result.
+- Start "done" through qory, then call `get_result` until it has the result.
 - When a needed program is missing, tell the member which one, before the work that needs it.
 
 ## The end
