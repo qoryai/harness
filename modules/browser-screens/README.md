@@ -30,7 +30,8 @@ choose a stack, read [Extend the core stack](../../docs/extend.md).
 | [`step-roles.json`][] | data | Lists the skill and the role of a `script:` step. |
 
 The agent `check-reviewer` of `software-factory` reviews each demo script. A change to a
-frozen script is a correction, at most 2 per scenario, and `check-reviewer` reviews it too.
+frozen script is a correction, at most 2 per scenario in one run, and `check-reviewer` reviews
+it too.
 
 ## The reviewers of the screens
 

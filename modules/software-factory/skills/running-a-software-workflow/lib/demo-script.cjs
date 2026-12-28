@@ -15,8 +15,8 @@ const { SCHEMAS } = require('./template.cjs');
 // that demo write builds. It is no artifact: nothing in it is pushed unless the session pushes
 // the script.
 const FOLDER = '.demo';
-// The most done script steps of a scenario in the build ledger: the first pass and 2 corrections.
-const MOST_ROWS = 3;
+// The most corrections of a demo script in one run.
+const MOST_CORRECTIONS = 2;
 // The fix and the cause of a stack with no demo surface.
 const NO_SURFACE = 'Add a module that films demos, such as browser-screens, to the harness.';
 const NO_SURFACE_CAUSE = 'No module of the composed harness has demo_surface in its ' +
@@ -247,7 +247,7 @@ module.exports = (lib) => {
   }
 
   // doneRows returns one done row for each step id of the script steps of scenario id in ledger,
-  // which may be null: script:<id>, script:<id>#2 and script:<id>#3, the newest pass of an id
+  // which may be null: script:<id>, script:<id>#2 and so on, the newest pass of an id
   // when it has more, in the order of the ids.
   function doneRows(ledger, id) {
     const rows = new Map();
@@ -257,6 +257,14 @@ module.exports = (lib) => {
     }
     return [...rows.values()].sort((a, b) => Number(a.id.split('#')[1] || 1) -
       Number(b.id.split('#')[1] || 1));
+  }
+
+  // spent returns the ids of the corrections in rows, those of doneRows, that the run with the
+  // id run made, once they are MOST_CORRECTIONS, or null before that. run is null outside a run,
+  // and a row of an old ledger has no run: neither counts.
+  function spent(rows, run) {
+    const mine = rows.filter((row) => run && row.run === run && row.id.includes('#'));
+    return mine.length >= MOST_CORRECTIONS ? mine.map((row) => row.id) : null;
   }
 
   // defectOf returns the deliverable that row, a done step script:, sends back, or null: its
@@ -332,7 +340,7 @@ module.exports = (lib) => {
     return accepted(read(store, pulled));
   }
 
-  return { DEMO_FOLDER: FOLDER, MOST_ROWS, NO_SURFACE, acceptedScenarios, boundedText, defectOf,
-    doneRows, draftScript, draftScripts, ledgerOf, openDefects, pageActions, runVariables,
-    scriptErrors, scriptFindings, scriptSchema, surfaceOf, within };
+  return { DEMO_FOLDER: FOLDER, NO_SURFACE, acceptedScenarios, boundedText, defectOf, doneRows,
+    draftScript, draftScripts, ledgerOf, openDefects, pageActions, runVariables,
+    scriptErrors, scriptFindings, scriptSchema, spent, surfaceOf, within };
 };
