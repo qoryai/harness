@@ -11,6 +11,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Each workflow of the `software` stack that starts a reviewer and has no `review_group` lists
   its reviewers under `reviewers` in `qory-stack.yaml`. A run on a machine does nothing with
   the list. A qory without this key refuses the stack.
+- In a session on a member's computer, the end check asks for each reviewer that is due: one
+  that the workflow lists under `reviewers` and that reviews an output that the session stored.
+  When a review is still missing at the third check, the run stops and the member reads which
+  output was not reviewed, such as "The proposal was not reviewed, so the stage did not pass."
+  On a machine, nothing changes.
 - Mockups can be drawn on a member's computer: `pack-mockups.cjs` and `render-mockups.cjs` take
   `.qory/artifacts` when `/tmp/qory-artifacts` does not exist, and the browser is the first that
   exists of the list that the preflight uses, which now ends with Chrome and Chromium in

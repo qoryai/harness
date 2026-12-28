@@ -13068,6 +13068,152 @@ test('end: with an outbox, the third failed check writes fault.json in place of 
   assert.deepEqual(verdicts(qory.args), []);
 });
 
+// memberRunOf returns { root, run, report } for session of a run on the computer of a member, or
+// with walled of a run on a machine whose home has the same inputs.json. workflow is
+// qory.workflow. The index has each entry of stored, [type, number, more], as a version of this
+// run with the members of more, and the verdict body as version 2 of verdict. run ends the
+// session, and report takes the report of agent.
+function memberRunOf({ workflow, stored, body = { verdict: 'passed', track: STANDARD },
+  session = 2, walled = false, root = fixture(), outbox }) {
+  const home = path.join(tmp, `member-${++folders}`);
+  composed.runHome(home, { session, workflow: { judges: true, ...workflow }, outbox });
+  const plugin = composed.pluginAt(home, PLUGIN_FOLDER);
+  const writer = { kind: 'run', run_id: 'run_9f4n2', workflow: workflow.name };
+  const version = ([type, number, { name = 'main', ...more } = {}]) => ({ type, name,
+    versions: [{ id: `av_${type}_${number}`, number, writer, ...more }] });
+  const qory = stub(0, { index: { artifacts: [...stored, ['verdict', 2]].map(version) } });
+  const dir = path.join(qory.bin, 'store', 'verdict', 'main', 'v2');
+  fs.mkdirSync(dir, { recursive: true });
+  write(dir, 'verdict.json', body);
+  if (walled) qory.env.QORY_SESSION = String(session);
+  else delete qory.env.QORY_RUN_ID;
+  const at = { cwd: tmp, artifacts: [root], plugin, env: qory.env, walled: () => walled };
+  if (!fs.existsSync(path.join(root, '.reports'))) started(root, {});
+  return { root, qory, run: () => call(at, ['end', root,
+    ...(outbox ? ['--inputs', path.join(home, 'inputs.json')] : [])]),
+  report: (agent) => {
+    const file = path.join(root, '.reports', `${agent}-1.md`);
+    fs.writeFileSync(file, CLEAN);
+    passes(call(at, ['report', agent, file]));
+  } };
+}
+
+const ANALYZE = { name: 'analyze-request',
+  reviewers: ['proposal-reviewer', 'questions-reviewer', 'spec-reviewer'] };
+const PROPOSAL_DUE = 'Start proposal-reviewer on the proposal draft. This session recorded no ' +
+  'report of proposal-reviewer. Its report goes to .reports/proposal-reviewer-<n>.md, and ' +
+  'checks.cjs report records it.';
+
+test('end: in a member session, each reviewer of a stored output has reported', () => {
+  // Catches: a stage that passes with no review, and the report of an earlier session counted.
+  const { root, run, report } = memberRunOf({ workflow: ANALYZE, stored: [['proposal', 1]] });
+  const first = run();
+  assert.equal(first.status, 1, first.out);
+  assert.deepEqual(first.findings.slice(0, -1), [PROPOSAL_DUE]);
+  // A report file that no call of report took does not count, nor one of session 1.
+  memberRunOf({ workflow: ANALYZE, stored: [], session: 1, root }).report('proposal-reviewer');
+  assert.deepEqual(run().findings.slice(0, -1), [PROPOSAL_DUE]);
+  report('proposal-reviewer');
+  passes(run());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'),
+    'utf8')).reports.map((one) => one.session), [1, 2]);
+});
+
+test('end: in a member session, no reviewer is due without an output of this session', () => {
+  // Catches: a review asked for an output of an earlier session or for one that nobody reviews.
+  const none = (given) => passes(memberRunOf({ workflow: ANALYZE, ...given }).run());
+  none({ stored: [['proposal', 1, { withdrawn: true }]] });
+  none({ stored: [['proposal', 1, { writer: { kind: 'person', name: 'Sam' } }]] });
+  // The version names another workflow, as on a second computer, which has no notes.
+  none({ stored: [['proposal', 1, { writer: { kind: 'run', run_id: 'run_9f4n2',
+    workflow: 'write-specification' } }]] });
+  none({ stored: [['proposal', 1]], workflow: { ...ANALYZE, reviewers: ['spec-reviewer'] } });
+  none({ stored: [['proposal', 1]], workflow: { name: 'analyze-request' } });
+  for (const verdict of ['changes-requested', 'escalate']) {
+    none({ stored: [['proposal', 1]],
+      body: { verdict, points: [STOP_POINT], track: STANDARD } });
+  }
+  // An earlier round of the same workflow stored the version.
+  const { root, run, report } = memberRunOf({ workflow: ANALYZE, stored: [['proposal', 1]],
+    session: 1 });
+  report('proposal-reviewer');
+  passes(run());
+  assert.deepEqual(endJson(root).outputs, { 1: { 'proposal/main': 1, 'verdict/main': 2 } });
+  none({ stored: [['proposal', 1]], root });
+  assert.equal(memberRunOf({ workflow: ANALYZE, stored: [['proposal', 2]], root }).run()
+    .findings[0], PROPOSAL_DUE);
+});
+
+test('end: a machine asks for no reviewer, also with a home like that of a member', () => {
+  const { root, run, report } = memberRunOf({ workflow: ANALYZE, stored: [['proposal', 1]],
+    walled: true });
+  passes(run());
+  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 2: 2 } });
+  report('proposal-reviewer');
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(root, '.reports',
+    'results.json'), 'utf8')).reports[0]), ['file', 'agent', 'sha256']);
+});
+
+test('end: in a member session, the reviews that depend on the workflow are due', () => {
+  // Each line: the reviewers of the workflow, the stored output, and those that are due.
+  const lines = (reviewers, stored, prepare = () => {}) => {
+    const given = memberRunOf({ workflow: { name: 'implement-plan', reviewers },
+      stored: [stored] });
+    prepare(given.root);
+    return given.run().findings.filter((line) => line.startsWith('Start '))
+      .map((line) => line.split('.')[0]);
+  };
+  const build = ['check-reviewer', 'demo-reviewer', 'plan-reviewer'];
+  const script = ['demo-script', 1, { name: 'scenario-1' }];
+  assert.deepEqual(lines(build, ['build-plan', 1]),
+    ['Start plan-reviewer on the build-plan draft']);
+  assert.deepEqual(lines(build, script), ['Start check-reviewer on the demo-script draft']);
+  assert.deepEqual(lines(build, script, (root) =>
+    fs.mkdirSync(path.join(root, '.demo', 'scenario-1-frames'), { recursive: true })),
+  ['Start check-reviewer on the demo-script draft',
+    'Start demo-reviewer on the demo-script draft']);
+  assert.deepEqual(lines(['mockup-reviewer'], ['mockup', 1]),
+    ['Start mockup-reviewer on the mockup draft']);
+  assert.deepEqual(lines(['shape-reviewer'], ['mockup', 1]),
+    ['Start shape-reviewer on the verdict draft']);
+});
+
+test('end: the third failed check tells the member which outputs were not reviewed', () => {
+  const third = (stored, outbox) => {
+    const given = memberRunOf({ workflow: ANALYZE, stored, outbox });
+    given.run();
+    given.run();
+    assert.equal(given.run().status, 0);
+    return given.root;
+  };
+  const outbox = path.join(tmp, `outbox-${++folders}`);
+  fs.mkdirSync(outbox);
+  third([['proposal', 1]], outbox);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason: 'The proposal was not reviewed, so the stage did not pass.', module: 'core' });
+  // With no outbox folder, the member reads the same text as a point.
+  const text = (...types) => JSON.parse(fs.readFileSync(path.join(third(types.map((type) =>
+    [type, 3])), 'points.json'), 'utf8')).map((one) => one.text);
+  assert.deepEqual(text('questions'),
+    ['The questions were not reviewed, so the stage did not pass.']);
+  assert.deepEqual(text('proposal', 'spec', 'acceptance-criteria'), ['The proposal, the spec and ' +
+    'the acceptance criteria were not reviewed, so the stage did not pass.']);
+});
+
+test('each reviewer that the stack lists for a workflow reviews an output of the registry', () => {
+  // Catches: a reviewer in qory-stack.yaml that no output has, so that it is never due.
+  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
+  const { reviewersOf } = require(path.join(path.dirname(SCRIPT), 'lib', 'reviews.cjs'));
+  const { types, reviews } = loadRegistry(PLUGIN);
+  const known = new Set([...types, ...reviews].flatMap((def) => reviewersOf(def, null)));
+  const stack = fs.readFileSync(path.join(MODULES, '../stacks/software/qory-stack.yaml'), 'utf8');
+  const listed = [...stack.matchAll(/\breviewers: \[([^\]]*)\]/g)]
+    .flatMap((match) => match[1].split(',').map((name) => name.trim()));
+  assert.ok(listed.length > 0);
+  // spec-review is the role that spec-reviewer fills.
+  assert.deepEqual(listed.filter((name) => name !== 'spec-review' && !known.has(name)), []);
+});
+
 // In the last round of the loop of the stage, or a round after it, no next round follows: with
 // no point to write, the third failed check escalates with one point, the line that the
 // registry has under unfinished for the workflow of the session. In an earlier round, with

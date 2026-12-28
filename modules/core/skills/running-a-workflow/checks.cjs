@@ -120,7 +120,10 @@
 // bytes as the newest version of its type, and that each agent that starts.json counts has a
 // report `<agent>-<n>.md`, except in a review session, when the file of --inputs has
 // qory.review_session. It passes over the drafts and the agents of a type that the registry
-// marks as optional. It checks no text of a report. It counts its failed checks in
+// marks as optional. It checks no text of a report. In a session on the computer of a member
+// (memberRun of lib/run-id.cjs) it also checks that each reviewer of qory.workflow.reviewers of
+// inputs.json that is due reported in that session (lib/reviews.cjs), and records in end.json,
+// under outputs, the versions that the session found. It counts its failed checks in
 // `.reports/end.json`, and an end.json that cannot be read, or whose count is not a whole
 // number of 0 or more, counts as the last check. At the third, a session of a workflow under
 // ends_without_verdict in a round before the last ends with no verdict first. Else, unless the

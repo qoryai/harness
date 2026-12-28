@@ -539,6 +539,7 @@ module.exports = {
   type: 'questions',
   main: 'questions.json',
   words: 'questions',
-  reviewer: 'questions-reviewer',
+  plural: true,
+  reviewer: ['questions-reviewer'],
   check: questionsCheck,
 };

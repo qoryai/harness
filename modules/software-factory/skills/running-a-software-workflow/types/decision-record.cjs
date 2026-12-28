@@ -133,7 +133,7 @@ module.exports = (lib) => {
     type: 'decision-record',
     main: 'decision-record.md',
     words: 'technical decision record',
-    reviewer: 'decision-reviewer',
+    reviewer: ['decision-reviewer'],
     check: decisionRecord,
   };
 };

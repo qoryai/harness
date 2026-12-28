@@ -33,6 +33,15 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   escalate and the session recorded no verdict, it also removes the reports of the reviewers
   (`dropReports`): from clean reports, qory would send `passed` and lose the finding, such
   as "The build needs a change to its plan."
+- Only in a session on the computer of a member does it find a reviewer that never started
+  (`skills/running-a-workflow/lib/reviews.cjs`, `dueReviews`). A reviewer is due when the
+  session stored an output that it reviews and `qory.workflow.reviewers` of `inputs.json` has
+  it, and only a report that `checks.cjs report` took in the same session counts. It does not
+  see a second review after a fix, or a review that was skipped when nothing was stored. A
+  version has its workflow and no session. The versions of earlier sessions are in
+  `.reports/end.json` under `outputs`, so on a second computer a version of an earlier round of
+  the same workflow counts as one of the session. On a machine, a skipped reviewer gives no
+  finding.
 - It checks no draft of a type that the registry marks as `optional`, and finds no missing
   report of the agents that the mark lists, so an output that a run can end without stops no
   run (`skills/running-a-workflow/lib/registry.cjs`). `check` and `push` still check such an

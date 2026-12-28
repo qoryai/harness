@@ -629,7 +629,7 @@ module.exports = (lib) => {
     type: 'proposal',
     main: 'proposal.md',
     words: 'proposal',
-    reviewer: 'proposal-reviewer',
+    reviewer: ['proposal-reviewer'],
     check: proposal,
     // proposal finds a missing proposal.md: a proposal version has exactly one.
     mainOptional: true,
