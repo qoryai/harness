@@ -3097,6 +3097,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The second review of the walkthrough reads only the findings of the first review and the
+  lines that changed since. A fix changes only the lines of its finding, and when only findings
+  on wording are left, the run puts the reviewer's new sentences in place itself. Before, the
+  writer wrote both files again for each finding, and the second review read the whole change
+  again. A fault that the first review missed in a line that nobody changed now stays.
+- `check-reviewer` reports the line on how a check tests its criterion (`observed`), and the
+  result that the check writes, when it covers more than that criterion. Before, the text of
+  one criterion could repeat that of another.
 - Each run of Build can correct a demo script 2 times. Before, a script had 2 corrections over
   the whole work item, so a later Build could not repair a demo that had used them up. The build
   ledger takes the step ids `script:scenario-<N>#2` to `#99`.
