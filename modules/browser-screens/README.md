@@ -45,8 +45,8 @@ styles or templates, such as `.html`, `.css`, `.tsx`, `.vue`, `.erb` or `.blade.
 - With no picture of a page, they write nothing on its layout, and the last message of the
   review names the page.
 - Known limits: a screen in a plain `.ts`, `.js`, `.py` or `.go` file starts neither. A test
-  or an email template of a listed type starts both. A picture shows a page as it opens, not
-  a state that needs a click. Contrast is judged from the colours in
+  or an email template of a listed type starts both. A picture shows a page as it opens, or
+  after the few actions that the developer wrote for it. Contrast is judged from the colours in
   the code, because no tool measures it.
 
 [`scripting-demos`]: skills/scripting-demos/SKILL.md

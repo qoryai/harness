@@ -59,7 +59,7 @@ const https = require('node:https');
 
 const { BROWSER_START_MS, Browser, findBrowser } = require('./browser.cjs');
 const { capture } = require('./capture.cjs');
-const { DISK_CODES, replay, signIn } = require('./replay.cjs');
+const { DISK_CODES, describe, replay, signIn } = require('./replay.cjs');
 const { runKey } = require('./secrets.cjs');
 const { commandEnv, marker } = require('./supervise.cjs');
 
@@ -332,8 +332,14 @@ const signIns = (spec) => inBrowser(spec, spec.setups, (page, setup, env) =>
 // for are not opened. A page that does not open, or that stops answering before its pictures are
 // taken, fails no run of the pictures of pages: it is in refused of capture, and the run ends
 // there, as what the page still does, or the other origin that it opened, would fail the next
-// one.
+// one. The action that failed has its number after the first, the open of the page.
+// A run after the first with needMs, the most time that its page takes, is not begun when less is
+// left: reached of its capture is 0.
 const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
+  if (one.needMs && one !== spec.runs[0] && Date.now() + one.needMs > allowance.end) {
+    return { ok: true, step: null, why: null, outside: null,
+      capture: { kind: 'pages', files: [], refused: [], reached: 0 } };
+  }
   const options = { base: spec.serve.url, env, actionMs: spec.actionMs, openMs: spec.openMs };
   const first = await signIn(page, one.setup, { ...options, signedInMs: spec.signedInMs,
     until: allowance.until === Infinity ? undefined : allowance.until });
@@ -347,7 +353,8 @@ const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
       if (taken && await taken.begin(place) === false) break;
       const done = await replay(page, step, { ...options, origin });
       if (done.failure && taken && taken.refuse) {
-        taken.refuse(place, done.failure.why, done.failure.outside);
+        const { place: at, action, why, outside } = done.failure;
+        taken.refuse(place, at ? `${describe(action, at - 1)} failed: ${why}` : why, outside);
         break;
       }
       if (done.failure) {

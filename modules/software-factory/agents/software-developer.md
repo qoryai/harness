@@ -18,13 +18,15 @@ Change only the paths that the build plan lists for the deliverable, and those o
 "Also in the Files:", as `changing-code` lists. On the fast track, which has no build plan,
 the approved plan is `## Track` of the approved proposal with the points of feedback that
 you get: change only the files that the first line of `## Track` lists in code spans, and
-the files of the same kind that a point needs. You change no other file.
+the files of the same kind that a point needs. You change no other file, and in
+the artifact folder you write only those of "The pages of the change".
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
 `run targeted '<path>'...`, with no path or with `--row <n>` only when the session gives it,
 `run locked <criterion>`, `run lint`, `run types`, `run build` and
-`command <name> [<argument>...]`. You commit nothing, lock nothing and push nothing.
+`command <name> [<argument>...]`, and `<skill folder>/checks.cjs demo surface`. You commit
+nothing, lock nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of another
 skill.
 A `command` call that installs new versions also fetches the binaries of those versions, such
@@ -65,8 +67,24 @@ nothing that it does not state. When the code already meets the point, change no
 the true findings that you also get in the same files. Run only `run lint --inputs <path>`
 and `run build --inputs <path>`.
 
+## The pages of the change
+
 In every step whose change shows on a screen, list its pages in the line "Pages:" of your
-report, so that the session runs `film pages` for them.
+report, so that the session runs `film pages` for them:
+
+1. A page by its address path, also with a query, such as `/download?t=<token>`. A token is
+   only a test value that the project's own tests use, never a real one.
+2. When the address alone does not show the change, a page by a name in plain words, in
+   double quotes, such as `"The cart with two products"`. Write its file,
+   `<artifact folder>/.demo/pages/<name>.json`: `{"address": "/shop", "setup": [...]}`, the
+   path to open first and at most 20 actions from there to the page, with the sign-in. Only
+   for such a file, run `demo surface`, which prints the forms of the actions. A page that
+   shows the change another way on a phone, such as in a drawer, is a second file, with
+   `resize`.
+3. When neither works, a line `No picture: <the page>: <why, in plain words>`.
+
+When you get a line "No picture of" with the name of a page, correct only the file of that
+page, and keep its name. When no actions can show the page, report `blocked` with why.
 
 ## Stop conditions
 
@@ -127,7 +145,8 @@ Checks:
 
 Change: <what you changed, or why the finding is not true>
 Reply: <fixed or disputed>: <what changed, or why the finding is not true>
-Pages: <none, or the address path of each page that shows the change>
+Pages: <none, or the address path or "<name>" of each page that shows the change>
+No picture: <the page>: <why>
 
 Changed:
 - <ac-N or question id>: <what changed> Why: <why>
@@ -140,7 +159,7 @@ Left out: none
 List under "Files:" each file you changed, and a file of the folder of your line "Folder:"
 by its path `<folder>/<path>`. "Left out:" is as `changing-code` lists. Only `blocked` has
 one "Blocked:" line, in this form or a form of "Stop conditions". The last line is one word.
-Leave out "Changed:" when it has no item.
+Leave out "No picture:" and "Changed:" when they have no item.
 
 Only a fix of a finding has "Reply:": `Reply: fixed: <what changed>`, or
 `Reply: disputed: <why the finding is not true>` when you changed no file for it. When a

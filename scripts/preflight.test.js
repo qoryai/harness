@@ -118,6 +118,8 @@ const http = require('http');
 const other = 'http://127.0.0.1:' + process.env.OTHER_PORT + '/sign-in';
 let served = false;
 const page = (body) => '<!doctype html><html><body>' + body + '</body></html>';
+const bar = (color, body) => '<!doctype html><html><body style="margin: 0"><div id="bar" ' +
+  'style="height: 60px; background: ' + color + '"></div>' + body + '</body></html>';
 const form = (wrong) => page('<form method="post" action="/session">' +
   (wrong ? '<p>Wrong password</p>' : '') + '<input id="email" name="email">' +
   '<input id="password" name="password" type="password">' +
@@ -182,6 +184,27 @@ http.createServer((req, res) => {
     return;
   }
   if (req.url === '/never') return;
+  if (req.url === '/cart/add') {
+    const count = (/count=([0-9]+)/.exec(req.headers.cookie) || [0, 0])[1];
+    res.writeHead(303, { Location: '/cart', 'set-cookie': 'count=' + (Number(count) + 1) + '; Path=/' });
+    return res.end();
+  }
+  if (req.url === '/cart') {
+    const count = (/count=([0-9]+)/.exec(req.headers.cookie) || [0, 0])[1];
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(bar(['#0000ff', '#00ff00', '#ff0000'][count], '<p>In the cart: ' + count +
+      '</p><a id="add" href="/cart/add">Add</a>'));
+  }
+  // A part that a click opens, and that the page closes at a width from or up to that of its path.
+  if (req.url.startsWith('/panel-')) {
+    const [side, width] = req.url.slice(7).split('-');
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(bar('#0000ff', '<button id="open">Open</button><script>const show = (color) => {' +
+      'document.getElementById("bar").style.background = color; };' +
+      'document.getElementById("open").onclick = () => show("#ff0000");addEventListener("resize", ' +
+      '() => { if (innerWidth ' + (side === 'phone' ? '>' : '<') + width + ') show("#0000ff"); });' +
+      '</script>'));
+  }
   if (req.url === '/slow' && !served) {
     served = true;
     setTimeout(() => res.end(page('<h1>Built</h1>')), 12000);
@@ -3706,6 +3729,101 @@ test('film pages: a page that does not open, or stops answering, is alone withou
   assert.equal(late.status, 3, late.out + late.err);
   assert.deepEqual(late.out.split('\n').slice(0, 2), ['Open fewer pages, then run film pages ' +
     'again.', '  The pictures ran past their limit of 8 s.']);
+});
+
+// pageFile writes the file of the page called name, with the address and the setup, and barAt
+// returns the colour of the bar of the page's picture at each width.
+const pageFile = (here, name, address, setup) => {
+  const folder = path.join(here.root, '.demo', 'pages');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, `${name}.json`), JSON.stringify({ address, setup }));
+};
+const barAt = (here, name) => [360, 768, 1280].map((width) => pixels(path.join(here.root, '.film',
+  'pages', `page-${name}-${width}.png`)).at(150, 20));
+const [BLUE, GREEN, RED] = ['0000ff', '00ff00', 'ff0000'];
+
+test('film pages: a file opens a page after its actions, in a new page of the browser, and one ' +
+  'whose action fails holds up no other', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
+  const add = [{ do: 'click', target: '#add' }, { do: 'wait', text: 'In the cart: 1' }];
+  pageFile(here, 'The cart with two products', '/cart', [...add, { do: 'click', target: '#add' },
+    { do: 'wait', text: 'In the cart: 2' }]);
+  pageFile(here, 'The cart with a gift', '/cart', [...add, { do: 'click', target: '#gift' }]);
+  pageFile(here, 'The cart with one product', '/cart', add);
+  pageFile(here, 'A page that is gone', '/gone', []);
+  // The names come first: the paths are opened before the files.
+  const done = call(['film', 'pages', 'The cart with two products', 'The cart with a gift',
+    'A page that is gone', 'The cart with one product', '/cart', '--artifacts', here.plan],
+  here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  const lines = done.out.trim().split('\n');
+  assert.match(lines[0], /^No picture of The cart with a gift: action 3 \(click #gift\) failed: .+[^.]\.$/);
+  assert.deepEqual(lines.slice(1, 3), ['No picture of A page that is gone: it answered 404.',
+    'Took 9 pictures of 3 pages in .film/pages/ at 360, 768, 1280 px.']);
+  assert.equal(lines.length, 6);
+  assert.match(lines[4], /^Push: artifact push screenshot --name page-the-cart-with-two-products --note 'The cart with two products' /);
+  assert.deepEqual(barAt(here, 'cart'), [BLUE, BLUE, BLUE]);
+  assert.deepEqual(barAt(here, 'the-cart-with-two-products'), [RED, RED, RED]);
+  assert.deepEqual(barAt(here, 'the-cart-with-one-product'), [GREEN, GREEN, GREEN]);
+});
+
+test('film pages: the first picture is at the width that the actions of a file left', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
+  const open = { do: 'click', target: '#open' };
+  pageFile(here, 'The menu on a phone', '/panel-phone-600', [{ do: 'resize', width: 390 }, open]);
+  pageFile(here, 'The panel at the side', '/panel-side-1000', [open]);
+  const done = call(['film', 'pages', 'The menu on a phone', 'The panel at the side',
+    '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.deepEqual(barAt(here, 'the-menu-on-a-phone'), [RED, BLUE, BLUE]);
+  assert.deepEqual(barAt(here, 'the-panel-at-the-side'), [BLUE, BLUE, RED]);
+});
+
+test('film pages: a file that the time of the call has no room for is still due', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
+  pageFile(here, 'The cart', '/cart', []);
+  pageFile(here, 'The cart with a wait', '/cart', [{ do: 'wait', text: 'In the cart',
+    timeout_ms: 60000 }]);
+  const film = (...names) => call(['film', 'pages', ...names, '--artifacts', here.plan],
+    { ...here.deps, preflight: { ...here.deps.preflight, openMs: 2000, maxMs: 80000 } });
+  const first = film('/orders', 'The cart with a wait', 'The cart');
+  assert.equal(first.status, 0, first.out + first.err);
+  assert.match(first.out, /^Took 6 pictures of 2 pages /);
+  assert.equal(first.out.trim().split('\n').at(-1), "Still due: 'The cart with a wait'");
+  assert.match(film('The cart with a wait').out, /^Took 3 pictures of 1 page /);
+});
+
+test('film pages: a file with a mistake gets no run, and a line with the mistake', async () => {
+  const here = await filming([scenario('scenario-1', ...ORDERS)]);
+  const env = { ...here.deps.env, QORY_OUTBOX: '' };
+  const whyOf = (name) => {
+    const done = call(['film', 'pages', name, '--artifacts', here.plan], { ...here.deps, env,
+      preflight: { ...here.deps.preflight, browsers: [] } });
+    assert.equal(done.status, 0, done.out + done.err);
+    const [line, ...more] = done.out.trim().split('\n');
+    assert.deepEqual(more, []);
+    const start = `No picture of ${name}: `;
+    assert.ok(line.startsWith(start), line);
+    return line.slice(start.length);
+  };
+  assert.equal(whyOf('The cart'), '.demo/pages/The cart.json cannot be read.');
+  const form = '.demo/pages/The cart.json needs address, a path that starts with /, and setup, ' +
+    'and no other key.';
+  pageFile(here, 'The cart', 'cart', []);
+  assert.equal(whyOf('The cart'), form);
+  fs.writeFileSync(path.join(here.root, '.demo', 'pages', 'The cart.json'), '{"address": "/cart"}');
+  assert.equal(whyOf('The cart'), form);
+  fs.writeFileSync(path.join(here.root, '.demo', 'pages', 'The cart.json'), '{');
+  assert.equal(whyOf('The cart'), '.demo/pages/The cart.json is no valid JSON.');
+  pageFile(here, 'The cart', '//example.com/cart', []);
+  assert.match(whyOf('The cart'), /^the address of \.demo\/pages\/The cart\.json is not under http:/);
+  pageFile(here, 'The cart', '/cart', [{ do: 'hover', target: '#add' }]);
+  assert.match(whyOf('The cart'), /The cart\.json/);
+  pageFile(here, 'The cart', '/cart', [{ do: 'type', target: '#add', variable: 'ANTHROPIC_API_KEY' }]);
+  assert.match(whyOf('The cart'), /types ANTHROPIC_API_KEY, which is a secret of this run\.$/);
+  // Another word than a path or a plain name is refused, as before.
+  const other = call(['film', 'pages', 'https://example.com', '--artifacts', here.plan], here.deps);
+  assert.equal(other.status, 1, other.out + other.err);
 });
 
 test('film pages: a path outside the App address is refused before any run', async () => {

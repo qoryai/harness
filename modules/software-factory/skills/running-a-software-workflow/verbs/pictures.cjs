@@ -9,7 +9,7 @@
 const path = require('node:path');
 
 const { takeInputs } = require('../lib/limits.cjs');
-const { lacking, namedPages, unseenLine } = require('../lib/page-names.cjs');
+const { changedOf, lacking, unseenLine } = require('../lib/page-names.cjs');
 const { gathered } = require('../lib/picture-parts.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
@@ -22,7 +22,7 @@ function facts(lib) {
 
   // insideApp returns the test of a page that is under address(), the App address, as a page
   // outside it would fail the whole film. With no address, each page passes, and film pages
-  // gives the cause.
+  // gives the cause. So does the name of a page that a file opens, whose address film pages reads.
   function insideApp(address) {
     let url = null;
     try {
@@ -30,14 +30,15 @@ function facts(lib) {
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
     }
-    return (page) => url === null || within(page, url);
+    return (page) => url === null || !page.startsWith('/') || within(page, url);
   }
 
   // changedPages returns the changed pages of the standard track, whose pictures the reviewers of
   // the screens open, for verb: { why } with none, as the change has no screen file or no
   // reviewer reads pictures, else { screens, steps, heads, pages }. screens is the entries of
   // the changed screen files, and pages has { path, name, files } of each page of screenPages,
-  // with files the names of its current pictures.
+  // with files the names of its current pictures, and { path, name, why, files } of each page of
+  // noPictures.
   function changedPages(io, inputs, verb) {
     const start = starts.readStart(io.cwd, inputs, io.env);
     const surface = lib.readDemoSurface(io.plugin, verb);
@@ -54,8 +55,9 @@ function facts(lib) {
     const address = () => (lib.demoAddress(io.plugin, verb).kind === 'none' ? null
       : lib.readPlan(starts.planIo(io, undefined, start)).address);
     const current = new Map(lib.currentPages(context, steps).map((one) => [one.name, one.files]));
-    const pages = namedPages(lib.screenPages(steps, heads,
-      checks.demoScripts(artifactFolder(io), io), insideApp(address)))
+    const paths = lib.screenPages(steps, heads, checks.demoScripts(artifactFolder(io), io),
+      insideApp(address));
+    const pages = changedOf(paths, lib.noPictures(lib.builtRows(steps, heads).reverse(), paths))
       .map((one) => ({ ...one, files: current.get(one.name) || [] }));
     return { why: null, screens, steps, heads, pages };
   }

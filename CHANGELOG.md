@@ -49,6 +49,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   takes new pictures after any new commit. A change with no screen file starts no app. On the
   standard track too, `film pages` now puts back each file that the app changed or added in the
   checkout and that git does not ignore.
+- A page whose address alone does not show the change gets its pictures too, on both tracks,
+  such as "The cart with two products". The developer names it in its report and writes
+  `.demo/pages/<name>.json`, with the address and a few actions in the form of the `setup` of a
+  demo. When an action fails, the developer corrects the file once. A page that no picture can
+  show has a line `No picture:` in the report of the developer, and the review and the build
+  report name it.
 - `review-implementation` and the review of Verify open only pictures of the change as it is.
   When a changed page has no such picture, the last message of `review-implementation` has the
   line "Nobody looked at the layout of /orders and /settings: the run has no picture of them."

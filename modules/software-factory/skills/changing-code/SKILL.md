@@ -35,7 +35,8 @@ folder.
 
 - When the change needs any other path, change no file, and report the change that the
   build plan needs.
-- Change no locked file, nothing under `.qory/`, and add no `.gitignore` file.
+- Change no locked file, nothing under `.qory/` but a file `.demo/pages/<name>.json` of the
+  artifact folder, and add no `.gitignore` file.
 - In a step `fix:p<N>`, or `fix:f<N>` of a `Fix first:` finding, the point or the finding can
   name a criterion, such as `ac-4`, or the file of a locked check, outside double quotes, and
   ask only to change that check. Then change no file. While the check has the problem, report

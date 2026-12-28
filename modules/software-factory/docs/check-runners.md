@@ -894,8 +894,9 @@ On the standard track, `film pages --due` lists the pages for the two reviewers 
 screens. The pictures are due when a file of the whole change matches the `paths` of a
 member of the group `reviewers` that the module of the demo surface provides, as
 `roles.json` has them. The pages are those of the lines "Pages:" of the developer's reports,
-the newest first, then those that the demo scripts open. A page with a current picture is
-not due: one that was pushed after the newest step with a new commit ended. A line "No
+the newest first, then those that the demo scripts open. A page of a line "No picture:" of a
+report has no picture, and the review and the build report name it. A page with a current
+picture is not due: one that was pushed after the newest step with a new commit ended. A line "No
 picture of <files>: <reason>." has the changed files when no page has an address. A line "No
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
@@ -930,10 +931,20 @@ page that does not open, that stops answering or that opens another origin gets 
 picture of <page>: <why>.", and the call ends there: the pages after it are still due. It
 also names each picture that is left out because those of its page have more than 10 MiB,
 the most of one version. For each page it prints a line `Push:`, and for each older picture
-of a page a line `Withdraw:`, with the arguments of `qory`. The pictures count only as the
-newest versions that the newest done `implement-fast-track` step with pictures lists under
-`pushed` in the build ledger, when its commit is the verified commit and its run pushed
-them. A later step with no pictures keeps them. With no such picture, the criterion is not
+of a page a line `Withdraw:`, with the arguments of `qory`.
+
+A page whose address alone does not show the change, such as a cart with two products, has a
+name in the line "Pages:", in double quotes, and the file `.demo/pages/<name>.json` in the
+artifact folder: the `address` to open and the `setup`, at most 20 actions in the form of the
+`setup` of a demo script, with the sign-in. `film pages` opens these pages after those with an
+address, each in a new page of the browser. The first picture is at the width that the actions
+left, as a drawer can be open at that width only. A page that fails gets the line "No picture
+of <name>: <why>.", and the others go on. The developer then corrects its file, once
+(`skills/running-a-software-workflow/lib/demo-script.cjs:198-234`).
+
+The pictures of the fast track count only as the newest versions that the newest done
+`implement-fast-track` step with pictures lists under `pushed` in the build ledger, when its
+commit is the verified commit and its run pushed them. A later step with no pictures keeps them. With no such picture, the criterion is not
 met, with the evidence "No picture shows it.", and goes back to Build. A criterion with the
 check `Person` shows the same pictures, or with none "No picture or film shows it." The push
 check judges a row whose proof is such a picture the same way, and refuses a `Person` row

@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { PAGE_WIDTHS, PAGES_FILE } = require('./capture.cjs');
-const { PAGES_NAME, lacking, listed, pictureFile } = require('./page-names.cjs');
+const { PAGES_NAME, lacking, listed, pictureFile, plainName } = require('./page-names.cjs');
 const git = require('./git.cjs');
 const { regular } = require('./runner.cjs');
 const { SCHEMAS } = require('./template.cjs');
@@ -552,7 +552,8 @@ module.exports = (lib) => {
   // of, in the order of its list, PAGES_FILE in .film/pages/ of the artifact folder root, with
   // files the names of its pictures that are regular files there, or that the list has as those
   // of the stage.
-  // A missing or unreadable list, and a path that PAGE_PATH does not match, give no page.
+  // A missing or unreadable list gives no page, and so does a path that PAGE_PATH does not match
+  // and that is no name of plainName.
   // shortcut: the list shows the pictures that film pages took in this session, not those that
   // the push stored: the session removes the folder at its start, and the pictures of a page
   // whose push fails. Replace it with the pushed versions when the session pulls them before
@@ -575,7 +576,8 @@ module.exports = (lib) => {
       return [];
     }
     if (!Array.isArray(pages)) return [];
-    return pages.filter((one) => isObject(one) && PAGE_PATH.test(one.path) &&
+    return pages.filter((one) => isObject(one) && typeof one.path === 'string' &&
+      (PAGE_PATH.test(one.path) || plainName(one.path) === one.path) &&
       PAGES_NAME.test(one.name)).map((one) => ({ path: one.path, name: one.name,
       files: PAGE_WIDTHS.map((width) => pictureFile(one.name, width))
         .filter((name) => regular(path.join(folder, name)) ||

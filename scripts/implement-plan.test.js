@@ -4304,26 +4304,37 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'With 0 and no line that starts with "Picture due:", end this section.',
     'write each of its lines that starts with "No picture of" or "No page known for" in your ' +
       'output. When its last line starts with "Pages: none", end this section.',
-    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of ' +
+    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path or name of ' +
       'that last line',
     'With any exit, write any line that starts with "Could not restore" in your output.',
     'also write "No picture of <the paths>: " and its first line, and end this section.',
     'Run each line `Push: <arguments>` that step 2 printed as `<qory> <arguments>`.',
     'With 4, or after a third failure, remove the files of that line',
     'When the last line of step 2 is `Still due: \'<path>\'...`, do steps 2 to 4 with those paths.',
+    // The developer corrects the file of a page once.
+    'Once for each name, not a path, in a line "No picture of <name>: <why>" of step 2: start ' +
+      'the developer with that line, for no step and no attempt, and do steps 2 to 4 with that name.',
     // A refused push leaves the older pictures of the pages in place.
-    'When each push of step 3 exited with 0, run each line `Withdraw: <arguments>`',
+    'When each push of step 3 exited with 0, run each line `Withdraw: <arguments>` of the last ' +
+      'call of step 2',
     'write "The run could not withdraw older pictures: "');
   contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
     '"Pictures", end the run');
   // The developer lists the pages in each step, not only on the fast track.
   contains(agent('software-developer'), 'In every step whose change shows on a screen, list its ' +
     'pages in the line "Pages:" of your report');
+  inOrder(section(agent('software-developer'), 'The pages of the change'),
+    'A page by its address path, also with a query',
+    'A token is only a test value that the project\'s own tests use, never a real one.',
+    'When the address alone does not show the change, a page by a name in plain words',
+    'Only for such a file, run `demo surface`',
+    'When neither works, a line `No picture: <the page>: <why, in plain words>`.');
 });
 
 // The runner of film pages: it starts no app and no browser, and writes a small file for each
 // picture. As an app may do, it writes a new dev.log and changes README.md. With the file
-// down beside it, the app does not start. The pictures of the page /large have 12 MiB in all.
+// down beside it, the app does not start. The pictures of the page /large have 12 MiB in all. A
+// page of a file with an action on #broken fails.
 // With LIMIT in its environment, the time of the call has room for that many pages.
 const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
 const DOWN = path.join(tmp, 'down');
@@ -4341,7 +4352,7 @@ if (!spec.serve) {
     save({ app: { started: false, ran: true, why: 'it ended with code 1' }, runs: [],
       part: 'the app' });
   } else {
-    const { capture, steps } = spec.runs[0];
+    const runs = spec.runs.map(({ capture, steps }) => {
     const reached = Math.min(Number(process.env.LIMIT || steps.length), steps.length);
     const files = steps.slice(0, reached).flatMap((step, at) => capture.widths.map((width, place) => {
       const file = 'pages-' + (at + 1) + '-' + width + '.png';
@@ -4349,9 +4360,12 @@ if (!spec.serve) {
       fs.writeFileSync(capture.dir + '/' + file, large ? Buffer.alloc((3 + place) * ${MIB}) : 'png');
       return file;
     }));
-    save({ app: { started: true, ran: true, why: null }, unfinished: null,
-      runs: [{ ok: true, step: null, why: null, outside: null,
-        capture: { kind: 'pages', files, refused: [], reached } }] });
+    const refused = JSON.stringify(steps).includes('#broken')
+      ? [{ step: 1, why: 'action 1 (click #broken) failed: no element' }] : [];
+    return { ok: true, step: null, why: null, outside: null,
+      capture: { kind: 'pages', files, refused, reached } };
+    });
+    save({ app: { started: true, ran: true, why: null }, unfinished: null, runs });
   }
 }
 `);
@@ -4480,6 +4494,38 @@ test('film pages --due on the standard track: a fix in the second session of one
   // The report of the first session has the page of the file.
   assert.deepEqual(duePages(w, second), ['Picture due: 1 changed screen file.',
     DUE('/orders')]);
+});
+
+test('a page of a file gets its pictures under its name, and one with no picture is named', () => {
+  const w = screenWork(['/orders']);
+  const call = session(w);
+  screenStep(w, call, VIEW, '"The cart with two products", /cart?t=test, "The menu"\n' +
+    'No picture: The download page: only the link in the mail opens it\nNo picture: The menu: no');
+  const names = ['/cart?t=test', 'The cart with two products', 'The menu', '/orders'];
+  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.', DUE(...names)]);
+  const file = (name, target) => {
+    fs.mkdirSync(path.join(w.artifacts, '.demo', 'pages'), { recursive: true });
+    fs.writeFileSync(path.join(w.artifacts, '.demo', 'pages', `${name}.json`), JSON.stringify({
+      address: '/shop', setup: [{ do: 'click', target }] }));
+  };
+  file('The cart with two products', '#add');
+  file('The menu', '#broken');
+  const got = filmPages(w, call, ...names);
+  assert.deepEqual(got.lines, ['No picture of The menu: action 1 (click #broken) failed: no element.',
+    TOOK(3)]);
+  assert.deepEqual(got.pushed, [['page-cart-t-test', 0], ['page-orders', 0],
+    ['page-the-cart-with-two-products', 0]]);
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.film/pages/pages.json')).pages
+    .map((one) => one.path), [...names, 'The download page']);
+  assert.equal(duePages(w, call).at(-1), DUE('The menu'));
+  assert.equal(seen(w, call).at(-1), 'Nobody looked at the layout of The menu and The download ' +
+    'page: the run has no picture of them.');
+  // The developer corrects the file, and the next call has only that page.
+  file('The menu', '#open');
+  assert.deepEqual(filmPages(w, call, 'The menu').pushed, [['page-the-menu', 0]]);
+  assert.deepEqual(duePages(w, call), [PICTURED]);
+  assert.equal(seen(w, call).at(-1), 'Nobody looked at the layout of The download page: the run ' +
+    'has no picture of it.');
 });
 
 test('film pages: 13 pages in several calls, each page an artifact of its own', () => {
@@ -4629,6 +4675,13 @@ test('film pages --due on the standard track: a line names the screen files of a
   assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
     'No page known for views/help.html: the report of deliverable:d-2 has no address.',
     DUE('/orders')]);
+  // A line "No picture:" names the page of the file.
+  const other = screenWork();
+  const again = session(other);
+  screenStep(other, again, VIEW, 'none\nNo picture: The help page: no action opens it');
+  assert.deepEqual(duePages(other, again), ['Picture due: 1 changed screen file.', 'No picture of ' +
+    'views/orders.html: no report and no demo script has the address of a page.',
+  'Pages: none: no page has an address.']);
   // A built row of a folder that this run lacks changes nothing.
   addRow(w, call, { id: 'deliverable:d-3', folder: 'gone', base: 'a'.repeat(40),
     commit: 'b'.repeat(40) });

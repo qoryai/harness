@@ -292,14 +292,18 @@ test('a change that shows on a screen never stops the run, and the session takes
     'and, when a developer ran in this step, `--report <file>` for its report.',
     'With "Pages: none: <reason>", write',
     'With an exit other than 0, write',
-    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of ' +
+    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path or name of ' +
     'that last line',
     'with `--folder <name>` for a folder of the change whose section of the proposal has the ' +
     '`serve` row, and with a tool timeout of at least 600 s.',
     'Run each line `Push: <arguments>` that step 3 printed as `<qory> <arguments>`.',
     'With 4, or after a third failure, remove the files of that line',
     'When the last line of step 3 is `Still due: \'<path>\'...`, do steps 3 to 5 with those paths.',
-    'When each push of step 4 exited with 0, run each line `Withdraw: <arguments>`');
+    // The developer corrects the file of a page once.
+    'Once for each name, not a path, in a line "No picture of <name>: <why>" of step 3: start ' +
+    'the developer with that line, for no attempt, and do steps 3 to 5 with that name.',
+    'When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` of the last ' +
+    'call of step 3');
   // Each picture that is not taken has its reason in the output of the session.
   for (const line of ['write "Pictures: <reason>" in your output, and end this section', '"The run took no picture of the changed pages: " and its first ' +
     'line in your output, and end this section', '"The run took pictures of <the path> and could not ' +
@@ -320,7 +324,8 @@ test('a change that shows on a screen never stops the run, and the session takes
   assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /screen|page|picture/i);
   // The developer lists the pages in its report.
   assert.match(section(agent('software-developer'), 'Expected output'), new RegExp('\\nPages: ' +
-    '<none, or the address path of each page that shows the change>\\n'));
+    '<none, or the address path or "<name>" of each page that shows the change>\\n' +
+    'No picture: <the page>: <why>\\n'));
 });
 
 test('the developer takes ## Track with the points of feedback as the approved plan, and ends with Left out:', () => {
@@ -1767,19 +1772,20 @@ const top = spec.serve.cwd;
 fs.writeFileSync(top + '/dev.log', 'started');
 fs.appendFileSync(top + '/README.md', 'Served.');
 fs.appendFileSync(top + '/locales/en.json', ' ');
-const { capture, steps } = spec.runs[0];
+const runs = spec.runs.map(({ capture, steps }) => {
 const gone = steps.findIndex((step) => JSON.stringify(step).includes('/gone'));
 const files = steps.filter((step, at) => at !== gone).flatMap((step, at) =>
   capture.widths.map((width) => 'pages-' + (at + 1) + '-' + width + '.png'));
 const refused = gone < 0 ? [] : [{ step: gone + 1, status: 404 }];
 for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
 const broken = steps.findIndex((step) => JSON.stringify(step).includes('/broken'));
-const run = broken < 0
+return broken < 0
   ? { ok: true, step: null, why: null, outside: null, capture: { kind: 'pages', files, refused } }
   : { ok: false, step: broken + 1, why: 'action 1 (open /broken) failed: no page',
     outside: null };
+});
 fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
-  signIns: [], runs: [run], unfinished: null }) + '\\n', { flag: 'wx' });
+  signIns: [], runs, unfinished: null }) + '\\n', { flag: 'wx' });
 `);
 const PICTURES = { runner: PAGES_RUNNER, browsers: [process.execPath] };
 
@@ -1801,9 +1807,8 @@ function pictures(w, call, written) {
   const got = { pushed: [], due: call('film', 'pages', '--due', ...I(w),
     ...(written ? ['--report', written] : [])) };
   assert.equal(got.due.status, 0, got.due.out + got.due.err);
-  const pages = got.due.lines.at(-1).replace(/^Pages: /, '').split(' ')
-    .map((one) => one.replace(/^'|'$/g, ''));
-  if (pages[0] === 'none:') return got;
+  const pages = [...got.due.lines.at(-1).matchAll(/'([^']*)'/g)].map((one) => one[1]);
+  if (!pages.length) return got;
   got.film = call('film', 'pages', ...pages, ...I(w));
   if (got.film.status !== 0) return got;
   for (const line of linesOf(got.film, 'Push')) {
@@ -1910,6 +1915,39 @@ test('a fast-track change with a screen file: the session takes pictures of its 
     'step 1.']);
   assert.equal(fs.existsSync(path.join(w.repo, 'dev.log')), false);
   assert.equal(read(w.repo, 'README.md'), 'The shop.\n');
+});
+
+test('a page of a file and a page with no picture are in the build report by their names', () => {
+  const w = work({ serve: ADDRESS });
+  w.plugin = screenPlugin(true);
+  w.preflight = PICTURES;
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const name = 'The labels after a search';
+  const folder = path.join(w.artifacts, '.demo', 'pages');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, `${name}.json`), JSON.stringify({ address: '/orders',
+    setup: [{ do: 'type', target: '#search', text: '1042' }] }));
+  const unseen = 'No picture: The download page: only the link in the mail opens it';
+  const written = changed(w, call, LABELS, `"${name}"\n${unseen}`);
+  const got = pictures(w, call, written);
+  assert.equal(got.due.lines.at(-1), DUE(name));
+  assert.deepEqual(got.pushed, ['--pushed', 'screenshot/page-the-labels-after-a-search/1']);
+  const text = finish(w, call, written, got.pushed);
+  assert.ok(text.includes(`Check the pictures of the changed page ${name} at 360, 768 and 1280 ` +
+    'pixels wide, in screenshot page-the-labels-after-a-search under Outputs of Build.\n'), text);
+  assert.ok(text.includes('## Changed pages with no picture\n\n- The download page\n'), text);
+  // With no other page, nothing is due, and the report still names it.
+  const none = report(w, 'software-developer', developerReport(w, ['README.md'],
+    `none\n${unseen}`));
+  const bare = work({ serve: ADDRESS });
+  Object.assign(bare, { plugin: w.plugin, preflight: PICTURES });
+  const again = session(bare);
+  assert.equal(begin(bare, again).status, 0);
+  changed(bare, again, LABELS, 'none');
+  const late = again('film', 'pages', '--due', ...I(bare), '--report', none);
+  assert.deepEqual(late.lines, ['Pages: none: no criterion and no report has the address of a page.']);
+  assert.deepEqual(filmed(bare), ['The download page']);
 });
 
 // A later step on a new commit whose developer lists no page still takes the pictures of the
