@@ -529,14 +529,19 @@ function emptyBlob(Missing, cwd, env) {
 // stagedTree writes the tree of head with each path of paths as the checkout has it, through
 // the index file index, and returns its id: freeze commits that tree, and diff --uncommitted
 // compares with it. An untracked .gitignore file that git ignores, a path of ignores, needs
-// -f; no other path gets it, so that git add takes no ignored file below a folder of the
-// change.
+// -f, and so does a submodule of head, which git add leaves out, with exit 0, when its ignore
+// setting is all. No other path gets it, so that git add takes no ignored file below a folder
+// of the change.
 function stagedTree(Missing, cwd, env, head, paths, ignores, index, fix) {
   const options = { env, index };
   ok(Missing, cwd, ['read-tree', head], fix, options);
-  const forced = paths.filter((file) => ignores.has(file));
-  const plain = paths.filter((file) => !ignores.has(file));
-  for (const [list, flags] of [[plain, ['-A']], [forced, ['-f']]]) {
+  const links = new Set(ok(Missing, cwd, ['ls-files', '-s', '-z'], fix,
+    { ...options, maxBuffer: MAX_LIST }).split('\0').filter((one) => one.startsWith('160000 '))
+    .map((one) => one.slice(one.indexOf('\t') + 1)));
+  const isForced = (file) => ignores.has(file) || links.has(file);
+  const forced = paths.filter(isForced);
+  const plain = paths.filter((file) => !isForced(file));
+  for (const [list, flags] of [[plain, ['-A']], [forced, ['-A', '-f']]]) {
     if (!list.length) continue;
     ok(Missing, cwd, ['add', ...flags, '--pathspec-from-file=-', '--pathspec-file-nul'], fix,
       { ...options, input: list.join('\0') });

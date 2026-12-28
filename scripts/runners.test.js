@@ -10387,7 +10387,7 @@ function movedSub(dir, name, file = '.gitmodules') {
   set('.gitmodules', 'url', 'https://example.com/sub.git');
   set(file, 'ignore', 'all');
   sh(dir, 'add', '.gitmodules');
-  fs.mkdirSync(path.join(dir, name));
+  fs.mkdirSync(path.join(dir, name), { recursive: true });
   commitIndex(dir, entry('1'), 'sub');
   const from = sh(dir, 'rev-parse', 'HEAD');
   commitIndex(dir, entry('2'), 'move sub');
@@ -10434,6 +10434,32 @@ test('a moved submodule with ignore = all is a changed path of each check', () =
     const { changes } = require(path.join(SKILL, 'lib/restore.cjs'))(LIB);
     assert.deepEqual([...changes(ENV, dir, path.join(dir, '.qory/artifacts'), false).keys()], ['sub'], file);
   }
+});
+
+// Catches a tree of the checkout that git add leaves a moved submodule out of.
+test('freeze and diff --uncommitted: a moved submodule with ignore = all is in the change', () => {
+  const dir = checkout();
+  const [, start] = movedSub(dir, 'lib/sub');
+  const sub = path.join(dir, 'lib/sub');
+  sh(dir, 'init', '-q', 'lib/sub');
+  sh(sub, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'one');
+  const patch = call(dir, ['diff', '--from', start, '--uncommitted']);
+  assert.match(patch.lines[0], /: 1 file changed, /);
+  assert.ok(fs.readFileSync(path.join(dir, /^Read (.*)\.$/.exec(patch.lines[1])[1]), 'utf8')
+    .includes(`\n+Subproject commit ${sh(sub, 'rev-parse', 'HEAD')}\n`));
+  // The refusal is the one that the submodule gets with no ignore setting, also beside a file.
+  const freeze = () => {
+    const got = call(dir, ['freeze', 'deliverable:d-1']);
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), start);
+    return got.lines;
+  };
+  const hidden = freeze();
+  assert.equal(hidden[0], 'Remove the repository "lib/sub" from the change, or end the step as failed.');
+  assert.equal(hidden.at(-1), 'Froze nothing: the change has 1 repository.');
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  assert.deepEqual(freeze(), hidden);
+  sh(dir, 'config', 'submodule.lib/sub.ignore', 'none');
+  assert.deepEqual(freeze(), hidden);
 });
 
 test('run locked --second-run: a moved submodule with ignore = all is in the record', () => {

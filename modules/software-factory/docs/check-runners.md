@@ -136,8 +136,9 @@ only on such a row, and lets step end only drop entries
 (`skills/running-a-software-workflow/lib/ledger.cjs:491`, `:517-550`, `:752`, `:818`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
-Each git call that lists changed paths has `--ignore-submodules=none`, so the `ignore` setting
-of a submodule, in `.gitmodules` or in the git config of the checkout, hides no change
+Each git call of the checks script that lists changed paths has `--ignore-submodules=none`, so
+the `ignore` setting of a submodule, in `.gitmodules` or in the git config of the checkout,
+hides no change
 (`skills/running-a-software-workflow/lib/git.cjs:187-190`).
 
 ## Information lines among the findings
@@ -183,7 +184,7 @@ Outside a run, the verbs pass each line of `.git/info/exclude` that `exclude_lin
 `.qory/harness-report.json` lists, such as `/.claude/agents` for a link
 (`skills/running-a-software-workflow/lib/git.cjs:297-303`). In a run, they read no such
 list, because the agent can write the report
-(`skills/running-a-software-workflow/lib/git.cjs:554-561`). A walled run and a run from a
+(`skills/running-a-software-workflow/lib/git.cjs:559-566`). A walled run and a run from a
 run code write no link line, so only a person's unwalled `qory run` in a linked checkout
 stops on them.
 
