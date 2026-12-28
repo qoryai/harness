@@ -21,12 +21,15 @@ finding of a review, as `reviewing-drafts` lists.
 Check the facts:
 
 1. Each file line against the diff of its folder: what the line says changed is in that
-   diff, and its `path:line` shows it at the verified commit, or at the `head` of its folder
-   in `folders`.
+   diff, and its `:<line>`, in the file that the line starts with, shows it at the verified
+   commit, or at the `head` of its folder in `folders`.
 2. Each claim of `## What and why` against the diff and the files, and that no significant
    change of the diff is left out of the groups' lines.
 3. Each group: its files serve one purpose, and the order rule holds for the numbers.
-4. Each row of the table: the `Changes` cell names the groups that serve the criterion.
+4. Each row of the table: the `Changes` cell names the groups that serve the criterion, and
+   the times are each `at` of its row in the draft `verification.json`, rounded down to the
+   second. A bullet that ends with a criterion has a time of its row, or none when the row has
+   no `at`.
 5. `## Risk on merge`: the undo is possible as it says, and `Affects` names what the diff
    changes for members.
 6. `## Not checked`: it lists each fact that the walkthrough states without a check.
@@ -34,6 +37,8 @@ Check the facts:
    sentence is true, helps the person decide, repeats no other and follows "What to look
    at" of ${qory:skills/writing-walkthroughs}, and no important point is missing. A sentence
    that you cannot check is a finding, not `Unverified:`.
+
+A fact that is said twice, and the length of the words for a criterion, are no finding.
 
 With a line "No acceptance criteria." in the prompt, check `## What was asked` in place of
 step 4: a row in the person's words for each part of the description and each `fix` point,

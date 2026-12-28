@@ -509,7 +509,8 @@ test('the agents and skills of the walkthrough cover every folder of the run', (
   }
   const writing = flat('skills', 'writing-walkthroughs', 'SKILL.md');
   for (const words of ['lists each file of such a folder as `<name>: <path>`',
-    'Write each source in that folder as `` `<name>: <path>:<line>` ``, also in `Shown by`.',
+    'Write each source in that folder as `` `<name>: <path>:<line>` ``, also in `Shown by`, but ' +
+      '`:<line>` on the line of that file.',
     'The same path in two folders is two files.',
     'the diff of each folder', 'against the file at the commit of its folder']) {
     assert.ok(writing.includes(words), words);
@@ -590,6 +591,19 @@ test('the skills of the walkthrough state the layout, and the check has no group
   // The check reads no list of changed files, so no shortcut names one.
   assert.ok(!writing.includes('shortcut: the push check reads'));
   assert.ok(writing.includes('Nothing.'));
+  // The sample has the form that the skill lists: the path of a file once, and the times of a
+  // criterion in the film.
+  const flat = writing.replace(/\s+/g, ' ');
+  for (const words of ['what changed in it. `:17` ``. `:17` counts only for the file that the ' +
+    'line starts with; write another file as `path:line`.',
+  'one table with the columns `Criterion`, `Changes` and `In the film`',
+  'With no film, leave out the column `In the film`.', 'Say each fact once',
+  'in minutes and seconds, rounded down: 72.4 is `1:12`.',
+  'or `AC-1` alone when the film does not show it.']) assert.ok(flat.includes(words), words);
+  assert.ok(!writing.includes('matrix row'));
+  // Catches: a review round for the length of a few words.
+  assert.ok(checking.replace(/\s+/g, ' ').includes('A fact that is said twice, and the length ' +
+    'of the words for a criterion, are no finding.'));
 });
 
 test('the skills and agents say what happens to a claim or a file that still fails after the removal', () => {

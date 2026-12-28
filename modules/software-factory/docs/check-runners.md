@@ -383,7 +383,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:726-727`, `:1528-1529`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:726-727`, `:1531-1532`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:670-673`,
 `skills/running-a-software-workflow/lib/preflight.cjs:729-731`).
@@ -480,9 +480,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1203-1249`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1206-1252`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1272-1329`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1275-1332`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -498,16 +498,16 @@ variable with no value and a fault of the browser or ffmpeg are not in the list.
 
 `record-demos` pushes the film once, as the version `demo` of `demo-video`, after each review
 passed, and records each scenario against it. The demo evidence has the start of the
-scenario's screen and of each step in that film, and under `shows` the step that demo-reviewer
-named for each criterion. It copies `stand_ins` from the demo script: each outside system that a
-stand-in replaces, with the steps that show the stand-in or rest on its answer. The demo author
-writes the list, `[]` for none, and a script from before the list has none. The caption of the
-first step that uses a stand-in names it, such as "Pay the order. Stand-in, not the real
-payment service." The evidence of a scenario that failed has no film: it
-has the step, the class and the cause. When one scenario needs a new film, such as one whose
-newest evidence failed, `film todo` lists all of them, as the times belong to one film.
-Evidence with a film or pictures of one scenario, from before the one film, needs a new film
-too.
+scenario's screen and of each step in that film, and under `shows` the steps that demo-reviewer
+named for each criterion: one that shows it whole, or each that shows a part. It copies
+`stand_ins` from the demo script: each outside system that a stand-in replaces, with the
+steps that show the stand-in or rest on its answer. The demo author writes the list,
+`[]` for none, and a script from before the list has none. The caption of the first step
+that uses a stand-in names it, such as "Pay the order. Stand-in, not the real payment
+service." The evidence of a scenario that failed has no film: it has the step, the class
+and the cause. When one scenario needs a new film, such as one whose newest evidence
+failed, `film todo` lists all of them, as the times belong to one film. Evidence with a
+film or pictures of one scenario, from before the one film, needs a new film too.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
@@ -751,7 +751,7 @@ launch snapshot, or one whose version is unknown, exits 3
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence,
 proof and `stand_ins` of each matrix row, the cause of each criterion with the check `Tests`
 that is not met, the failed scenarios, and `look_at`: one line for each outside system that a
-stand-in replaced in the step that shows a met criterion, or in any step when the review
+stand-in replaced in a step that shows a met criterion, or in any step when the review
 named none
 (`skills/running-a-software-workflow/verbs/matrix.cjs:298-303`).
 `check verification` reads that record: the commit must equal `target_version`, each row
@@ -806,11 +806,11 @@ before its last line, a line "Fix <ac-N> in Build: <cause>" for each such criter
 not met, with the check and its reasons, the files of the second run's findings, or the
 cause of the app below it. It writes the same to its record
 (`skills/running-a-software-workflow/verbs/matrix.cjs:121-205`, `:447-450`, `:472-474`). For
-a criterion with a demo check, `proof` is the moment in the one film that shows it,
-`{"type": "demo-video", "file": "demo.mp4", "at": 72.4}`. `at` is the start of the step that
+a criterion with a demo check, `proof` is each moment in the one film that shows it,
+`{"type": "demo-video", "file": "demo.mp4", "at": 72.4}`. `at` is the start of a step that
 `shows` of the demo evidence names, else of the scenario's screen. A demo that failed has no
 proof. It is in seconds with at most one decimal, rounded up, so that the link never lands
-on the step before (`skills/running-a-software-workflow/lib/demo-evidence.cjs:154-200`).
+on the step before (`skills/running-a-software-workflow/lib/demo-evidence.cjs:155-203`).
 `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`. The `evidence` of a demo that
 failed is for the member: "The demo "<title>" failed in step <N>: <finding>.", with the
@@ -820,14 +820,14 @@ failed is for Build, in the member `cause` of the demo evidence. It is the line 
 the reviewer's report, or the output that `film record --cause` gets. A report with no such
 line gives evidence with no `cause`.
 A criterion with the check `Person` has the state `person`: a member judges it at the gate,
-so it blocks nothing and sends nothing back to Build. Its `proof` is the moment in the film,
+so it blocks nothing and sends nothing back to Build. Its `proof` is each such moment,
 in the order of the film, for each scenario of the approved demo scenarios whose `Shows:`
 line lists it, from the scenario's newest demo evidence that Record demos pushed on the
 verified commit. With no such file, its `evidence` is "No picture or film
 shows it." Only demo scenarios that a member approved count: `matrix` pulls their approved version
 from the run for such a criterion. Its last line counts these rows, as "<m> met, <n> not
 met, <p> for a person to judge at <commit>.", with no person part when there are none
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:202-232`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:205-235`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:369-384`, `:425-429`, `:470-474`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
@@ -842,7 +842,7 @@ scenario with that title. It counts only when a Record demos session pushed it, 
 `writer.workflow` of `index.json` records it, and `matrix` never reads an older version. A
 film or pictures count only when the evidence's `media` version is in `index.json`, neither
 withdrawn nor cancelled, and a Record demos session pushed it too
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:28-62`, `:119-200`). The push
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:28-62`, `:119-203`). The push
 check of `verification` reads `demo-evidence` and judges each met row of such a criterion
 again, with its proof and `stand_ins`, so that a met row that the evidence does not show is
 refused outside the session. On any other row, it refuses `stand_ins`. On a row of a
@@ -900,9 +900,9 @@ picture of <files>: <reason>." has the changed files when no page has an address
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1405-1428`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1408-1431`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
-`skills/running-a-software-workflow/lib/demo-evidence.cjs:250-277`, `:356-366`).
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:359-369`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `page-<words>-<width>.png` of the
@@ -940,8 +940,8 @@ check judges a row whose proof is such a picture the same way, and refuses a `Pe
 without the pictures that Build took. It takes such a picture as proof only for a work item
 with a build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it
 reads the build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:279-354`,
-`skills/running-a-software-workflow/verbs/film.cjs:1331-1377`, `:1430-1452`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-357`,
+`skills/running-a-software-workflow/verbs/film.cjs:1334-1380`, `:1433-1455`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).

@@ -1165,7 +1165,7 @@ test('film record: a film whose steps passed is a passed evidence with two frame
   assert.equal(here.pushed().status, 0, here.pushed().out);
 });
 
-test('film record: each criterion of the scenario has the step that the report names, and a missing or wrong line refuses nothing', () => {
+test('film record: each criterion of the scenario has the steps that the report names, and a missing or wrong line refuses nothing', () => {
   const here = filmed();
   const shows = (...lines) => {
     const done = call(['film', 'record', 'scenario-1', '--review',
@@ -1176,6 +1176,10 @@ test('film record: each criterion of the scenario has the step that the report n
   };
   assert.deepEqual(shows('Shows ac-1: step 1', 'Shows ac-2: step 2'),
     [{ criterion: 'ac-1', step: 1 }, { criterion: 'ac-2', step: 2 }]);
+  // Catches: a criterion that two steps show in parts, with only the last of them.
+  assert.deepEqual(shows('Shows ac-1: step 2', 'Shows ac-1: step 1', 'Shows ac-1: step 2',
+    'Shows ac-2: step 2'), [{ criterion: 'ac-1', step: 1 }, { criterion: 'ac-1', step: 2 },
+    { criterion: 'ac-2', step: 2 }]);
   assert.deepEqual(shows(), [{ criterion: 'ac-1' }, { criterion: 'ac-2' }]);
   // A step past the last, a criterion of another scenario and a line of another form.
   assert.deepEqual(shows('Shows ac-1: step 3', 'Shows ac-9: step 1', 'Shows ac-2: the end'),
@@ -2417,6 +2421,11 @@ test('the skill: a scenario that failed ends changes-requested with points, and 
   assert.ok(checking.includes('`Shows <ac-N>: step <N>` for each criterion when each step ' +
     'passed'));
   assert.match(reviewer, / Shows <ac-N>: step <N> /);
+  // Catches: one step of a criterion that no step shows whole, and a stand-in where another
+  // step shows the criterion with the real system.
+  assert.ok(checking.includes('the step whose frames show its words whole. With more than one, ' +
+    'take the first that `stand_ins` does not list, or with none, the first. When no step ' +
+    'shows them whole, name each step that shows a part that no step before it shows.'));
   assert.ok(checking.includes('A step whose frames show another screen than the one it needs ' +
     'is `failed`.'));
   // The member reads the finding, and the one who repairs the step reads the cause. Catches: an
