@@ -3152,11 +3152,11 @@ test('evidence: a long picture of a check in parts, and the folder of the pages 
   const start = inputs.qory.start_artifacts;
   const file = path.join(start, 'index.json');
   const index = JSON.parse(fs.readFileSync(file, 'utf8'));
-  index.artifacts.push(listing('screenshot', 'pages', [stored('av_p', 2, {})]));
+  index.artifacts.push(listing('screenshot', 'page-orders', [stored('av_p', 2, {})]));
   write(file, index);
-  const pages = path.join(start, 'screenshot', 'pages', 'v2');
+  const pages = path.join(start, 'screenshot', 'page-orders', 'v2');
   fs.mkdirSync(pages, { recursive: true });
-  fs.writeFileSync(path.join(pages, 'pages-1-360.png'), png(pictureRows(2100, 3), 3));
+  fs.writeFileSync(path.join(pages, 'page-orders-360.png'), png(pictureRows(2100, 3), 3));
   const cut = path.join(wk.store, '.notes', 'pictures-checks-v2');
   assert.deepEqual(evidenceOf(wk), [HEAD, `- ac-4: ${path.join(cut, 'ac-4-2-part-1.png')}`,
     `- ac-4: ${path.join(cut, 'ac-4-2-part-2.png')}`, ...pictureLines(wk).slice(1),
