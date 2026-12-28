@@ -63,7 +63,8 @@ plan reviewer, the scenario writer and the questions writer.
    `<folder>/questions/main/v<N>/questions.json` with the largest `<N>`. In change mode,
    also give it the lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell
    it to change only the deliverables that list those criteria. After each start of the
-   planner, do "A criterion that the planner rewords" before step 5.
+   planner, do "A criterion that the planner rewords" before step 5. Then, with the line
+   "Scenarios to check:" of the last `changes`, do "The demos of a changed criterion".
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When `check` has no finding, run
    `<skill folder>/checks.cjs screens --inputs <input file> --plan`. When it prints a line
@@ -210,7 +211,8 @@ under it, unchanged, at each start; with exit 1, give none.
    ```
 
    One point per such criterion: `before` is its row in version `<T>` of step 2, and `after`
-   its row in the version that the run pushed.
+   its row in the version that the run pushed. When `.qory/build/changes.json` in the working
+   folder has `scenarios`, take its `points` instead: they have these criteria too.
 3. Run `check demo-scenarios --inputs <input file> <folder>/demo-scenarios.md` as "Check
    before each review" lists. Count the start of ${qory:agents/scenario-reviewer}
    with `plan-implementation-<n>-scenario-reviewer` as `<name>`, and start it with the input
@@ -236,6 +238,13 @@ changed": the JSON line has one point for each criterion of version `<T>` whose 
 step 3, count the start with `plan-implementation-<id>-scenario-reviewer` as `<name>`, with
 the scenario's id, such as `plan-implementation-scenario-2-scenario-reviewer`. Then end
 again.
+
+## The demos of a changed criterion
+
+Skip this section when this session pushed the demo scenarios. Otherwise do steps 2 to 4 of
+"A criterion that a demo checks" once, with no record and no question. The JSON line is
+`scenarios` of `.qory/build/changes.json` in the working folder, on one line, and the push of
+step 4 has `--decision <decision>`, with its `decision`.
 
 ## After a go-back
 

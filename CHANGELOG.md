@@ -5217,6 +5217,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When a criterion that a demo shows changes, or is removed, the other demo scenarios follow:
+  the scenario writer also changes each starting state, step and result that the change makes
+  wrong, and nothing else there. This happens for a person's feedback, and in
+  `plan-implementation` for each such criterion that changed since the newest lock, with no
+  question. A changed starting state alone now also gets a new demo script. Before, only the
+  scenario of the criterion changed, so Build got demos that contradict each other, and Verify
+  sent the work item back.
 - A member who answers questions about two criteria gets both changes in one run. Before, the
   version with the first change closed the second answer, so the run was refused, and so was
   each later run. An answer now lets a run change its criterion until a version is linked to

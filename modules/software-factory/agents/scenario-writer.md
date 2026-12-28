@@ -74,6 +74,9 @@ Files:
 Already so:
 - <point id>: <the words of the newest version that meet the point>
 
+Also changed:
+- <scenario-N>: <the part of another scenario that you changed, and the criterion>
+
 What only a person can settle:
 - Add: <what to ask, with its source>
 
@@ -90,4 +93,5 @@ Blocked: <what you tried, why it failed, and the state it left>
 ```
 
 The last line is one word. Only `blocked` has one "Blocked:" line, in this form or a form of
-Stop conditions. Only a start for a change from a person's feedback has "Already so:".
+Stop conditions. Only a start for a change from a person's feedback has "Already so:" and
+"Also changed:".

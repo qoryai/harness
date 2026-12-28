@@ -49,7 +49,7 @@ the file has no image. Judge the rest:
 ## Review of a change from a person's feedback
 
 When the run gives you the line "A change from a person's feedback:" and one JSON group,
-judge only the scenarios of its points, and each Screen that the draft changed:
+judge only the scenarios of its points, and in the others what steps 3 and 4 list:
 
 1. Read each point's `quote`. A scenario that does not show what the quote or the row after
    states is a finding. So is a break of the check list's rules on "What a demo can show:"
@@ -58,4 +58,7 @@ judge only the scenarios of its points, and each Screen that the draft changed:
    the words that the list quotes. One that is not is a finding.
 3. A changed Screen that is not the screen where the viewer sees what its step states, as
    the mockup shows that screen, is a finding.
-4. Judge nothing else of another scenario, and leave the summary out of the review.
+4. Compare each other scenario with the newest version. A Starting state, a step or a result
+   that a row after, or a removed criterion, makes wrong is a finding, changed or not. So is
+   any other change there, but a Screen or an `Intro:` that the checks script asked for.
+   Judge nothing else there, and leave the summary out of the review.

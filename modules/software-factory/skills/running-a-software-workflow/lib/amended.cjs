@@ -255,21 +255,28 @@ module.exports = (lib) => {
     const earlier = versions.filter((version) => version.number < linked[0].number);
     const was = earlier.length ? rawVersion(context, 'acceptance-criteria',
       earlier[earlier.length - 1].number) : '';
-    const now = rawVersion(context, 'acceptance-criteria', last.number);
+    return demoPoints(context, was, rawVersion(context, 'acceptance-criteria', last.number));
+  }
+
+  // demoPoints returns the ripple points of the criteria text now against was: one for each
+  // Demo or Person criterion that differs and each scenario of the newest demo scenarios that
+  // shows it.
+  function demoPoints(context, was, now) {
     const diff = criteriaDiff(was, now);
     const before = new Map(liveIn(was).map((row) => [row.id, row]));
     const after = new Map(liveIn(now).map((row) => [row.id, row]));
+    // A criterion that a member judges ripples only to a scenario whose Shows: line lists it.
+    const ids = [...diff.changed, ...diff.added, ...diff.removed].filter((id) =>
+      [before.get(id), after.get(id)].some((one) => one && (DEMO.test(one.check) ||
+        one.check === 'Person')));
+    if (!ids.length) return [];
     const newest = context.counted('demo-scenarios');
     const shown = newest === null ? [] : lib.scenarios(rawVersion(context, 'demo-scenarios',
       newest)).filter((scenario) => scenario.id && !scenario.removed);
     const out = [];
-    for (const criterion of [...diff.changed, ...diff.added, ...diff.removed]) {
+    for (const criterion of ids) {
       const old = before.get(criterion);
       const row = after.get(criterion);
-      // A criterion that a member judges ripples only to a scenario whose Shows: line lists it.
-      if (![old, row].some((one) => one && (DEMO.test(one.check) || one.check === 'Person'))) {
-        continue;
-      }
       const title = row && DEMO.test(row.check) ? row.check.slice('Demo: '.length).trim() : null;
       const quote = { before: rowOf(old), after: rowOf(row) };
       const items = shown.filter((scenario) => scenario.shows.includes(criterion) ||
@@ -439,7 +446,9 @@ module.exports = (lib) => {
   // same lists the points that the newest version already meets. The draft changes only the
   // item of each point that same lacks, adds one item at the end for each such point with no
   // item, and keeps every other byte: the text outside the items, each other item, and the
-  // order, but a stale Screen that it fixes, as kept lists. A removed criterion keeps its row
+  // order, but a stale Screen that it fixes, as kept lists. With a ripple point in the group,
+  // each other scenario can change too, because the row after can make its steps wrong: it
+  // keeps its heading, and scenario-reviewer judges the change. A removed criterion keeps its row
   // and adds only `removed`; a removed scenario keeps its heading. The group of an answer
   // changes only the criterion that its question is about, and none for an about with no
   // item: a point on another criterion keeps it as it is. The group of an answer that undoes
@@ -505,6 +514,7 @@ module.exports = (lib) => {
       }
     }
     const findings = [];
+    const rippled = group.points.some((point) => typeof point.quote !== 'string');
     // The newest mockup, read only for an item that differs, as kept needs it.
     let screens;
     const mockup = () => {
@@ -517,7 +527,11 @@ module.exports = (lib) => {
       const now = draft.items[place];
       const points = byItem.get(old.id);
       if (!points) {
-        if (!now || !kept(old, now, mockup)) {
+        const follows = rippled && now && !old.removed && !now.removed;
+        if (follows && now.heading !== old.heading) {
+          findings.push(`Restore the heading of ${old.id} in ${file}.\nNo point of ` +
+            `${decision} is about it, so only its other parts can follow a changed criterion.`);
+        } else if (!follows && (!now || !kept(old, now, mockup))) {
           findings.push(`Restore ${old.id} in ${file}.\nNo point of ${decision} is about it.`);
         }
         return;
@@ -589,7 +603,7 @@ module.exports = (lib) => {
 
   // kept reports whether now keeps the item old: the same bytes, or, when mockup returns what
   // mockupScreens returns, the same but a stale Screen that it fixes, as
-  // writing-demo-scenarios (SKILL.md:108-109: "set that Screen to a screen id of the mockup")
+  // writing-demo-scenarios (SKILL.md:110-111: "set that Screen to a screen id of the mockup")
   // lists. Each line that differs is a table row that differs only in its last cell, the
   // Screen, which is no screen id of the mockup in old and one in now.
   function kept(old, now, mockupOf) {
@@ -642,6 +656,6 @@ module.exports = (lib) => {
       draft.gaps.every((gap, place) => gapOk(gap, place));
   }
 
-  return { aboutPoint, changeEnded, madeVersions, waitingOn, criterionGroups, amended, rawVersion,
-    restoreOf, FEEDBACK_OUTPUTS: ORDER };
+  return { aboutPoint, changeEnded, demoPoints, madeVersions, waitingOn, criterionGroups, amended,
+    rawVersion, restoreOf, FEEDBACK_OUTPUTS: ORDER };
 };
