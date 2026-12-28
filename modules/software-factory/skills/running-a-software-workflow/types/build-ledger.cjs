@@ -12,8 +12,8 @@ module.exports = (lib) => {
   const FILE = 'build-ledger.json';
 
   // The ids of a row by its kind, the same forms as the id pattern of the schema. The schema
-  // does not tie an id to its kind, so this check does. A script has its first id and at most 2
-  // corrections, #2 and #3, so a scenario has at most 3 script ids.
+  // does not tie an id to its kind, so this check does. A script has its first id, and #2 to
+  // #99 for its corrections.
   const IDS = {
     plan: /^plan$/,
     checks: /^checks$/,
@@ -21,7 +21,7 @@ module.exports = (lib) => {
     revert: /^revert$/,
     deliverable: /^deliverable:d-[1-9][0-9]{0,2}$/,
     fix: /^fix:[a-z0-9-]{1,40}$/,
-    script: /^script:scenario-[1-9][0-9]?(?:#[23])?$/,
+    script: /^script:scenario-[1-9][0-9]?(?:#(?:[2-9]|[1-9][0-9]))?$/,
   };
 
   // The most bytes of report and of detail as written in the file: the text of the string in
