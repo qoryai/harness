@@ -17,6 +17,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with a stand-in, "Look at this before you accept the work" has the line "Not tested with the
   real payment service.", one for each system. Before, a demo with a stand-in looked like one
   with the real system.
+- `code-reviewer` reports a stand-in that production can reach as a blocking finding: through a
+  setting that is missing or unknown, a request, a production file of the repository, or a page
+  or address with no switch. `acceptance-reviewer` traces each criterion through the code for
+  the real system, and one that only a stand-in meets is not met. Before, no reviewer of Build
+  looked for a stand-in in production.
 - A change with a screen file, such as `.html`, `.css`, `.tsx`, `.vue`, `.erb` or
   `.blade.php`, starts two more reviewers in `review-implementation`: `interface-reviewer` and
   `accessibility-reviewer` of the module `browser-screens`, with the skills

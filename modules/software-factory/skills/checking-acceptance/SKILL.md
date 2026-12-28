@@ -55,7 +55,8 @@ Change takes back what an earlier deliverable added.
 
 1. Take the live criteria: each entry of `criteria` with no `removed` member.
 2. For each criterion, trace one input that its words describe through the lines of the
-   change that meet it to the result.
+   change that meet it to the result. Take the code for the real outside system, as
+   production runs it, never a stand-in: a criterion that only a stand-in meets is not met.
 3. For each deliverable of the build plan, check that the change to its Files does what its
    Change cell states.
 4. Work that nobody asked for: a behaviour that no rule of the spec requires, or one that

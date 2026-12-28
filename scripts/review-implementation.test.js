@@ -371,6 +371,19 @@ test('each reviewer reads qory.hook_session, or qory.review_session in a review 
   }
 });
 
+test('code-reviewer looks for a stand-in in production, and acceptance for the real path', () => {
+  const code = skill('checking-code');
+  says(section(code, 'Review of the code'), 'Follow the code from there to the line that picks ' +
+    'the real system or the stand-in.');
+  says(section(code, 'Review of the code'), 'A stand-in that runs only with a setting that no ' +
+    'production file sets is no finding.');
+  const [blocking] = oneLine(section(code, 'Blocking in this area')).split('- `non-blocking`');
+  says(blocking, 'a stand-in of step 6, with a `failing input`');
+  says(section(skill('checking-acceptance'), 'Review of the acceptance'), 'Take the code for ' +
+    'the real outside system, as production runs it, never a stand-in: a criterion that only a ' +
+    'stand-in meets is not met.');
+});
+
 // The reviewer of each module that the group reviewers may have, with the skill of its area.
 const AREAS = [['code-reviewer', 'checking-code'], ['test-reviewer', 'checking-tests'],
   ['acceptance-reviewer', 'checking-acceptance'], ['security-reviewer', 'checking-security'],
