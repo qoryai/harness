@@ -79,14 +79,16 @@ function runQory(io, verb) {
   return qory;
 }
 
-// memberRun returns the member qory of inputs.json in the harness home of plugin when it has
+// memberRun returns the member qory of inputs.json in the harness home of one.plugin when it has
 // qory.session, which qory writes only for a session on the computer of a member, whose shell has
-// no variable of the run, else null. A file that cannot be read gives null too: each verb that
-// needs the file has its own line for it.
-function memberRun(plugin) {
+// no variable of the run, else null. Inside the wall it is always null: an agent of a machine can
+// run a copy of the harness whose inputs.json it wrote. A file that cannot be read gives null too:
+// each verb that needs the file has its own line for it. one is as for inRun.
+function memberRun(one) {
+  if ((one.walled || walled)()) return null;
   let qory;
   try {
-    qory = runQory({ plugin, homeless: 'outside' }, 'the call');
+    qory = runQory({ plugin: one.plugin, homeless: 'outside' }, 'the call');
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     return null;
@@ -99,15 +101,17 @@ function memberRun(plugin) {
 // member, which has no wall (memberRun). Any other run with no wall may have no work item, so it
 // counts as none. one is the io of a verb or the Context of a check.
 function inRun(one) {
-  return (one.walled || walled)() || memberRun(one.plugin) !== null;
+  return (one.walled || walled)() || memberRun(one) !== null;
 }
 
-// sessionEnv returns env with QORY_RUN_ID and QORY_SESSION set to qory.run_id and qory.session of
-// memberRun, or env as it is without it.
-function sessionEnv(env, plugin) {
-  const qory = memberRun(plugin);
-  return qory === null ? env
-    : { ...env, QORY_RUN_ID: qory.run_id, QORY_SESSION: String(qory.session) };
+// sessionEnv returns the env of io with QORY_RUN_ID, QORY_SESSION and QORY_RUN_REPOSITORIES set to
+// qory.run_id, qory.session and qory.repositories of memberRun, or env as it is without it.
+// qory.repositories has the form of the variable: paths with a comma between two, the run's
+// repository first.
+function sessionEnv(io) {
+  const qory = memberRun(io);
+  return qory === null ? io.env : { ...io.env, QORY_RUN_ID: qory.run_id,
+    QORY_SESSION: String(qory.session), QORY_RUN_REPOSITORIES: qory.repositories };
 }
 
 // reviewReports returns the folder of the reports of a review session,
@@ -127,4 +131,6 @@ function reviewPoints(qory) {
   return reports === null ? null : path.join(reports, 'session');
 }
 
-module.exports = { inRun, reviewPoints, reviewReports, runId, runQory, sessionEnv };
+module.exports = {
+  inRun, memberRun, reviewPoints, reviewReports, runId, runQory, sessionEnv,
+};

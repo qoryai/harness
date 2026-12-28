@@ -189,7 +189,9 @@ may lack them. qory passes `commands.install` of the checkout's `qory.yaml` as
 `qory.install`, or `""` when the checkout sets none. The verb `run` runs
 `qory.install` once per session, before the first check of any kind and before the fetch,
 at the top of the checkout, with the time limit of the full suite. An empty or absent
-`qory.install` runs nothing. A failed install stops the check, and the session ends the run
+`qory.install` runs nothing. On a member's computer, a file for each session in
+`.qory/runs/<run id>/` of the checkout tells that both ran, as the home folder there stays
+from run to run. A failed install stops the check, and the session ends the run
 with a point to run it again. A later call runs the check, and not the install again.
 
 ## Agents

@@ -360,8 +360,8 @@ function lock(root, work, draft, qory = fakeQory(), review = true) {
 
 // verify runs lock --verify in the working folder work, with root as the artifact folder.
 function verify(root, work, extra = [], qory = fakeQory()) {
-  const result = call({ cwd: work, artifacts: [root], env: qory.env },
-    ['lock', '--verify', ...extra]);
+  const result = call({ cwd: work, artifacts: [root], env: qory.env,
+    ...(qory.walled ? { walled: qory.walled } : {}) }, ['lock', '--verify', ...extra]);
   return { ...result, calls: qory.calls() };
 }
 
@@ -1937,6 +1937,31 @@ test('in a run with no QORY_RUN_REPOSITORIES, lock and lock --verify exit 3', ()
   draft.checks.push({ ...DRAFT.checks[0], repository: 'example-org/shop' });
   exitsWith(lock(artifacts(), work, draft), 3,
     /^Lock the checks of "example-org\/shop" in a run\.$/);
+});
+
+test('lock --verify takes the repositories from inputs.json in a member session only', () => {
+  // Catches: a member's session with no list, and a machine whose agent runs a copy of the
+  // harness with qory.session and a list of its own in inputs.json.
+  const doc = clone(LOCK);
+  doc.checks.push({ ...LOCK.checks[0], repository: 'example-org/shop' });
+  const work = working();
+  writeJson(path.join(work, '.qory/repositories/example-org/shop', CHECK_PATH), CHECK_TEXT);
+  const run = (walled) => {
+    const qory = fakeQory({ run: true, server: stored(artifacts(), 1, doc), store: next('store'),
+      repositories: null });
+    delete qory.env.QORY_RUN_ID;
+    const file = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    writeJson(file, { qory: { ...data.qory, session: 1,
+      repositories: 'example-org/shop,example-org/web' } });
+    return verify(artifacts(), work, ['--version', '1'], { ...qory, walled: () => walled });
+  };
+  const member = run(false);
+  assert.equal(member.status, 1, member.out);
+  assert.equal(member.lines[1], '  `repository` is "example-org/shop", the run\'s repository.');
+  const machine = run(true);
+  assert.equal(machine.status, 3, machine.out);
+  assert.equal(machine.lines[1], '  QORY_RUN_REPOSITORIES is not set.');
 });
 
 test('lock reads a further repository from its folder as written in QORY_RUN_REPOSITORIES', () => {

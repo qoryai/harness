@@ -19,16 +19,18 @@
 //
 // Before and after the command, the verb reads each tracked file and each untracked file that
 // git does not ignore. The call fails when the command changed such a path that no glob of
-// writes of the row matches, when it made a commit, or when it exits other than 0. A session
-// with no wall runs no command: the verb exits 3. When the command passed and changed a path
-// that a glob of when of the row matches, such as a lockfile, the verb runs each command of
-// qory.fetch of inputs.json in the top folder, in order, with the same limit, and the call
-// fails at the first that fails: these commands fetch the binaries of a tool, such as its
-// browsers, for the versions that the command installed. It writes the record and the output
-// of each command in .reports/runs/ of the artifact folder, as run does. It exits 0 when the
-// command passed, 1 when it or a fetch failed or it changed a path outside its writes, 2 for
-// wrong arguments, and 3 when an input is missing, no module or two modules with no pick offer
-// the name, the pick names a module that offers no such row, or the run has no wall.
+// writes of the row matches, when it made a commit, or when it exits other than 0. A session with
+// no wall runs no command, and the verb exits 3, except on the computer of a member (inRun of
+// lib/run-id.cjs of core): there the command runs with the member's rights, as each check does.
+// When the command passed and changed a path that a glob of when of the row matches, such as a
+// lockfile, the verb runs each command of qory.fetch of inputs.json in the top folder, in order,
+// with the same limit, and the call fails at the first that fails: these commands fetch the
+// binaries of a tool, such as its browsers, for the versions that the command installed. It writes
+// the record and the output of each command in .reports/runs/ of the artifact folder, as run does.
+// It exits 0 when the command passed, 1 when it or a fetch failed or it changed a path outside its
+// writes, 2 for wrong arguments, and 3 when an input is missing, no module or two modules with no
+// pick offer the name, the pick names a module that offers no such row, or the session has no
+// wall.
 'use strict';
 
 const git = require('../lib/git.cjs');
@@ -94,7 +96,7 @@ module.exports = (lib) => {
 
   function run(io, name, rest) {
     const { inputs, folder, given } = split(rest);
-    if (!(io.walled || lib.walled)()) {
+    if (!lib.inRun(io)) {
       throw stop(`Run command ${name} in a walled run: it needs the wall's proxy.`,
         ['This session runs outside the wall of a run, so the command could reach any ' +
         'address.']);

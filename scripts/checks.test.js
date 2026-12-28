@@ -7577,6 +7577,22 @@ test('command: a session with no wall runs no command', () => {
   assert.equal(base.qoryPath(), base.walled() ? '/qory/qory' : 'qory');
 });
 
+test('command: with no wall, a row runs only in a session on the computer of a member', () => {
+  // Catches: a command that a person's run with no wall now runs, or that a member's lacks.
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const home = path.join(path.dirname(plugin), '..');
+  const set = (qory) => composed.writeInputs(path.join(home, 'inputs.json'), { qory: {
+    run_id: 'run_9f4n2', harness_extensions: {}, start_commits: [], start_artifacts: '',
+    ...qory } });
+  set({});
+  const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
+  assert.equal(changeCall(plugin, checkout, ['add', 'left-pad'], { walled: false }).status, 3);
+  set({ session: 1 });
+  const got = changeCall(plugin, checkout, ['add', 'left-pad'], { walled: false });
+  assert.equal(got.status, 0, got.out);
+  assert.equal(got.lines.at(-1), 'Ran command add of fake: green, 2 paths changed.');
+});
+
 test('qoryOutput: quotes stderr first, with no title line', () => {
   const { qoryOutput } = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
   assert.equal(qoryOutput({ stderr: '🐝 qory\n✗ Sign in to qory first.\n', stdout: '' }),
