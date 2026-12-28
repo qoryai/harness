@@ -1639,10 +1639,18 @@ test('a changed criterion lets the other scenarios that it makes wrong change to
   // Also when the scenario of the criterion shows the new words already.
   const later = edit(stored, [passing, `The hours apply every day of the year. ${step}`]);
   passes(amended(root(), later, 'demo-scenarios', '--same', 'ac-2'));
-  // The other scenario keeps its heading, and stays; the rest of the file stays too.
-  const heading = 'Restore the heading of scenario-2 in demo-scenarios.md.';
-  fails(amended(root(), edit(both, ['Read the closed day', 'Read the day']), 'demo-scenarios'),
-    heading);
+  // Its Intro and its Starting state can follow too. Its heading, its Shows: line and any other
+  // text stay, and so does the rest of the file.
+  passes(amended(root(), edit(both, ['Support is closed on one day in December.', 'Support ' +
+    'has one closed day.']), 'demo-scenarios'));
+  const last = both.lastIndexOf('The list of saved replies is open.');
+  passes(amended(root(), both.slice(0, last) + both.slice(last).replace('The list of saved ' +
+    'replies is open.', 'The start page is open.'), 'demo-scenarios'));
+  for (const pair of [['Read the closed day', 'Read the day'], ['Shows: ac-3', 'Shows: ac-3, ' +
+    'ac-4'], ['Shows: ac-3', 'A note.\n\nShows: ac-3']]) {
+    fails(amended(root(), edit(both, pair), 'demo-scenarios'), 'Restore scenario-2 in ' +
+      'demo-scenarios.md, but for its Intro, Starting state and steps.');
+  }
   fails(amended(root(), both.replace(/(### scenario-2: .*\n)[\s\S]*$/,
     '$1\nRemoved, because it is short.\n'), 'demo-scenarios'),
   'Restore scenario-2 in demo-scenarios.md.');
@@ -3426,11 +3434,11 @@ test('the skill writes each group as one linked version that feedback amended an
   assert.ok(flat(read('software-factory/skills/checking-demo-scenarios/SKILL.md')).includes(
     'A changed Screen that is not the screen where the viewer sees what its step states, ' +
     'as the mockup shows that screen, is a finding. 4. Compare each other scenario with the ' +
-    'newest version. A Starting state, a step or a result that a row after, or a removed ' +
-    'criterion, makes wrong is a finding, changed or not.'));
+    'newest version. An `Intro:`, a Starting state, a step or a result that a row after, or a ' +
+    'removed criterion, makes wrong is a finding, changed or not.'));
   assert.ok(flat(read('software-factory/skills/writing-demo-scenarios/SKILL.md')).includes(
-    'When a row after, or a removed criterion, makes a Starting state, a step or a result of ' +
-    'another scenario wrong, change that part too, and only that.'));
+    'When a row after, or a removed criterion, makes an `Intro:`, a Starting state, a step or ' +
+    'a result of another scenario wrong, change that part too, and only that.'));
   assert.ok(flat(read('software-factory/agents/scenario-reviewer.md')).includes(
     'the scenarios of the points, and the parts of the others that it lists.'));
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer

@@ -447,9 +447,9 @@ module.exports = (lib) => {
   // item of each point that same lacks, adds one item at the end for each such point with no
   // item, and keeps every other byte: the text outside the items, each other item, and the
   // order, but a stale Screen that it fixes, as kept lists. With a ripple point in the group,
-  // each other scenario can change too, because the row after can make its steps wrong: it
-  // keeps its heading, and scenario-reviewer judges the change. A removed criterion keeps its row
-  // and adds only `removed`; a removed scenario keeps its heading. The group of an answer
+  // each other scenario can change in the parts that followed leaves out, because the row after
+  // can make them wrong, and scenario-reviewer judges the change. A removed criterion keeps its
+  // row and adds only `removed`; a removed scenario keeps its heading. The group of an answer
   // changes only the criterion that its question is about, and none for an about with no
   // item: a point on another criterion keeps it as it is. The group of an answer that undoes
   // a run's change of a criterion has that criterion as the version of restoreOf has it,
@@ -528,9 +528,10 @@ module.exports = (lib) => {
       const points = byItem.get(old.id);
       if (!points) {
         const follows = rippled && now && !old.removed && !now.removed;
-        if (follows && now.heading !== old.heading) {
-          findings.push(`Restore the heading of ${old.id} in ${file}.\nNo point of ` +
-            `${decision} is about it, so only its other parts can follow a changed criterion.`);
+        if (follows && followed(old) !== followed(now)) {
+          findings.push(`Restore ${old.id} in ${file}, but for its Intro, Starting state and ` +
+            `steps.\nNo point of ${decision} is about it, so only these can follow a changed ` +
+            'criterion.');
         } else if (!follows && (!now || !kept(old, now, mockup))) {
           findings.push(`Restore ${old.id} in ${file}.\nNo point of ${decision} is about it.`);
         }
@@ -600,6 +601,12 @@ module.exports = (lib) => {
     return { findings, last: `Checked ${file} against version ${number} for ${decision}: ` +
       `${plural(findings.length, 'finding')}.` };
   }
+
+  // followed returns the text of item, a scenario, without the parts that can follow a changed
+  // criterion that another scenario shows: the Intro, the Starting state, the table and the
+  // blank lines around them.
+  const followed = (item) => item.raw.split('\n').filter((line) =>
+    line.trim() && !/^(?:Intro:|Starting state:|\|)/.test(line)).join('\n');
 
   // kept reports whether now keeps the item old: the same bytes, or, when mockup returns what
   // mockupScreens returns, the same but a stale Screen that it fixes, as

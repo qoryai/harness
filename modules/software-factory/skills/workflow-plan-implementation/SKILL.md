@@ -216,8 +216,9 @@ under it, unchanged, at each start; with exit 1, give none.
 3. Run `check demo-scenarios --inputs <input file> <folder>/demo-scenarios.md` as "Check
    before each review" lists. Count the start of ${qory:agents/scenario-reviewer}
    with `plan-implementation-<n>-scenario-reviewer` as `<name>`, and start it with the input
-   file's path, the artifact folder, the run's number, and the same line and JSON line.
-   With a finding, start the writer with it quoted, and do this step again.
+   file's path, the artifact folder, the run's number, the same line and JSON line, and the
+   writer's list "Already so:". With a finding, start the writer with it quoted, and do this
+   step again.
 4. Push the scenarios, also when the writer changed nothing, with no `--decision`:
 
    ```
@@ -234,10 +235,10 @@ not push its demo scenarios."
 When the check at the end of the session prints "Write scenario-N again from its criteria,
 and push the demo scenarios.", do steps 2 to 4 for that scenario, also after "No criterion
 changed": the JSON line has one point for each criterion of version `<T>` whose `check` is
-`Demo: ` and the title of the scenario, with `null` as `before` and its row as `after`. In
-step 3, count the start with `plan-implementation-<id>-scenario-reviewer` as `<name>`, with
-the scenario's id, such as `plan-implementation-scenario-2-scenario-reviewer`. Then end
-again.
+`Demo: ` and the title of the scenario, with `null` as `before` and its row as `after`, not
+the `points` of `changes.json`. In step 3, count the start with
+`plan-implementation-<id>-scenario-reviewer` as `<name>`, with the scenario's id, such as
+`plan-implementation-scenario-2-scenario-reviewer`. Then end again.
 
 ## The demos of a changed criterion
 
