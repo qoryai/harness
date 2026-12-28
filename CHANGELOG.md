@@ -8,8 +8,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A criterion that several steps of a demo show in parts has a link to each of these moments in
+  the film, such as "Watch at 1:12" and "1:30". `demo-reviewer` names each step that shows a
+  part, and `film record` and `matrix` keep them all. A step that shows the criterion whole is
+  still the only link. Before, such a criterion had one link, to one part.
 - A `met` row of the verification names the outside systems that a stand-in replaced in the
-  demo step that shows its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
+  demo steps that show its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
   writes it, and `check verification` and the push refuse a row whose list differs. Before,
   the row did not say that its demo used a stand-in.
 - A demo that uses a stand-in for an outside system, such as a payment service, says so. The
@@ -3084,6 +3088,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The walkthrough says each fact once. A line about a file ends with the line number alone, such
+  as `:17`, as the path is at its start. The table names each criterion in a few words, such as
+  "AC-1, the cart's total", with its times in the film, such as 1:12, 1:30, in place of
+  "matrix row AC-1"; with no film, it has no such column. Before, the path stood twice in each
+  line, and the table repeated the first sentence of each criterion.
 - The build report lists under `## Left out` only what the change still does not do when Build
   ends, each in one sentence for a member, and has no such section when nothing is left out. The
   submission writer checks each part that a step left out against the code, from the new verb

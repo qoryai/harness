@@ -55,12 +55,12 @@ When two classes fit, pick `setup` before `product`, `product` before `script`. 
 defect of the product with the class `script` gets its script changed until the film passes,
 which hides the defect.
 
-## Name the step of each criterion
+## Name the steps of each criterion
 
 When each step passed, name for each criterion under "What the scenario shows:" the step whose
-frames show its words. With more than one, take the first that shows them whole and that
-`stand_ins` does not list, or with none, the first that shows them whole. This changes no
-verdict.
+frames show its words whole. With more than one, take the first that `stand_ins` does not list,
+or with none, the first. When no step shows them whole, name each step that shows a part that
+no step before it shows. This changes no verdict.
 
 ## The report
 
@@ -70,6 +70,7 @@ Use the shape of the section "Expected output" of your agent file.
   with no other text on them.
 - `Class: <class>` with a failed step, one of `product`, `script` and `setup`.
 - `Cause: step <N>: <the cause>` with a failed step, with all causes on this one line.
-- `Shows <ac-N>: step <N>` for each criterion when each step passed, one step on each line.
+- `Shows <ac-N>: step <N>` for each criterion when each step passed, one line for each step
+  that you named.
 - Under "Unverified:", a claim that you could not check.
 - The last line is `done`, or `blocked` when you stopped before the end of the review.

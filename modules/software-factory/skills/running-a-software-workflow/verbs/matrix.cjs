@@ -26,7 +26,7 @@
 // results cannot be proved. A record of a second run is never a first record. A criterion with a
 // demo check reads the newest demo-evidence of the scenario with that title, which counts only when
 // a Record demos session pushed it and, for a film or pictures, its media version
-// (lib/demo-evidence.cjs); its proof is that film at the step that shows the criterion, and a
+// (lib/demo-evidence.cjs); its proof is that film at each step that shows the criterion, and a
 // demo that failed has none. A criterion with the check Person has the state person, which a member
 // judges: its proof is the film at each scenario of the approved demo scenarios that shows it,
 // and with none the line "No picture or film shows it." (forPerson of lib/demo-evidence.cjs).

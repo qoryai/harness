@@ -360,7 +360,7 @@ Commit ${C2.slice(0, 7)} · 4 files · 41 lines
 
 ## What and why
 
-- Problem: customers read the old hours in the saved reply. (matrix row AC-1)
+- Problem: customers read the old hours in the saved reply. AC-1, 0:05
 - Approach: the reply file has the new hours, and a job sends a corrected reply to each customer. \`jobs/corrected-reply.ts:10\`
 - Not chosen: a banner on the site; customers read the reply, not the site.
 - Shortcoming: the job has no retry. \`jobs/corrected-reply.ts:24\`
@@ -369,11 +369,11 @@ Commit ${C2.slice(0, 7)} · 4 files · 41 lines
 
 ### 1. Saved reply
 The reply lists the new hours and the closed day.
-- \`replies/delayed-order.md\` (changed): the hours and the closed day. \`replies/delayed-order.md:3\`
+- \`replies/delayed-order.md\` (changed): the hours and the closed day. \`:3\`
 
 ### 2. Corrected reply job
 Sends one reply to each customer who got the old hours.
-- \`jobs/corrected-reply.ts\` (new): the job. \`jobs/corrected-reply.ts:10-24\`
+- \`jobs/corrected-reply.ts\` (new): the job. \`:10-24\`
 - \`tests/corrected-reply.test.ts\` (new): 4 cases.
 
 ### Other changes
@@ -381,12 +381,12 @@ Sends one reply to each customer who got the old hours.
 
 ## Criteria
 
-| Criterion | Changes | Evidence |
+| Criterion | Changes | In the film |
 |---|---|---|
-| ${CR1} | 1 | matrix row AC-1 |
-| ${CR2} | 1 | matrix row AC-2 |
-| ${CR3} | 1 | matrix row AC-3 |
-| ${CR4} | 2 | matrix row AC-4 |
+| AC-1, the new hours | 1 | 0:05 |
+| AC-2, the closed day | 1 | 0:05, 0:09 |
+| AC-3, the words of the reply | 1 | – |
+| AC-4, the corrected reply | 2 | – |
 
 ## Risk on merge
 
@@ -6225,7 +6225,8 @@ test('every finding line of the types of Build and Verify but a quote has at mos
   }
   for (const md of [heading(WALKTHROUGH, 'Risk on merge'), heading(WALKTHROUGH, 'What and why'),
     WALKTHROUGH.replace('### 1. Saved reply', `### 1. ${LONG}\n\n${LONG}\n\n- ${LONG}\n\n### 2. Saved reply`),
-    WALKTHROUGH.replace(CR2, `AC-99, "${LONG}"`).replace('| 1 | matrix row AC-3', `| ${LONG} | ${LONG}`),
+    WALKTHROUGH.replace('AC-2, the closed day', `AC-99, ${LONG}`)
+      .replace('the reply | 1 | –', `the reply | ${LONG} | ${LONG}`),
     WALKTHROUGH.replace(`Commit ${C2.slice(0, 7)}`, `Commit ${'f'.repeat(64)}`)]) {
     run(inVerify, 'walkthrough', ['walkthrough.md', md]);
     run(fixture, 'walkthrough', ['walkthrough.md', md]);

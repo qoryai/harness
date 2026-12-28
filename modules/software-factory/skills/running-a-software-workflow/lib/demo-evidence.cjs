@@ -140,25 +140,28 @@ module.exports = (lib) => {
     return Math.ceil((start ? start.time_ms : data.start_ms || 0) / 100) / 10;
   }
 
-  // shownIn returns the step of data that shows the criterion id, as demo-reviewer named it, or
-  // undefined.
-  const shownIn = (data, id) => ((Array.isArray(data.shows) ? data.shows : [])
-    .find((one) => isObject(one) && one.criterion === id) || {}).step;
+  // shownIn returns the steps of data that show the criterion id, as demo-reviewer named them, or
+  // [] when it named none.
+  const shownIn = (data, id) => (Array.isArray(data.shows) ? data.shows : [])
+    .filter((one) => isObject(one) && one.criterion === id && one.step !== undefined)
+    .map((one) => one.step);
 
-  // standInsOf returns the systems that a stand-in replaces in step number of data, or in any
-  // step with no number.
-  const standInsOf = (data, number) => (data.stand_ins || [])
-    .filter(({ steps }) => number === undefined || steps.includes(number))
+  // standInsOf returns the systems that a stand-in replaces in one of the steps numbers of data,
+  // or in any step when numbers is empty.
+  const standInsOf = (data, numbers) => (data.stand_ins || [])
+    .filter(({ steps }) => !numbers.length || steps.some((step) => numbers.includes(step)))
     .map(({ system }) => system);
 
   // proofOf returns the proof of one, an entry of demosOf whose media shows, as the verification
-  // row has it: the film of all scenarios at the start of step number, or for evidence from
-  // before that film, the film of the scenario or the picture of the last step.
-  function proofOf({ scenario, data }, number) {
+  // row has it: the film of all scenarios at the start of each of the steps numbers, or of the
+  // scenario when numbers is empty; or for evidence from before that film, the film of the
+  // scenario or the picture of the last step.
+  function proofOf({ scenario, data }, numbers) {
     if (data.evidence === 'film') {
-      return [data.media.name === FILM
-        ? { type: MEDIA.film, file: `${FILM}.mp4`, at: momentOf(data, number) }
-        : { type: MEDIA.film, file: `${scenario}.mp4` }];
+      return data.media.name === FILM
+        ? (numbers.length ? numbers : [undefined]).map((number) => (
+          { type: MEDIA.film, file: `${FILM}.mp4`, at: momentOf(data, number) }))
+        : [{ type: MEDIA.film, file: `${scenario}.mp4` }];
     }
     const step = data.steps.filter(isObject).at(-1);
     const file = step && `${scenario}-step-${step.step}.png`;
@@ -170,7 +173,7 @@ module.exports = (lib) => {
   // byDemo returns { state, text, proof, standIns } of the criterion id with the check `Demo:
   // <title>` from the demo-evidence of the scenario with that title on commit, or { reason }
   // when that evidence cannot prove it: a fault of the run, which no Build round fixes. A met
-  // state has proof, of the step that shows the criterion, the systems that a stand-in replaces
+  // state has proof, of the steps that show the criterion, the systems that a stand-in replaces
   // there, and no text. A scenario that failed has no proof, as no film shows it.
   function byDemo(context, id, title, commit) {
     const found = demosOf(context).filter((one) => one.data.title === title);
@@ -212,7 +215,7 @@ module.exports = (lib) => {
   });
 
   // forPerson returns { state: 'person', proof } of the criterion id, which has the check
-  // Person: the film at the step that shows it, else each reached picture, of each scenario with
+  // Person: the film at the steps that show it, else each reached picture, of each scenario with
   // id on its Shows: line in the version of the demo scenarios that a member approved, from its
   // newest demo-evidence that a Record demos session pushed on commit and whose media shows,
   // in the order of the film. With none, it returns the text UNSHOWN and no
