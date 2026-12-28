@@ -64,7 +64,7 @@ workflows:
     plan: build-plan, reviewers: [check-reviewer],
     hook_points: {after-checks-locked: {at: end, kinds: [check, review, enrich]}}}
   implement-plan: {name: Implement plan, tier: balanced, access: write, plan: build-plan,
-    judges: false, docker: true, reviewers: [demo-reviewer, plan-reviewer],
+    judges: false, docker: true, reviewers: [check-reviewer, demo-reviewer, plan-reviewer],
     hook_points: {after-deliverable: {at: inside, kinds: [check, enrich]},
       after-implementation-round: {at: end, kinds: [check, review, enrich]}}}
   review-implementation: {name: Review implementation, tier: thinking, access: read,
@@ -93,7 +93,8 @@ workflows:
 # the result, balanced where the findings go to agents on thinking or to the checks of qory,
 # and light where a script does the work.
 # reviewers has each reviewer that the skill of a workflow with no review_group starts.
-# write-specification follows four other workflows, so it has theirs too.
+# A run starts only those whose work it has. write-specification follows four other
+# workflows, so it has theirs too, and implement-plan has those of the skill that scripts demos.
 extending:
   kinds: [skills, agents, commands, output-styles]
   instructions: true

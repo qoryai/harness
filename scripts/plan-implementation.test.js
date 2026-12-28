@@ -22,6 +22,7 @@ const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
+const { moduleDirs } = require('./module-dirs.cjs');
 const { entriesOf, groupOf } = require('./review-groups.cjs');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plan-implementation-test-')));
@@ -283,11 +284,20 @@ test('reviewers of a stack workflow has each reviewer that its skill starts', ()
   const flows = entries.map(([id]) => `workflow-${id}`);
   const questions = read(ROOT, 'modules/core/skills/running-a-workflow/SKILL.md')
     .split('\n## Questions and replies\n')[1].split('\n## ')[0];
+  // surfaces has the text of the skill of each demo surface that a module declares.
+  const surfaces = moduleDirs(MODULES).map(({ folder }) => folder)
+    .filter((folder) => fs.existsSync(path.join(folder, 'surface-rules.json')))
+    .map((folder) => [folder, JSON.parse(read(folder, 'surface-rules.json')).demo_surface])
+    .filter(([, demo]) => demo)
+    .map(([folder, demo]) => read(folder, `skills/${demo.skill}/SKILL.md`));
+  assert.ok(surfaces.length > 0);
   // started returns the reviewers that the skill starts: those it names, those of the section
-  // "Questions and replies" when it names that section, and those of each workflow it loads.
+  // "Questions and replies" when it names that section, those of the skill of each demo surface
+  // when it loads the skill of `demo surface`, and those of each workflow it loads.
   const started = (name) => {
     const text = skill(name);
-    return [text, text.includes('"Questions and replies"') ? questions : '']
+    return [text, text.includes('"Questions and replies"') ? questions : '',
+      ...(/the skill that `demo surface`\s+names/.test(text) ? surfaces : [])]
       .flatMap((part) => refs(part, 'agents')).filter((agent) => /-review(er)?$/.test(agent))
       .concat(refs(text, 'skills').filter((one) => flows.includes(one)).flatMap(started));
   };
