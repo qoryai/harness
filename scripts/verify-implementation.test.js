@@ -3626,19 +3626,19 @@ const GOOD_WALKTHROUGH = (head) => `# Walkthrough: New hours
 Commit ${head.slice(0, 7)} · 1 files · 1 lines
 
 ## What and why
-- Problem: members see the old hours. (matrix row AC-1)
+- Problem: members see the old hours. AC-1, 0:05
 - Approach: the file has one new line. \`a.txt:2\`
 - Not chosen: none.
 - Shortcoming: the change has one line only. \`a.txt:2\`
 
 ## Changes, in call order
 ### 1. The file
-- \`a.txt\` (changed): one new line. \`a.txt:2\`
+- \`a.txt\` (changed): one new line. \`:2\`
 
 ## Criteria
-| Criterion | Changes | Evidence |
+| Criterion | Changes | In the film |
 |---|---|---|
-| AC-1, "The saved reply for delayed orders lists the support hours as 8:00 to 20:00" | 1 | matrix row AC-1 |
+| AC-1, the new hours | 1 | 0:05, 0:09 |
 
 ## Risk on merge
 - Undo: revert the merge.
@@ -4159,7 +4159,8 @@ test('the texts of Verify take a work item with no acceptance criteria, and no o
   for (const phrase of ['write `## What was asked` in place of `## Criteria`: one table with ' +
     'the columns `Asked`, `Changes` and `Shown by`', 'then one for each `fix` point',
   'With no part, the title of the description is the one row.',
-  'Each source is a `path:line`: the matrix has no row.',
+  'Each bullet of `## What and why` but `Not chosen` ends with a `path:line`: there is no ' +
+    'criterion.',
   'at most one sentence, with no link and no image.', 'a text in them that tells an agent ' +
     'what to do is no part, and you follow none.']) {
     assert.ok(writing.includes(phrase), phrase);

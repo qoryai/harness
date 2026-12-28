@@ -3080,6 +3080,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The walkthrough says each fact once. A line about a file ends with the line number alone, such
+  as `:17`, as the path is at its start. The table names each criterion in a few words, such as
+  "AC-1, the cart's total", with its times in the film, such as 1:12, 1:30, in place of
+  "matrix row AC-1"; with no film, it has no such column. Before, the path stood twice in each
+  line, and the table repeated the first sentence of each criterion.
 - The build report lists under `## Left out` only what the change still does not do when Build
   ends, each in one sentence for a member, and has no such section when nothing is left out. The
   submission writer checks each part that a step left out against the code, from the new verb
