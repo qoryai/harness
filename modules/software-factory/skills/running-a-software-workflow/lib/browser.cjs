@@ -24,9 +24,9 @@ const BROWSERS = ['/usr/bin/chromium', 'chromium', 'chromium-browser', 'google-c
 const WIDTH = 1280;
 const HEIGHT = 720;
 
-// --no-sandbox, because the browser of the run's image does not start without it, as
-// render-mockups.cjs states. --use-mock-keychain and --password-store=basic, because Chrome
-// on macOS otherwise opens the keychain and can show a dialog to the person at the screen.
+// --no-sandbox, because the container of a step before a session has no sandbox helper and no
+// /qory/qory. --use-mock-keychain and --password-store=basic, because Chrome on macOS otherwise
+// opens the keychain and can show a dialog to the person at the screen.
 const FLAGS = ['--headless=new', '--no-sandbox', '--remote-debugging-pipe', '--no-first-run',
   '--no-default-browser-check', '--use-mock-keychain', '--password-store=basic',
   `--window-size=${WIDTH},${HEIGHT}`];
