@@ -3,9 +3,11 @@
 // (scriptSchema of lib/demo-script.cjs), and the scenario in the approved demo scenarios.
 'use strict';
 
+const { readQory } = require('../lib/repository-settings.cjs');
+
 module.exports = (lib) => {
-  const { MOST_ROWS, approved, doneRows, jsonFile, ledgerOf, scenarioFile,
-    scenarios, scriptErrors, scriptFindings, sha256, SCENARIO_JSON } = lib;
+  const { approved, doneRows, isObject, jsonFile, ledgerOf, scenarioFile, scenarios,
+    scriptErrors, scriptFindings, sha256, spent, SCENARIO_JSON } = lib;
 
   // approvedScenario returns the scenario of id in the approved demo scenarios, or null after a
   // finding. A check in a session reads only the approved version, as approved reads it with
@@ -23,9 +25,16 @@ module.exports = (lib) => {
     return scenario;
   }
 
+  // runOf returns the id of the run of the inputs of context, or null with no inputs.
+  function runOf(context) {
+    if (!context.inputs) return null;
+    const { qory } = readQory(context.workingFolder, context.inputs, context.env);
+    return isObject(qory) ? qory.run_id : null;
+  }
+
   // frozen finds a script that differs from the one that the build ledger froze: the newest
   // done step script:<id> has another sha256, and the ledger has no step for the next
-  // correction yet, or the scenario has had its 2 corrections. A scenario with no done step is
+  // correction yet, or this run has made its 2 corrections. A scenario with no done step is
   // unfrozen. Only the push checks it: step begin pushes the row of the correction, and the
   // folder of a check still holds the ledger that the last pull stored, so a check of the draft
   // before the push would find no row. demo check reads the copy of the ledger under .reports.
@@ -39,9 +48,9 @@ module.exports = (lib) => {
     if (!rows.length || sha256(text) === rows[rows.length - 1].script_sha256) return;
     const last = rows[rows.length - 1];
     const step = `script:${data.scenario}#${rows.length + 1}`;
-    if (rows.length >= MOST_ROWS) {
-      run.find(`Keep the script of ${data.scenario} as it is: it has had 2 corrections, and a ` +
-        `third correction fails.\nPush the file that the done step ${last.id} froze.`);
+    if (spent(rows, runOf(run.context))) {
+      run.find(`Keep the script of ${data.scenario} as it is: this run corrected it 2 ` +
+        `times, and a third fails.\nPush the file that the done step ${last.id} froze.`);
     } else if (!ledger.steps.some((row) => row.id === step)) {
       run.find(`Run the step ${step}, then push ${file} again.\n${file} has another sha256 than ` +
         `the done step ${last.id}, and the build ledger has no step ${step}.`);

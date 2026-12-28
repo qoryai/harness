@@ -2183,11 +2183,11 @@
     }
    },
    {
-    "why": "id: script with a fourth version",
+    "why": "id: script with a hundredth version",
     "doc": {
      "steps": [
       {
-       "id": "script:scenario-1#4",
+       "id": "script:scenario-1#100",
        "pass": 1,
        "kind": "plan",
        "workflow": "plan-implementation",

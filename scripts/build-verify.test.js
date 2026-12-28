@@ -3899,7 +3899,7 @@ test('build-ledger: up to 1 MiB, more than a Markdown draft', () => {
 test('build-ledger: each id in the form of its kind', () => {
   // An id of no kind fails the schema.
   for (const id of ['plan:x', 'deliverable:x-1', 'deliverable:d-1#2', 'deliverable:d-1000',
-    'script:d-1', 'script:scenario-1#4', 'revert:1']) {
+    'script:d-1', 'script:scenario-1#1', 'script:scenario-1#100', 'revert:1']) {
     const doc = clone(LEDGER);
     Object.assign(doc.steps[0], { id, kind: id.split(':')[0], script_sha256: H });
     fails(push(fixture(), 'build-ledger', ledgerFile(doc)),

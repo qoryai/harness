@@ -24,9 +24,9 @@ no finding" and "Load the skill".
 ## For each scenario
 
 A change of a script after its first pass of `demo run` is a correction, at most 2 per
-scenario. Do these steps for one scenario `<id>` before the next. `<step>` is `script:<id>`
-for its first script, and `script:<id>#<k+1>` for a correction, where `<k>` is the number of
-done steps `script:<id>`, `script:<id>#2` and `script:<id>#3` in
+scenario in one run. Do these steps for one scenario `<id>` before the next. `<step>` is
+`script:<id>` for its first script, and `script:<id>#<k+1>` for a correction, where `<k>` is
+the number of done steps `script:<id>`, `script:<id>#2` and so on, of every run, in
 `<folder>/.reports/build-ledger.json`.
 
 When the line of `demo check` for `<id>` starts with "Start check-reviewer", do step 1, then
@@ -62,7 +62,7 @@ each start; with exit 1, give none.
    - With a fault line that starts with "Keep the script of": when a line starts with
      "Push the frozen script", push the file of the frozen script again, then do this step
      again. Otherwise run `step end <step> failed`, and end as "Failures" lists, with the
-     cause "its script needs a third correction, and a script has 2".
+     cause "its script needs a third correction, and a run makes 2".
    - With another fault line, the first line of each fault is the fix: do "Start the author
      again", with those lines.
    - With 1, run `step end <step> failed`, and end as "Failures" lists.

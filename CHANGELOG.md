@@ -123,8 +123,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of the film. `demo run` leaves the frames of each step in `.demo/<scenario>-frames/`, with no
   film and no ffmpeg, and `demo-reviewer` compares them with the scenario. A fault of the
   script goes to the demo author before the script is pushed, so it uses up none of the 2
-  corrections. A defect of the app goes to the developer as a new pass of the planned change.
-  Until such a pass repairs it, the change counts as not built, also in the next run, and
+  corrections of the run. A defect of the app goes to the developer as a new pass of the planned
+  change. Until such a pass repairs it, the change counts as not built, also in the next run, and
   `checks.cjs resume` prints the defect.
   Before, `demo run` proved only that each action works, and each script whose frames did not
   show the result cost a filming and one more Build.
@@ -3095,6 +3095,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each run of Build can correct a demo script 2 times. Before, a script had 2 corrections over
+  the whole work item, so a later Build could not repair a demo that had used them up. The build
+  ledger takes the step ids `script:scenario-<N>#2` to `#99`.
 - The walkthrough says each fact once. A line about a file ends with the line number alone, such
   as `:17`, as the path is at its start. The table names each criterion in a few words, such as
   "AC-1, the cart's total", with its times in the film, such as 1:12, 1:30, in place of
