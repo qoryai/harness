@@ -24,8 +24,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { NEW_WINDOW, OPEN_MS, findBrowser } = require('./browser.cjs');
-const { IMAGES_MS, MARGIN_MS, RUN_BUDGET_MS, START_MS, STOP_MS, TOOL_CALL_MS,
-} = require('./budget.cjs');
+const { IMAGES_MS, MARGIN_MS, PICTURE_MS, RUN_BUDGET_MS, START_MS, STOP_MS, SURE_PAGES,
+  TOOL_CALL_MS } = require('./budget.cjs');
 const git = require('./git.cjs');
 const { ACTION_MS, SIGNED_IN_MS, signInSetups, variablesOf } = require('./replay.cjs');
 const { credentialNames, shellCallMax } = require('./run-lists.cjs');
@@ -717,8 +717,8 @@ module.exports = (lib) => {
   // setup as a sign-in, then each step. It returns { missing } when the machine lacks the tool
   // of the surface, as the program has it, else { app, run, log }: run is
   // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no variable's value in it, or
-  // null when the runner returned none. The pictures of pages share IMAGES_MS for their images
-  // to load, and each of their pages has OPEN_MS to open, so that three fit in a call.
+  // null when the runner returned none. The pictures of SURE_PAGES pages share IMAGES_MS for
+  // their images to load, and each page has OPEN_MS to open.
   // With capture, { kind, dir, widths } of lib/capture.cjs, the runner stores what that
   // file lists in dir, and run has capture, what it returns, besides. dry is true for demo run,
   // whose frames are no film: its lines say run, and it puts files back. A script that types a
@@ -739,19 +739,28 @@ module.exports = (lib) => {
     const actions = [...script.setup, ...steps.flat()];
     const names = typedNames([script]);
     const pages = Boolean(capture) && capture.kind === 'pages';
-    const imagesMs = pages ? options.imagesMs || IMAGES_MS : 0;
-    const shared = pages ? { ...capture,
-      imagesMs: Math.floor(imagesMs / (steps.length * capture.widths.length)) } : capture;
+    const openMs = options.openMs || (pages ? OPEN_MS : undefined);
+    let shared = capture;
+    if (pages) {
+      const { length } = capture.widths;
+      const imagesMs = Math.floor((options.imagesMs || IMAGES_MS) /
+        (Math.min(steps.length, SURE_PAGES) * length));
+      shared = { ...capture, imagesMs, pageMs: openMs + (imagesMs + PICTURE_MS) * length };
+    }
     const result = waited(io, {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: [],
       runs: [{ setup: script.setup, steps, names, capture: shared }], typed: names,
-      startMs, actionMs, signedInMs, openMs: options.openMs || (pages ? OPEN_MS : undefined),
+      startMs, actionMs, signedInMs, openMs,
       limitMs: options.maxMs || maxMs(io.env), browserMs: options.browserMs, proc: options.proc,
     }, capture && !dry && ((ms, loadingMs) => stopped(script, capture.kind, ms, loadingMs)),
     replay, { files: capture && !dry ? undefined : serve.files });
     if (result.missing) return { missing: result.missing };
-    const [run] = hidden(result.runs || [], typedValues([{ names, actions }], io.env));
+    const values = typedValues([{ names, actions }], io.env);
+    const [run] = hidden(result.runs || [], values);
+    if (run && run.capture && run.capture.refused) {
+      run.capture.refused = hidden(run.capture.refused, values);
+    }
     return { app: result.app, run: run || null, log };
   }
 

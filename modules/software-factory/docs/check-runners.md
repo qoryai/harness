@@ -383,7 +383,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:700-701`, `:1525-1526`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:719-720`, `:1520-1521`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:667-670`,
 `skills/running-a-software-workflow/lib/preflight.cjs:729-731`).
@@ -422,7 +422,7 @@ skill ends the run. When the app was loading for more than half of the time, `fi
 ## The size of a film
 
 The encode caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:227-262`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:239-274`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:160-169` asserts 300 at 535 s and 274 at
@@ -480,9 +480,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1176-1222`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1195-1241`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1245-1302`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1264-1321`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -513,7 +513,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:187-203`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:199-215`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -536,7 +536,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:424-499`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:424-501`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -571,12 +571,16 @@ list unreadable, and `## Left out` then shows a placeholder line for that row an
 items of that list
 (`skills/running-a-software-workflow/lib/report-build.cjs:218-233`, `:387-404`).
 
+When a page that `film pages --due` listed in the session lacks a picture, the report of each
+track ends with `## Changed pages with no picture`, one line for each page, such as
+`- /settings` or `- /orders at 1280 px`. The walkthrough writer reads it for `look-at.json`.
+
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
 approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
-report of the fast track that went to a member has only `## Not run` and `## Left out`
+report of the fast track that went to a member has only `## Not run` and the sections after it
 compared: the check runs no proof of the kind
-(`skills/running-a-software-workflow/types/build-report.cjs:46-98`, `:100-147`).
+(`skills/running-a-software-workflow/types/build-report.cjs:50-106`, `:108-155`).
 
 The text of `pull-request.json` is the text of `submission.md`, whose parts no script checks.
 The schema of the type judges the whole text
@@ -733,9 +737,9 @@ met, and the failed scenarios
 `check verification` reads that record: the commit must equal `target_version`, each row
 must be in the record, no state may be above the state in the record, and each evidence and
 proof must be the record's
-(`skills/running-a-software-workflow/types/verification.cjs:69-120`). In the file, and in
+(`skills/running-a-software-workflow/types/verification.cjs:71-122`). In the file, and in
 the record, a criterion has the state `person` exactly when its check is `Person`
-(`skills/running-a-software-workflow/types/verification.cjs:190-204`).
+(`skills/running-a-software-workflow/types/verification.cjs:192-206`).
 On every track, `matrix` writes `sensitive_areas` to the verification and its record: each
 sensitive area that the change touches, with its files. It matches each file that differs
 between the base of a folder of the run and its HEAD, both paths of a rename, against the
@@ -756,13 +760,13 @@ stops the run with "The run could not list the sensitive areas of the change."
 `skills/running-a-software-workflow/verbs/matrix.cjs:267-276`). `check verification` refuses
 `sensitive_areas` other than the record's, so that no area or file is left out or added. The
 push has neither the record nor the checkout, so it checks only the schema
-(`skills/running-a-software-workflow/types/verification.cjs:99-102`).
+(`skills/running-a-software-workflow/types/verification.cjs:101-104`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
 check the criteria of the rows only when `criteria_version` is the version that their store
-has (`skills/running-a-software-workflow/types/verification.cjs:230-255`). Both judge the
-state `person` in each case (`skills/running-a-software-workflow/types/verification.cjs:256-257`).
+has (`skills/running-a-software-workflow/types/verification.cjs:232-257`). Both judge the
+state `person` in each case (`skills/running-a-software-workflow/types/verification.cjs:258-259`).
 A row has `evidence`, `proof`, or both, for the member who reads the verification. For a
 criterion with the check `Tests`, `evidence` is one sentence of how the check tested it and
 what came out: the text that each check wrote to `<ac-N>.txt` in the folder
@@ -826,7 +830,7 @@ the pictures of its checks. On a row of a demo check that is not met, it refuses
 other than that of the failed demo. It
 reads the demo scenarios too, and refuses a row of a criterion with the check `Person`
 whose proof or evidence differs from what `matrix` writes for it
-(`skills/running-a-software-workflow/types/verification.cjs:122-188`).
+(`skills/running-a-software-workflow/types/verification.cjs:124-190`).
 
 The code under test can write to `QORY_STEP_OUTPUT` too, so `matrix` reads only `<ac-N>.txt`
 and `<ac-N>-<n>.png` of the steps of the criterion, and follows no link. It puts the text on
@@ -852,7 +856,7 @@ criteria, from before Explore wrote them. A version of the build ledger by
 `null`
 (`skills/running-a-software-workflow/verbs/matrix.cjs:299-305`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:208-228`).
+(`skills/running-a-software-workflow/types/verification.cjs:210-230`).
 
 `matrix --no-lock` is for approved criteria with no criterion with the check `Tests`. They
 need no lock, so qory runs no check before the session, and the run has no
@@ -866,51 +870,58 @@ gives that first line to both reviewers, which then review with no lock and no s
 (`skills/running-a-software-workflow/lib/build.cjs:1206-1272`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:307-318`, `:334-350`, `:470-480`).
 
-On the standard track, `film pages --due` lists the pages for the two reviewers of the screens.
-The pictures are due when a file of the whole change matches the `paths` of a member of the
-group `reviewers` that the module of the demo surface provides, as `roles.json` has them. They
-are not due when the newest version of the screenshot `pages` counts and no such file changed
-after the last step that ended before its push. The pages are those of the lines "Pages:" of
-the developer's reports, the newest first, then those that the demo scripts open, at most 3.
-A line "No picture of <pages or files>: <reason>." has the pages past the limit, or with no
-address the changed files. A line "No page known for <files>: the report of <step> has no
-address." has the screen files that a step changed, unless another step with an address
-changed them. These pictures are no proof of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1384-1427`,
+On the standard track, `film pages --due` lists the pages for the two reviewers of the
+screens. The pictures are due when a file of the whole change matches the `paths` of a
+member of the group `reviewers` that the module of the demo surface provides, as
+`roles.json` has them. The pages are those of the lines "Pages:" of the developer's reports,
+the newest first, then those that the demo scripts open. A page with a current picture is
+not due: one that was pushed after the newest step with a new commit ended. A line "No
+picture of <files>: <reason>." has the changed files when no page has an address. A line "No
+page known for <files>: the report of <step> has no address." has the screen files that a
+step changed, unless another step with an address changed them. These pictures are no proof
+of a criterion: Verify films the demos
+(`skills/running-a-software-workflow/verbs/film.cjs:1397-1420`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
-`skills/running-a-software-workflow/lib/demo-evidence.cjs:324-347`).
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:244-271`, `:350-360`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
-the changed pages that `film pages` took in Build, `pages-<N>-<width>.png` of the screenshot
-`pages`. There, `film pages --due` alone decides what Build films. Its last line lists the
-pages, or it is "Pages: none: <reason>.". The pictures are due when a Demo or Person
-criterion has no such picture, whether a screen rule matches a changed file or not, and again
-for an open finding of the verification reviewer or on such a criterion, until this run has
-filmed. With no such criterion, they are due when the whole change has a screen file: the
-script lists the changed files of each folder of the run since the base of its first row in
-the build ledger, else since its start commit, and reads them with the code of the verb
-`screens`. The pages are the addresses in the criteria, then those that the developer listed,
-the newest report first, at most 3 and only pages of the app. Each picture shows the whole
-page, also below the window, with the images that a page loads only near the window: before
-each picture, `film pages` scrolls to the end of the page and back, and waits for the images
-that still load. The scroll goes on as images make the page longer, to at most 4 times its
-first height. The pictures of a call share 54 s for that, and an image with no answer by
-then stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1150-1205`,
+the changed pages that `film pages` took in Build, `page-<words>-<width>.png` of the
+screenshot `page-<words>` of each page. There, `film pages --due` alone decides what Build
+films. Its last line lists the pages, or it is "Pages: none: <reason>.". The pictures are
+due when a Demo or Person criterion has no such picture, whether a screen rule matches a
+changed file or not, and again for an open finding of the verification reviewer or on such a
+criterion, until this run has filmed. With no such criterion, they are due when the whole
+change has a screen file: the script lists the changed files of each folder of the run since
+the base of its first row in the build ledger, else since its start commit, and reads them
+with the code of the verb `screens`. The pages are the addresses in the criteria, then those
+that the developer listed, the newest report first, only pages of the app. Each picture
+shows the whole page, also below the window, with the images that a page loads only near the
+window: before each picture, `film pages` scrolls to the end of the page and back, and waits
+for the images that still load. The scroll goes on as images make the page longer, to at
+most 4 times its first height. The pictures of a page have 18 s for that, more in a call of
+one or two pages, and an image with no answer by then stays blank
+(`skills/running-a-software-workflow/lib/browser.cjs:1150-1205`,
 `skills/running-a-software-workflow/lib/budget.cjs:35-39`). A page has 120 s to answer and
 load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pages and the
-start of the app fit in one call. A page that answers with a status of 400 or more gets no
-picture, and `film pages` names it and its status. The pictures count only as the newest
-version of `pages`, pushed by the run of the newest done `implement-fast-track` step whose
-commit is the verified commit and that lists `pages` under `pushed` in the build ledger. A
-later step with no pictures keeps them. With no such picture, the criterion is not met, with
-the evidence "No picture shows it.", and goes back to Build. A criterion with the check
-`Person` shows the same pictures, or with none "No picture or film shows it." The push check
-judges a row whose proof is such a picture the same way, and refuses a `Person` row without
-the pictures that Build took. It takes such a picture as proof only for a work item with a
-build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads
-the build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:241-322`,
-`skills/running-a-software-workflow/verbs/film.cjs:1304-1350`, `:1429-1448`,
+start of the app fit in one call. A call takes further pages while the longest page still
+fits, and names the others on a line "Still due:", for the next call. A page that answers
+with a status of 400 or more gets no picture, and `film pages` names it and its status. A
+page that does not open, that stops answering or that opens another origin gets the line "No
+picture of <page>: <why>.", and the call ends there: the pages after it are still due. It
+also names each picture that is left out because those of its page have more than 10 MiB,
+the most of one version. For each page it prints a line `Push:`, and for each older picture
+of a page a line `Withdraw:`, with the arguments of `qory`. The pictures count only as the
+newest versions that the newest done `implement-fast-track` step with pictures lists under
+`pushed` in the build ledger, when its commit is the verified commit and its run pushed
+them. A later step with no pictures keeps them. With no such picture, the criterion is not
+met, with the evidence "No picture shows it.", and goes back to Build. A criterion with the
+check `Person` shows the same pictures, or with none "No picture or film shows it." The push
+check judges a row whose proof is such a picture the same way, and refuses a `Person` row
+without the pictures that Build took. It takes such a picture as proof only for a work item
+with a build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it
+reads the build ledger and the screenshots
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:273-348`,
+`skills/running-a-software-workflow/verbs/film.cjs:1323-1369`, `:1422-1444`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:412-422`,
-`skills/running-a-software-workflow/types/verification.cjs:132-145`, `:152-155`).
+`skills/running-a-software-workflow/types/verification.cjs:134-147`, `:154-157`).

@@ -127,7 +127,7 @@ Checks:
 
 Change: <what you changed, or why the finding is not true>
 Reply: <fixed or disputed>: <what changed, or why the finding is not true>
-Pages: <none, or the address path of each page that shows the change, at most 3>
+Pages: <none, or the address path of each page that shows the change>
 
 Changed:
 - <ac-N or question id>: <what changed> Why: <why>

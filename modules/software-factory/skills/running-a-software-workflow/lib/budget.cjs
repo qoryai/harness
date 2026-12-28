@@ -32,11 +32,15 @@ const RUN_BUDGET_MS = CALL_MS - STOP_MS - ENCODE_MS;
 const START_MS = 120000;
 // The time of the waits of the setup and the steps of a script.
 const WAITS_MS = RUN_BUDGET_MS - START_MS;
-// The time for the images of all pictures of a film pages call to load, which the pictures
-// share. Each picture may take up to 2 s more, SETTLE_MS of lib/browser.cjs for the way back
-// and for what moves. With the start, 120 s, three pages that take OPEN_MS each, 360 s, and
-// those 18 s for 9 pictures, 18 s of the runner's 570 s are left to take the pictures.
+// The pages of a film pages call that fit whatever they take. The call begins a page after them
+// only when the most time of a page is left, and the next call takes the others.
+const SURE_PAGES = 3;
+// The time for the images of all pictures of SURE_PAGES pages to load, which the pictures share.
 const IMAGES_MS = 54000;
+// The most time of a picture besides its images: up to 2 s, SETTLE_MS of lib/browser.cjs for the
+// way back and for what moves, and 2 s to take it. With the start, 120 s, three pages that take
+// OPEN_MS each, 360 s, IMAGES_MS and those 36 s for 9 pictures take the runner's 570 s.
+const PICTURE_MS = 4000;
 
-module.exports = { CALL_MS, ENCODE_MS, IMAGES_MS, MARGIN_MS, RUN_BUDGET_MS, START_MS,
-  STOP_MS, TOOL_CALL_MS, WAITS_MS };
+module.exports = { CALL_MS, ENCODE_MS, IMAGES_MS, MARGIN_MS, PICTURE_MS, RUN_BUDGET_MS, START_MS,
+  STOP_MS, SURE_PAGES, TOOL_CALL_MS, WAITS_MS };

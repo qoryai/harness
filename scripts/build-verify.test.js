@@ -3816,6 +3816,13 @@ test('build-report: the sections of the standard track, or of the fast track', (
   fails(report(`${without(REPORT_SHORT)}\n${section('Escalation')}`), noLeftOut);
   passes(report(REPORT_FULL.replace('## Left out\n\nNone.', '## Left out\n\nnone')),
     'build-report');
+  // The pages with no picture follow it, in each form, only when there is one.
+  const unseen = '## Left out\n\nNone.\n\n## Changed pages with no picture\n\n- /orders\n';
+  for (const md of [REPORT_FULL, REPORT_SHORT, ESCALATED]) {
+    passes(report(md.replace('## Left out\n\nNone.\n', unseen)), 'build-report');
+  }
+  fails(report(REPORT_FULL.replace('## Not run', '## Changed pages with no picture\n\n' +
+    '- /orders\n\n## Not run')), noLeftOut);
 });
 
 // The full test suite runs after the agent session, and the platform shows its result at the

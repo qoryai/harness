@@ -155,12 +155,10 @@ ${qory:agents/acceptance-reviewer}.
    the disk has no room for their copies of the working folder." With 2 or more, end as
    "Failures" lists for the checks script.
 
-The pictures of the changed pages: search `<folder>/index.json` for the versions of
-`screenshot` with the `name` `pages`, and take the one with the largest `number` and no
-`cancelled` set to `true`. There are no pictures with no such version, or when it has
-`withdrawn` set to `true`. Otherwise run
-`<skill folder>/checks.cjs pictures <folder>/screenshot/pages/v<number>`, once: `<pictures>`
-is the folder that it prints, or with another exit than 0 the folder that you gave it.
+The pictures of the changed pages: run `<skill folder>/checks.cjs pictures --inputs
+<inputs>`, once. `<pictures>` is the folder on its line "Pictures of the changed pages:
+<folder>". With no such line, there are no pictures. Keep its line that starts with "Nobody
+looked at" for "The round". With another exit than 0, go on with the lines that it printed.
 
 Before each start, run `notes <agent> --files <paths>` and count the start with
 `review-implementation-1-<agent>` as `<name>`. When `starts` exits with 1, start no
@@ -187,8 +185,10 @@ whose start `starts` refused, joined by commas, in the order of the `Start:` lin
 - With 0, when `resume` printed a line "Cannot be built:", run `<skill folder>/checks.cjs
   cannot-build --inputs <inputs> <reports> --reviewers <names> <suite> <previous>` once, with
   the same values. With 1, or a last line that starts with "Stopped:", run no verdict, and end
-  with the lines that it printed before its last line.
-- With 0 otherwise, run no verdict, and end with the last line of `findings round`.
+  with the lines that it printed before its last line, then the line that starts with "Nobody
+  looked at", when there is one.
+- With 0 otherwise, run no verdict, and end with the last line of `findings round`, then the
+  line that starts with "Nobody looked at", when there is one.
 - With 2 or 3 of either, end as "Failures" lists for the checks script.
 
 ## Changes requested

@@ -59,7 +59,7 @@ const https = require('node:https');
 
 const { BROWSER_START_MS, Browser, findBrowser } = require('./browser.cjs');
 const { capture } = require('./capture.cjs');
-const { replay, signIn } = require('./replay.cjs');
+const { DISK_CODES, replay, signIn } = require('./replay.cjs');
 const { runKey } = require('./secrets.cjs');
 const { commandEnv, marker } = require('./supervise.cjs');
 
@@ -86,7 +86,7 @@ const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 // What runs, which stopNow stops: the process group of the serve command, the processes with
 // its mark, and the browser. pages are the Pages that it opened.
 const running = { child: null, marks: null, browser: null, pages: [] };
-const allowance = { until: Infinity };
+const allowance = { until: Infinity, end: Infinity };
 
 // stopNow kills what runs at once, and resolves once the browser has exited or a second has
 // passed, for a process that exits right after.
@@ -328,7 +328,11 @@ const signIns = (spec) => inBrowser(spec, spec.setups, (page, setup, env) =>
 // null. variable is the name of a variable with no value that failed the run.
 // With capture, { kind, dir, widths } of lib/capture.cjs, the page has the window of a
 // film, the setup is no part of what is stored, and capture of the result is what finish of
-// lib/capture.cjs returns, for a run that passed.
+// lib/capture.cjs returns, for a run that passed. Pages that the time of the runner has no room
+// for are not opened. A page that does not open, or that stops answering before its pictures are
+// taken, fails no run of the pictures of pages: it is in refused of capture, and the run ends
+// there, as what the page still does, or the other origin that it opened, would fail the next
+// one.
 const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
   const options = { base: spec.serve.url, env, actionMs: spec.actionMs, openMs: spec.openMs };
   const first = await signIn(page, one.setup, { ...options, signedInMs: spec.signedInMs,
@@ -337,17 +341,29 @@ const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
   if (!first.ok) return { ...first, step: 0,
     late: Date.now() >= allowance.until + page.loading() };
   const origin = new URL(spec.serve.url).origin;
-  const taken = one.capture ? await capture(page, one.capture) : null;
+  const taken = one.capture ? await capture(page, { ...one.capture, until: allowance.end }) : null;
   try {
     for (const [place, step] of one.steps.entries()) {
-      if (taken) await taken.begin(place);
+      if (taken && await taken.begin(place) === false) break;
       const done = await replay(page, step, { ...options, origin });
+      if (done.failure && taken && taken.refuse) {
+        taken.refuse(place, done.failure.why, done.failure.outside);
+        break;
+      }
       if (done.failure) {
         return { ok: false, step: place + 1, why: done.failure.words,
           outside: done.failure.outside,
           ...(done.failure.variable ? { variable: done.failure.variable } : {}) };
       }
-      if (taken) await taken.end(place);
+      if (!taken) continue;
+      try {
+        await taken.end(place);
+      } catch (error) {
+        if (!taken.refuse || DISK_CODES.includes(error.code)) throw error;
+        taken.refuse(place, error.timedOut ? 'the page stopped answering'
+          : String(error.message).split('\n')[0]);
+        break;
+      }
     }
     const result = { ok: true, step: null, why: null, outside: null };
     if (taken) result.capture = await taken.finish();
@@ -374,6 +390,7 @@ async function main() {
     // The start of the app, of the browser and the sign-in of a script run share the time
     // startMs from the start of the runner: allowance.until is the end of it.
     allowance.until = spec.runs && spec.runs.length ? started + spec.startMs : Infinity;
+    allowance.end = started + limitMs;
     result.app = !spec.serve ? { started: false, ran: false, why: null }
       : result.missing && spec.runs && spec.runs.length
         ? { started: false, ran: false, why: NO_BROWSER.why }

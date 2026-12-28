@@ -439,25 +439,25 @@ run.
 1. Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`.
    - With 0 and no line that starts with "Picture due:", end this section.
    - With 0 otherwise, write each of its lines that starts with "No picture of" or "No page
-     known for" in your output. When its last line starts with "Pages: none", go on with
-     step 4.
+     known for" in your output. When its last line starts with "Pages: none", end this
+     section.
    - With another exit, write "The run took no picture of the changed pages: " and its first
-     line in your output, and go on with step 4.
+     line in your output, and end this section.
 2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
-   that last line, such as `film pages /orders /settings --inputs <inputs>`, and with a tool
-   timeout of at least 600 s. With any exit, write any line that starts with "Could not
-   restore" in your output. With 0, also write each line on a page that answered with an
-   error. With another exit, also write "No picture of <the paths>: " and its first line, and
-   go on with step 4.
-3. Push the pictures with
-   `<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png`. With 0,
-   end this section. With 4, push no more; with another failure, push again, at most twice
-   more. When no push exits with 0, write "The run took pictures of the changed pages and
-   could not push them: " and the first line of the push in your output.
-4. Run `<qory> artifact push screenshot --name pages --withdraw`, so that the review opens no
-   older pictures. With 4, there are none to withdraw. With another failure, run it again, at
-   most twice more. When no call exits with 0 or 4, write "The run could not withdraw the
-   older pictures of the changed pages: " and its first line in your output.
+   that last line, in its quotes, such as `film pages '/orders' '/settings' --inputs
+   <inputs>`, and with a tool timeout of at least 600 s. With any exit, write any line that
+   starts with "Could not restore" in your output. With 0, also write each line on a page
+   that answered with an error, and each that starts with "No picture of". With another
+   exit, also write "No picture of <the paths>: " and its first line, and end this section.
+3. Run each line `Push: <arguments>` that step 2 printed as `<qory> <arguments>`. With a
+   failure other than 4, run it again, at most twice more. With 4, or after a third failure,
+   remove the files of that line, and write "The run took pictures of <the path> and could
+   not push them: " and the first line of the push in your output.
+4. When the last line of step 2 is `Still due: '<path>'...`, do steps 2 to 4 with those paths.
+5. When each push of step 3 exited with 0, run each line `Withdraw: <arguments>` as `<qory>
+   <arguments>`. With a failure other than 4, run it again, at most twice more. When no call
+   exits with 0 or 4, write "The run could not withdraw older pictures: " and its first line
+   in your output.
 
 ## The submission
 

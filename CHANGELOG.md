@@ -19,14 +19,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plain `.ts`, `.js`, `.py` or `.go` file starts neither. The `software` stack has both, and
   a change with no such file starts neither. Before, no reviewer compared the built screen
   with the mockup or checked whether a keyboard reaches it.
-- `implement-plan` takes pictures of at most 3 changed pages for these two reviewers, 360, 768
-  and 1280 px wide, and pushes them as `screenshot` `pages`, an output of Build. `film pages
-  --due` lists the pages on the standard track too: those that the developer reports, then those
-  that the demo scripts open. No failure of the pictures ends the run. The log has the pages
-  past the limit, the pages that failed, and the changed screen files for which no report has
-  a page. A later session takes new pictures only after a change to a screen file. A
-  change with no screen file starts no app. On the standard track too, `film pages` now puts
-  back each file that the app changed or added in the checkout and that git does not ignore.
+- `implement-plan` takes pictures of the changed pages for these two reviewers, 360, 768 and
+  1280 px wide, and pushes each page as a `screenshot` of its own, such as `page-orders` with
+  the note `/orders`. `film pages --due` lists the pages on the standard track too: those that
+  the developer reports, then those that the demo scripts open. `film pages` takes as many as
+  the time of one call allows and names the others, for the next call. A page that does not
+  open gets no picture and a line with the cause, and the others get theirs. It leaves out the
+  largest pictures of a page over 10 MiB, and names them. No failure of the pictures ends the
+  run. The log has the pages that failed, and the changed screen files for which no report has
+  a page. The older pictures are withdrawn only once each push went through. A later session
+  takes new pictures after any new commit. A change with no screen file starts no app. On the
+  standard track too, `film pages` now puts back each file that the app changed or added in the
+  checkout and that git does not ignore.
+- `review-implementation` and the review of Verify open only pictures of the change as it is.
+  When a changed page has no such picture, the last message of `review-implementation` has the
+  line "Nobody looked at the layout of /orders and /settings: the run has no picture of them."
+- The build report has a section `## Changed pages with no picture` when a changed page lacks
+  one. The walkthrough of Verify reads it, so that a person can hear of it before they accept
+  the work.
 - A comment on a spot reaches the agents with that spot, and gets one reply. A note with the new
   members `comment` and `on` can be on a screen, an element of a screen, a sentence or a
   criterion, and on an output with a name of its own. `feedback open` prints its review comment
@@ -1145,25 +1155,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   qory, so a member who changes the name they show changes no key. When `work-item show`
   fails, `step begin` starts no row and exits 3.
 - A change on the fast track that shows on a screen does not stop the run, and its build
-  report has pictures of the changed pages as proof. The session runs `screens` on the
-  paths that the step changed. With a screen file, the developer lists the pages that show
-  the change in the line "Pages:" of its report, and the session runs `film pages` for them
-  and pushes the pictures with `screenshot --name pages`. `report-build --fast` then adds
-  one line per page to `## Checks that the change is <kind>`, such as "Check the pictures
-  of the changed page /orders at 360, 768 and 1280 pixels wide, in screenshot pages under
+  report has pictures of the changed pages as proof. The session runs `screens` on the paths
+  that the step changed. With a screen file, the developer lists the pages that show the
+  change in the line "Pages:" of its report, and the session runs `film pages` for them and
+  pushes each page as a `screenshot` of its own. `report-build --fast` then adds one line
+  per page to `## Checks that the change is <kind>`, such as "Check the pictures of the
+  changed page /orders at 360, 768 and 1280 pixels wide, in screenshot page-orders under
   Outputs of Build." The pictures are an optional output `screenshot` of Build, so the stage
   tab of Build lists them under Outputs. A change with no screen file takes no picture, and
   so does a change in a repository whose modules have no rules that find screens: of the
   modules of this repository, only `nextjs` has them. A picture that cannot be taken ends
   nothing: the report has no line for it, and the output of the session says why. The
-  developer lists at most 3 pages, and the session takes pictures of the first 3, as the
-  type `screenshot` lists. The session first removes `.film/pages/`, so that the report
-  lists only the pictures of that session, and a line that the check of the report does not
-  pass, such as one with a path of the machine or a link, is left out. No step withdraws
-  `screenshot pages` of an earlier round.
+  session first removes `.film/pages/`, so that the report lists only the pictures of that
+  session, and a line that the check of the report does not pass, such as one with a path of
+  the machine or a link, is left out.
 - On the fast track, `film pages` puts back each path of the top checkout that the app
   changed while it ran, its content and permission bits, and prints "Restored <n> paths
-  that the app changed: <paths>.", after the fix on a failure and before the last line on
+  that the app changed: <paths>.", after the fix on a failure and as the first line on
   success, so that a file that the app writes, such as a log, goes into no commit of the
   run. A path that cannot be restored
   keeps the content of the app and is listed as "Could not restore: <paths>.". A further
@@ -1176,11 +1184,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   list of its paths, for `report-build --fast`. In a review session of the fast track,
   `film pages` stops with the one line "Run film pages in the session that builds the
   change, not in a review session.".
-- The type `screenshot` accepts a version of pictures of pages, `pages-<N>-<width>.png`, at
-  each width that `film pages` takes, for each page from 1 to the highest, and at most 3
-  pages, because a `screenshot` version has at most 10 files in Qory Apiary. A version with
-  pictures of pages and of a scenario is a finding, and the pictures of a scenario are
-  checked as before.
+- The type `screenshot` accepts a version of pictures of a page, `page-<words>-<width>.png`,
+  at the widths that `film pages` takes, with at most 10 files, the limit of Qory Apiary. A
+  version with pictures of pages and of a scenario is a finding, and the pictures of a
+  scenario are checked as before.
 - The workflow `review-fast-track` of `software-factory`, the review session of the
   fast track. The stack lists it with `tier: thinking`, `access: read` and `review_group:
   small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill

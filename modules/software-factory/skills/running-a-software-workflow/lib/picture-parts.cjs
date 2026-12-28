@@ -104,14 +104,13 @@ const placeOf = (root, source) => path.join(root, FOLDER, `pictures-${path.resol
   .split(path.sep).slice(-2).join('-')}`);
 
 // partsOf returns the paths of the parts of the picture file, <name>-part-<n>.png from top to
-// bottom in the folder of placeOf below root, or [file] for a picture that stays whole, also
-// when a part cannot be written.
-function partsOf(root, file) {
+// bottom in folder, the one of placeOf below root by default, or [file] for a picture that stays
+// whole, also when a part cannot be written.
+function partsOf(root, file, folder = placeOf(root, path.dirname(file))) {
   try {
     const data = regular(file, SCREENSHOT_MOST_BYTES);
     const parts = data && cut(data);
     if (!parts) return [file];
-    const folder = placeOf(root, path.dirname(file));
     fs.mkdirSync(folder, { recursive: true });
     return parts.map((bytes, at) => {
       const part = path.join(folder, `${path.basename(file, '.png')}-part-${at + 1}.png`);
@@ -123,21 +122,26 @@ function partsOf(root, file) {
   }
 }
 
-// readable returns the folder with the pictures of source for an agent: source itself when no
-// picture there is cut, or when the folder cannot be read or filled, else the folder of placeOf
-// below root, with the parts of each picture that is cut and a copy of each other one.
-function readable(root, source) {
+// gathered returns the new folder FOLDER/pictures-pages below root with the pictures of each
+// folder of sources for an agent: the parts of each that is cut, and a copy of each other one.
+// It returns null with no picture, or when one cannot be read or written.
+function gathered(root, sources) {
+  const folder = path.join(root, FOLDER, 'pictures-pages');
   try {
-    const files = fs.readdirSync(source).filter((name) => name.endsWith('.png'))
-      .map((name) => path.join(source, name));
-    const whole = files.filter((file) => partsOf(root, file)[0] === file);
-    if (whole.length === files.length) return source;
-    const folder = placeOf(root, source);
-    for (const file of whole) fs.copyFileSync(file, path.join(folder, path.basename(file)));
+    fs.rmSync(folder, { recursive: true, force: true });
+    const files = sources.flatMap((source) => fs.readdirSync(source)
+      .filter((name) => name.endsWith('.png')).map((name) => path.join(source, name)));
+    if (!files.length) return null;
+    fs.mkdirSync(folder, { recursive: true });
+    for (const file of files) {
+      if (partsOf(root, file, folder)[0] === file) {
+        fs.copyFileSync(file, path.join(folder, path.basename(file)));
+      }
+    }
     return folder;
   } catch {
-    return source;
+    return null;
   }
 }
 
-module.exports = { partsOf, readable };
+module.exports = { gathered, partsOf };
