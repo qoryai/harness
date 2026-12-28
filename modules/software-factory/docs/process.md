@@ -638,8 +638,8 @@ final code"). A demo that fails is repaired once: the demo author corrects the s
 the class `product`, the developer repairs the code. After a change of the code, Build plays and
 checks once more. A demo that still fails, a script with no correction left, a demo that did not
 run and a review that does not finish each give a line in the output, and Build goes on: Verify
-films the script that was pushed. A repair of the code whose only red check is the demo, or whose
-developer is blocked and changed nothing, leaves the deliverable built. Any other red check stops
+films the script that was pushed. A repair of the code whose only red check is the demo, also
+after a report `blocked`, leaves the deliverable built. Any other red check stops
 Build as in every step. The review leaves out a failed step `script:<scenario>#<k>` of this
 replay, which has the line `Replay: the pushed script stays.` in its report, and no other.
 

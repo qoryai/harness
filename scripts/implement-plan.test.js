@@ -4319,8 +4319,9 @@ test('the demos that ran before the last change of the code play again, and none
       // Catches: a built deliverable that a repair of its demo ends as failed, so that the
       // review finds it not built and the work never reaches Verify.
       '`<d>` was built before, and stays built: take the attempt as green, with the demo not ' +
-        'repaired, when only that demo is red after the third attempt, or when the agent ' +
-        'reports `blocked` and changed nothing, or only that demo was red before.',
+        'repaired, when only that demo is red after the third attempt or a `blocked` report.',
+      // Catches: code that no check saw and that goes on to Verify.
+      'When a blocked agent changed a file, run the checks of the attempt first.',
       // Catches: a repair that breaks the start of the app and that no developer gets again.
       'A demo that does not run is red.', 'Run `freeze` only when the checkout has a change.',
       'Otherwise, load the skill that `demo surface` names',

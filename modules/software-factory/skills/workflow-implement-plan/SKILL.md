@@ -183,8 +183,8 @@ done goes as "A step" lists. `<title>` is the `title` of the pushed script.
    - With `Class: product`, write the lines that say why to `<folder>/.reports/<id>-defect.md`,
      and do "A defect that a demo shows" from step 3 on, for the `<d>` that its step 2 names.
      `<d>` was built before, and stays built: take the attempt as green, with the demo not
-     repaired, when only that demo is red after the third attempt, or when the agent reports
-     `blocked` and changed nothing, or only that demo was red before. A demo that does not run
+     repaired, when only that demo is red after the third attempt or a `blocked` report. When a
+     blocked agent changed a file, run the checks of the attempt first. A demo that does not run
      is red. Run `freeze` only when the checkout has a change.
    - With `Class: setup`, repair nothing.
    - Otherwise, load the skill that `demo surface` names, and do its "For each scenario" for
