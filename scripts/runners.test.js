@@ -6405,6 +6405,100 @@ test('the push step runs with only node and git: no hook, file system monitor or
   assert.ok(!fs.existsSync(marker), 'a program of the clone ran');
 });
 
+// Catches a part of scope --plan that reads the folder of the call in place of the clone.
+test('scope --plan --clone: from another folder, the result is that of a call in the clone', () => {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const artifacts = snapshot(dir);
+  commitFiles(dir, 'step 1', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+  const good = clean(dir);
+  commitFiles(dir, 'step 2', { 'docs/a.md': `Key ${TOKEN}\n` });
+  const bad = clean(dir);
+  // The folder of the call is a checkout with a build plan and with changes of its own.
+  const cwd = checkout();
+  write(cwd, 'other.txt', 'other\n');
+  for (const [clone, status] of [[good, 0], [bad, 1]]) {
+    fs.cpSync(artifacts, path.join(clone, '.qory/artifacts'), { recursive: true });
+    const folder = '.qory/change-requests/r-2';
+    write(clone, '.qory/in/inputs.json', fs.readFileSync(inputsFile({ qory: {
+      harness_extensions: {}, start_commits: [{ path: clone, commit: start }],
+      start_artifacts: artifacts, change_requests: [{ name: 'r-2', folder, why: 'named',
+        branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }] } })));
+    const inputs = ['--inputs', '.qory/in/inputs.json'];
+    for (const more of [['--base', start], ['--base', start, '--artifacts', '.qory/artifacts'], inputs,
+      [...inputs, '--folder', 'r-2']]) {
+      const inside = call(clone, ['scope', '--plan', ...more]);
+      const got = call(clone, ['scope', '--plan', '--clone', clone, ...more], { cwd });
+      assert.deepEqual([got.status, got.lines, got.err], [inside.status, inside.lines, inside.err]);
+      // Nothing is in the scope of that folder, whose change request has no file.
+      assert.equal(got.status, more.includes('--folder') ? 1 : status, got.out);
+    }
+  }
+});
+
+// Catches a program that a commit of the repository picks: a version manager reads the version
+// from a file of the folder that a program starts in, and a PATH can have the folder itself.
+test('scope --plan --clone: no program starts in the clone, whose files pick none', () => {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const artifacts = snapshot(dir);
+  commitFiles(dir, 'step 1', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+  const clone = clean(dir);
+  const marker = path.join(tmp, `marker-clone-${count}`);
+  const program = (file, text) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+  };
+  const bin = path.join(tmp, `shims-${count}`);
+  const git = childProcess.execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  for (const [name, real] of [['node', process.execPath], ['git', git]]) {
+    program(path.join(bin, name), `[ -e .tool-versions ] && echo ${name} >> '${marker}'\n` +
+      `exec '${real}' "$@"`);
+  }
+  program(path.join(clone, 'node'), `echo planted >> '${marker}'\nexec '${process.execPath}' "$@"`);
+  fs.writeFileSync(path.join(clone, '.tool-versions'), 'nodejs 1.0.0\n');
+  sh(clone, 'add', '-A');
+  sh(clone, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'tools');
+  const away = path.join(tmp, `away-${count}`);
+  fs.mkdirSync(away);
+  const run = (cwd, search, ...more) => {
+    fs.rmSync(marker, { force: true });
+    const ran = childProcess.spawnSync('/usr/bin/env', ['node',
+      path.join(OUTSIDE, 'skills/running-a-workflow/checks.cjs'), 'scope', '--plan', ...more,
+      '--base', start, '--artifacts', artifacts],
+    { cwd, encoding: 'utf8', env: { ...ENV, PATH: `${search}:${process.env.PATH}` } });
+    return { status: ran.status, out: ran.stdout, err: ran.stderr,
+      ran: fs.existsSync(marker) ? [...new Set(fs.readFileSync(marker, 'utf8').trim().split('\n'))] : [] };
+  };
+  // In the clone, both ways pick a program; from another folder with --clone, none does.
+  assert.deepEqual(run(clone, bin).ran, ['node', 'git']);
+  assert.deepEqual(run(clone, '.').ran, ['planted']);
+  for (const search of [bin, '.']) {
+    const got = run(away, search, '--clone', clone);
+    assert.deepEqual(got.ran, [], search);
+    assert.equal(got.status, 1, got.out + got.err);
+    assert.match(got.out, /^Take "\.tool-versions" out of the commits since the base: /);
+  }
+});
+
+test('--clone: only scope --plan takes it, once, with the absolute path of a folder', () => {
+  const dir = checkout();
+  const once = 'Give --clone once, with the absolute path of the folder of the clone.';
+  for (const [argv, line] of [
+    [['scope', '--plan', '--clone'], once],
+    [['scope', '--plan', '--clone', '.'], once],
+    [['scope', '--plan', '--clone', path.join(dir, 'none')], once],
+    [['scope', '--plan', '--clone', path.join(dir, 'qory.yaml')], once],
+    [['scope', '--plan', '--clone', dir, '--clone', dir], once],
+    [['scope', 'fix:f1', '--clone', dir], 'Give --clone with --plan.'],
+    [['freeze', '--plan', '--clone', dir], 'Give freeze deliverable:d-<N>, fix:f<N>, fix:p<N>, ' +
+      'checks, --plan or, fast track only, small-change.']]) {
+    const got = call(dir, argv);
+    assert.equal(got.status, 2, argv.join(' '));
+    assert.equal(got.err.split('\n')[0], line);
+  }
+});
+
 // planless returns a folder of pulled artifacts whose index.json lists no build plan, as qory
 // pulls them for a session that starts with none.
 function planless() {

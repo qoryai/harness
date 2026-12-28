@@ -447,6 +447,18 @@ test('prove: a moved submodule with ignore = all and the name of a document is n
   fails(prove(run, base), /^Take "docs\/sub\.md" out of the commits since the base: /);
 });
 
+test('scope --plan --clone: from another folder, the proof is that of a call in the clone', () => {
+  const run = scene(BASE);
+  const argv = ['scope', '--plan', '--inputs', run.inputs(), '--artifacts', run.artifacts];
+  for (const files of [{ 'docs/hours.md': 'Open from 9 to 20.\n' }, { 'src/app.js': 'exports.a = 2;\n' }]) {
+    commit(run.dir, files);
+    const inside = call(run.dir, argv);
+    const got = call(run.dir, [...argv, '--clone', run.dir], { cwd: tmp });
+    assert.deepEqual([got.status, got.lines, got.err], [inside.status, inside.lines, inside.err]);
+    assert.equal(got.status, files['src/app.js'] ? 1 : 0, got.out + got.err);
+  }
+});
+
 test('scope --plan: inputs.json gives the same base, and another --base exits 3', () => {
   const run = scene(BASE);
   const middle = commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });

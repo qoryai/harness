@@ -130,7 +130,7 @@ refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:239-250`,
 `skills/running-a-software-workflow/lib/feedback.cjs:170-197`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
-track (`skills/running-a-software-workflow/verbs/scope.cjs:208-224`, `:404-408`). So
+track (`skills/running-a-software-workflow/verbs/scope.cjs:225-241`, `:421-425`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
 `small-change` and `fix:p<N>` of `implement-fast-track` have no folder: `step begin` records
 the head of each other folder of the run in their member `folder_bases`, a list of `folder`
@@ -152,7 +152,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:509`, `:556-557`, `:591-592`, `:761-771`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:526`, `:573-574`, `:608-609`, `:778-788`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:19`). `probe` prints it as its last
@@ -707,18 +707,22 @@ reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
 judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:164-166`, `:357-364`, `:399-402`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:181-183`, `:374-381`, `:416-419`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:545-553`). In a run of
+(`skills/running-a-software-workflow/verbs/scope.cjs:562-570`). In a run of
 `write-acceptance-checks` on the fast track, they take only each new regular file outside
 the sensitive areas that a `targeted` row of the proposal matches: its commits become the
 run's start, which that proof never reads
-(`skills/running-a-software-workflow/verbs/scope.cjs:302-339`). In a session the verb runs
+(`skills/running-a-software-workflow/verbs/scope.cjs:319-356`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
 folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:526-547`).
+`scope --plan --clone <folder>`, an absolute path, checks the clone there from any working
+folder, with the result of a call in the clone. A relative path of another option is from
+the clone. So no file of the repository, such as `.tool-versions`, picks the `node` that runs
+the check. A path that is not absolute or is no folder, or `--clone` without `--plan`, exits 2.
 qory's scope check of a folder other than `.` gives the verb `--folder <name>` (qory
 `docs/run.md:4001-4003` at `a3104571`). `probe --folder` takes the targeted row of
 `## Commands in <name>` of the build plan, and the time limit of the
