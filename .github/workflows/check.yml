@@ -82,16 +82,16 @@ jobs:
       # `read_denied_commands` in modules/software-factory/qory-module.yaml, which older
       # commits refuse. Its verification format has no `not_verified`, which `matrix` no
       # longer writes. Its fault schema takes `module`, which the end check writes.
-      # Its verification format takes `look_at`, and `at` in a proof.
+      # Its verification format takes `look_at`, `at` in a proof, and `stand_ins` in a row.
       # Move to a release when one has them.
-      QORY_COMMIT: 36258dce8fe01aa472e96559c33259e1be5092da
+      QORY_COMMIT: 270047f5ce9d9c05c81b02a23da57e470cb44c0e
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares its
       # copies of the schema files with. It is the commit of QORY_COMMIT, on
       # qory's main branch. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of
       # that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 36258dce8fe01aa472e96559c33259e1be5092da
+      QORY_CONTRACTS_COMMIT: 270047f5ce9d9c05c81b02a23da57e470cb44c0e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
