@@ -1291,6 +1291,9 @@ test('a run that only corrected a demo script ends with its findings open and no
     fs.writeFileSync(path.join(path.dirname(w.inputs), 'open-findings.json'), JSON.stringify({
       round: 1, findings: [finding('f7', 'criterion', 'ac-1'),
         finding('f8', 'scenario', 'scenario-1')] }));
+    // demo check asks the work item whether a later stage sent it back: here, none did.
+    fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ stage: { id: 'st_1' },
+      notes: [] }));
     const call = session(w);
     assert.equal(call('resume').status, 0);
     const check = () => call('demo', 'check', '--inputs', w.inputs);
