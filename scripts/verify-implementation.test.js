@@ -3463,9 +3463,18 @@ test('the skill makes the walkthrough after the push of the verification', () =>
   assert.ok(steps.includes('When it is `clean` or `changes-needed`, its findings and those of ' +
     '`look-at` are the findings of the round:'));
   // Catches: a true sentence that is left hard to read, or whose new words nobody read.
-  assert.ok(steps.includes('In look-at.json, replace a sentence with its Fix, word for word, ' +
-    'when each finding on it has the mark `sentence`. Otherwise only remove, as your skill ' +
-    'lists." Then run the two commands of step 3 once.'));
+  assert.ok(steps.includes('Replace a sentence with its Fix, word for word, when each finding ' +
+    'on it has the mark `sentence`. Otherwise only remove, as your skill lists." Then run the ' +
+    'two commands of step 3 once.'));
+  // Catches: a third start of the writer for wording alone.
+  assert.ok(steps.includes('when each finding has the mark `sentence`, start no writer. In the ' +
+    'file that each finding names, replace the sentence that it quotes with its Fix, word for ' +
+    'word, with Edit or, on Codex, `apply_patch`. Otherwise start the writer as in step 2,'));
+  // Catches: a second review that starts from nothing, or a first review, after a red check in
+  // round 1, that reads only the changed lines.
+  assert.ok(steps.includes('In round 2, after a review in round 1, run these two commands ' +
+    'first, where 1 means that the file changed, and also give it the findings of that review, ' +
+    'unchanged, and the line "Changed lines: <folder>/.notes/r2.diff":'));
   for (const reason of ['the list of changed files was not written',
     'an agent or the check script failed', 'the review of the walkthrough did not finish',
     'the check still failed after the removal', 'the push was refused 3 times']) {
@@ -3498,10 +3507,10 @@ test('the skill stores what to look at after the review, in a second verificatio
   const steps = oneLine(section(WORKFLOW, 'What to look at'));
   inOrder(steps, 'Go to "The end" when its last line counted no sentence and no finding.',
     // Catches: sentences that no reviewer read, as when the check of round 2 was red after a
-    // review of round 1, or that still have findings of a review.
-    'Go there too unless the reviewer read the sentences of the last round, as they were ' +
-    'before a removal, and ended with `clean`, or with `changes-needed` and the writer ' +
-    'finished the removal.',
+    // review of round 1, or that still have findings of a review, and sentences that are not
+    // pushed because the session put the Fix in place.
+    'Go there too unless the last round had a review that ended with `clean`, or with ' +
+    '`changes-needed` and the writer or the session finished the removal.',
     'ends this section, and the stored verification stands.',
     // Catches: new words that the reviewer did not write.
     '1. When the last `look-at` had a finding, or a Fix that 6b puts in `look-at.json` is ' +
@@ -3729,6 +3738,35 @@ test('a walkthrough session: a clean walkthrough is pushed before the verdict', 
   assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 0);
   assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
   assert.deepEqual(logged(wk), [`artifact push walkthrough ${wk.file}`, 'run verdict passed']);
+});
+
+test('a walkthrough session: the second review gets the changed lines of both files', () => {
+  const wk = walking();
+  const steps = section(WORKFLOW, 'The walkthrough');
+  const run = (command) => childProcess.spawnSync('/bin/sh',
+    ['-c', command.replaceAll('<folder>', wk.store)], { encoding: 'utf8' });
+  const lookAtFile = path.join(wk.store, 'look-at.json');
+  write(wk.file, GOOD_WALKTHROUGH(wk.head));
+  fs.writeFileSync(lookAtFile, '[\n  "The old sentence."\n]\n');
+  const copies = [...oneLine(steps).matchAll(/`((?:mkdir|cp) [^`]+)`/g)].map((one) => one[1]);
+  assert.equal(copies.length, 2, 'the two commands of the copy');
+  for (const command of copies) assert.equal(run(command).status, 0, command);
+  write(wk.file, GOOD_WALKTHROUGH(wk.head).replace('revert the merge', 'revert the change'));
+  fs.writeFileSync(lookAtFile, '[\n  "The new sentence."\n]\n');
+  const diffs = steps.split('\n').map((line) => line.trim())
+    .filter((line) => line.startsWith('diff '));
+  assert.equal(diffs.length, 2, 'the two commands of the changed lines');
+  for (const command of diffs) assert.equal(run(command).status, 1, command);
+  const changed = fs.readFileSync(path.join(wk.store, '.notes', 'r2.diff'), 'utf8');
+  assert.deepEqual(changed.split('\n').filter((line) => /^[+-](?!--|\+\+)/.test(line)),
+    ['-- Undo: revert the merge.', '+- Undo: revert the change.', '-  "The old sentence."',
+      '+  "The new sentence."']);
+  assert.ok(!changed.includes('What and why'), changed);
+  // Catches: sentences that nobody reads, when round 1 wrote no look-at.json.
+  fs.rmSync(path.join(wk.store, '.notes', 'look-at.json'));
+  for (const command of diffs) assert.equal(run(command).status, 1, command);
+  assert.match(fs.readFileSync(path.join(wk.store, '.notes', 'r2.diff'), 'utf8'),
+    /^\+ {2}"The new sentence\."$/m);
 });
 
 test('a walkthrough session: a check that stays red through the removal pushes none', () => {

@@ -461,7 +461,7 @@ test('the agents of the walkthrough have their tier, tools, guardrails and stops
   // The writer lists the two files that it writes, which the tool guard holds it to, and the
   // reviewer lists none: it writes only its report file.
   const cases = {
-    'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write',
+    'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write, Edit',
       'writes: \\[walkthrough.md, look-at.json\\]'],
     'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill, Write', 'writes: \\[\\]'] };
   for (const [name, [tier, tools, writes]] of Object.entries(cases)) {
@@ -569,8 +569,8 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     'Leave out what only the agent that fixes the code acts on, unless it affects the release ' +
       'or the users, such as "Orders placed during the release are not counted."',
     // Catches: a removal that takes out a true sentence for its style.
-    'At the removal, replace a sentence of `look-at.json` with its Fix, word for word, when ' +
-      'each finding on it has the mark `sentence`. Otherwise only remove: what the check ' +
+    'At the removal, replace a sentence with its Fix, word for word, when each finding on it ' +
+      'has the mark `sentence`. Otherwise, in `look-at.json`, only remove: what the check ' +
       'script finds, and each sentence that a finding shows to be false, unchecked or of no ' +
       'help to the person.']) {
     assert.ok(writing.includes(words), words);
@@ -583,11 +583,33 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     'says so and what turns it on, also when a member agreed.',
   // Catches: a review that ends with `clean` and a sentence that nobody checked.
   'A sentence that you cannot check is a finding, not `Unverified:`.',
-  // Catches: two new sentences for one, of which the writer can put in only one.
-  'The Fix of a finding marked `sentence` is the whole new sentence and nothing else. Findings ' +
-    'with this mark on one sentence have the same Fix.']) {
+  // Catches: a finding whose Fix the session cannot put in place, and two new sentences for
+  // one, of which only one can be put in.
+  'A finding marked `sentence`, in either file, names the file and quotes the whole sentence, ' +
+    'and its Fix is the whole new sentence and nothing else. Findings with this mark on one ' +
+    'sentence have the same Fix.']) {
     assert.ok(checking.includes(words), words);
   }
+});
+
+test('round 2 changes and reviews only the lines that the findings concern', () => {
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  // Catches: a writer that writes both files again for one finding.
+  assert.ok(flat('agents', 'walkthrough-writer.md').includes(
+    'change only the lines that the findings concern.'));
+  assert.ok(flat('skills', 'writing-walkthroughs', 'SKILL.md').includes('In round 2 and at the ' +
+    'removal, change only the lines that the findings concern, with Edit or, on Codex, ' +
+    '`apply_patch`, and write no whole file again.'));
+  // Catches: a second review that reads the whole change again.
+  assert.ok(flat('agents', 'walkthrough-reviewer.md').includes('With a line "Changed ' +
+    'lines: <path>" in the prompt, read that file and the drafts, do "The second review" of ' +
+    '`checking-walkthroughs`,'));
+  const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
+  assert.ok(checking.includes('With a line "Changed lines: <path>" in the prompt, check only ' +
+    'that each finding of round 1 is fixed, and that each changed line in that file is true ' +
+    'and follows this skill.'));
+  assert.ok(checking.includes('Report a finding that is still open, and nothing else on an ' +
+    'unchanged line.'));
 });
 
 test('the skills of the walkthrough state the layout, and the check has no group limit', () => {

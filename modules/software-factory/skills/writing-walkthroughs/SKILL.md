@@ -9,8 +9,8 @@ Load ${qory:skills/artifact-text} before you write.
 
 ## The file
 
-Write `walkthrough.md` at the top of the artifact folder, once per round, and `look-at.json`
-beside it ("What to look at"). Run no command: the session runs the check.
+Write `walkthrough.md` at the top of the artifact folder, and `look-at.json` beside it
+("What to look at"). Run no command: the session runs the check.
 
 The first line is `# Walkthrough: <title>`. The second line is
 `Commit <short commit> · <n> files · <n> lines`: the first 7 or more hexadecimal digits of
@@ -110,15 +110,17 @@ a risk. For example:
 ## When the check or the reviewer finds something
 
 Round 1 is your first write of the file, round 2 is the write after the findings of round 1,
-and the removal is the write after the findings of round 2.
+and the removal is the write after the findings of round 2. In round 2 and at the removal,
+change only the lines that the findings concern, with Edit or, on Codex, `apply_patch`, and
+write no whole file again.
 
 - Fix each finding of the check script.
 - A claim that the reviewer disproved, and that is still open at the removal: remove the
   false words from the claim. A changed file keeps its line and its group. Write no note
   under a false claim, and keep no false claim with a note.
 - Move a claim that cannot be checked to `## Not checked`.
-- At the removal, replace a sentence of `look-at.json` with its Fix, word for word, when
-  each finding on it has the mark `sentence`. Otherwise only remove: what the check script
+- At the removal, replace a sentence with its Fix, word for word, when each finding on it
+  has the mark `sentence`. Otherwise, in `look-at.json`, only remove: what the check script
   finds, and each sentence that a finding shows to be false, unchecked or of no help to the
   person.
 - If `check walkthrough` is still red after the removal, the session pushes no walkthrough,
