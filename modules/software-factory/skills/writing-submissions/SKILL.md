@@ -33,6 +33,21 @@ A point of `feedback.json` with the `sort` `fix` and a `done` row `fix:<id>` in 
 changes what the plan states: the title, `## Problem` and `## Change` give each value as the
 point changed it. Of two such points on one value, use the later.
 
+## The parts that the steps left out
+
+With the line "Left out by the steps:" in the prompt, also write `.reports/left-out.md` in
+the artifact folder, once: one line for each line under it, in the same order, and no other
+line. Each starts with the same `- <step>, pass <N>, item <n>: `. Look for the part in the
+code of the working folder and in the later rows of the ledger:
+
+- The code has the whole part: write only `built` after the colon.
+- It does not, or you are not sure: write what the change does not do and what that means for
+  the people who use it, in one sentence of at most 300 characters that a member
+  understands. Name no step, file, path or link, and write no code. A member reads it in the
+  build report.
+
+A part with a `shortcut:` comment is not built while the code has that limit.
+
 ## The fast track
 
 A change on the fast track has no build plan: the session passes you the approved

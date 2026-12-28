@@ -59,7 +59,8 @@
 // into the draft verification.json (verbs/look-at.cjs). The verb evidence prints the paths of
 // the demo evidence and of the pictures of the checks for the verification reviewer
 // (verbs/evidence.cjs). The verb pictures prints the folder with the current pictures of the
-// changed pages, and the pages that have none (verbs/pictures.cjs).
+// changed pages, and the pages that have none (verbs/pictures.cjs). The verb left-out prints the
+// parts that the steps of Build left out (verbs/left-out.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
@@ -189,7 +190,7 @@ function workflowChecks(core) {
     ...require('./verbs/stage-ids.cjs')(lib), ...require('./verbs/shape-proposal.cjs')(lib),
     ...require('./verbs/paths.cjs')(lib), ...require('./verbs/look-at.cjs')(lib),
     ...require('./verbs/logs.cjs')(lib), ...require('./verbs/evidence.cjs')(lib),
-    ...require('./verbs/pictures.cjs')(lib),
+    ...require('./verbs/pictures.cjs')(lib), ...require('./verbs/left-out.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
   const trackedFiles = require('./lib/tracked-files.cjs')(lib);

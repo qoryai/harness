@@ -90,9 +90,11 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Start each member of a `Start:` line in turn');
   says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the line "Pictures ' +
     'of the changed pages: <pictures>", which each reviewer gets after it when there are ' +
-    'pictures, the lines of step 2 and, with a version of `feedback`, the line "The points of ' +
+    'pictures, the lines of step 2, those of `<skill folder>/checks.cjs left-out`, run once ' +
+    'and passed unchanged, and, with a version of `feedback`, the line "The points of ' +
     'feedback: <folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets ' +
-    'after it, and `<lock>` and `<criteria>`, which `test-reviewer` gets after it, in that order, when they exist.');
+    'after it, and `<lock>` and `<criteria>`, which `test-reviewer` gets after it, in that ' +
+    'order, when they exist.');
   says(reviewers, 'Read no report, start no reviewer again, and fix no report.');
 });
 
@@ -213,8 +215,8 @@ test('the session runs screens and passes the line of the files that the script 
   says(blocking, 'The writer of the fix changes no file and reports `Blocked: needs a demo ' +
     'criterion for a screen change: <path>`.');
   says(agent('acceptance-reviewer'), 'The prompt contains the path of the input file and, in ' +
-    'a review session, the lines of `checks.cjs screens` that step 7 of ' +
-    '`checking-acceptance` lists.');
+    'a review session, the lines of `checks.cjs screens` and ' +
+    '`checks.cjs left-out` that steps 7 and 8 of `checking-acceptance` list.');
 });
 
 test('the session passes the acceptance lock to the test reviewer, which judges each changed ' +
@@ -918,12 +920,16 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
 // Catches: a step leaves out a part that a person asked for, and the review passes the change.
 test('a part that a step left out and a person asked for is a blocking finding', () => {
   const checking = skill('checking-acceptance');
-  says(section(checking, 'What the review reads'), '- `build_report`, when it exists: ' +
-    '`## Left out`, the parts that a step left out when it ended.');
-  says(section(checking, 'Review of the acceptance'), '8. For each item of `## Left out`, ' +
-    'check whether a criterion, a rule of the spec or the point of its step `fix:p<N>`, in the ' +
-    'file on the line "The points of feedback:" of your prompt, asks for that part. A part ' +
-    'that is asked for and that the change does not do is a finding.');
+  // The reviewer gets the lists of the steps: the report lacks a part that its writer took as
+  // built, also one that is not.
+  says(section(WORKFLOW, 'The reviewers'), 'those of `<skill folder>/checks.cjs ' +
+    'left-out`, run once and passed unchanged');
+  says(section(checking, 'What the review reads'), '- The lines under "Left out by the ' +
+    'steps:" in the prompt: each part that a step left out when it ended.');
+  says(section(checking, 'Review of the acceptance'), '8. For each line under "Left out by the ' +
+    'steps:", check whether a criterion, a rule of the spec or the point of its step ' +
+    '`fix:p<N>`, in the file on the line "The points of feedback:" of your prompt, asks for ' +
+    'that part. A part that is asked for and that the change does not do is a finding.');
   // A part that no step lists counts too.
   says(section(checking, 'The parts that a person asked for'), 'List each part that a point ' +
     'of feedback, an answer or a decision asks for');

@@ -529,8 +529,8 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     const text = flat('agents', `${name}.md`);
     for (const words of ['For `look-at.json`, read also each of these files that `<start>/index.json` ' +
       'lists. Here `<name>` and `<N>` are the `name` and `newest_version` of its entry there:',
-    '- `<start>/build-report/<name>/v<N>/build-report.md`: `## Left out`, and `## Changed pages with ' +
-      'no picture` when it has one.',
+    '- `<start>/build-report/<name>/v<N>/build-report.md`: the section that starts with ' +
+      '`## Left out`, and `## Changed pages with no picture`, each when it has one.',
     '- `<start>/pull-request/<name>/v<N>/pull-request.json`: `text`,',
     '- `<start>/questions/<name>/v<N>/questions.json`: what a person answered.']) {
       assert.ok(text.includes(words), `${name}: ${words}`);
@@ -557,7 +557,7 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     // result of an internal check of the run.
     'Leave out what the criteria already show, the sensitive areas, which Qory Apiary shows, ' +
       'what a person already answered, the result of lint, types, build or tests, and each ' +
-      'item of `## Left out` that a later step built or fixed.',
+      'item of a section that starts with `## Left out` that a later step built or fixed.',
     // Catches: a list without a risk for the users.
     'Leave out what only the agent that fixes the code acts on, unless it affects the release ' +
       'or the users, such as "Orders placed during the release are not counted."',
