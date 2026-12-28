@@ -153,7 +153,8 @@ the line.
 `preflight` checks that the dev container has what a demo of the app needs:
 
 1. A browser: the first that exists of `/usr/bin/chromium`, `chromium`,
-   `chromium-browser`, `google-chrome` and `google-chrome-stable`, and that starts.
+   `chromium-browser`, `google-chrome`, `google-chrome-stable`, and Google Chrome and
+   Chromium in `/Applications`, and that starts.
 2. The app: the `serve` command of the build plan starts it in the top folder of the
    checkout, and its address returns a status below 500 within 120 seconds. The address is
    the line `App address: <url>` in `## Summary` of the build plan, with an http address

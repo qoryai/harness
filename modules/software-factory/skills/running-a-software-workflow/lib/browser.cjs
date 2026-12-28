@@ -14,10 +14,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// The browser of qory's agent image first, then the names that a dev container may have on
-// PATH.
+// The browser of qory's agent image first, then the names that a dev container or the computer of
+// a member may have on PATH, then the places of macOS, which puts no browser on PATH.
 const BROWSERS = ['/usr/bin/chromium', 'chromium', 'chromium-browser', 'google-chrome',
-  'google-chrome-stable'];
+  'google-chrome-stable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium'];
 
 // The size in px of the window of each page, the same in a demo run as in the film.
 const WIDTH = 1280;

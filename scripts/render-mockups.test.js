@@ -2,6 +2,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -36,6 +37,44 @@ const args = (pages = pagesDir, out = renderDir) => [`--pages=${pages}`, `--out=
 
 test('the script is executable, because the allow rule starts with its path', () => {
   fs.accessSync(script, fs.constants.X_OK);
+});
+
+test('with no option, a script takes the first artifact folder and browser that exist', (t) => {
+  if (fs.existsSync('/tmp/qory-artifacts')) {
+    t.skip('/tmp/qory-artifacts exists, so the scripts take that folder');
+    return;
+  }
+  // The computer of a member has the artifact folder in the working folder, and a browser on PATH.
+  const cwd = path.join(tmp, 'member');
+  const pages = path.join(cwd, '.qory/artifacts/mockup-draft');
+  const stub = path.join(cwd, 'bin/google-chrome');
+  for (const dir of [pages, path.dirname(stub)]) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(stub, '#!/bin/sh\n', { mode: 0o755 });
+  const start = (file, ...argv) => spawnSync(process.execPath, [file, ...argv],
+    { cwd, encoding: 'utf8', env: { PATH: path.dirname(stub) } });
+  const image = '/usr/bin/chromium';
+  assert.equal(start(script, '--check').stdout,
+    `${fs.existsSync(image) ? image : stub} exists.\n`);
+  assert.match(start(script, ...args(pages, path.join(cwd, '.qory/artifacts/mockup-render')))
+    .stderr, /^Run pack-mockups\.cjs first: .*mockup-draft has no packed page\.\n$/);
+  assert.match(start(path.join(path.dirname(script), 'pack-mockups.cjs'),
+    '--check=.qory/artifacts/gone').stderr, /^Set --check to a folder that exists: /);
+});
+
+test('the script looks for a browser as the preflight does', () => {
+  const file = path.join(path.dirname(script), '../running-a-software-workflow/lib/browser.cjs');
+  const { BROWSERS } = require(file);
+  assert.deepEqual(render.BROWSERS, BROWSERS);
+  const text = fs.readFileSync(file, 'utf8');
+  for (const copy of [render.executable, render.findBrowser]) {
+    assert.ok(text.includes(`\n${copy}\n`), copy.name);
+  }
+});
+
+test('with no browser at all, the check lists what it looked for and exits 3', async () => {
+  const none = await run(['--check'], null);
+  assert.equal(none.status, 3);
+  assert.match(none.err, /^No browser: none of \/usr\/bin\/chromium, chromium, .* exists, so /);
 });
 
 test('the flags turn off the network and never allow a page to read files', () => {

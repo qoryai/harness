@@ -8,6 +8,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Mockups can be drawn on a member's computer: `pack-mockups.cjs` and `render-mockups.cjs` take
+  `.qory/artifacts` when `/tmp/qory-artifacts` does not exist, and the browser is the first that
+  exists of the list that the preflight uses, which now ends with Chrome and Chromium in
+  `/Applications` of macOS. With none, `workflow-draw-mockups` tells the member before it starts.
+  A run without a browser now ends with "No browser was found to draw the mockups, so the run
+  pushed no mockup." Before, the scripts took only the folder and the browser of a machine.
 - The skill `working-in-a-member-session` of `core` tells the main session how to run a workflow
   on a member's computer: which steps send something from it, how to find a skill or an agent
   that a text names, how to start each agent, where to write, how long to wait and how to end.

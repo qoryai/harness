@@ -73,10 +73,8 @@ const pluginIn = (home) => {
   return path.join(home, 'modules', 'core');
 };
 
-// A browser of this machine for the sign-in tests: one that the preflight looks for, else the
-// Chrome of macOS.
-const BROWSER = findBrowser(process.env) ||
-  findBrowser(process.env, ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']);
+// A browser of this machine for the sign-in tests, as the preflight looks for it.
+const BROWSER = findBrowser(process.env);
 const NO_BROWSER = BROWSER ? false
   : 'no browser such as /usr/bin/chromium is installed, so no sign-in can run';
 // The most time for a real browser to start in these tests. A run keeps the 15 s of

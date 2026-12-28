@@ -16,10 +16,13 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 // One writer per line for all output, shared with the pack script: a page name or label may
 // contain a line break, an ESC or a mark such as U+202E.
-const { lineWriter } = require('./pack-mockups.cjs');
+const { artifactFolder, lineWriter } = require('./pack-mockups.cjs');
 
-const BROWSER = '/usr/bin/chromium';
-const ARTIFACTS = '/tmp/qory-artifacts';
+// BROWSERS, executable and findBrowser are copies of those of running-a-software-workflow
+// (lib/browser.cjs), which a test compares with these: this script reads no file of another skill.
+const BROWSERS = ['/usr/bin/chromium', 'chromium', 'chromium-browser', 'google-chrome',
+  'google-chrome-stable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium'];
 const DERIVED_LINE = 'Styling derived from sources, not from a build';
 const PAGES_FOLDER = 'mockup-draft';
 const RENDER_FOLDER = 'mockup-render';
@@ -584,6 +587,29 @@ function underRoot(given, root, flag, { name, create } = {}) {
   return real;
 }
 
+function executable(file) {
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+// findBrowser returns the path of the first of candidates that exists and runs, or null.
+function findBrowser(env = process.env, candidates = BROWSERS) {
+  const folders = String((env && env.PATH) || '').split(path.delimiter).filter(Boolean);
+  for (const one of candidates) {
+    if (path.isAbsolute(one)) {
+      if (executable(one)) return one;
+      continue;
+    }
+    const found = folders.map((folder) => path.join(folder, one)).find(executable);
+    if (found) return found;
+  }
+  return null;
+}
+
 function parseArguments(argv) {
   const options = {};
   for (const argument of argv) {
@@ -601,7 +627,7 @@ function parseArguments(argv) {
 }
 
 // Returns the exit status, and writes the result to stdout and each failure to stderr.
-async function main(argv, deps = { browser: BROWSER, artifacts: ARTIFACTS }) {
+async function main(argv, deps = { browser: findBrowser(), artifacts: artifactFolder() }) {
   const results = lineWriter(deps.stdout || process.stdout);
   errors = lineWriter(deps.stderr || process.stderr);
   let options;
@@ -613,8 +639,10 @@ async function main(argv, deps = { browser: BROWSER, artifacts: ARTIFACTS }) {
     return 2;
   }
   try {
-    if (!fs.existsSync(deps.browser)) {
-      errors(`No browser: ${deps.browser} does not exist, so this run can make no pictures.`);
+    if (!deps.browser || !fs.existsSync(deps.browser)) {
+      const sought = deps.browser ? `${deps.browser} does not exist`
+        : `none of ${BROWSERS.join(', ')} exists`;
+      errors(`No browser: ${sought}, so this run can make no pictures.`);
       return 3;
     }
     if (options.check) {
@@ -642,6 +670,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  DERIVED_LINE, FLAGS, MAX_SCREENS, STYLE_PROPS, insidePicture, isStyled, main, markedName,
-  refusalOf, sameFile, unbuiltMarkers,
+  BROWSERS, DERIVED_LINE, FLAGS, MAX_SCREENS, STYLE_PROPS, executable, findBrowser,
+  insidePicture, isStyled, main, markedName, refusalOf, sameFile, unbuiltMarkers,
 };

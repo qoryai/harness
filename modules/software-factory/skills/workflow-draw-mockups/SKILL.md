@@ -19,6 +19,10 @@ Give the line "Working folder: read" at each start of every agent.
 
 ## The order of the run
 
+On a member's computer, first run `render-mockups.cjs --check`, which is beside the text of
+${qory:skills/designing-mockups}. With exit status 3, tell the member "Drawing mockups needs
+Chrome or Chromium. Install one, or hand the work item back to a machine.", and wait.
+
 1. Pull, then run `<qory> work-item show`.
 2. Start ${qory:agents/explorer} with the artifact folder, to find the target's styles and
    the screens nearest to those of the newest spec.
@@ -46,8 +50,8 @@ Give the line "Working folder: read" at each start of every agent.
 
 These "Blocked:" lines end the run:
 
-- `no browser`: stop the run with "The image of this run has no browser to render the pages
-  for the review, so the run pushed no mockup."
+- `no browser`: stop the run with "No browser was found to draw the mockups, so the run pushed
+  no mockup."
 - `render`: stop the run with "The pages failed their checks or their render, so the run
   pushed no mockup."
 - `pictures`: stop the run with "The review could not see the pictures, so the run pushed no
