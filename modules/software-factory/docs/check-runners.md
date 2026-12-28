@@ -313,7 +313,7 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:190-193`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:82-92`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:83-93`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:250-253`).
@@ -375,7 +375,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:740-741`, `:1536-1537`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:745-746`, `:1544-1545`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:617-620`,
 `skills/running-a-software-workflow/lib/preflight.cjs:728-730`).
@@ -414,7 +414,7 @@ skill ends the run. When the app was loading for more than half of the time, `fi
 ## The size of a film
 
 The encode caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:237-272`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:238-273`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:160-169` asserts 300 at 535 s and 274 at
@@ -472,9 +472,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1216-1262`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1221-1267`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1285-1342`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1290-1347`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -505,7 +505,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:196-212`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:197-213`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -528,7 +528,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:423-500`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:424-501`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -536,7 +536,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:423-500`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:405-421`, `:437-470`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:406-422`, `:438-471`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
@@ -555,13 +555,13 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:423-500`):
 - A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:426-432`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:427-433`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 An indented line after an item belongs to that item. Another line after the items makes the
 list unreadable, and `## Left out` then shows a placeholder line for that row and none of the
 items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:217-232`, `:386-403`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:218-233`, `:387-404`).
 
 When a page that `film pages --due` listed in the session lacks a picture, the report of each
 track ends with `## Changed pages with no picture`, one line for each page, such as
@@ -872,9 +872,9 @@ picture of <files>: <reason>." has the changed files when no page has an address
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1416-1438`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1423-1446`,
 `skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
-`skills/running-a-software-workflow/lib/demo-evidence.cjs:242-265`, `:344-354`).
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:242-269`, `:348-358`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `page-<words>-<width>.png` of the
@@ -912,8 +912,8 @@ row whose proof is such a picture the same way, and refuses a `Person` row witho
 pictures that Build took. It takes such a picture as proof only for a work item with a build
 ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads the
 build ledger and the screenshots
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:267-342`,
-`skills/running-a-software-workflow/verbs/film.cjs:1344-1390`, `:1440-1462`,
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:271-346`,
+`skills/running-a-software-workflow/verbs/film.cjs:1349-1395`, `:1448-1470`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:412-422`,
 `skills/running-a-software-workflow/types/verification.cjs:134-147`, `:154-157`).
