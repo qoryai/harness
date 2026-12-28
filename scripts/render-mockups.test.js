@@ -66,7 +66,7 @@ test('the script looks for a browser as the preflight does', () => {
   const { BROWSERS } = require(file);
   assert.deepEqual(render.BROWSERS, BROWSERS);
   const text = fs.readFileSync(file, 'utf8');
-  for (const copy of [render.executable, render.findBrowser, render.sandboxFlags]) {
+  for (const copy of [render.executable, render.findBrowser]) {
     assert.ok(text.includes(`\n${copy}\n`), copy.name);
   }
 });
@@ -80,13 +80,8 @@ test('with no browser at all, the check lists what it looked for and exits 3', a
 test('the flags turn off the network and never allow a page to read files', () => {
   assert.ok(render.FLAGS.includes('--no-proxy-server'));
   assert.ok(render.FLAGS.includes('--host-resolver-rules=MAP * ~NOTFOUND'));
+  assert.ok(render.FLAGS.includes('--no-sandbox'));
   assert.ok(!render.FLAGS.includes('--allow-file-access-from-files'));
-});
-
-test('the sandbox of the browser is off only inside the wall of a run and for root', () => {
-  assert.ok(!render.FLAGS.includes('--no-sandbox'));
-  assert.deepEqual([[true, false], [false, true], [false, false]].map((at) =>
-    render.sandboxFlags(...at)), [['--no-sandbox'], ['--no-sandbox'], []]);
 });
 
 test('the browser opens no macOS keychain, so it shows no dialog', () => {

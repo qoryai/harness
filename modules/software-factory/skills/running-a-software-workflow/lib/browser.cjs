@@ -24,18 +24,12 @@ const BROWSERS = ['/usr/bin/chromium', 'chromium', 'chromium-browser', 'google-c
 const WIDTH = 1280;
 const HEIGHT = 720;
 
-// --use-mock-keychain and --password-store=basic, because Chrome on macOS otherwise opens the
-// keychain and can show a dialog to the person at the screen.
-const FLAGS = ['--headless=new', '--remote-debugging-pipe', '--no-first-run',
+// --no-sandbox, because the browser of the run's image does not start without it, as
+// render-mockups.cjs states. --use-mock-keychain and --password-store=basic, because Chrome
+// on macOS otherwise opens the keychain and can show a dialog to the person at the screen.
+const FLAGS = ['--headless=new', '--no-sandbox', '--remote-debugging-pipe', '--no-first-run',
   '--no-default-browser-check', '--use-mock-keychain', '--password-store=basic',
   `--window-size=${WIDTH},${HEIGHT}`];
-
-// sandboxFlags returns --no-sandbox inside the wall of a run and for root, where Chrome does not
-// start without it. On the computer of a person, the sandbox of the browser stays on.
-function sandboxFlags(walled = fs.existsSync('/qory/qory'),
-  root = Boolean(process.getuid) && process.getuid() === 0) {
-  return walled || root ? ['--no-sandbox'] : [];
-}
 
 const STOP_MS = 2000;
 // The time that halt waits for the browser to exit, and the wait before the second removal
@@ -201,7 +195,7 @@ class Browser {
       XDG_CONFIG_HOME: path.join(this.dir, 'config'),
       XDG_CACHE_HOME: path.join(this.dir, 'cache'),
     };
-    const args = [...FLAGS, ...sandboxFlags(), ...(this.origin ? proxyFlags(this.origin) : []),
+    const args = [...FLAGS, ...(this.origin ? proxyFlags(this.origin) : []),
       `--user-data-dir=${path.join(this.dir, 'profile')}`, 'about:blank'];
     // detached makes the browser the leader of a new process group, so that killGroup stops
     // each child of the browser with it.
@@ -1267,5 +1261,4 @@ class Page {
 }
 
 module.exports = { BROWSERS, BROWSER_START_MS: START_MS, Browser, FLAGS, HEIGHT, HIGHLIGHT,
-  LOAD_MS, NEW_WINDOW, OPEN_MS, Page, findBrowser, highlightOf, keyOf, limited, originOf,
-  sandboxFlags };
+  LOAD_MS, NEW_WINDOW, OPEN_MS, Page, findBrowser, highlightOf, keyOf, limited, originOf };
