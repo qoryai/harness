@@ -8,6 +8,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Each workflow of the `software` stack that starts a reviewer and has no `review_group` lists
+  its reviewers under `reviewers` in `qory-stack.yaml`. A run on a machine does nothing with
+  the list. A qory without this key refuses the stack.
 - Mockups can be drawn on a member's computer: `pack-mockups.cjs` and `render-mockups.cjs` take
   `.qory/artifacts` when `/tmp/qory-artifacts` does not exist, and the browser is the first that
   exists of the list that the preflight uses, which now ends with Chrome and Chromium in

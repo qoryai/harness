@@ -22,6 +22,7 @@ const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
+const { entriesOf, groupOf } = require('./review-groups.cjs');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plan-implementation-test-')));
 // PUSH is the push check of software-factory in a home with the modules core and
@@ -258,9 +259,10 @@ test('the stack declares analyze-feedback and plan-implementation with the tier 
   'access write and their plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes('\n  analyze-feedback: {name: Analyze feedback, tier: thinking, ' +
-    'access: write,\n    plan: build-plan}\n'));
+    'access: write,\n    plan: build-plan, reviewers: [scenario-reviewer, spec-reviewer]}\n'));
   assert.ok(stack.includes('\n  plan-implementation: {name: Plan implementation, tier: thinking, ' +
-    'access: write,\n    plan: build-plan,\n    hook_points: {after-code-map: {at: inside, kinds: ' +
+    'access: write,\n    plan: build-plan, reviewers: [plan-reviewer, scenario-reviewer],\n    ' +
+    'hook_points: {after-code-map: {at: inside, kinds: ' +
     '[check, enrich]},\n      after-plan: {at: end, kinds: [check, review, enrich]}}}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-plan-implementation)',
@@ -269,6 +271,36 @@ test('the stack declares analyze-feedback and plan-implementation with the tier 
     'Agent(harness:plan-reviewer)']) {
     assert.ok(settings.permissions.allow.includes(rule), rule);
   }
+});
+
+test('reviewers of a stack workflow has each reviewer that its skill starts', () => {
+  // Catches: a reviewer that a skill starts and the stack does not list, or the reverse.
+  const skill = (name) => read(SOFTWARE, `skills/${name}/SKILL.md`);
+  const refs = (text, kind) => [...text.matchAll(
+    new RegExp(`\\$\\{qory:${kind}/([a-z0-9-]+)\\}`, 'g'))].map((match) => match[1]);
+  const entries = entriesOf(read(ROOT, 'stacks/software/qory-stack.yaml')
+    .split('\nworkflows:\n')[1].split('\nextending:\n')[0]);
+  const flows = entries.map(([id]) => `workflow-${id}`);
+  const questions = read(ROOT, 'modules/core/skills/running-a-workflow/SKILL.md')
+    .split('\n## Questions and replies\n')[1].split('\n## ')[0];
+  // started returns the reviewers that the skill starts: those it names, those of the section
+  // "Questions and replies" when it names that section, and those of each workflow it loads.
+  const started = (name) => {
+    const text = skill(name);
+    return [text, text.includes('"Questions and replies"') ? questions : '']
+      .flatMap((part) => refs(part, 'agents')).filter((agent) => /-review(er)?$/.test(agent))
+      .concat(refs(text, 'skills').filter((one) => flows.includes(one)).flatMap(started));
+  };
+  const listed = {};
+  const found = {};
+  for (const [id, body] of entries) {
+    if (groupOf(body)) continue;
+    const list = /(?:^|,)\s*reviewers: \[([^\]]*)\]/.exec(body);
+    listed[id] = list ? list[1].split(',').map((agent) => agent.trim()) : [];
+    found[id] = [...new Set(started(`workflow-${id}`))].sort();
+  }
+  assert.ok(found['write-specification'].includes('mockup-reviewer'));
+  assert.deepEqual(listed, found);
 });
 
 // TIERS are the tiers of a workflow's session: `Tiers` in qory's internal/stack/stack.go.
@@ -343,7 +375,7 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     ['draw-mockups', 'Draw mockups', 'balanced'],
     ['write-demo-scenarios', 'Write demo scenarios', 'balanced']]) {
     assert.match(stack,
-      new RegExp(`\\n {2}${id}: \\{name: ${name}, tier: ${tier},(?: |\\n {4})access: read\\}\\n`),
+      new RegExp(`\\n {2}${id}: \\{name: ${name}, tier: ${tier},(?: |\\n {4})access: read,`),
       id);
   }
   // review-implementation also names its review group, as
@@ -376,11 +408,11 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     'thinking, plan: build-plan,'),
   ['Remove plan from review-implementation: its access is read.']);
   assert.deepEqual(changed('write-specification: {name: Write specification, tier: thinking, ' +
-    'access: read}', 'write-specification:\n    tier: thinking'),
+    'access: read,', 'write-specification:\n    tier: thinking,'),
   ['Write write-specification on one line, as <name>: {<key>: <value>, ...}.']);
   // An entry wrapped onto lines of 4 or more spaces is read as one: its members count.
   assert.match(stack, new RegExp('\\n {2}verify-implementation: \\{[^\\n]*,\\n {4}access: ' +
-    'write-no-push, judges: false,\\n {4}before_session: \\{'));
+    'write-no-push, judges: false, [^\\n]*,\\n {4}before_session: \\{'));
   assert.deepEqual(changed('verify-implementation: {name: Verify implementation, tier: thinking,',
     'verify-implementation: {name: Verify implementation, tier: fast,'),
     ['Set the tier of verify-implementation to light, balanced or thinking: it is fast.']);
@@ -394,11 +426,11 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     ['Set the tier of extra-flow to light, balanced or thinking: it is missing.',
       'Set the plan of extra-flow to build-plan or proposal: its access is write.']);
   // A nested value: its members are not the entry's.
-  assert.deepEqual(changed('draw-mockups: {name: Draw mockups, tier: balanced, access: read}',
+  assert.deepEqual(changed('draw-mockups: {name: Draw mockups, tier: balanced, access: read,',
     'draw-mockups: {name: Draw mockups, tier: balanced, access: read, ' +
-    'hook_points: {x: {at: end}}}'), []);
-  assert.deepEqual(changed('draw-mockups: {name: Draw mockups, tier: balanced, access: read}',
-    'draw-mockups: {access: write, hook_points: {x: {tier: light, plan: build-plan}}}'),
+    'hook_points: {x: {at: end}},'), []);
+  assert.deepEqual(changed('draw-mockups: {name: Draw mockups, tier: balanced, access: read,',
+    'draw-mockups: {access: write, hook_points: {x: {tier: light, plan: build-plan}},'),
   ['Set the tier of draw-mockups to light, balanced or thinking: it is missing.',
     'Set the plan of draw-mockups to build-plan or proposal: its access is write.']);
   // The session of the fast track reads its commands from the approved proposal.
@@ -409,7 +441,7 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     ['Set the plan of implement-fast-track to build-plan or proposal: its access is write.']);
   // judges is true or false; implement-plan records no verdict, so it is false there.
   assert.match(stack,
-    /\n {2}implement-plan: \{[^}]*,\s+judges: false, docker: true,\n {4}hook_points: /);
+    /\n {2}implement-plan: \{[^}]*,\s+judges: false, docker: true, [^\n]*\n {4}hook_points: /);
   assert.deepEqual(changed('judges: false, docker', 'judges: true, docker'), []);
   assert.deepEqual(changed('judges: false, docker', 'judges: no, docker'),
     ['Set judges of implement-plan to true or false: it is no.']);

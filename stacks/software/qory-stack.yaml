@@ -37,28 +37,34 @@ bind:
     developer: software-developer
     debugger: software-debugger
 workflows:
-  analyze-request: {name: Analyze request, tier: thinking, access: read}
-  write-requirements: {name: Write requirements, tier: thinking, access: read}
+  analyze-request: {name: Analyze request, tier: thinking, access: read,
+    reviewers: [proposal-reviewer, questions-reviewer, spec-review]}
+  write-requirements: {name: Write requirements, tier: thinking, access: read,
+    reviewers: [questions-reviewer, spec-review]}
   record-technical-decisions: {name: Record technical decisions, tier: thinking,
-    access: read}
-  draw-mockups: {name: Draw mockups, tier: balanced, access: read}
-  write-demo-scenarios: {name: Write demo scenarios, tier: balanced, access: read}
-  write-specification: {name: Write specification, tier: thinking, access: read}
+    access: read, reviewers: [decision-reviewer, questions-reviewer]}
+  draw-mockups: {name: Draw mockups, tier: balanced, access: read,
+    reviewers: [mockup-reviewer, questions-reviewer]}
+  write-demo-scenarios: {name: Write demo scenarios, tier: balanced, access: read,
+    reviewers: [questions-reviewer, scenario-reviewer]}
+  write-specification: {name: Write specification, tier: thinking, access: read,
+    reviewers: [decision-reviewer, mockup-reviewer, proposal-reviewer, questions-reviewer,
+      scenario-reviewer, shape-reviewer, spec-review]}
   resolve-conflicts: {name: Resolve conflicts, tier: thinking, access: write,
     plan: build-plan}
   analyze-feedback: {name: Analyze feedback, tier: thinking, access: write,
-    plan: build-plan}
+    plan: build-plan, reviewers: [scenario-reviewer, spec-reviewer]}
   fix-failed-checks: {name: Fix failed checks, tier: balanced, access: write,
     plan: build-plan}
   plan-implementation: {name: Plan implementation, tier: thinking, access: write,
-    plan: build-plan,
+    plan: build-plan, reviewers: [plan-reviewer, scenario-reviewer],
     hook_points: {after-code-map: {at: inside, kinds: [check, enrich]},
       after-plan: {at: end, kinds: [check, review, enrich]}}}
   write-acceptance-checks: {name: Write acceptance checks, tier: balanced, access: write,
-    plan: build-plan,
+    plan: build-plan, reviewers: [check-reviewer],
     hook_points: {after-checks-locked: {at: end, kinds: [check, review, enrich]}}}
   implement-plan: {name: Implement plan, tier: balanced, access: write, plan: build-plan,
-    judges: false, docker: true,
+    judges: false, docker: true, reviewers: [demo-reviewer, plan-reviewer],
     hook_points: {after-deliverable: {at: inside, kinds: [check, enrich]},
       after-implementation-round: {at: end, kinds: [check, review, enrich]}}}
   review-implementation: {name: Review implementation, tier: thinking, access: read,
@@ -70,7 +76,7 @@ workflows:
     review_group: small-change-reviewers,
     hook_points: {after-small-change: {at: end, kinds: [check, review, enrich]}}}
   verify-implementation: {name: Verify implementation, tier: thinking,
-    access: write-no-push, judges: false,
+    access: write-no-push, judges: false, reviewers: [walkthrough-reviewer],
     before_session: {artifact: acceptance-lock, member: step_manifest,
       pinned_by: {artifact: acceptance-criteria, member: criteria.version},
       pushed_by: write-acceptance-checks},
@@ -79,12 +85,15 @@ workflows:
   review-verification: {name: Review verification, tier: thinking, access: read,
     review_group: verify-reviewers}
   record-demos: {name: Record demos, tier: light, access: write-no-push,
+    reviewers: [demo-reviewer],
     before_session: {artifact: acceptance-lock, member: step_manifest,
       pinned_by: {artifact: acceptance-criteria, member: criteria.version},
       pushed_by: write-acceptance-checks}}
 # A workflow above takes the tier thinking where the session's decisions on findings shape
 # the result, balanced where the findings go to agents on thinking or to the checks of qory,
 # and light where a script does the work.
+# reviewers has each reviewer that the skill of a workflow with no review_group starts.
+# write-specification follows four other workflows, so it has theirs too.
 extending:
   kinds: [skills, agents, commands, output-styles]
   instructions: true

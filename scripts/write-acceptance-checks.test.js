@@ -380,7 +380,8 @@ test('the stack declares write-acceptance-checks with tier balanced, access writ
   'plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes('\n  write-acceptance-checks: {name: Write acceptance checks, tier: ' +
-    'balanced, access: write,\n    plan: build-plan,\n    hook_points: {after-checks-locked: ' +
+    'balanced, access: write,\n    plan: build-plan, reviewers: [check-reviewer],\n    ' +
+    'hook_points: {after-checks-locked: ' +
     '{at: end, kinds: [check, review, enrich]}}}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-write-acceptance-checks)',
