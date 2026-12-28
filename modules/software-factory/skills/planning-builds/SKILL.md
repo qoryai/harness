@@ -36,13 +36,14 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`.
 - **Criteria:** `AC-<N>, "<the criterion's first sentence>"` without its full stop,
   with `; ` between two criteria, and never write an id alone, such as `AC-1` or `ac-1`.
   Each criterion that is not removed is in a row; one planned as `Person` is in the row
-  that builds it.
+  that builds it. A row that you add to a stored plan, for a part that a person asked for and
+  no criterion states, has `none`.
 - **Files:** the paths that the change may write, joined by commas, in one folder of the
   run; a folder ends in `/`.
 - **Check:** one value, so a row has criteria of one check: for `Tests` criteria, their test
   file; for `Demo: <title>` criteria, the id of the scenario with that title in the newest
-  `demo-scenarios`; else `n/a`. A `Person` criterion gets no check, so it joins a row of any
-  check.
+  `demo-scenarios`; for `none`, the test file that the row adds or changes; else `n/a`. A
+  `Person` criterion gets no check, so it joins a row of any check.
 - Plan each stand-in for another system that the Starting state of a scenario names, in the
   row of that scenario or an earlier one.
 

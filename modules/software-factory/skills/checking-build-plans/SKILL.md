@@ -27,7 +27,8 @@ A writer works through the check list before it reports. A reviewer does the sec
    alone, or needs a later one is a finding.
 3. Compare the Files with the code explorer's report, or with the report of the developer
    or the debugger in a change by `implement-plan`. A change in a file that no Files cell
-   lists is a finding. So is a path or a row that the change does not need.
+   lists is a finding. So is a path or a row that the change does not need. So is a
+   row with `none` in Criteria whose part no person's words ask for, or a criterion states.
 4. The Files rule: each Check path of a test file is also in the Files of the same row,
    and so is a folder for the new helpers and fixtures of the check, when the report shows
    that tests there use some: the narrowest folder, at or below the first folder of the

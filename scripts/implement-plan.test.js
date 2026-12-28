@@ -4010,8 +4010,8 @@ test('the session gives the writers the change description of a work item with n
     '`running-a-software-workflow`, give its lines to the developer, the debugger, the planner ' +
     'and the plan reviewer.');
   contains(section(skill('changing-code'), 'The step'), 'With `none` in Criteria, the ' +
-    'outcome is what the description and the `fix` points ask; keep the rest of the change ' +
-    'request\'s code.');
+    'outcome is its Change cell, as the person\'s words ask, such as the description and the ' +
+    '`fix` points; keep the rest of the change request\'s code.');
 });
 
 // ---- The pictures of the changed pages ------------------------------------------------------

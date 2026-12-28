@@ -3051,6 +3051,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A row that is added to a stored build plan may have `none` in Criteria, for a part that a
+  person asked for and no criterion states. Its test is an ordinary test of the change.
 - `review-implementation` starts up to 10 reviewers at once, so the nine reviewers of a change
   with a screen start together. Before, they started in groups of 4, and each group waited for
   the slowest reviewer of the one before it. On Codex, the core module sets

@@ -2437,6 +2437,12 @@ test('in change mode, the check of a plan finds a changed deliverable that lists
   const caused = call('check', 'build-plan', file);
   assert.equal(caused.status, 0, caused.out);
   assert.doesNotMatch(caused.out, /No criterion of it changed/);
+  // After a go-back, the plan may get a row for a part that no criterion states.
+  fs.writeFileSync(file, planOf(3).replace(/^(\| d-3 .*)$/m, '$1\n| d-4 | Keep the file ' +
+    'downloads. | none | `src/files.ts` | n/a |'));
+  const asked = call('check', 'build-plan', file);
+  assert.equal(asked.status, 0, asked.err);
+  assert.doesNotMatch(asked.out, /d-4/);
   changed(w, { mode: 'full', reason: 'no acceptance lock counts' });
   assert.equal(call('check', 'build-plan', file).status, 0);
 });

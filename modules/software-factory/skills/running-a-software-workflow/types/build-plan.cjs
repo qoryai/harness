@@ -3,7 +3,9 @@
 // For a work item with no acceptance criteria (changeDescription of lib/build.cjs), each
 // Criteria cell is none, and each Check the path of a test file or n/a.
 // A plan with a serve row has the line "App address: <url>" in Summary (lib/plan.cjs). A plan of
-// implement-plan keeps the version before it, and may only add to it (keptPlan).
+// implement-plan keeps the version before it, and may only add to it (keptPlan). A row that is
+// added to a stored plan may have none in Criteria (asked), for a part that a person asked for
+// and no criterion states: the plan reviewer judges who asked.
 'use strict';
 
 const changeRecord = require('../lib/change-record.cjs');
@@ -137,11 +139,21 @@ module.exports = (lib) => {
   const checkKind = (criterion) => (criterion.check === 'Tests' ? 'Tests'
     : criterion.check.startsWith('Demo: ') ? 'Demo' : short(criterion.check));
 
+  // asked reports whether row has none in Criteria and is no row of before, what earlier
+  // returns, or has none there too. With no earlier plan it is false.
+  const asked = (row, before) => {
+    if (!before || plainCell(row.cells[2]) !== 'none') return false;
+    const old = before.rows.find((one) => plainCell(one.Id) === row.id);
+    return !old || plainCell(old.Criteria) === 'none';
+  };
+
   // criteria checks the Criteria and Check cells against live, the criteria that liveCriteria
-  // reads. A row lists criteria of one kind of check, as its Check has one value.
-  function criteria(run, rows, live) {
+  // reads. A row lists criteria of one kind of check, as its Check has one value. A row that
+  // asked takes, with before, has no criterion.
+  function criteria(run, rows, live, before) {
     const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
     rows.forEach((row, place) => {
+      if (asked(row, before)) return;
       const { name, more } = nameOf(row.id, place);
       const bad = row.criteria.find((entry) => !entry.form);
       if (bad) {
@@ -616,10 +628,12 @@ module.exports = (lib) => {
       const { folders, names: inFolders } = runFolders(run);
       const rows = deliverables(run, parts[1], folders, inFolders);
       if (rows) {
+        const before = earlier(run, mode);
         // The code of a change request may meet every criterion, so its plan may have no row.
         if (described) noCriteria(run, rows);
-        else if (rows.length || takenIn(run.context) === null) criteria(run, rows, live);
-        const before = earlier(run, mode);
+        else if (rows.length || takenIn(run.context) === null) {
+          criteria(run, rows, live, before);
+        }
         const own = written(rows, before, mode);
         shownBy(run, rows, own, live);
         if (mode !== 'keep') keptIds(run, rows, before, changedRows(run, rows));
