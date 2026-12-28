@@ -1560,6 +1560,23 @@ test('go-back records one go_back point for a step at the limit of changes to th
   assert.equal(goBack(other).status, 0);
 });
 
+test('go-back names the step that the last round could not plan', () => {
+  // The step of a finding has the words of its point; without them, no word of the finding.
+  const row = (id, words, change = 'the export needs `src/files.cjs`') => ({ id, state: 'failed',
+    report: `Blocked: needs the build plan done again: no round is left for ${words}.\n` +
+      `Blocked: needs a change to the build plan: ${change}.\nblocked\n` });
+  const made = builtWork([row('fix:f1', '"The file downloads are missing."'),
+    row('fix:f2', 'fix:f2'), row('deliverable:d-1', 'deliverable:d-1', '')]);
+  const result = goBack(made);
+  assert.equal(result.status, 0, result.out + result.err);
+  const points = JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json'));
+  assert.deepEqual(points.map((one) => one.action), ['go_back', 'go_back', 'go_back']);
+  assert.deepEqual(points.map((one) => one.text), ['The build plan must change for the finding ' +
+    '"The file downloads are missing": the export needs src/files.cjs.',
+  'The build plan must change for the fix of a finding: the export needs src/files.cjs.',
+  'The build plan must change for the planned change d-1, "Keep the first rows up to the limit".']);
+});
+
 test('go-back records one go_back point when the acceptance checks were lost', () => {
   // The line of run locked, which the session gives as the report, and the line of a developer,
   // with the words of the report after it, of two steps: one point for both.

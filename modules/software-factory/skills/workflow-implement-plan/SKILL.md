@@ -332,15 +332,16 @@ acceptance checks must be written again." as the last sentence.
 
 ## A change to the build plan
 
-1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
-   start of an attempt of the step.
+1. Run `step end <id> failed --inputs <inputs> --report <file>`, with that report and one
+   `--attempt` per start of an attempt of the step.
 2. When the step fixes a finding that counts as `non-blocking`, change no plan, and go on
    with the next step.
 3. Run `step begin plan implement-plan --inputs <inputs> <file>...`, with the build plan and
    the report of step 1. With "Run git stash push", run that command, then `step begin`
    again. With "Change no plan", end as steps 2 and 3 of "A plan that must change" list,
    with "Qory could not change the build plan for <the step>, so it is not built." as the
-   last sentence.
+   last sentence, or after "No round is left", with "Build starts again at its plan, because
+   <the step> needs a change to it."
 4. Pull again, and copy the newest `build-plan`. Start ${qory:agents/planner} with the input
    file's path, the artifact folder, the run's number, the notes, the "Further repositories"
    line, the line "Working folder: read", the "Blocked:" line, quoted, the last report of

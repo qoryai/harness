@@ -2119,12 +2119,13 @@ test('a fix of a non-blocking finding that needs a change to the build plan fail
 test('a writer\'s stop on the build plan changes the plan for the next round, with no point',
   () => {
   const change = section(WORKFLOW, 'A change to the build plan');
-  inOrder(change, '1. Run `step end <id> failed --report <file>`',
+  inOrder(change, '1. Run `step end <id> failed --inputs <inputs> --report <file>`',
     '2. When the step fixes a finding that counts as `non-blocking`, change no plan',
     '3. Run `step begin plan implement-plan --inputs <inputs> <file>...`',
     'With "Change no plan", end as steps 2 and 3 of "A plan that must change" list, with ' +
       '"Qory could not change the build plan for <the step>, so it is not built." as the last ' +
-      'sentence.',
+      'sentence, or after "No round is left", with "Build starts again at its plan, because ' +
+      '<the step> needs a change to it."',
     'Start ${qory:agents/planner} with the input file\'s path',
     '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
       '<folder>/build-plan.md`.',
@@ -2495,6 +2496,74 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
   assert.equal(unread.status, 3, unread.out);
   assert.match(unread.lines[0], /^Run checks\.cjs resume, then the verb again\.$/);
   assert.equal(plans().length, 5);
+});
+
+test('in the last round, a step that needs a change to the build plan sends Build back to it',
+  () => {
+  const w = work();
+  const first = session(w);
+  lockFirst(w, first);
+  // show gives work-item show of the stub the round of the stage.
+  const show = (round, rounds) => fs.writeFileSync(path.join(w.bin, 'show.json'),
+    JSON.stringify({ run: { id: first.run }, stage: { id: 'st_1', round, rounds } }));
+  const findings = path.join(path.dirname(w.inputs), 'open-findings.json');
+  const finding = (id, severity) => ({ id, stage: 'verify', source: { kind: 'reviewer',
+    name: 'verification-reviewer' }, severity, state: 'open', quote: 'Keep the file downloads.',
+  problem: 'The export has no download.', fix: 'Add the download.', proof: 'failing input: x',
+  point: 'The file downloads are missing.', disputed: false, replies: [] });
+  fs.writeFileSync(findings, JSON.stringify({ round: 2, findings: [finding('f1', 'blocking'),
+    finding('f2', 'non-blocking')] }));
+  const text = 'Blocked: needs a change to the build plan: the download needs `src/files.cjs`.\n' +
+    'blocked\n';
+  const rows = () => newest(w, 'build-ledger', 'build-ledger.json').steps;
+  // stop begins the step id and ends it failed, as a session of the number does.
+  const stop = (call, id) => {
+    assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+      ...stepFiles(w), findings).status, 0);
+    const blocked = report(w, 'software-developer', text);
+    const ended = call('step', 'end', id, 'failed', '--inputs', w.inputs, '--report', blocked,
+      '--attempt', DEVELOPER);
+    assert.equal(ended.status, 0, ended.out + ended.err);
+    return blocked;
+  };
+  const plan = (call, blocked) => call('step', 'begin', 'plan', 'implement-plan', '--inputs',
+    w.inputs, stepFiles(w)[0], blocked);
+  // With a round left, or a round that qory does not give, the row has no line, and the
+  // session changes the plan.
+  for (const [number, round, rounds] of [['1', 1, 2], ['2', 2, null]]) {
+    show(round, rounds);
+    const call = session(w, first, number);
+    assert.equal(call('resume').status, 0);
+    const blocked = stop(call, 'fix:f1');
+    assert.equal(rows().at(-1).report, text);
+    assert.equal(plan(call, blocked).status, 0);
+    assert.equal(call('step', 'end', 'plan', 'failed', '--report', blocked).status, 0);
+  }
+  // In the last round, the plan stays, and the row names the finding. A finding that is not
+  // blocking sends nothing back.
+  show(2, 2);
+  const last = session(w, first, '3');
+  assert.equal(last('resume').status, 0);
+  stop(last, 'fix:f2');
+  assert.equal(rows().at(-1).report, text);
+  const blocked = stop(last, 'fix:f1');
+  const count = rows().length;
+  assert.equal(rows().at(-1).report, 'Blocked: needs the build plan done again: no round is ' +
+    `left for "The file downloads are missing.".\n${text}`);
+  const refused = plan(last, blocked);
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines, [
+    'Change no plan, and go on as step 3 of "A change to the build plan" lists.',
+    '  No round is left to build a changed plan, so Build starts again at its plan.',
+    'Started no row of plan: the ledger is unchanged.']);
+  assert.equal(rows().length, count);
+  // The review session sends Build back with the missing part, and the finding stays open.
+  const back = session(w, first, '4')('go-back', '--inputs', w.inputs);
+  assert.equal(back.status, 0, back.out + back.err);
+  const points = path.join(w.artifacts, '.reports', 'go-back.json');
+  assert.deepEqual(JSON.parse(read(points)), [{ text: 'The build plan must change for the ' +
+    'finding "The file downloads are missing": the download needs src/files.cjs.',
+  action: 'go_back' }]);
 });
 
 // ---- A screen file with no demo, a criterion a writer cannot meet, an answer it cannot follow

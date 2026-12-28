@@ -51,10 +51,10 @@
 // blocks it>" or "Blocked: needs a demo criterion for a screen change: <path>" of a developer or
 // the debugger, or a line "Blocked: needs a file that the plan does not list: <path>" that screens
 // <step> wrote, a line "Blocked: needs the build plan done again: ..." that step end wrote at
-// the limit of changes to the build plan, or a line "Blocked: needs the acceptance checks written
-// again" of a developer or the debugger, or "Write the acceptance checks again: ..." of run locked,
-// when no lock counts, the checkout lacks its commit, or a finding asks to write a locked check
-// again. It also reads the store: a work item whose acceptance checks were lost there (lost of
+// the limit of changes to the build plan or in the last round of the build, or a line "Blocked:
+// needs the acceptance checks written again" of a developer or the debugger, or "Write the
+// acceptance checks again: ..." of run locked, when no lock counts, the checkout lacks its commit,
+// or a finding asks to write a locked check again. It also reads the store: a work item whose acceptance checks were lost there (lost of
 // lib/stored-locks.cjs) goes back as for that line. With --screens, it reads only the lines "needs
 // a demo criterion for a screen change: <path>" of that file, which screens --list wrote for the
 // paths of the change. A point shows <path> as screens wrote it, `<name>: <path>` for a file of
@@ -108,7 +108,10 @@ const SCREEN_STOP = new RegExp(`${STOPPED}${SCREEN_LINE.source.slice(1)}`);
 const FILE_STOP = new RegExp(`${STOPPED}needs a file that the plan does not list: (\\S.*)$`);
 // The line that step end wrote to the report of a failed step that needs a change to the
 // build plan when the run was at its limit of such changes (lib/ledger.cjs, PLAN_LIMIT_LINE).
+// ROUND_STOP is its line in the last round of the build (PLAN_ROUND_LINE there), with the point
+// of the finding of a step fix:f<N> in double quotes.
 const PLAN_LIMIT_STOP = new RegExp(`${STOPPED}needs the build plan done again:`);
+const ROUND_STOP = new RegExp(`${PLAN_LIMIT_STOP.source} no round is left for (?:"(.+)"|.*)\\.$`);
 // The line of a developer or the debugger after such a stop of run locked, or for a finding or
 // a point on a locked check (changing-code), and the first line of that stop (verbs/run.cjs).
 const LOST_STOP = new RegExp(`${STOPPED}needs the acceptance checks written again|` +
@@ -558,6 +561,20 @@ const make = (lib) => {
     ];
   }
 
+  // roundTexts returns the texts of the point of step, as stepOf returns it, whose change to the
+  // build plan no later round could build. report is that of its row: the first text has the
+  // change that the writer named, and the last no word of an agent.
+  function roundTexts(step, report) {
+    const lines = report.replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim());
+    const line = lines.find((one) => PLAN_STOP.test(one)) || '';
+    const reason = cutWords(plainOf(line.replace(PLAN_STOP, '')), REASON_WORDS);
+    const render = (it, why) => `The build plan must change for ${it}` +
+      `${why ? `: ${why}` : ''}${why.endsWith('...') ? '' : '.'}`;
+    const whole = `${step.head}${step.words}${step.tail}`;
+    const cut = `${step.head}${cutWords(step.words, CELL_WORDS)}${step.tail}`;
+    return [render(whole, reason), render(cut, reason), render(cut, ''), render(step.other, '')];
+  }
+
   // screenTexts returns the texts of the point of the screen files paths: the first with the
   // first SCREEN_PATHS paths, the last with none.
   function screenTexts(paths) {
@@ -582,6 +599,17 @@ const make = (lib) => {
       'built.';
     return [render(`${step.head}${step.words}${step.tail}`),
       render(`${step.head}${cutWords(step.words, CELL_WORDS)}${step.tail}`), render(step.other)];
+  }
+
+  // planTexts returns the texts of the point of row, a row of limits of stopsOf: roundTexts for
+  // the line of the last round of the build, whose finding gives the words of the step, else
+  // limitTexts.
+  function planTexts(io, inputs, row, root) {
+    const step = stepOf(io, inputs, row, root);
+    const line = ROUND_STOP.exec(row.report.split('\n')[0]);
+    if (!line) return limitTexts(step);
+    return roundTexts(line[1] ? { head: 'the finding "', words: plainOf(line[1]), tail: '"',
+      other: step.other } : step, row.report);
   }
 
   // screenFile returns the paths of the lines of screens in file, each once. A file that
@@ -682,7 +710,7 @@ const make = (lib) => {
       ...(stops.screens.length ? [screenTexts(stops.screens)] : []),
       ...(stops.files.length ? [pathTexts('The change needs a file that the plan does not ' +
         'list', stops.files)] : []),
-      ...stops.limits.map((row) => limitTexts(stepOf(io, inputs, row, root))),
+      ...stops.limits.map((row) => planTexts(io, inputs, row, root)),
       ...(stops.lost.length ? [[LOST_TEXT]] : []),
     ].slice(0, MAX_POINTS).map((texts) => pointOf(io, texts, 'go_back'));
     if (!points.length) {

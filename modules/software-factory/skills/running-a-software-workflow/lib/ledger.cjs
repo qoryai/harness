@@ -52,6 +52,10 @@ module.exports = (lib) => {
   // has it (types/build-ledger.cjs, REPORT_BYTES).
   const PLAN_LIMIT_LINE = 'Blocked: needs the build plan done again: the run started ' +
     `${PLAN_CHANGES} changes to the build plan.`;
+  // The start of the line that finish writes in the last round of the build instead. After it is
+  // the point of the finding of a step fix:f<N> in double quotes, else the id of the step
+  // (verbs/built.cjs, ROUND_STOP).
+  const PLAN_ROUND_LINE = 'Blocked: needs the build plan done again: no round is left for ';
   const REPORT_BYTES = 8192;
   const PLAN_STOP = /^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+needs a change to the build plan:/;
   // planLimit reports whether the rows steps have PLAN_CHANGES rows plan with the run run, in
@@ -59,6 +63,16 @@ module.exports = (lib) => {
   // and no change to it: a row under any other name counts, so a wrong name passes no limit.
   const planLimit = (steps, run) => steps.filter((row) => row.id === 'plan' &&
     row.workflow !== 'plan-implementation' && row.run === run).length >= PLAN_CHANGES;
+
+  // lastRound reports whether the stage of the work item is in the last round of its loop, so
+  // that no later round can build a change to the plan: Build then starts again at its plan. A
+  // `work-item show` that fails or gives no round counts as a round left.
+  function lastRound(io) {
+    const { item } = lib.workItemShow(io.qory || lib.qoryPath(), io.env, io.spawn);
+    const stage = isObject(item) ? item.stage : null;
+    return isObject(stage) && Number.isInteger(stage.round) && Number.isInteger(stage.rounds) &&
+      stage.round >= stage.rounds;
+  }
 
   // sessionWorkflow returns the workflow of the session, qory.workflow.name of the
   // inputs.json in the harness home of the plugin of io, which no argument of a call sets, or
@@ -367,6 +381,15 @@ module.exports = (lib) => {
     }
   }
 
+  // roundLine returns the line of PLAN_ROUND_LINE for the step id, with inputs as findingOf
+  // takes it.
+  function roundLine(io, id, inputs) {
+    const found = FINDING_STEP.test(id) ? findingOf(io, id, inputs) : null;
+    const point = found && typeof found.point === 'string'
+      ? found.point.replace(/\s+/g, ' ').trim() : '';
+    return `${PLAN_ROUND_LINE}${point ? `"${point}"` : id}.`;
+  }
+
   // severityOf returns the severity of the finding of a step fix:f<N>: non-blocking when
   // findingOf finds it as non-blocking, else blocking. The row then leaves the fix out of the
   // counts of review-implementation; qory keeps the finding open either way. A finding of Verify
@@ -408,7 +431,8 @@ module.exports = (lib) => {
   // line, so that the session stashes nothing for a step that does not start. The workflow
   // is that of the session (sessionWorkflow), and a session of implement-plan names it in
   // the argument too. Where the session's workflow is not known, the argument counts, and
-  // only plan-implementation has no limit.
+  // only plan-implementation has no limit. start refuses it in the last round of the build too
+  // (lastRound).
   //
   // folder is the name of --folder, or undefined for the working folder: the rows, the origin
   // and the checkout above are those of that folder, and the row gets the member folder. The
@@ -425,6 +449,11 @@ module.exports = (lib) => {
       return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
         `plan" lists.\nThe run started ${PLAN_CHANGES} changes to the build plan, the most ` +
         'for one run.'], members: {} };
+    }
+    if (id === 'plan' && real === 'implement-plan' && lastRound(io)) {
+      return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
+        'plan" lists.\nNo round is left to build a changed plan, so Build starts again at its ' +
+        'plan.'], members: {} };
     }
     if (id === 'checks') rewrites.recordInput(io, lib.artifactFolder(io), inputs);
     const place = placeOf(io, folder, 'step begin');
@@ -713,7 +742,7 @@ module.exports = (lib) => {
   // of the row, whose checkout the checks of a done row read. origin is what origin returned
   // at resume, the heads of the folders where the session started.
   function finish(io, { ledger, place, state, report, reported, root, values, folder = '.',
-    origin }) {
+    origin, inputs }) {
     const row = ledger.steps[place];
     const began = folderOf(row);
     if (folder !== began) {
@@ -725,19 +754,21 @@ module.exports = (lib) => {
     }
     if (state === 'failed') {
       // A failed step of implement-plan whose writer needs a change to the build plan,
-      // in a run at the limit of such changes: the row keeps PLAN_LIMIT_LINE as the first
-      // line of its report, cut at its end to the bytes of a report, so that go-back of the
-      // review session sends Build back to its plan. A fix of a non-blocking finding
-      // changes no plan, so it gets no line. The workflow is that of the session where it
-      // is known, as in start, so a step begun under another name gets the line too.
-      const limit = (sessionWorkflow(io) || row.workflow) === 'implement-plan' &&
+      // in a run at the limit of such changes or in the last round of the build: the row keeps
+      // PLAN_LIMIT_LINE or PLAN_ROUND_LINE as the first line of its report, cut at its end to
+      // the bytes of a report, so that go-back of the review session sends Build back to its
+      // plan. A fix of a non-blocking finding changes no plan, so it gets no line. The
+      // workflow is that of the session where it is known, as in start, so a step begun under
+      // another name gets the line too.
+      const stopped = (sessionWorkflow(io) || row.workflow) === 'implement-plan' &&
         row.id !== 'plan' &&
         row.severity !== 'non-blocking' && typeof report === 'string' &&
-        report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim())) &&
-        planLimit(ledger.steps, row.run);
+        report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim()));
+      const limit = !stopped ? null : planLimit(ledger.steps, row.run) ? PLAN_LIMIT_LINE
+        : lastRound(io) ? roundLine(io, row.id, inputs) : null;
       const moved = movedBases(io, row);
       if (!limit) return { findings: [], members: moved };
-      let text = `${PLAN_LIMIT_LINE}\n${report}`;
+      let text = `${limit}\n${report}`;
       while (Buffer.byteLength(JSON.stringify(text), 'utf8') - 2 > REPORT_BYTES) {
         text = [...text].slice(0, -64).join('');
       }
