@@ -135,7 +135,8 @@ Give the line "Working folder: read" at each start of the developer.
 
 ## The pictures alone
 
-Start no agent, change no file, and do this section once.
+Start no agent but in step 6 of "Pictures", change no file of a checkout, and do this
+section once.
 
 1. Run `step begin small-change implement-fast-track --inputs <inputs> --notes <file>...`,
    with the files of step 1 of "The step" and `<folder>/.reports/ledger.json`, which makes it
@@ -166,8 +167,9 @@ No exit of a call of this section ends the run or fails the step.
    not push them: " and the first line of the push in your output.
 5. When the last line of step 3 is `Still due: '<path>'...`, do steps 3 to 5 with those paths.
 6. Once for each name, not a path, in a line "No picture of <name>: <why>" of step 3: start
-   the developer with that line, for no attempt, and do steps 3 to 5 with that name. Of its
-   lines "No picture of", write only the last in your output.
+   the developer with that line, for no attempt, and do steps 3 to 5 with that name. Its
+   report is never the `--report` of the step. Of the lines "No picture of" for that name,
+   write only the last in your output.
 7. When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` of the last
    call of step 3 as `<qory> <arguments>`. With a failure other than 4, run it again, at most
    twice more. When no call exits with 0 or 4, write "The run could not withdraw older

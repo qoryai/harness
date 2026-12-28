@@ -75,7 +75,8 @@ report, so that the session runs `film pages` for them:
 1. A page by its address path, also with a query, such as `/download?t=<token>`. A token is
    only a test value that the project's own tests use, never a real one.
 2. When the address alone does not show the change, a page by a name in plain words, in
-   double quotes, such as `"The cart with two products"`. Write its file,
+   double quotes, such as `"The cart with two products"`: at most 80 characters, with only
+   letters, digits, spaces and commas. Write its file,
    `<artifact folder>/.demo/pages/<name>.json`: `{"address": "/shop", "setup": [...]}`, the
    path to open first and at most 20 actions from there to the page, with the sign-in. Only
    for such a file, run `demo surface`, which prints the forms of the actions. A page that
@@ -83,8 +84,9 @@ report, so that the session runs `film pages` for them:
    `resize`.
 3. When neither works, a line `No picture: <the page>: <why, in plain words>`.
 
-When you get a line "No picture of" with the name of a page, correct only the file of that
-page, and keep its name. When no actions can show the page, report `blocked` with why.
+When you get a line "No picture of" with the name of a page, write or correct only the file
+of that page, and keep its name. When no actions can show the page, report `blocked` with
+why.
 
 ## Stop conditions
 

@@ -110,7 +110,8 @@ test('the session reads the approved proposal, starts the developer once and com
     'then "The end", and none of steps 6 to 8.');
   assert.doesNotMatch(oneLine(order), /build-ledger\.json|picture (?:is |was )?due/i);
   const alone = section(WORKFLOW, 'The pictures alone');
-  inOrder(alone, 'Start no agent, change no file', '`step begin small-change ' +
+  inOrder(alone, 'Start no agent but in step 6 of "Pictures", change no file of a checkout',
+    '`step begin small-change ' +
     'implement-fast-track --inputs <inputs> --notes <file>...`', '`<folder>/.reports/ledger.json`',
     'Do "Pictures".', 'Run `step end small-change done`, with `--pushed`');
   contains(section(WORKFLOW, 'A session with no commit'), '`--pushed` as step 8 of "The step" ' +
@@ -301,7 +302,8 @@ test('a change that shows on a screen never stops the run, and the session takes
     'When the last line of step 3 is `Still due: \'<path>\'...`, do steps 3 to 5 with those paths.',
     // The developer corrects the file of a page once.
     'Once for each name, not a path, in a line "No picture of <name>: <why>" of step 3: start ' +
-    'the developer with that line, for no attempt, and do steps 3 to 5 with that name.',
+    'the developer with that line, for no attempt, and do steps 3 to 5 with that name. Its ' +
+    'report is never the `--report` of the step.',
     'When each push of step 4 exited with 0, run each line `Withdraw: <arguments>` of the last ' +
     'call of step 3');
   // Each picture that is not taken has its reason in the output of the session.

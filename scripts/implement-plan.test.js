@@ -4371,8 +4371,10 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'A page by its address path, also with a query',
     'A token is only a test value that the project\'s own tests use, never a real one.',
     'When the address alone does not show the change, a page by a name in plain words',
+    'at most 80 characters, with only letters, digits, spaces and commas.',
     'Only for such a file, run `demo surface`',
-    'When neither works, a line `No picture: <the page>: <why, in plain words>`.');
+    'When neither works, a line `No picture: <the page>: <why, in plain words>`.',
+    'write or correct only the file of that page, and keep its name.');
 });
 
 // The runner of film pages: it starts no app and no browser, and writes a small file for each
