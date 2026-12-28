@@ -8,6 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A `met` row of the verification names the outside systems that a stand-in replaced in the
+  demo step that shows its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
+  writes it, and `check verification` and the push refuse a row whose list differs. Before,
+  the row did not say that its demo used a stand-in.
 - A demo that uses a stand-in for an outside system, such as a payment service, says so. The
   demo author lists each such system in the new key `stand_ins` of the demo script, with the
   steps that show the stand-in or rest on its answer, and `check-reviewer` checks the list

@@ -296,8 +296,9 @@ module.exports = (lib) => {
       matrix, failed_scenarios: failed,
       model_families: families(ledger, io.env), ...areas, ...lines });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
-      matrix: matrix.map(({ criterion, state, evidence, proof }) => ({ criterion, state,
-        ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),
+      matrix: matrix.map(({ criterion, state, evidence, proof, stand_ins: replaced }) => ({
+        criterion, state, ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),
+        ...(replaced ? { stand_ins: replaced } : {}),
         ...(causes.has(criterion) ? { cause: causes.get(criterion) } : {}) })),
       failed_scenarios: failed.map((one) => one.scenario), ...areas, ...lines });
   }
@@ -456,7 +457,8 @@ module.exports = (lib) => {
       }
       matrix.push({ criterion: criterion.id, state: got.state,
         ...(got.text ? { evidence: got.text } : {}),
-        ...(got.proof && got.proof.length ? { proof: got.proof } : {}) });
+        ...(got.proof && got.proof.length ? { proof: got.proof } : {}),
+        ...(got.standIns && got.standIns.length ? { stand_ins: got.standIns } : {}) });
     }
     const kept = storePictures(root, taken);
     for (const row of matrix) {
