@@ -237,15 +237,11 @@ const CHECK = ['demo', 'check', '--inputs', path.join(tmp, 'pulls-home', 'inputs
 
 // pulls returns the call dependencies of a run whose `qory artifact pull` prints root, and the
 // list of the arguments of each call. With status, each pull exits with it. The run is that
-// of the home of RUN; no QORY_RUN_ID is set, because the verbs do not read it. `qory work-item show`,
-// which is not in the list, prints a work item that no later stage sent back.
+// of the home of RUN; no QORY_RUN_ID is set, because the verbs do not read it.
 function pulls(root, status = 0) {
   const calls = [];
   return { calls, deps: { env: { ...process.env },
     spawn: (program, args) => {
-      if (args.join(' ') === 'work-item show') {
-        return { status: 0, stdout: '{"stage": {"id": "st_1"}, "notes": []}', stderr: '' };
-      }
       calls.push(args.join(' '));
       return { status, stdout: `${root}\n`, stderr: '' };
     } } };
