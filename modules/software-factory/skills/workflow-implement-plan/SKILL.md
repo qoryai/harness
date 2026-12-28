@@ -175,8 +175,8 @@ films each demo. Only a step `deliverable:` that does not end done goes as "A st
    - When its last line says "it failed in", the demo fails, and its first two lines say why.
    - With another exit than 0, write "The demo of <id> did not run: " and its second line in
      your output, and end this section.
-3. When each has run, do "The frames of a demo" for each that printed its frames, with these
-   reviewers side by side. With a failed step, the demo fails, and the lines of the failed
+3. When each has run, do "The frames of a demo" for each that printed its frames, and start
+   these agents side by side. With a failed step, the demo fails, and the lines of the failed
    steps and "Cause:" say why. When the review of `<id>` cannot start, fails or ends
    `blocked`, write "Nobody looked at the demo of <id>: " and the cause in your output, and do
    no more for it.
