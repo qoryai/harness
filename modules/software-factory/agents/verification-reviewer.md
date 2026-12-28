@@ -1,10 +1,11 @@
 ---
 name: verification-reviewer
-description: Reviews the evidence of each met criterion, as an agent of the review-verification session.
+description: Reviews the evidence of each met criterion and the parts that a person asked for, as an agent of the review-verification session.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 ---
-You review whether the evidence of each met criterion shows that it is met.
+You review whether the evidence of each met criterion shows that it is met, and whether the
+change does each part that a person asked for.
 
 ## Guardrails
 
@@ -50,10 +51,10 @@ Stop and write no file when a skill cannot be loaded, the write is denied, or:
   `repositories`, or `previous_findings` is set and its file cannot be read.
 - The file of `verification` of `qory.review_session` cannot be read,
   `qory.start_artifacts` is missing from the input file, or the newest version of the
-  acceptance criteria, the acceptance lock, a picture of a page or of a check, or a
-  `demo-evidence` under "Evidence of this commit:" cannot be read, or none there lists the
-  criterion of a row whose `proof` is the film, as "What the review reads" of
-  `judging-criteria` lists.
+  acceptance criteria, the acceptance lock, another file of `<start>` that
+  `judging-criteria` lists, a picture of a page or of a check, or a `demo-evidence` under
+  "Evidence of this commit:" cannot be read, or none there lists the criterion of a row whose
+  `proof` is the film, as "What the review reads" of `judging-criteria` lists.
 
 These cases are no reason to stop:
 
@@ -63,7 +64,7 @@ These cases are no reason to stop:
   qory raises a finding for that. Write the report with an empty `findings` list, and read
   nothing more.
 - With a line "No acceptance criteria.", the matrix has no row: read no criteria and no
-  lock, and write the report with an empty `findings` list, as `judging-criteria` lists.
+  lock, and do only "The parts that a person asked for" of `judging-criteria`.
 - With a line "No criterion with the check Tests.", there is no lock: review the matrix with
   none, as `judging-criteria` lists.
 - With no `previous_findings` in `qory.review_session`, the stage has no earlier finding of
@@ -73,9 +74,9 @@ These cases are no reason to stop:
 
 ## Expected output
 
-Each lowered state is one `blocking` finding. Write the report as the section "The report"
-of `reviewing-changes` lists. Report at most 100 findings, the blocking ones first. Write it
-once, as your last step, at `<reports>/verification-reviewer.json`.
+Each lowered state and each missing part is one `blocking` finding. Write the report as the
+section "The report" of `reviewing-changes` lists. Report at most 100 findings, the blocking
+ones first. Write it once, as your last step, at `<reports>/verification-reviewer.json`.
 
 ```json
 {

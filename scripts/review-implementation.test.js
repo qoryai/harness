@@ -177,7 +177,7 @@ test('the session runs screens and passes the line of the files that the script 
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
     '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
-    'step 7 or 8, gets an empty `findings` list.');
+    'step 7 or 8 or of the next section, gets an empty `findings` list.');
   // The reviewer gets no line of a screen file that the script found, so nothing of the
   // skill tells it to write a finding for one.
   assert.doesNotMatch(checking, /needs a demo criterion for a screen change: ` of your prompt/);
@@ -906,13 +906,20 @@ test('a part that a step left out and a person asked for is a blocking finding',
     'check whether a criterion, a rule of the spec or the point of its step `fix:p<N>`, in the ' +
     'file on the line "The points of feedback:" of your prompt, asks for that part. A part ' +
     'that is asked for and that the change does not do is a finding.');
+  // A part that no step lists counts too.
+  says(section(checking, 'The parts that a person asked for'), 'List each part that a point ' +
+    'of feedback, an answer or a decision asks for');
+  says(section(checking, 'The parts that a person asked for'), 'and check each in the change, ' +
+    'also when no step lists it.');
   // qory.start_artifacts lacks the feedback of this Build, as no gate approved it yet.
   says(section(WORKFLOW, 'The reviewers'), 'the line "The points of feedback: ' +
     '<folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it');
   says(agent('acceptance-reviewer'), 'It can also have the line "The points of feedback: ' +
     '<path>", which step 8 there reads');
   says(section(checking, 'Blocking in this area').split('- `non-blocking`')[0],
-    '- `blocking`: a part of step 8, with a `failing input`');
+    '- `blocking`: a part of step 8 or of "The parts that a person asked for", with a ' +
+      '`failing input` that shows what the change does not do. The `quote` is the words that ' +
+      'ask for it.');
   says(section(skill('changing-code'), 'The list of what you left out'), 'Never leave out a ' +
     'part of the step that a criterion, a point, an answer or a decision asks for: build it, ' +
     'or report the change that the build plan needs. List no part that another row of the ' +

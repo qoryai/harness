@@ -583,6 +583,15 @@ film is pushed, and no later session of Verify runs. Qory Apiary counts the retu
 entry apart, so each returns the work item at most 2 times. At the third `changes-requested` of
 the same entry, the stage escalates with the cause `return_limit`.
 
+`review-verification` also returns a part that a person asked for and that the change does not
+do, when no criterion states it: `verification-reviewer` compares the change with the points,
+the answers, the decisions and the spec (`skills/judging-criteria/SKILL.md`, "The parts that a
+person asked for"). Build's `acceptance-reviewer` does the same check before it. Such a part
+may have a row with `none` in Criteria in a build plan that follows a stored one
+(`skills/running-a-software-workflow/types/build-plan.cjs`, `asked`). When no way can build it,
+`implement-plan` ends with `escalate` at Build, and the point `"<their words>" can't be built:
+<why>.` (`skills/workflow-implement-plan/SKILL.md`, "A part that cannot be built").
+
 A run knows only the step, the action and the reason of its failure. The script passed in
 Build, so the evidence has the class `product`; a script that no film can take has the class
 `script`. The demo reviewer picks `product` before `script` when a failure fits both

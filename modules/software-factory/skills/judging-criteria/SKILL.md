@@ -1,6 +1,6 @@
 ---
 name: judging-criteria
-description: Load before you review the states of a verification matrix. Contains what the review reads, when a state is lowered, and the steps.
+description: Load before you review the states of a verification matrix and the parts that a person asked for. Contains what the review reads, when a state is lowered, and the steps.
 ---
 
 # Judging criteria
@@ -32,6 +32,11 @@ Load `reviewing-changes` first and `judging-findings` next.
   `qory.review_session.commit_folder`, as the working folder is empty. When
   `qory.review_session.repositories` exists, also the `diff` and the `commit_folder` of each
   of its entries, as `judging-findings` lists.
+- For "The parts that a person asked for", in the same way, each of these that
+  `<start>/index.json` lists, at its `newest_version`: `spec.md` of `spec`, `questions.json`
+  of `questions`, `decision-record.md` of `decision-record`, `feedback.json` of `feedback`,
+  `build-plan.md` of `build-plan` and `build-report.md` of `build-report`. With a line "No
+  acceptance criteria." in the prompt, also the files of its lines.
 - The file at `qory.review_session.previous_findings`, when the member exists.
 
 The stage has no verification of the commit in three cases: `qory.review_session` has no
@@ -42,12 +47,13 @@ The stage has no verification of the commit in three cases: `qory.review_session
 criterion with the check Tests." in the prompt, there is no lock: read none, and compare
 `criteria_version` with the `number` of the approved version of the criteria. With a line
 "No acceptance criteria." in the prompt, the matrix has no row: read no criteria and no
-lock, and write an empty `findings` list. The verification cannot be read when its file
-does not exist, is a link, or is no JSON. A file of `<start>` cannot be read also when
-`<name>` is `.`, `..` or has more than letters, digits, `.`, `_` and `-`. When the
-verification, `qory.start_artifacts`, one of the two files of `<start>`, a picture of a page
-or of a check, or a `demo-evidence` of the prompt cannot be read, or none lists the
-criterion of a row whose `proof` is the film, stop and write no file.
+lock, compare no `criteria_version`, and do only "The parts that a person asked for". The
+verification cannot be read when its file does not exist, is a link, or is no JSON. A file
+of `<start>` cannot be read also when `<name>` is `.`, `..` or has more than letters,
+digits, `.`, `_` and `-`. When the verification, `qory.start_artifacts`, one of the files of
+`<start>`, a picture of a page or of a check, or a `demo-evidence` of the prompt cannot be
+read, or none lists the criterion of a row whose `proof` is the film, stop and write no
+file.
 
 ## Lowering a state
 
@@ -78,12 +84,24 @@ Quote a criterion as its id in capitals and its first sentence:
    they say no picture or no demo shows is met when a test in the copy asserts it: trace
    that test as step 2 traces a check. It must not be skipped. The `point` of such a finding
    names the part, and no test. A stand-in that the step names counts for the other system.
-4. With each row shown, write an empty `findings` list.
+4. With each row shown, and with no finding of the next section, write an empty `findings`
+   list.
+
+## The parts that a person asked for
+
+1. List each part that a person asked for, as "A part that is asked for" of
+   `judging-findings` lists, and that no criterion of a row states. Start from `## Left out`
+   of the build report, the sentences of `look_at` of the verification, and each row of the
+   build plan with `none` in Criteria.
+2. Check each part in the copy of the change. A part that the change does not do is one
+   finding.
 
 ## Blocking in this area
 
 - `blocking`: a lowered state, with a `failing input` proof: the input, the lines or steps
   that it takes, and the result.
+- `blocking`: a part of "The parts that a person asked for", with a `failing input` that
+  shows what the change does not do. The `quote` is the words that ask for it.
 - `non-blocking`: evidence that is true but too thin to check, with a `broken rule` proof.
 
 ## Check list

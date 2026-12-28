@@ -3051,6 +3051,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A part that a person asked for and that no acceptance criterion states goes back to Build when
+  it is not built. The reviewer of the change and the reviewer of the verification compare the
+  change with each point of feedback, answer and decision, also when no step lists the part as
+  left out, and also for a work item with no acceptance criteria. The newest word of a person
+  wins. Before, Build found such a part only when the comment of its own step asked for it, and
+  Verify gave it to the member as a sentence.
 - When a part that a person asked for can't be built, the work item stops at Build with one
   line: "<their words>" can't be built: <why>. Before, the run failed.
 - A step that needs a change to the build plan in the last round of a build starts Build again at
