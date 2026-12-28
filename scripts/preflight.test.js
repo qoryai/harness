@@ -3621,6 +3621,36 @@ function shownAt(here, name, width) {
   return { images: IMAGE_LINES.map((y) => at(150, y)), header: at(150, 20), height };
 }
 
+test('browser: a picture of a whole page that fits the window changes no width of the page', { skip: NO_BROWSER }, async () => {
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<!doctype html><p>Orders</p><script>const seen = [];' +
+      'addEventListener("resize", () => seen.push(innerWidth));</script>');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = new Browser(BROWSER, { origin });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    await page.goto(`${origin}/`);
+    // The page gets a resize event in the next frame.
+    const frames = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => ' +
+      'done(seen.splice(0)))))';
+    for (const width of [360, 768, 1280]) {
+      await page.resize(width);
+      await page.evaluate(frames);
+      const png = await page.screenshot('png', { whole: true });
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, 720]);
+      assert.deepEqual(await page.evaluate(frames), []);
+    }
+  } finally {
+    await browser.stop();
+    server.close();
+  }
+});
+
 test('film pages: a picture shows the images far down the page, which load late or slowly', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', ...ORDERS)]);
   const done = call(['film', 'pages', '/images-lazy', '/images-script', '/images-slow',

@@ -920,7 +920,9 @@ shows the whole page, also below the window, with the images that a page loads o
 window: before each picture, `film pages` scrolls to the end of the page and back, and waits
 for the images that still load. The scroll goes on as images make the page longer, to at
 most 4 times its first height. The pictures of a page have 18 s for that, more in a call of
-one or two pages, and an image with no answer by then stays blank
+one or two pages, and an image with no answer by then stays blank. A picture of a page longer
+than the window makes the page 1 px wide for a moment, so the page can close an open part,
+such as a drawer, before it
 (`skills/running-a-software-workflow/lib/browser.cjs:1150-1205`,
 `skills/running-a-software-workflow/lib/budget.cjs:35-39`). A page has 120 s to answer and
 load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pages and the

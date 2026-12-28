@@ -5197,6 +5197,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A picture of `film pages` shows an open drawer or menu on a page that fits the window. Before,
+  the picture made the page 1 px wide for a moment, and a page that closes such a part on a
+  narrow screen could close it first.
 - The last write of what to look at before a person accepts the work repairs a true sentence
   that is hard to read. The reviewer writes the whole new sentence, the writer puts it in place
   word for word, and the run checks that it is there. When it is not, the run stores no
