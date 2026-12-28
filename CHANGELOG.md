@@ -125,8 +125,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of the film. `demo run` leaves the frames of each step in `.demo/<scenario>-frames/`, with no
   film and no ffmpeg, and `demo-reviewer` compares them with the scenario. A fault of the
   script goes to the demo author before the script is pushed, so it uses up none of the 2
-  corrections. A defect of the app goes to the developer as a new pass of the planned change.
-  Until such a pass repairs it, the change counts as not built, also in the next run, and
+  corrections of the run. A defect of the app goes to the developer as a new pass of the planned
+  change. Until such a pass repairs it, the change counts as not built, also in the next run, and
   `checks.cjs resume` prints the defect.
   Before, `demo run` proved only that each action works, and each script whose frames did not
   show the result cost a filming and one more Build.
@@ -1906,8 +1906,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   fix first. The new verb `demo run <scenario>` runs a script once with video off and prints
   its sha256. `scripting-demos` freezes a script at its first pass in the build ledger,
   starts `check-reviewer` on the first script and on each change to a frozen script, and
-  `demo check` exits 1 for a third correction. The call of `preflight` moved from the run of
-  the locked checks to before the first run of a script, and it reads the drafts in
+  `demo check` exits 1 for a third correction in one run. The call of `preflight` moved from the
+  run of the locked checks to before the first run of a script, and it reads the drafts in
   `.demo/`. `demo check` and the push check of `demo-script` also refuse a script whose
   waits add up to more than 415 s: "Shorten the waits in <script> to at most 415 s in
   total.", with the line "They add up to <m> s (a wait with no timeout_ms counts 5 s), and a
@@ -1998,9 +1998,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the `demo-evidence` file.
 - The push check of `demo-script` reads the newest `build-ledger`. It fails a script that
   differs from the one that the newest done step `script:<id>` froze, unless the ledger has
-  the step of the next correction, and it fails a change after 2 corrections. `demo check` treats a
-  frozen script that the newest `demo-evidence` faults with the class `script` as a fault to
-  correct.
+  the step of the next correction, and it fails a change after 2 corrections in one run.
+  `demo check` treats a frozen script that the newest `demo-evidence` faults with the class
+  `script` as a fault to correct.
 - The module `browser-screens`, which the `software` stack lists after `software-factory`.
   It ships the agent `browser-demo-author`, on the tier `balanced`, which fills the role
   `demo-author`, and the skill `scripting-demos`. `workflow-implement-plan` loads that
@@ -3097,6 +3097,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each run of Build can correct a demo script 2 times. Before, a script had 2 corrections over
+  the whole work item, so a later Build could not repair a demo that had used them up. The build
+  ledger takes the step ids `script:scenario-<N>#2` to `#99`.
 - The walkthrough says each fact once. A line about a file ends with the line number alone, such
   as `:17`, as the path is at its start. The table names each criterion in a few words, such as
   "AC-1, the cart's total", with its times in the film, such as 1:12, 1:30, in place of

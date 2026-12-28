@@ -4329,7 +4329,7 @@ test('the demos that ran before the last change of the code play again, and none
       // deliverable as not built.
       'write no line `Repair:`, and give the author\'s last report as `--report`.',
       // Catches: an author who starts for a script with no correction left.
-      'With a done step `script:<id>#3`', 'the script has no correction left: start no author.',
+      'With 2 done corrections `script:<id>#<k>` whose `run` is this run', 'the script has no correction left: start no author.',
       'Give each `step end <step> failed` of a script here `--report ' +
         '<folder>/.reports/<id>-replay.md`, a file with the one line `Replay: the pushed ' +
         'script stays.`',

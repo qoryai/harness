@@ -89,11 +89,11 @@ const ONLY_SCRIPTS = 'Fix no finding left unfixed: only a demo script was at fau
 const USAGE = 'Give demo check or demo surface, or demo write or demo run with a scenario id.';
 
 module.exports = (lib) => {
-  const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, NO_SURFACE,
+  const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, Missing, NO_SURFACE,
     acceptedScenarios, artifactFolder, boundedText, cleanLine, cut, doneRows, draftScript,
     failedStart, failedStep, failedSteps, isObject, newestNamed, plural, readLedger,
-    runVariables, scenarios, scriptErrors, scriptFindings, sha256, short, stepRows, surfaceOf,
-    within, writeJson } = lib;
+    runVariables, scenarios, scriptErrors, scriptFindings, sha256, short, spent, stepRows,
+    surfaceOf, within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
   // readScenarios returns { root, number, live } of the demo scenarios that a person
@@ -408,8 +408,8 @@ module.exports = (lib) => {
   // inspect returns { findings, notes } of the script of scenario: its faults, with the fix
   // first, then the line for check-reviewer when a draft changes a script that a pass froze,
   // whether the author wrote it or it is a copy of the pushed file. A change to a script that
-  // has had 2 corrections is a fault, and so is a pushed change to a frozen script that the
-  // draft does not copy.
+  // has had 2 corrections in this run is a fault, and so is a pushed change to a frozen script
+  // that the draft does not copy.
   function inspect(scenario, got, where) {
     const { address, ledger, root, io, done, open } = where;
     const id = scenario.id;
@@ -423,11 +423,12 @@ module.exports = (lib) => {
       unanswered(root, io, id, { ledger, open, last: rows[rows.length - 1] }) : null;
     if (fault) findings.push(fault);
     const skipped = unrecorded(root, io, got, id, { rows, done, ledger });
-    if ((findings.length || changed || skipped) && rows.length >= MOST_ROWS) {
-      return { findings: [`Keep the script of ${id} as it is: it has had 2 corrections, and a ` +
-        `third is refused.\nThe build ledger has the done steps script:${id}, script:${id}#2 ` +
-        `and script:${id}#3.` + (skipped ? `\nPush the frozen script of ${id} again, the file ` +
-          `that the done step ${rows[rows.length - 1].id} froze: it is the only way out.` : ''),
+    const corrections = spent(rows, lib.runId(io, 'demo check'));
+    if ((findings.length || changed || skipped) && corrections) {
+      return { findings: [`Keep the script of ${id} as it is: this run corrected it 2 times, ` +
+        `and a third is refused.\nThis run has the done steps ${corrections.join(' and ')}.` +
+        (skipped ? `\nPush the frozen script of ${id} again, the file that the done step ` +
+          `${rows[rows.length - 1].id} froze: it is the only way out.` : ''),
       ], notes: [] };
     }
     const step = `script:${id}#${rows.length + 1}`;
