@@ -726,7 +726,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1454-1505`).
+(`:62-65`; `skills/running-a-software-workflow/verbs/film.cjs:1457-1508`).
 
 ## The fast track
 

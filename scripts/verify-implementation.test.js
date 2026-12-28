@@ -1140,7 +1140,7 @@ const IN_FILM = {
 };
 const filmAt = (...times) => times.map((at) => ({ type: 'demo-video', file: 'demo.mp4', at }));
 
-test('matrix: with the one film, a proof is the start of the step that shows the criterion', () => {
+test('matrix: with the one film, a proof is the start of each step that shows the criterion', () => {
   const records = [{ checks: [check('ac-4', 'green')] }];
   const wk = work({ records, evidence: IN_FILM });
   assert.equal(matrix(wk).status, 0);
@@ -1153,6 +1153,24 @@ test('matrix: with the one film, a proof is the start of the step that shows the
   const pushed = call({ ...wk, dir: wk.server }, ['push', 'verification', '--inputs',
     path.join(wk.home, 'inputs.json'), file]);
   assert.equal(pushed.status, 0, pushed.out + pushed.err);
+  // Catches: one moment of a criterion that two steps show in parts, for a met one and for one
+  // that a member judges, and a push that takes the row with one of the two.
+  const parts = { ...IN_FILM, 'scenario-1': { ...IN_FILM['scenario-1'],
+    shows: ['ac-1', 'ac-3'].flatMap((criterion) => [1, 2].map((step) => ({ criterion, step }))) } };
+  const both = work({ records, served: asPerson('Shows: ac-1, ac-2, ac-3'), evidence: parts });
+  assert.equal(matrix(both).status, 0);
+  assert.deepEqual(rows(verification(both)).slice(0, 3), [
+    ['ac-1', 'met', undefined, filmAt(5.5, 9.5)], ['ac-2', 'met', undefined, filmAt(0.5)],
+    ['ac-3', 'person', undefined, filmAt(5.5, 9.5, 19)]]);
+  const draft = path.join(both.store, 'verification.json');
+  assert.match(call(both, ['check', 'verification', draft]).err, /; 0 findings\./);
+  const push = () => call({ ...both, dir: both.server }, ['push', 'verification', '--inputs',
+    path.join(both.home, 'inputs.json'), draft]);
+  assert.equal(push().status, 0, push().out + push().err);
+  const less = verification(both);
+  less.matrix[0].proof.pop();
+  write(draft, less);
+  assert.match(push().out, /The proof of ac-1 in verification\.json is not the film or picture/);
   // A demo that failed has the start of the step that failed.
   const [first, second] = IN_FILM['scenario-2'].steps;
   const failed = work({ records, evidence: { ...IN_FILM, 'scenario-2': {
@@ -3896,6 +3914,19 @@ test('a row has the stand-ins of its demo step, and the check and the push compa
       'not those of its demo\\.'));
     write(file, JSON.parse(whole));
   }
+});
+
+test('a criterion that two steps show in parts has the stand-ins of both, each once', () => {
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: {
+    'scenario-1': { ...DEMO_1['scenario-1'],
+      stand_ins: [PAYMENT([1, 2]), { system: 'mail service', steps: [2] },
+        { system: 'map service', steps: [3] }],
+      shows: [{ criterion: 'ac-1', step: 1 }, { criterion: 'ac-1', step: 2 },
+        { criterion: 'ac-2', step: 1 }] },
+    'scenario-2': { ...DEMO_1['scenario-2'], stand_ins: [] } } });
+  assert.equal(matrix(wk).status, 0);
+  assert.deepEqual(verification(wk).matrix.slice(0, 2).map((row) => row.stand_ins),
+    [['payment service', 'mail service'], ['payment service']]);
 });
 
 test('matrix writes no line for a stand-in of a demo that failed', () => {
