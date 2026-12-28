@@ -56,10 +56,11 @@ const WHY_REPLACED = 'a line that the report cannot contain; see the output of t
 const WHY_LINES = 20;
 // The folder of the pictures of pages that film pages takes, in the artifact folder, the most
 // bytes of its list of paths, and the address paths that a line of the report shows: a / and
-// the characters of a URL path, with none that Markdown reads as code, a link or HTML.
+// the characters of a URL path, with the letters of any language, and none that Markdown reads as
+// code or HTML. The check of the report still refuses a line with a link.
 const PAGES_FOLDER = path.join('.film', 'pages');
 const PAGES_BYTES = 64 * 1024;
-const PAGE_PATH = /^\/[A-Za-z0-9._~%/?=&#:@+,;!$'()*-]{0,200}$/;
+const PAGE_PATH = /^\/[\p{L}\p{M}0-9._~%/?=&#:@+,;!$'()*[\]-]{0,200}$/u;
 
 module.exports = (lib) => {
   const {

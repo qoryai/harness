@@ -11117,15 +11117,22 @@ test('report-build: the pages with no picture follow Left out on each track', ()
     write(dir, film('pages.json'), JSON.stringify({ pages: [
       { path: '/orders', name: 'page-orders' }, { path: '/settings', name: 'page-settings' },
       { path: '/large', name: 'page-large',
-        files: ['page-large-360.png', 'page-large-768.png'] }] }));
+        files: ['page-large-360.png', 'page-large-768.png'] },
+      // A page in any language, a page with a [, and one that Markdown reads as a link.
+      { path: '/заказы[1]', name: 'page-1' }, { path: '/a[b](http://localhost)', name: 'page-a' },
+      { path: '/<b>', name: 'page-b' }] }));
     for (const width of [360, 768]) write(dir, film(`page-orders-${width}.png`), 'png');
     assert.ok(built().endsWith(section('/orders at 1280 px', '/settings',
-      '/large at 1280 px')), reportOf(dir));
+      '/large at 1280 px', '/заказы[1]')), reportOf(dir));
     write(dir, film('page-orders-1280.png'), 'png');
-    assert.ok(built().endsWith(section('/settings', '/large at 1280 px')), reportOf(dir));
+    assert.ok(built().endsWith(section('/settings',
+      '/large at 1280 px', '/заказы[1]')), reportOf(dir));
     // The check finds a section that the records no longer give.
     for (const width of [360, 768, 1280]) write(dir, film(`page-settings-${width}.png`), 'png');
     write(dir, film('page-large-1280.png'), 'png');
+    for (const name of ['page-1', 'page-a']) {
+      for (const width of [360, 768, 1280]) write(dir, film(`${name}-${width}.png`), 'png');
+    }
     assert.match(checked(), /The records give the report no section with that heading\./);
     assert.doesNotMatch(built(), /with no picture/);
   }
