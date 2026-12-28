@@ -90,8 +90,8 @@ Quote a criterion as its id in capitals and its first sentence:
 ## The parts that a person asked for
 
 1. List each part that a person asked for, as "A part that is asked for" of
-   `judging-findings` lists, and that no criterion of a row states. Start from the section of
-   the build report that starts with `## Left out`, when it has one, the sentences of
+   `judging-findings` lists, and that no criterion of a row states. Start from the section
+   of the build report that starts with `## Left out`, when it has one, the sentences of
    `look_at` of the verification, and each row of the build plan with `none` in Criteria.
 2. Check each part in the copy of the change. A part that the change does not do is one
    finding.
