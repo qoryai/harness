@@ -58,8 +58,8 @@
 // The verb look-at puts the sentences on what a person looks at before they accept the work
 // into the draft verification.json (verbs/look-at.cjs). The verb evidence prints the paths of
 // the demo evidence and of the pictures of the checks for the verification reviewer
-// (verbs/evidence.cjs). The verb pictures cuts long pictures into parts that an agent can read
-// (verbs/pictures.cjs).
+// (verbs/evidence.cjs). The verb pictures prints the folder with the current pictures of the
+// changed pages, and the pages that have none (verbs/pictures.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With

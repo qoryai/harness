@@ -196,11 +196,15 @@ The sequence (`process.yaml:103-130`):
 3. A loop of at most 2 rounds of `implement-plan` and `review-implementation`.
 
 When a file of the change matches the `paths` of a reviewer of the screens, `implement-plan`
-takes pictures of at most 3 changed pages after its last step and pushes them as `screenshot`
-`pages` (`skills/workflow-implement-plan/SKILL.md`, "Pictures"). `review-implementation` gives
-their folder to each reviewer. No failure of the pictures ends the run: the log has the pages
-that failed and the cause, and older pictures are withdrawn. It also has the changed screen
-files for which no report has a page.
+takes pictures of the changed pages after its last step and pushes each page as a `screenshot`
+of its own, such as `page-orders` for `/orders`
+(`skills/workflow-implement-plan/SKILL.md`, "Pictures"). A picture is current until a later
+step makes a commit. `review-implementation` gives the folder of the current pictures to each
+reviewer, and ends with the line "Nobody looked at the layout of <pages>: the run has no
+picture of them." for the others (`checks.cjs pictures`). No failure of the pictures ends the
+run: the log has the pages that failed and the cause. The older pictures are withdrawn only
+once each push went through. The log also has the changed screen files for which no report has
+a page.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. `implement-fast-track` makes one
@@ -655,15 +659,15 @@ path stops the review. After the scenarios, the lines have each picture that a l
 took, with its criterion, from the screenshot `checks` of the run that pushed the reviewed
 verification (`skills/running-a-software-workflow/lib/measured.cjs`). Pictures of another run
 have the same names and show another commit, so they get no line. The last line has the
-folder of the pictures of the pages that Build took.
+folder of the current pictures of the changed pages, or says that there are none.
 
 An agent gets a high picture made smaller, so a page of 11,000 px arrives too narrow to read.
-`checks.cjs pictures <folder>` cuts each picture higher than 2,000 px into parts of its full
-width, from top to bottom, in a folder under `.notes/` of the artifact folder, and prints that
-folder; two parts share 100 px
+`checks.cjs pictures` puts the current pictures of all changed pages in one folder under
+`.notes/` of the artifact folder, and prints that folder. Each picture higher than 2,000 px is
+there in parts of its full width, from top to bottom; two parts share 100 px
 (`skills/running-a-software-workflow/lib/picture-parts.cjs`). `review-implementation` gives
-that folder to its reviewers, and `checks.cjs evidence` cuts the pictures that it lists the
-same way. The stored pictures, which a member sees, stay whole.
+that folder to its reviewers, and `checks.cjs evidence` does the same with the pictures that
+it lists. The stored pictures, which a member sees, stay whole.
 
 ### Request changes at Verify's gate
 
@@ -688,7 +692,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 finding and an earlier run ended its last step on this commit with no picture, a developer
 runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1449-1498`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1445-1494`).
 
 ## The fast track
 
@@ -823,7 +827,7 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:94-103`, `:148-158`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:94-103`, `:148-160`,
   `skills/running-a-software-workflow/lib/proof.cjs:554-583`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

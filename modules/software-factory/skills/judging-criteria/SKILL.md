@@ -23,8 +23,8 @@ Load `reviewing-changes` first and `judging-findings` next.
   `acceptance-criteria.json` or `acceptance-lock.json`.
 - For each row whose `proof` is the film `demo.mp4`, each `demo-evidence` whose `shows`
   lists its criterion, at the paths under the line "Evidence of this commit:" in the prompt.
-  A file `pages-<n>-<width>.png` is a picture of a page instead, which Build took: open it
-  in the folder on the line "Pictures of the changed pages:" of the prompt. A file
+  A file `page-<words>-<width>.png` is a picture of a page instead, which Build took: open
+  it in the folder on the line "Pictures of the changed pages:" of the prompt. A file
   `ac-<N>-<n>.png` is a picture that a check of the criterion took: open it at its path
   under "Evidence of this commit:". A long picture is there in parts from top to bottom,
   `<name>-part-<k>.png`: open each.

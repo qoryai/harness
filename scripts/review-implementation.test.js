@@ -115,7 +115,7 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   assert.doesNotMatch(oneLine(section(WORKFLOW, 'The order of the run')), /`<suite>`/);
   says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
     '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
-  says(round, 'With 0, run no verdict, and end with the last line of `findings round`.');
+  says(round, 'With 0, run no verdict, and end with the last line of `findings round`,');
   // Only an earlier exit records a verdict, and the skill never passed: the command of "Changes
   // requested", and the verdicts that go-back and built record: each other phrase states
   // that `qory run verdict` failed in one of them.
@@ -314,22 +314,24 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
 test('each reviewer gets the folder of the pictures, and only the screen reviewers open them',
   () => {
     const reviewers = section(WORKFLOW, 'The reviewers');
-    inOrder(reviewers, 'search `<folder>/index.json` for the versions of `screenshot` with the ' +
-      '`name` `pages`, and take the one with the largest `number` and no `cancelled` set to ' +
-      '`true`. There are no pictures with no such version, or when it has `withdrawn` set to `true`.',
-    'Otherwise run `<skill folder>/checks.cjs pictures <folder>/screenshot/pages/v<number>`, ' +
-      'once: `<pictures>` is the folder that it prints, or with another exit than 0 the folder ' +
-      'that you gave it.',
+    inOrder(reviewers, 'run `<skill folder>/checks.cjs pictures --inputs <inputs>`, once. ' +
+      '`<pictures>` is the folder on its line "Pictures of the changed pages: <folder>". With no ' +
+      'such line, there are no pictures. Keep its line that starts with "Nobody looked at" for ' +
+      '"The round". With another exit than 0, go on with the lines that it printed.',
     'the line "Pictures of the changed pages: <pictures>", which each reviewer gets after it ' +
       'when there are pictures');
+    says(section(WORKFLOW, 'The round'), 'end with the last line of `findings round`, then the ' +
+      'line that starts with "Nobody looked at", when there is one.');
     says(skill('judging-findings'), 'Open those pictures only when the skill of your area ' +
       'lists them.');
     // The two reviewers of the screens, in the order of the area skills.
     for (const name of ['checking-interfaces', 'checking-accessibility']) {
       says(skill(name), 'The pictures, only when your prompt has ' +
         'the line "Pictures of the changed pages: <folder>": open each picture of that folder ' +
-        'as an image, `pages-<n>-<width in px>.png`. A long page is there in parts from top to ' +
+        'as an image, `page-<words>-<width in px>.png`. A long page is there in parts from top to ' +
         'bottom, `-part-<k>` before `.png`: a cut between two parts is no defect.');
+      // With no picture, neither writes on the layout.
+      assert.doesNotMatch(oneLine(skill(name)), /With no such line, judge/, name);
     }
     const others = fs.readdirSync(path.join(SOFTWARE, 'skills'))
       .filter((name) => name.startsWith('checking-'));

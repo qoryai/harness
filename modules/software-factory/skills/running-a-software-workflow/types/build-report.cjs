@@ -20,7 +20,7 @@
 
 module.exports = (lib) => {
   const {
-    Context, NOT_SENT, cut, escalationTitle, gatherReport, headings, lines, markdownText,
+    Context, NOT_SENT, UNSEEN, cut, escalationTitle, gatherReport, headings, lines, markdownText,
     picturedPages, registryOf, renderFast, renderReport, same, sectionTitles,
     sections, splitReport, whyHeading,
   } = lib;
@@ -30,6 +30,10 @@ module.exports = (lib) => {
   // The sections of the standard track (FULL), and those of the fast track (SHORT).
   const FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts',
     'Not run', 'Left out'];
+  // bare returns titles without UNSEEN, the section after ## Left out that a report of each track
+  // has only when a changed page lacks a picture.
+  const bare = (titles) => titles.filter((title, at) =>
+    title !== UNSEEN || titles[at - 1] !== 'Left out');
   // The heading of the first section of the fast track ends with the kind words, so a heading
   // that starts with CHECKS stands for it.
   const CHECKS = 'Checks that the change is ';
@@ -66,7 +70,7 @@ module.exports = (lib) => {
     }
     const rounds = ['Summary', 'Review rounds', 'Counts'];
     differs(run, 'report-build', renderReport(data),
-      FULL.filter((one) => inputs || !rounds.includes(one)));
+      [...FULL.filter((one) => inputs || !rounds.includes(one)), UNSEEN]);
   }
 
   // differs finds each section of titles whose raw text differs from that of want, the text
@@ -84,6 +88,10 @@ module.exports = (lib) => {
       // The heading is cut so that the line has at most 100 characters.
       const line = (name) => `Run ${verb} to write ## ${name} of ${FILE} again.`;
       const again = line(cut(title, 100 - line('').length));
+      if (wanted.get(title) === undefined) {
+        run.find(`${again}\nThe records give the report no section with that heading.`);
+        continue;
+      }
       if (have.get(title) === undefined) {
         run.find(`${again}\nThe report has no section with that heading.`);
         continue;
@@ -115,8 +123,8 @@ module.exports = (lib) => {
 
   // renderedFast finds each part of a report of the fast track that differs from the render of
   // the records (renderFast): the opening, the text before the first ## heading, and each
-  // section. With sent, a report that went to a member, it compares only ## Not run and
-  // ## Left out, as the shortcut at the top lists.
+  // section. With sent, a report that went to a member, it compares only ## Not run,
+  // ## Left out and UNSEEN, as the shortcut at the top lists.
   function renderedFast(run, sent) {
     const { context } = run;
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
@@ -138,7 +146,7 @@ module.exports = (lib) => {
     const verb = `report-build --fast${sent ? ' --escalate' : ''}`;
     const want = renderFast(data, kind, null, picturedPages(context.root));
     differs(run, verb, want, [...(sent ? [] : [`${CHECKS}${kind}`]), 'Not run',
-      'Left out'], sent);
+      'Left out', UNSEEN], sent);
     const opening = (text) => text.slice(0, text.search(/^## /m));
     if (!sent && opening(run.raw.get(FILE)) !== opening(want)) {
       run.find(`Run ${verb} to write the opening of ${FILE} again.\nThe text before the ` +
@@ -174,13 +182,15 @@ module.exports = (lib) => {
     const found = sections(lines(md), 2).slice(1).map((part) => part.title);
     const stands = found.map((title, at) =>
       (at === 0 && title.startsWith(CHECKS) ? CHECKS : title));
-    const fast = [SHORT, [...SHORT, ESCALATION]].some((form) => same(stands, form));
+    const fast = [SHORT, [...SHORT, ESCALATION]].some((form) =>
+      same(bare(stands), form));
     const titles = fast ? found : sectionTitles(run, FILE, md).map((part) => part.title);
-    if (!fast && !same(titles, FULL)) {
+    const full = same(bare(titles), FULL);
+    if (!fast && !full) {
       run.find(`Give ${FILE} the sections of the standard track or of the fast track, in order.` +
         `\nIt has ${cut(headings(titles), 120)}.`);
     }
-    if (same(titles, FULL)) rendered(run);
+    if (full) rendered(run);
     if (fast) renderedFast(run, stands.at(-1) === ESCALATION);
     if (fast && stands.at(-1) === ESCALATION) escalated(run, md);
     markdownText(run, FILE, md);

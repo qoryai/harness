@@ -599,8 +599,9 @@ function version(root, type, number, file, text, name = 'main') {
 }
 
 // listVersion adds version number of type, which the run run wrote, to the index.json at file,
-// with the SHA-256 of its file, as qory lists a stored version. The qory stub runs it after
-// each push; with withdraw, it adds a withdrawn version of the name with no file.
+// with the SHA-256 of each file of stored, a file or a folder, as qory lists a stored version.
+// The qory stub runs it after each push; with withdraw, it adds a withdrawn version of the name
+// with no file.
 function listVersion(file, type, number, run, stored, name = 'main', withdraw = '') {
   const fs = require('node:fs');
   const crypto = require('node:crypto');
@@ -610,8 +611,11 @@ function listVersion(file, type, number, run, stored, name = 'main', withdraw = 
     entry = { type, name, approved_version: null, newest_version: null, versions: [] };
     index.artifacts.push(entry);
   }
-  const files = withdraw ? [] : [{ filename: require('node:path').basename(stored),
-    sha256: crypto.createHash('sha256').update(fs.readFileSync(stored)).digest('hex') }];
+  const { basename, join } = require('node:path');
+  const stores = withdraw ? [] : fs.statSync(stored).isDirectory()
+    ? fs.readdirSync(stored).map((one) => join(stored, one)) : [stored];
+  const files = stores.map((one) => ({ filename: basename(one),
+    sha256: crypto.createHash('sha256').update(fs.readFileSync(one)).digest('hex') }));
   entry.versions.push({ id: `av_${type}${name}${number}`, number: Number(number),
     writer: { kind: 'run', run_id: run || 'run-0' }, at: new Date().toISOString(), files,
     ...(withdraw ? { withdrawn: true } : {}) });
@@ -708,11 +712,18 @@ case "$1 $2" in
   if [ "$3 $4" = 'screenshot --name' ]; then
     name=$5
     shift 5
+    [ "$1" = --note ] || exit 9
+    shift 2
+    # The test names an artifact here whose push qory refuses.
+    if [ "$(cat '${w.bin}/refused' 2>/dev/null)" = "$name" ]; then
+      echo 'Shrink the files.' >&2
+      exit 4
+    fi
     out=$('${process.execPath}' '${PUSH}' push screenshot "$@" 2>&1) ||
       { printf '%s\\n' "$out" >&2; exit 4; }
     n=$(( $(ls -d "screenshot/$name"/v* 2>/dev/null | wc -l) + 1 ))
     mkdir -p "screenshot/$name/v$n" && cp "$@" "screenshot/$name/v$n/"
-    ${index_js} screenshot "$n" "$QORY_RUN_ID" "$1" "$name"
+    ${index_js} screenshot "$n" "$QORY_RUN_ID" "screenshot/$name/v$n" "$name"
     echo "Pushed screenshot $name version $n."
     exit 0
   fi
@@ -4030,15 +4041,17 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`.',
     'With 0 and no line that starts with "Picture due:", end this section.',
     'write each of its lines that starts with "No picture of" or "No page known for" in your ' +
-      'output.',
+      'output. When its last line starts with "Pages: none", end this section.',
     'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of ' +
       'that last line',
     'With any exit, write any line that starts with "Could not restore" in your output.',
-    'also write "No picture of <the paths>: " and its first line, and go on with step 4.',
-    '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
-    'Run `<qory> artifact push screenshot --name pages --withdraw`',
-    'With 4, there are none to withdraw. With another failure, run it again, at most twice more.',
-    'write "The run could not withdraw the older pictures of the changed pages: "');
+    'also write "No picture of <the paths>: " and its first line, and end this section.',
+    'Run each line `Push: <arguments>` that step 2 printed as `<qory> <arguments>`.',
+    'With 4, or after a third failure, remove the files of that line',
+    'When the last line of step 2 is `Still due: \'<path>\'...`, do steps 2 to 4 with those paths.',
+    // A refused push leaves the older pictures of the pages in place.
+    'When each push of step 3 exited with 0, run each line `Withdraw: <arguments>`',
+    'write "The run could not withdraw older pictures: "');
   contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
     '"Pictures", end the run');
   // The developer lists the pages in each step, not only on the fast track.
@@ -4048,9 +4061,11 @@ test('the skill takes the pictures before the submission, and no exit of a call 
 
 // The runner of film pages: it starts no app and no browser, and writes a small file for each
 // picture. As an app may do, it writes a new dev.log and changes README.md. With the file
-// down beside it, the app does not start.
+// down beside it, the app does not start. The pictures of the page /large have 12 MiB in all.
+// With LIMIT in its environment, the time of the call has room for that many pages.
 const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
 const DOWN = path.join(tmp, 'down');
+const MIB = 1024 * 1024;
 fs.writeFileSync(PAGES_RUNNER, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
 const save = (result) => fs.writeFileSync(spec.resultFile, JSON.stringify({ signIns: [],
@@ -4065,12 +4080,16 @@ if (!spec.serve) {
       part: 'the app' });
   } else {
     const { capture, steps } = spec.runs[0];
-    const files = steps.flatMap((step, at) => capture.widths.map((width) =>
-      'pages-' + (at + 1) + '-' + width + '.png'));
-    for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
+    const reached = Math.min(Number(process.env.LIMIT || steps.length), steps.length);
+    const files = steps.slice(0, reached).flatMap((step, at) => capture.widths.map((width, place) => {
+      const file = 'pages-' + (at + 1) + '-' + width + '.png';
+      const large = JSON.stringify(step).includes('/large');
+      fs.writeFileSync(capture.dir + '/' + file, large ? Buffer.alloc((3 + place) * ${MIB}) : 'png');
+      return file;
+    }));
     save({ app: { started: true, ran: true, why: null }, unfinished: null,
       runs: [{ ok: true, step: null, why: null, outside: null,
-        capture: { kind: 'pages', files, refused: [] } }] });
+        capture: { kind: 'pages', files, refused: [], reached } }] });
   }
 }
 `);
@@ -4129,11 +4148,27 @@ const duePages = (w, call) => {
   assert.equal(got.status, 0, got.out + got.err);
   return got.lines;
 };
-const pushPages = (w, call) => {
-  const folder = path.join(w.artifacts, '.film', 'pages');
-  return qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages',
-    ...fs.readdirSync(folder).sort().map((one) => path.join(folder, one)));
-};
+// filmPages runs film pages for paths and does steps 3 to 5 of "Pictures" with what it printed. It
+// returns its lines without those of the pushes, and the exit of each push and withdrawal by name.
+function filmPages(w, call, ...paths) {
+  const film = call('film', 'pages', ...paths, '--inputs', w.inputs);
+  assert.equal(film.status, 0, film.out + film.err);
+  const run = (word) => film.lines.filter((line) => line.startsWith(`${word}: `)).map((line) => {
+    const words = childProcess.execFileSync('/bin/sh', ['-c', `printf '%s\\0' ${line
+      .slice(word.length + 2)}`], { encoding: 'utf8' }).split('\0').slice(0, -1);
+    const { status } = qory(w, call, ...words);
+    if (status !== 0) for (const file of words.slice(7)) fs.rmSync(file);
+    return [words[4], status];
+  });
+  const pushed = run('Push');
+  const withdrawn = pushed.every(([, status]) => status === 0) ? run('Withdraw') : [];
+  return { lines: film.lines.filter((line) => !/^(?:Push|Withdraw|Restored)\b/.test(line)), pushed,
+    withdrawn };
+}
+// DUE is the last line of film pages --due with paths.
+const DUE = (...paths) => `Pages: ${paths.map((one) => `'${one}'`).join(' ')}`;
+const TOOK = (pages) => `Took ${3 * pages} pictures of ${pages} page${pages === 1 ? '' : 's'} in ` +
+  '.film/pages/ at 360, 768, 1280 px.';
 const NO_SCREEN = 'Pages: none: no screen file among the changed files.';
 const PICTURED = 'Pages: none: the stage has the pictures of the change.';
 
@@ -4141,33 +4176,31 @@ test('film pages --due on the standard track: a change to a screen gets its pict
   const w = screenWork();
   const call = session(w);
   screenStep(w, call, VIEW, '/orders');
-  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.', 'Pages: /orders']);
+  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.', DUE('/orders')]);
   // What the app writes in the checkout is put back, a new file too: "The end" commits all.
   const film = call('film', 'pages', '/orders', '--inputs', w.inputs);
   assert.equal(film.status, 0, film.out + film.err);
-  assert.deepEqual(film.lines.slice(-2), ['Restored 2 paths that the app changed: "README.md", ' +
-    '"dev.log".', 'Took 3 pictures of 1 page in .film/pages/ at 360, 768, 1280 px: ' +
-    'pages-<N>-<width>.png is the Nth path.']);
+  assert.deepEqual(film.lines.slice(0, 2), ['Restored 2 paths that the app changed: ' +
+    '"README.md", "dev.log".', TOOK(1)]);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
-  assert.equal(pushPages(w, call).status, 0);
+  assert.deepEqual(filmPages(w, call, '/orders').pushed, [['page-orders', 0]]);
   assert.deepEqual(duePages(w, call), [PICTURED]);
-  // A later run, which starts at the pushed commit and changes no screen file, starts no app
-  // again.
+  // A later run, which starts at the pushed commit, takes new pictures after any new commit, as
+  // a text or a data file can change a page too.
   const data = JSON.parse(read(w.inputs));
   composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, start_commits: [{
     path: w.repo, commit: git(w.repo, w.env, 'rev-parse', 'HEAD') }] } });
   const later = session(w);
   assert.equal(later('resume').status, 0);
-  doneStep(w, later, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
   assert.deepEqual(duePages(w, later), [PICTURED]);
-  // One that changes a screen file does, also with a change that no commit has.
-  writeFile(w, 'views/orders.html', '<h1>All orders</h1>\n');
-  assert.equal(duePages(w, later).at(-1), 'Pages: /orders');
+  doneStep(w, later, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
+  assert.equal(duePages(w, later).at(-1), DUE('/orders'));
+  assert.deepEqual(filmPages(w, later, '/orders').pushed, [['page-orders', 0]]);
+  assert.deepEqual(duePages(w, later), [PICTURED]);
   // With the pictures withdrawn, the stage has none.
-  git(w.repo, w.env, 'checkout', '--', 'views/orders.html');
-  assert.equal(qory(w, later, 'artifact', 'push', 'screenshot', '--name', 'pages', '--withdraw')
-    .status, 0);
-  assert.equal(duePages(w, later).at(-1), 'Pages: /orders');
+  assert.equal(qory(w, later, 'artifact', 'push', 'screenshot', '--name', 'page-orders',
+    '--withdraw').status, 0);
+  assert.equal(duePages(w, later).at(-1), DUE('/orders'));
 });
 
 test('film pages --due on the standard track: a fix in the second session of one run gets ' +
@@ -4175,8 +4208,7 @@ test('film pages --due on the standard track: a fix in the second session of one
   const w = screenWork();
   const call = session(w);
   screenStep(w, call, VIEW, '/orders');
-  assert.equal(call('film', 'pages', '/orders', '--inputs', w.inputs).status, 0);
-  assert.equal(pushPages(w, call).status, 0);
+  assert.deepEqual(filmPages(w, call, '/orders').pushed, [['page-orders', 0]]);
   // The second round of Build and its review is session 2 of the same run.
   const second = session(w, call, '2');
   assert.equal(second('resume').status, 0);
@@ -4185,24 +4217,144 @@ test('film pages --due on the standard track: a fix in the second session of one
     [['views/orders.html', '<h1>All orders</h1>\n']], []);
   // The report of the first session has the page of the file.
   assert.deepEqual(duePages(w, second), ['Picture due: 1 changed screen file.',
-    'Pages: /orders']);
+    DUE('/orders')]);
 });
 
-test('film pages --due on the standard track: a screen file that is as in the base again gets ' +
-  'new pictures', () => {
+test('film pages: 13 pages in several calls, each page an artifact of its own', () => {
+  const paths = Array.from({ length: 13 }, (_, at) => `/orders/${at + 1}`);
   const w = screenWork();
-  const base = git(w.repo, w.env, 'rev-parse', 'HEAD');
   const call = session(w);
-  screenStep(w, call, [...VIEW, ['views/help.html', '<h1>Help</h1>\n']], '/orders');
-  const data = JSON.parse(read(w.inputs));
-  composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, branch_base: { commit: base,
-    tree: git(w.repo, w.env, 'rev-parse', `${base}^{tree}`) } } });
-  assert.equal(call('film', 'pages', '/orders', '--inputs', w.inputs).status, 0);
-  assert.equal(pushPages(w, call).status, 0);
+  screenStep(w, call, VIEW, paths.join(', '));
+  // The line has every path, however long it is.
+  assert.equal(duePages(w, call).at(-1), DUE(...paths));
+  w.env.LIMIT = '6';
+  const some = session(w, call, '1');
+  const names = (from, to) => paths.slice(from, to)
+    .map((one) => [`page-orders-${one.slice('/orders/'.length)}`, 0]);
+  const first = filmPages(w, some, ...paths);
+  assert.deepEqual(first.lines, [TOOK(6), DUE(...paths.slice(6)).replace('Pages', 'Still due')]);
+  assert.deepEqual(first.pushed, names(0, 6));
+  // A session that ended here leaves the other pages due, and the review names them.
+  assert.equal(duePages(w, some).at(-1), DUE(...paths.slice(6)));
+  const second = filmPages(w, some, ...paths.slice(6));
+  assert.deepEqual(second.lines, [TOOK(6), "Still due: '/orders/13'"]);
+  assert.deepEqual(filmPages(w, some, '/orders/13'), { lines: [TOOK(1)], pushed: names(12, 13),
+    withdrawn: [] });
+  assert.deepEqual(duePages(w, some), [PICTURED]);
+  const index = JSON.parse(read(w.store, 'index.json'));
+  assert.equal(index.artifacts.filter((one) => one.type === 'screenshot').length, 13);
+});
+
+test('film pages: the largest picture of a page over 10 MiB is left out, and the review names it',
+  () => {
+    const w = screenWork();
+    const call = session(w);
+    screenStep(w, call, VIEW, '/orders, /large');
+    assert.equal(duePages(w, call).at(-1), DUE('/orders', '/large'));
+    const got = filmPages(w, call, '/orders', '/large');
+    assert.deepEqual(got, { lines: [TOOK(2), 'No picture of /large at 1280 px: it is too large ' +
+      'to store.'], pushed: [['page-orders', 0], ['page-large', 0]], withdrawn: [] });
+    assert.deepEqual(fs.readdirSync(path.join(w.store, 'screenshot/page-large/v1')).sort(),
+      ['page-large-360.png', 'page-large-768.png']);
+    // The page has pictures, so it is not due again, and the list keeps it for the build report.
+    assert.deepEqual(duePages(w, call), [PICTURED]);
+    assert.deepEqual(JSON.parse(read(w.artifacts, '.film/pages/pages.json')).pages, [{
+      path: '/large', name: 'page-large', files: ['page-large-360.png', 'page-large-768.png'] }]);
+    assert.equal(seen(w, call).at(-1), 'Nobody looked at the layout of /large at 1280 px: the run ' +
+      'has no picture of it.');
+  });
+
+// seen returns the lines of the verb pictures in the review session after call.
+function seen(w, call) {
+  for (const type of ['build-ledger', 'screenshot']) {
+    assert.equal(qory(w, call, 'artifact', 'pull', type).status, 0);
+  }
+  const before = read(w.inputs);
+  const data = JSON.parse(before);
+  data.qory.review_session = { commit: git(w.repo, w.env, 'rev-parse', 'HEAD') };
+  composed.writeInputs(w.inputs, data);
+  const got = session(w, call, '2')('pictures', '--inputs', w.inputs);
+  assert.equal(got.status, 0, got.out + got.err);
+  composed.writeInputs(w.inputs, JSON.parse(before));
+  return got.lines;
+}
+
+test('one refused push of three withdraws nothing, and the review opens the other pages and ' +
+  'names this one', () => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, VIEW, '/orders, /settings, /old');
+  duePages(w, call);
+  assert.equal(filmPages(w, call, '/orders', '/settings', '/old').pushed.length, 3);
+  const folder = path.join(w.artifacts, '.notes', 'pictures-pages');
+  assert.deepEqual(seen(w, call), [`Pictures of the changed pages: ${folder}`]);
+  // The next step makes a new commit, so each stored picture is of an older change.
+  const second = session(w, call, '3');
+  assert.equal(second('resume').status, 0);
+  doneStep(w, second, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
+  assert.deepEqual(seen(w, second), ['No current pictures of the changed pages.',
+    'Nobody looked at the layout of /orders, /settings and /old: the run has no picture of them.']);
+  fs.writeFileSync(path.join(w.bin, 'refused'), 'page-settings');
+  assert.equal(duePages(w, second).at(-1), DUE('/orders', '/settings', '/old'));
+  const film = filmPages(w, second, '/orders', '/settings');
+  assert.deepEqual([film.pushed, film.withdrawn], [[['page-orders', 0], ['page-settings', 4]], []]);
+  assert.deepEqual(seen(w, second), [`Pictures of the changed pages: ${folder}`,
+    'Nobody looked at the layout of /settings and /old: the run has no picture of them.']);
+  // Parts from several artifacts are in one folder, with no picture of an earlier call.
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['page-orders-1280.png', 'page-orders-360.png',
+    'page-orders-768.png']);
+  // With each push stored, the older pictures of a page that got none are withdrawn.
+  fs.rmSync(path.join(w.bin, 'refused'));
+  assert.equal(duePages(w, second).at(-1), DUE('/settings', '/old'));
+  assert.deepEqual(filmPages(w, second, '/settings').withdrawn, [['page-old', 0]]);
+});
+
+test('the artifact pages, from before each page had its own, shows no page and is withdrawn', () => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, VIEW, '/orders, /settings');
+  const folder = path.join(w.artifacts, '.film', 'old');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'pages-1-360.png'), 'png');
+  assert.equal(qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages', '--note', 'Old',
+    path.join(folder, 'pages-1-360.png')).status, 0);
+  assert.equal(seen(w, call)[0], 'No current pictures of the changed pages.');
+  assert.equal(duePages(w, call).at(-1), DUE('/orders', '/settings'));
+  assert.deepEqual(filmPages(w, call, '/orders', '/settings').withdrawn, [['pages', 0]]);
+});
+
+test('the name of a page has the words of its path, at most 64 characters, and is its own', () => {
+  const { namedPages } = require(path.join(path.dirname(PUSH), 'lib/page-names.cjs'));
+  assert.deepEqual(namedPages(['/', '/orders', '/Orders/', '/orders?tab=open', '/orders-2',
+    '/\u0437\u0430\u043a\u0430\u0437', `/${'a'.repeat(80)}`, `/${'a'.repeat(81)}`])
+    .map((one) => one.name), ['page-home', 'page-orders', 'page-orders-2', 'page-orders-tab-open',
+    'page-orders-2-2', 'page-other', `page-${'a'.repeat(59)}`, `page-${'a'.repeat(57)}-2`]);
+});
+
+// addRow stores a new version of the build ledger with one more row: its first with fields.
+function addRow(w, call, fields) {
+  const names = fs.readdirSync(path.join(w.store, 'build-ledger/main'));
+  const number = Math.max(...names.map((name) => Number(name.slice(1))));
+  const ledger = JSON.parse(read(w.store, `build-ledger/main/v${number}`, 'build-ledger.json'));
+  ledger.steps.push({ ...ledger.steps[0], ...fields });
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'build-ledger', number + 1, 'build-ledger.json', JSON.stringify(ledger));
+    listVersion(path.join(root, 'index.json'), 'build-ledger', number + 1, call.run,
+      path.join(root, `build-ledger/main/v${number + 1}/build-ledger.json`));
+  }
+}
+
+test('a step that commits only in another folder makes the pictures older ones', () => {
+  const w = screenWork();
+  const call = session(w);
+  screenStep(w, call, VIEW, '/orders');
+  filmPages(w, call, '/orders');
+  const commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  const later = { id: 'fix:p1', base: commit, commit, ended_at: '2099-01-01T00:00:00Z' };
+  addRow(w, call, later);
   assert.deepEqual(duePages(w, call), [PICTURED]);
-  fs.rmSync(path.join(w.repo, 'views/help.html'));
-  assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.',
-    'Pages: /orders']);
+  addRow(w, call, { ...later, folder_bases: [{ folder: 'api', base: 'a'.repeat(40) }] });
+  assert.equal(duePages(w, call).at(-1), DUE('/orders'));
 });
 
 test('film pages --due on the standard track: a line names the screen files of a report with no ' +
@@ -4214,22 +4366,13 @@ test('film pages --due on the standard track: a line names the screen files of a
     [['views/orders.html', '<h1>All orders</h1>\n']], [], 'Pages: /orders\n\nLeft out: none');
   assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
     'No page known for views/help.html: the report of deliverable:d-2 has no address.',
-    'Pages: /orders']);
+    DUE('/orders')]);
   // A built row of a folder that this run lacks changes nothing.
-  const names = fs.readdirSync(path.join(w.store, 'build-ledger/main'));
-  const newestLedger = Math.max(...names.map((name) => Number(name.slice(1))));
-  const ledger = JSON.parse(read(w.store, `build-ledger/main/v${newestLedger}`,
-    'build-ledger.json'));
-  ledger.steps.push({ ...ledger.steps[0], id: 'deliverable:d-3', folder: 'gone',
-    base: 'a'.repeat(40), commit: 'b'.repeat(40) });
-  for (const root of [w.artifacts, w.store]) {
-    version(root, 'build-ledger', newestLedger + 1, 'build-ledger.json', JSON.stringify(ledger));
-    listVersion(path.join(root, 'index.json'), 'build-ledger', newestLedger + 1, call.run,
-      path.join(root, `build-ledger/main/v${newestLedger + 1}/build-ledger.json`));
-  }
+  addRow(w, call, { id: 'deliverable:d-3', folder: 'gone', base: 'a'.repeat(40),
+    commit: 'b'.repeat(40) });
   assert.deepEqual(duePages(w, call), ['Picture due: 2 changed screen files.',
     'No page known for views/help.html: the report of deliverable:d-2 has no address.',
-    'Pages: /orders']);
+    DUE('/orders')]);
 });
 
 test('film pages --due on the standard track: a change with no screen file gets no picture', () => {
@@ -4241,7 +4384,7 @@ test('film pages --due on the standard track: a change with no screen file gets 
   writeFile(w, 'views/orders.html', '<h1>Orders</h1>\n');
   git(w.repo, w.env, 'add', '-A');
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Merge the base');
-  assert.equal(duePages(w, call).at(-1), 'Pages: /orders');
+  assert.equal(duePages(w, call).at(-1), DUE('/orders'));
   const data = JSON.parse(read(w.inputs));
   composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, branch_base: {
     commit: git(w.repo, w.env, 'rev-parse', 'HEAD'),
@@ -4253,13 +4396,13 @@ test('film pages --due on the standard track: a change with no screen file gets 
     'pictures of pages.']);
 });
 
-test('film pages --due on the standard track: the pages of the report come first, at most 3', () => {
+test('film pages --due on the standard track: the pages of the report come first', () => {
   // The address outside the app would fail the whole film.
   const w = screenWork(['/', '/orders', '/help', '//example.com/x']);
   const call = session(w);
   screenStep(w, call, VIEW, '/orders, /settings');
   assert.deepEqual(duePages(w, call), ['Picture due: 1 changed screen file.',
-    'No picture of /help: the limit is 3 pages.', 'Pages: /orders /settings /']);
+    DUE('/orders', '/settings', '/', '/help')]);
 });
 
 test('film pages --due on the standard track: with no address, a line has the changed screens', () => {
@@ -4281,10 +4424,7 @@ test('an app that does not start leaves no picture and no file, and ends nothing
   assert.equal(film.status, 3, film.out + film.err);
   assert.equal(film.lines[0], 'Make "node app.cjs" start the app in the dev container, then run ' +
     'film pages again.');
-  assert.equal(fs.existsSync(path.join(w.artifacts, '.film', 'pages')), false);
+  assert.deepEqual(fs.readdirSync(path.join(w.artifacts, '.film')), []);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
-  // The withdrawal of step 4 exits 4 with no older pictures, and the submission goes on.
-  assert.equal(qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages', '--withdraw')
-    .status, 4);
   submit(w, call);
 });

@@ -39,10 +39,11 @@ styles or templates, such as `.html`, `.css`, `.tsx`, `.vue`, `.erb` or `.blade.
 
 - A difference from the approved mockup of Shape is blocking. So is a screen on which a
   person cannot do what a criterion asks, at a width or by keyboard.
-- At its end, a Build session takes pictures of at most 3 changed pages for them, 360, 768 and
+- At its end, a Build session takes pictures of the changed pages for them, 360, 768 and
   1280 px wide, when a changed file matches their `paths`. This needs a `serve` command and
   an `App address:` in the build plan.
-- With no picture of a page, they judge from the code and write nothing on its layout.
+- With no picture of a page, they write nothing on its layout, and the last message of the
+  review names the page.
 - Known limits: a screen in a plain `.ts`, `.js`, `.py` or `.go` file starts neither. A test
   or an email template of a listed type starts both. A picture shows a page as it opens, not
   a state that needs a click. Contrast is judged from the colours in

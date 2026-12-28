@@ -20,6 +20,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
+const { PAGE_PICTURE } = require('../lib/page-names.cjs');
+
 module.exports = (lib) => {
   const { COMMIT, MATRIX_RECORD, byDemo, byPages, characters, criteriaVersion, criterialess,
     fastBuilt, forPerson, isObject, jsonFile, paths, personPages, short } = lib;
@@ -137,7 +139,7 @@ module.exports = (lib) => {
     // The pictures of the pages are proof only on the fast track, as matrix takes them.
     const fast = fastBuilt(run.context);
     const pages = (row) => fast && (row.proof || []).some((one) => isObject(one) &&
-      /^pages-/.test(one.file));
+      PAGE_PICTURE.test(one.file));
     const judge = (row, demo) => (pages(row)
       ? byPages(run.context, run.context, data.target_version)
       : byDemo(run.context, row.criterion, demo[1].trim(), data.target_version));

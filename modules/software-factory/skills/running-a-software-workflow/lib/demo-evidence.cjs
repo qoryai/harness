@@ -12,7 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { MOST_PAGES } = require('./capture.cjs');
+const { PAGE_PICTURE, PAGES_NAME } = require('./page-names.cjs');
 
 module.exports = (lib) => {
   const { Missing, cleanLine, cut, isObject, parseJson, withoutMachine } = lib;
@@ -226,9 +226,8 @@ module.exports = (lib) => {
   }
 
   // The Build workflow of the fast track, whose steps take the pictures of the changed pages,
-  // a picture of them as screenshot pages names it, and the evidence with no such picture.
+  // and the evidence with no such picture.
   const FAST_BUILD = 'implement-fast-track';
-  const PAGE = /^pages-[1-9][0-9]?-[1-9][0-9]{1,3}\.png$/;
   const NO_PICTURE = 'No picture shows it.';
 
   // stepsOf returns the rows of the newest build ledger in ledger, a Context or null.
@@ -238,28 +237,56 @@ module.exports = (lib) => {
     return isObject(data) && Array.isArray(data.steps) ? data.steps.filter(isObject) : [];
   }
 
+  // pushedPages returns the entries of pushed of step, a row of the build ledger, that are
+  // pictures of the changed pages.
+  const pushedPages = (step) => (Array.isArray(step.pushed) ? step.pushed : []).filter((one) =>
+    isObject(one) && one.type === 'screenshot' && PAGES_NAME.test(one.name));
+
+  // storedPages returns { name, version, files } of each screenshot artifact with pictures of
+  // pages that context lists: its newest version that counts, and the names of its pictures.
+  function storedPages(context) {
+    const listed = context.index ? context.index.artifacts : [];
+    return listed.filter((one) => isObject(one) && one.type === 'screenshot' &&
+      PAGES_NAME.test(one.name)).flatMap(({ name }) => {
+      const version = counted(context, 'screenshot', name);
+      return version ? [{ name, version, files: (version.files || []).filter(isObject)
+        .map((one) => one.filename).filter((file) => PAGE_PICTURE.test(file)) }] : [];
+    });
+  }
+
+  // currentPages returns the entries of storedPages that show the change as it is: with steps,
+  // the rows of the build ledger, those stored after the newest done step that made a commit, in
+  // its folder or in one of its folder_bases, ended, and those that this step pushed, as the
+  // fast track commits after its pictures. pages, the name from before each page had its own
+  // artifact, names no page, so it never counts.
+  function currentPages(context, steps) {
+    const ended = (one) => Date.parse(one.ended_at);
+    const committed = (one) => (one.commit && one.commit !== one.base) ||
+      (one.folder_bases || []).length > 0;
+    const last = steps.filter((one) => one.state === 'done' && committed(one))
+      .reduce((a, b) => (a && ended(a) > ended(b) ? a : b), null);
+    return storedPages(context).filter(({ name, version }) => name !== 'pages' && (!last ||
+      Date.parse(version.at) >= ended(last) || pushedPages(last).some((one) =>
+      one.name === name && one.version === version.number)));
+  }
+
   // byPages returns { state, proof } of a criterion with the check `Demo: <title>` on the fast
-  // track, which records no demo: met with each picture of the version of screenshot pages that
-  // the newest done step of implement-fast-track with commit that lists pages under pushed in
-  // ledger, the build ledger as Context, names, when that version is the newest of pages that
-  // counts and that step's run pushed it. A later step of commit with no pictures, such as a
-  // session with no commit, keeps them. Else not_met with NO_PICTURE: a change with no
-  // picture goes back to Build. context has index.json, which lists the files of each version.
+  // track, which records no demo: met with the pictures of the changed pages that the newest done
+  // step of implement-fast-track with commit that lists some under pushed in ledger, the build
+  // ledger as Context, names, each when its version is the newest that counts and that step's run
+  // pushed it. A later step of commit with no pictures, such as a session with no commit, keeps
+  // them. Else not_met with NO_PICTURE: a change with no picture goes back to Build. context has
+  // index.json, which lists the files of each version.
   function byPages(context, ledger, commit) {
-    const steps = stepsOf(ledger);
-    const pages = (one) => (Array.isArray(one.pushed) ? one.pushed.filter((entry) =>
-      isObject(entry) && entry.type === 'screenshot' && entry.name === 'pages').pop() : null);
-    const step = steps.filter((one) => one.workflow === FAST_BUILD && one.state === 'done' &&
-      one.commit === commit && pages(one)).pop();
-    const listed = step ? pages(step) : null;
-    const version = counted(context, 'screenshot', 'pages');
-    const writer = version && isObject(version.writer) ? version.writer : {};
-    const files = version && Array.isArray(version.files) ? version.files
-      .filter((one) => isObject(one) && PAGE.test(one.filename)).map((one) => one.filename) : [];
-    const shows = listed && version && listed.version === version.number &&
-      writer.kind === 'run' && writer.workflow === FAST_BUILD && writer.run_id === step.run &&
-      files.length > 0;
-    return shows ? { state: 'met', proof: files.map((file) => ({ type: MEDIA.pictures, file })) }
+    const step = stepsOf(ledger).filter((one) => one.workflow === FAST_BUILD &&
+      one.state === 'done' && one.commit === commit && pushedPages(one).length).pop();
+    const proof = !step ? [] : storedPages(context).filter(({ name, version }) => {
+      const writer = isObject(version.writer) ? version.writer : {};
+      return pushedPages(step).some((one) => one.name === name &&
+        one.version === version.number) && writer.kind === 'run' &&
+        writer.workflow === FAST_BUILD && writer.run_id === step.run;
+    }).flatMap(({ files }) => files.map((file) => ({ type: MEDIA.pictures, file })));
+    return proof.length ? { state: 'met', proof }
       : { state: 'not_met', text: NO_PICTURE, proof: [] };
   }
 
@@ -293,20 +320,20 @@ module.exports = (lib) => {
   // lib/report-build.cjs, have one of verification-reviewer or on a criterion of shown, and
   // another run than run took the pictures. The pictures show all criteria together, so one
   // finding makes them all due. paths is the pages to film that inside takes, a function of a
-  // path, each once, at most MOST_PAGES, the criteria's pages first: a criterion names its page
-  // in words, so its address is the one in the title or the text of the criterion, then those
-  // of the line Pages: of the developer's reports of the steps small-change, which build the
-  // change that the criteria rest on. The pages of the steps of the points come after them.
+  // path, each once, the criteria's pages first: a criterion names its page in words, so its
+  // address is the one in the title or the text of the criterion, then those of the line Pages:
+  // of the developer's reports of the steps small-change, which build the change that the
+  // criteria rest on. The pages of the steps of the points come after them.
   // Of each, the newest report comes first, as a later one corrects an address. report is the
   // report of the running step, or null, and heads is as standing of lib/feedback.cjs takes it.
   // With no criterion in shown, paths has the pages of the reports, newest first.
   function pagesDue(context, ledger, { live, commit, report, heads, findings, run, inside }) {
     const shown = live.filter((one) => one.check === 'Person' || /^Demo: /.test(one.check));
-    const version = counted(context, 'screenshot', 'pages');
     const again = findings.some(({ source }) => (source.kind === 'criterion'
       ? shown.some((one) => one.id === source.name)
       : source.kind === 'reviewer' && source.name === 'verification-reviewer')) &&
-      !(version && isObject(version.writer) && version.writer.run_id === run);
+      !storedPages(context).some(({ version }) => isObject(version.writer) &&
+        version.writer.run_id === run);
     const met = commit !== null && byPages(context, ledger, commit).state === 'met';
     const steps = lib.standing(stepsOf(ledger), heads)
       .filter((one) => one.workflow === FAST_BUILD);
@@ -317,36 +344,22 @@ module.exports = (lib) => {
     const ordered = shown.length ? [...rows.filter(change), ...rows.filter((one) => !change(one))]
       : rows;
     const paths = new Set([...shown.flatMap(pagesOf), ...reportPages(ordered)]);
-    return { shown, due: met && !again ? [] : shown,
-      paths: [...paths].filter(inside).slice(0, MOST_PAGES) };
+    return { shown, due: met && !again ? [] : shown, paths: [...paths].filter(inside) };
   }
 
-  // picturedRows returns the built rows of steps, the rows of the build ledger, that the newest
-  // version of screenshot pages that counts shows, the newest first: those that ended before
-  // the push of it. The sessions of one run can each push a version, so the run does not tell
-  // the rows apart. It returns null with no such version or row. context has index.json, and
-  // heads is what headsOf of lib/start.cjs returns.
-  function picturedRows(context, steps, heads) {
-    const version = counted(context, 'screenshot', 'pages');
-    const until = version ? Date.parse(version.at) : NaN;
-    const shown = lib.builtRows(steps, heads).filter((one) => Date.parse(one.ended_at) <= until);
-    return shown.length ? shown.reverse() : null;
-  }
-
-  // screenPages returns { paths, more } for the screen reviewers of the standard track: the
-  // first MOST_PAGES pages that inside takes, and the pages after them. The pages of the
-  // developer's reports of the built rows of steps come first, the newest first, then those
-  // that the steps of scripts, the demo scripts, open, as a script often opens the start page.
+  // screenPages returns the paths of the pages that inside takes, for the screen reviewers of the
+  // standard track. The pages of the developer's reports of the built rows of steps come first,
+  // the newest first, then those that the steps of scripts, the demo scripts, open, as a script
+  // often opens the start page. heads is what headsOf of lib/start.cjs returns.
   function screenPages(steps, heads, scripts, inside) {
     const opens = scripts.flatMap((one) => one.steps).flatMap((step) => step.actions)
       .filter((action) => action.do === 'open' && action.url.startsWith('/'))
       .map((action) => action.url);
-    const pages = [...new Set([...reportPages(lib.builtRows(steps, heads).reverse()), ...opens])]
+    return [...new Set([...reportPages(lib.builtRows(steps, heads).reverse()), ...opens])]
       .filter(inside);
-    return { paths: pages.slice(0, MOST_PAGES), more: pages.slice(MOST_PAGES) };
   }
 
-  return { DEMO_FILM: FILM, MEDIA, RECORD_DEMOS, byDemo, byPages, evidenceFiles,
-    failedScenarios, failedStart, failedStep, failedSteps, failedText, forPerson, pagesDue, personPages,
-    picturedRows, reportPages, screenPages, stepsOf };
+  return { DEMO_FILM: FILM, MEDIA, RECORD_DEMOS, byDemo, byPages, currentPages, evidenceFiles,
+    failedScenarios, failedStart, failedStep, failedSteps, failedText, forPerson, pagesDue,
+    personPages, pushedPages, reportPages, screenPages, stepsOf, storedPages };
 };
