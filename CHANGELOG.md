@@ -5236,9 +5236,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the picture made the page 1 px wide for a moment, and a page that closes such a part on a
   narrow screen could close it first.
 - The checks of a change see a submodule that moved to another commit also when its `ignore`
-  setting, in `.gitmodules` or in the git config, is `all`. The scope check, the scan for keys,
-  the proof of the fast track, the diff and the file list of the reviewers include it. Before,
-  they missed it, so a push could move such a submodule outside the scope.
+  setting, in `.gitmodules` or in the git config, is `all`. The scope check, `freeze`, the scan
+  for keys, the proof of the fast track, the diff and the file list of the reviewers include
+  it. Before, they missed it, so a push could move such a submodule outside the scope.
 - The last write of what to look at before a person accepts the work repairs a true sentence
   that is hard to read. The reviewer writes the whole new sentence, the writer puts it in place
   word for word, and the run checks that it is there. When it is not, the run stores no
