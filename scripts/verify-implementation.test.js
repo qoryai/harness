@@ -338,7 +338,8 @@ test('a part that a person asked for and that no criterion states is a finding o
   // Verify's reviewer has only the findings of its own stage, so a part that stopped at Build
   // does not come back by the line of the build ledger, and its finding stays open for the person.
   for (const phrase of ['- A part that the change builds another way that meets its intent.',
-    '- A part that a person does outside the change, such as at release.',
+    '- A part that a person\'s words or an approved artifact leave to a person, such as a step ' +
+      'at release.',
     '- A point of feedback with the sort `outside`: it asks for no part.',
     '- A part under a line "Cannot be built: <step>" of your prompt: the work item stops for ' +
       'it, and a person decides. Neither repeat nor close an open finding of that part.']) {

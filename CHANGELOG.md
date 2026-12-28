@@ -3061,9 +3061,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the work item stops at Build with one line for each such part: "<their words>" can't be
   built: <why>. When a person accepts it, Verify does not send the work item back for the part,
   and no later run tries it again. This also holds on the Fast track. Before, the run failed.
-- A part that the change builds another way that meets its intent, one that a person does
-  outside the change, such as at release, and a request that the Fast track does not take are
-  no missing parts.
+- A part that the change builds another way that meets its intent, one that a person's words or
+  an approved artifact leave to a person, such as a step at release, and a request that the Fast
+  track does not take are no missing parts.
 - A finding in a change request that the run can only read keeps its reason in the build ledger.
   Before, the step ended without it.
 - A step that needs a change to the build plan in the last round of a build starts Build again at

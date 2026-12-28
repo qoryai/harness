@@ -23,7 +23,8 @@ Quote the words; with none to quote, it is no finding.
 None of these is a finding:
 
 - A part that the change builds another way that meets its intent.
-- A part that a person does outside the change, such as at release.
+- A part that a person's words or an approved artifact leave to a person, such as a step at
+  release.
 - A point of feedback with the sort `outside`: it asks for no part.
 - A part under a line "Cannot be built: <step>" of your prompt: the work item stops for it,
   and a person decides. Neither repeat nor close an open finding of that part.
