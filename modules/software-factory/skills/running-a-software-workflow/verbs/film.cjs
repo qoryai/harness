@@ -185,7 +185,7 @@ const { FRAME_MS, FRAMES_PER_SECOND, PAGE_WIDTHS: WIDTHS, PAGES_FILE, SCREENSHOT
 const { cut: cutFilm } = require('../lib/film-cut.cjs');
 const { screenHtml, screenMs } = require('../lib/film-screens.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
-const { changedOf, lacking: lackingOf, namedPages, pictureFile, plainName, reasonOf } =
+const { changedOf, lacking: lackingOf, namedPages, pictureFile, plainName } =
   require('../lib/page-names.cjs');
 const { variablesOf } = require('../lib/replay.cjs');
 const runLists = require('../lib/run-lists.cjs');
@@ -1387,13 +1387,12 @@ module.exports = (lib) => {
       commits: read.commits };
   }
 
-  // filmList empties .film/pages/ of the artifact folder and writes pages, { path, name, files,
-  // why } of each page that lacks a picture, to PAGES_FILE there. files is the names of the
-  // current pictures that the stage has of the page, and why the reason that it has none, when
-  // the developer gave one, for the build report.
+  // filmList empties .film/pages/ of the artifact folder and writes pages, { path, name, files }
+  // of each page that lacks a picture, to PAGES_FILE there. files is the names of the current
+  // pictures that the stage has of the page, for the build report.
   const filmList = (io, pages) => writeJson(path.join(freshFolder(artifactFolder(io), PAGES),
-    PAGES_FILE), { pages: pages.map(({ path: page, name, files, why }) =>
-    ({ path: page, name, files, why })) });
+    PAGES_FILE), { pages: pages.map(({ path: page, name, files }) =>
+    ({ path: page, name, files })) });
 
   // unpaged returns the lines "No page known for <files>: the report of <step> has no address."
   // of rows, built rows of the build ledger: one for each row whose report has no page and
@@ -1560,12 +1559,9 @@ module.exports = (lib) => {
     }
     const opened = all.filter(isName).map((name) => fileOf(io, root, name, serve.url));
     const files = opened.filter((one) => !one.why);
-    const wrong = opened.filter((one) => one.why);
-    const missed = wrong.map(({ name, why }) => `No picture of ${name}: ${why}.`);
-    // A file that opens no page fails as its first action would.
-    const reasons = new Map(wrong.map(({ name }) => [name, reasonOf({ action: 'open' })]));
+    const missed = opened.filter((one) => one.why)
+      .map(({ name, why }) => `No picture of ${name}: ${why}.`);
     if (!paths.length && !files.length) {
-      explained(root, reasons);
       io.out.write(`${[...missed, ...withdrawals(io, root, serve.fast)].join('\n')}\n`);
       return 0;
     }
@@ -1624,19 +1620,15 @@ module.exports = (lib) => {
         .filter((one, at) => !refused.some(({ step }) => step === at + 1))
         .map((page, at) => ({ page, dir, number: at + 1 }));
       const left = paths.slice(reached);
-      for (const one of refused) reasons.set(paths[one.step - 1], reasonOf(one));
       // Each file has a run of its own. One that the browser did not finish is still due, as the
       // failure may be of the page before it.
       runs.forEach(({ name, dir: folder }, at) => {
         const { capture: got } = ran.runs[at + (paths.length ? 1 : 0)];
         const { refused: [bad] = [], reached: begun = 1 } = got || { reached: 0 };
-        if (bad) {
-          missed.push(`No picture of ${name}: ${bad.why || `it answered ${bad.status}`}.`);
-          reasons.set(name, reasonOf(bad));
-        } else if (begun) taken.push({ page: name, dir: folder, number: 1 });
+        if (bad) missed.push(`No picture of ${name}: ${bad.why || `it answered ${bad.status}`}.`);
+        else if (begun) taken.push({ page: name, dir: folder, number: 1 });
         else left.push(name);
       });
-      explained(root, reasons);
       if (!taken.length && !left.length && !missed.length && !pictured(root).length) {
         fs.rmSync(dir, { recursive: true, force: true });
         const errors = refused.map(fix);
@@ -1664,16 +1656,6 @@ module.exports = (lib) => {
     } catch {
       return [];
     }
-  }
-
-  // explained writes why each page of reasons, a map from a page to words for a person, has no
-  // picture to PAGES_FILE in .film/pages/ of root, for the pages that are there.
-  function explained(root, reasons) {
-    const folder = path.join(root, FOLDER, PAGES);
-    const pages = listOf(folder);
-    if (!pages.some((one) => reasons.has(one.path))) return;
-    writeJson(path.join(folder, PAGES_FILE), { pages: pages.map((one) =>
-      (reasons.has(one.path) ? { ...one, why: reasons.get(one.path) } : one)) });
   }
 
   // pictured returns the pages of PAGES_FILE in .film/pages/ of root that have a picture there.

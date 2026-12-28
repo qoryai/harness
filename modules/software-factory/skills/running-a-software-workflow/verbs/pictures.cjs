@@ -1,9 +1,9 @@
 // pictures: prints the folder with the current pictures of the changed pages, for the reviewers
 // of the change (currentPages of lib/demo-evidence.cjs). Each picture higher than 2,000 px is
 // there in parts, as lib/picture-parts.cjs cuts them, in a folder under .notes/ of the artifact
-// folder. With no such picture, it says so. Then a line that starts with "Nobody looked at the
-// layout of" names each page of changedPages with no picture, with the reason where the report of
-// the developer or the stored build report has one, and each width that a page lacks.
+// folder. With no such picture, it says so. Then a line "Nobody looked at the layout of <pages>:
+// the run has no picture of them." names each page of changedPages with no picture, and each
+// width that a page lacks.
 'use strict';
 
 const path = require('node:path');
@@ -79,35 +79,12 @@ module.exports = (lib) => {
   const { changedPages, pagesLine } = facts(lib);
   const options = (what, rest) => takeInputs([what, ...rest].filter((one) => one !== undefined));
 
-  // reasonsOf returns why(words) for the pages with no picture: the reason of the page words in the
-  // section UNSEEN of the stored build report, or empty when that report cannot be read or has
-  // none.
-  function reasonsOf(io) {
-    let report = null;
-    try {
-      report = new lib.Context(lib.lockReader.pull(io, 'build-report', null, 'pictures'), 'check',
-        io.home).newest('build-report', lib.BUILD_REPORT_FILE);
-    } catch (error) {
-      if (!(error instanceof lib.Missing)) throw error;
-    }
-    const part = report && lib.sections(lib.lines(report.text), 2)
-      .find((one) => one.title === lib.UNSEEN);
-    return (words) => {
-      const line = part ? part.lines.find((one) => one.text.startsWith(`- ${words}: `)) : null;
-      return line ? line.text.slice(`- ${words}: `.length).trim() : '';
-    };
-  }
-
   function run(io, inputs) {
     const root = lib.artifactFolder(io);
     io.out.write(pagesLine(root, new lib.Context(root, 'check', io.home)));
     const { pages = [] } = changedPages(io, inputs, 'pictures');
-    const unseen = pages.map((one) => ({ words: lacking(one, one.files), why: one.why }))
-      .filter((one) => one.words);
-    if (!unseen.length) return 0;
-    const reason = reasonsOf(io);
-    io.out.write(`${unseenLine(unseen.map(({ words, why }) => ({ words,
-      why: why || reason(words) })))}\n`);
+    const unseen = pages.map((one) => lacking(one, one.files)).filter(Boolean);
+    if (unseen.length) io.out.write(`${unseenLine(unseen)}\n`);
     return 0;
   }
 

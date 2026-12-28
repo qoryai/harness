@@ -16,10 +16,9 @@
 //   its top to its end, at each width, then at the width of the window again. Before each, the
 //   images of the page get up to imagesMs to load (showImages of lib/browser.cjs). A page whose
 //   HTTP status is REFUSED or more gets no picture and no number <N>: finish returns it in
-//   refused, as { step, status }. So it does with a page that refuse(place, why, outside,
-//   action) of the runner names, as it did not open or stopped answering, or that left the app,
-//   as { step, why, outside, action }: refuse removes the pictures that the page has already, and
-//   action is the name of the action that failed, when that is not the open of the page. A
+//   refused, as { step, status }. So it does with a page that refuse(place, why, outside) of
+//   the runner names, as it did not open or stopped answering, or that left the app, as
+//   { step, why, outside }: refuse removes the pictures that the page has already. A
 //   page after the first is not begun when it may not end by until, a time as Date.now returns
 //   it, or when the page before it tried to open another origin, which the Page never forgets:
 //   begin then returns false, and reached of finish has the number of the pages begun.
@@ -34,7 +33,7 @@ const WIDTH = 1280;
 const PAGE_WIDTHS = [360, 768, WIDTH];
 // The file beside the pictures of pages: { pages }, the { path, name, files } of each page that
 // lacks a picture, as namedPages of lib/page-names.cjs names them. files, when it is there, is
-// the names of the pictures that the stage has already, and why the reason of a page with none.
+// the names of the pictures that the stage has already.
 const PAGES_FILE = 'pages.json';
 // The most files of one version of the standard type screenshot in Qory Apiary.
 const SCREENSHOT_MOST_FILES = 10;
@@ -139,9 +138,9 @@ function startPages(page, dir, { widths, imagesMs, pageMs, until }) {
         this.refuse(place, `the page opened ${page.outside}, outside the app`, page.outside);
       }
     },
-    refuse(place, why, outside, action) {
+    refuse(place, why, outside) {
       for (const file of files.splice(from)) fs.rmSync(path.join(dir, file));
-      refused.push({ step: place + 1, why, outside, action });
+      refused.push({ step: place + 1, why, outside });
     },
     async stop() {},
     async finish() {
