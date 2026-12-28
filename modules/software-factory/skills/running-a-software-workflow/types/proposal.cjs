@@ -19,6 +19,7 @@ module.exports = (lib) => {
     same, sections, short,
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
   } = lib;
+  const { repositoriesOf } = require('../lib/start.cjs')(lib);
 
   // The kinds of ## Commands: targeted, the command of the locked checks of the criteria
   // planned as Tests, and serve, the command that starts the app for the pictures of the
@@ -232,14 +233,14 @@ module.exports = (lib) => {
 
   // furtherOf returns a function that reports whether a path is that of a further repository
   // of the run of context: one with a clone in the working folder (furtherRepository), or in
-  // end --offline, which reads no working folder, an entry of QORY_RUN_REPOSITORIES after its
+  // end --offline, which reads no working folder, an entry of repositoriesOf after its
   // first, the run's repository.
   function furtherOf(context) {
     if (!context.offline) {
       const top = topOf(context);
       return (repository) => furtherRepository(top, repository);
     }
-    const names = new Set(String((context.env || {}).QORY_RUN_REPOSITORIES || '').split(',')
+    const names = new Set(String(repositoriesOf(context, context.env || {}) || '').split(',')
       .map((one) => one.trim()).filter(Boolean).slice(1));
     return (repository) => names.has(repository);
   }

@@ -327,16 +327,16 @@
 // the registry included, with the fix and the error on stderr, as `end --offline` does. Only
 // end, fixes, lock, step and resume reach the network, through qory: lock pushes the lock, and
 // lock --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
-// qory, with QORY_RUN_ID, QORY_SESSION and QORY_RUN_REPOSITORIES from the inputs.json of the
-// harness home when it has qory.session and the session has no wall (sessionEnv of
-// lib/run-id.cjs), step and resume read QORY_SESSION as the number of the session, lock and lock
-// --verify pass the environment to lock.files and lock.folder of the type, which may read more of
-// it, and the script reads HOME, the home folder, which the check of machine paths reports as a
-// finding when it has two or more parts, such as /home/sam, or is /root. A general folder such as
-// /tmp, or no HOME, adds no refused folder. check, push, end and end --offline pass the extensions
-// of the harness to the check of a type, as Context.extensions of lib/context.cjs reads them:
-// qory.harness_extensions of the inputs.json of the run at the path of --inputs, else
-// .qory/harness-report.json in the working folder.
+// qory, with QORY_RUN_ID and QORY_SESSION from the inputs.json of the harness home when it has
+// qory.session and the session has no wall (sessionEnv of lib/run-id.cjs), step and resume read
+// QORY_SESSION as the number of the session, lock and lock --verify pass the environment to
+// lock.files and lock.folder of the type, which may read more of it, and the script reads HOME,
+// the home folder, which the check of machine paths reports as a finding when it has two or more
+// parts, such as /home/sam, or is /root. A general folder such as /tmp, or no HOME, adds no
+// refused folder. check, push, end and end --offline pass the extensions of the harness to the
+// check of a type, as Context.extensions of lib/context.cjs reads them: qory.harness_extensions of
+// the inputs.json of the run at the path of --inputs, else .qory/harness-report.json in the
+// working folder.
 'use strict';
 
 const path = require('node:path');

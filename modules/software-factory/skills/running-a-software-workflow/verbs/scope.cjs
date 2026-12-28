@@ -808,7 +808,7 @@ module.exports = (lib) => {
   // lacks, and for a deliverable with a Files path under .qory, with a Files path that exists
   // in a further repository, or with no Files path in the tree of qory.branch_base, of the
   // step's base, of HEAD or tree. Such a path can be a file of a further repository, which
-  // this tree diff does not show. The further repositories are those of QORY_RUN_REPOSITORIES
+  // this tree diff does not show. The further repositories are those of repositoriesOf
   // after its first entry, each under .qory/repositories, and a Files path may be relative to
   // one of them, also when this repository has the same path: check build-plan reads the Files
   // that way. Any other deliverable with a Files path in one of those trees is checked, so a
@@ -832,7 +832,7 @@ module.exports = (lib) => {
     if (paths.some((one) => git.isQory(one))) {
       return skip('one of them is under .qory, which no commit has');
     }
-    const further = String(io.env.QORY_RUN_REPOSITORIES || '').split(',')
+    const further = String(starts.repositoriesOf(io, io.env) || '').split(',')
       .map((one) => one.trim()).filter(Boolean).slice(1)
       .map((one) => path.join(top, '.qory', 'repositories', one));
     if (paths.some((one) => further.some((folder) => fs.existsSync(path.join(folder, one))))) {
