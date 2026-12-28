@@ -10575,6 +10575,8 @@ test('what keeps the asked work from its people after delivery is always a quest
       'that asks for it, is a finding marked `person`, `no direction` and `no break`, also ' +
       `when ${source}`);
   }
+  has('core/skills/reviewing-drafts', 'Unless your skill\'s check list asks for `person`, a ' +
+    'point that a source settles changes no scope');
   // Catches: a questions reviewer that reads "reason 4" without its text.
   assert.ok(fs.readFileSync(path.join(MODULES, 'core/agents/questions-reviewer.md'), 'utf8')
     .includes('- ${qory:skills/writing-questions}, when the draft has a new question.'));
