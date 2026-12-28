@@ -700,6 +700,14 @@ test('ledger: a new row has the run and the session that started it', () => {
     [['plan', first.run, 1], ['checks', first.run, 2]]);
 });
 
+test('ledger: a row has qory.session of inputs.json when no variable gives the session', () => {
+  const w = work();
+  const call = resumed(w, { number: '', qory: { session: 2 } });
+  assert.equal(begin(call, w, 'plan').status, 0);
+  assert.equal(call('step', 'end', 'plan', 'failed').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.run, row.session]), [[call.run, 2]]);
+});
+
 // A row of a fix of a finding has the severity of the finding, from open-findings.json beside
 // the inputs.json of --inputs, which qory writes: a finding that the file lacks, such as a
 // finding of Verify, and a fix with no --inputs count as blocking.
@@ -733,7 +741,7 @@ test('ledger: the fix of a point runs again after a second return, and replays w
   const { laterReturns } = require('../modules/core/skills/running-a-workflow/verbs/fixes.cjs');
   const w = work();
   const call = resumed(w);
-  const idOf = (number) => {
+  const idOf = (number, wall = { walled: () => true }) => {
     const root = fresh('returned');
     const dir = path.join(root, 'verdict', 'main', `v${number}`);
     fs.mkdirSync(dir, { recursive: true });
@@ -744,7 +752,7 @@ test('ledger: the fix of a point runs again after a second return, and replays w
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [
       { type: 'verdict', name: 'main', versions: [{ ...version, stage_id: 'st_verify' }] }] }));
     const [{ points: [one, ...more] }] = laterReturns({ cwd: w.top, env: {}, artifacts: [root],
-      walled: () => true, spawn: () => ({ status: 0, stdout: JSON.stringify({
+      ...wall, spawn: () => ({ status: 0, stdout: JSON.stringify({
         stage: { id: 'st_build' }, inputs: [{ type: 'verdict', from: 'return', version }] }) }) },
     'demo check');
     assert.deepEqual(more, []);
@@ -752,6 +760,8 @@ test('ledger: the fix of a point runs again after a second return, and replays w
   };
   const [first, second] = [idOf(12), idOf(13)];
   assert.deepEqual([first, second], ['fix:f12001', 'fix:f13001']);
+  // On the computer of a member, which has no wall, inputs.json shows the run.
+  assert.equal(idOf(12, { walled: () => false, plugin: composed.runHome(fresh('home')) }), first);
   deliver(call, w, first);
   assert.match(begin(call, w, first).lines.at(-1), /^Replay fix:f12001 from pass 1/);
   assert.doesNotMatch(begin(call, w, second).out, /Replay/);
@@ -3408,7 +3418,7 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
     const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
       !Array.isArray(value), Context: class { newest(type) { return stored[type] || null; } },
     standing: (rows) => rows, parseJson: (text) => JSON.parse(text),
-    runId: () => 'run-1',
+    runId: () => 'run-1', inRun: () => false,
     lockReader: { lockType: () => ({ lock: { counts: (data) => data.refused !== true } }),
       pull: (io, type, version) => {
         assert.deepEqual([type, version, away], ['acceptance-lock', 1, true]);
@@ -3470,6 +3480,8 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
 test('ledger: the causes of a run add up, and read the run_again points of a request for changes', () => {
   const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const base = require(path.join(lib, 'base.cjs'));
+  const { inRun } = require(path.join(lib, 'run-id.cjs'));
+  const walled = () => true;
   const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
     version: { id: 'av_v2' }, points: [
       { text: 'The locked check of AC-3 passes before the build.', action: 'run_again' },
@@ -3477,7 +3489,7 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
       { text: 'AC-5 needs an answer.', action: 'answer', question: 'q1' }] } };
   const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
     !Array.isArray(value), writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)),
-  walled: () => true, qoryPath: () => 'qory', workItemShow: () => ({ item }),
+  inRun, qoryPath: () => 'qory', workItemShow: () => ({ item }),
   lockCache: { workItem: (io, verb, read) => read() },
   newestVerdict: require(path.join(lib, 'verdicts.cjs')).newestVerdict,
   // The work item has no feedback and no build ledger, so no pick and no failed step is a
@@ -3493,24 +3505,24 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   const registry = () => ({ keeps_points: ['analyze-feedback'] });
   // The verdict of another stage is no cause.
   index('st_verify');
-  rewrites.recordInput({ env, registry }, root, null);
+  rewrites.recordInput({ env, registry, walled }, root, null);
   assert.deepEqual([...rewrites.causes(root, env)], []);
   index('st_build');
   // A verdict that is not changes-requested is no cause, though its point is run_again.
   item.verdict.verdict = 'passed';
-  rewrites.recordInput({ env, registry }, root, null);
+  rewrites.recordInput({ env, registry, walled }, root, null);
   assert.deepEqual([...rewrites.causes(root, env)], []);
   item.verdict.verdict = 'changes-requested';
-  rewrites.recordInput({ env, registry }, root, null);
+  rewrites.recordInput({ env, registry, walled }, root, null);
   assert.deepEqual([...rewrites.causes(root, env)], ['ac-3']);
   assert.equal(rewrites.checking(root, env), true);
   // Each run_again point that names a criterion comes with its "Fix first:" line, for the
   // writer: the answer point names ac-5 but is no cause.
-  assert.deepEqual(rewrites.pointCauses({ env, registry }, root), [{ ids: ['ac-3'],
+  assert.deepEqual(rewrites.pointCauses({ env, registry, walled }, root), [{ ids: ['ac-3'],
     line: 'Fix first: The locked check of AC-3 passes before the build.' }]);
   // After a step checks that failed with its lock stored, changes takes every run_again
   // point, also one that names no criterion.
-  assert.deepEqual(rewrites.pointCauses({ env, registry }, root, true), [{ ids: ['ac-3'],
+  assert.deepEqual(rewrites.pointCauses({ env, registry, walled }, root, true), [{ ids: ['ac-3'],
     line: 'Fix first: The locked check of AC-3 passes before the build.' },
   { ids: [], line: 'Fix first: A check reads no header.' }]);
   // A later record adds its criteria and keeps the ones before; an empty one keeps them all.
@@ -3526,18 +3538,29 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   assert.equal(rewrites.checking(root, later), false);
   // With no run id, or one that names no folder, no cause is recorded and none counts.
   for (const none of [{}, { QORY_RUN_ID: '' }, { QORY_RUN_ID: '../run-a' }]) {
-    rewrites.recordInput({ env: none }, root, null);
+    rewrites.recordInput({ env: none, walled }, root, null);
     rewrites.record(root, none, 'lock', ['ac-9']);
     assert.deepEqual([...rewrites.causes(root, none)], []);
     assert.equal(rewrites.checking(root, none), false);
   }
   assert.deepEqual(fs.readdirSync(path.join(root, '.reports', 'rewrites')), ['run-a']);
-  // Outside the wall of a run, no verdict is read.
-  const unwalled = require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))({ ...fake,
-    walled: () => false });
-  unwalled.recordInput({ env: { ...env, QORY_SESSION: '3' } }, root, null);
-  assert.deepEqual([...unwalled.causes(root, { ...env, QORY_SESSION: '3' })], []);
+  // Outside a run, no verdict is read. On the computer of a member, which has no wall, the
+  // inputs.json of the harness home shows the run.
+  const at = (number, plugin) => {
+    const own = { ...env, QORY_SESSION: number };
+    rewrites.recordInput({ env: own, registry, plugin, walled: () => false }, root, null);
+    return [...rewrites.causes(root, own)];
+  };
+  assert.deepEqual(at('3', composed.compose(fresh('home'))), []);
+  const home = composed.runHome(fresh('home'));
+  assert.deepEqual(at('4', home), ['ac-3']);
+  // accepted finds the member's accept of an escalation in the same runs.
+  item.notes = [{ kind: 'escalation', stage_id: 'st_build', at: '2026-10-19T10:00:00Z',
+    resolution: 'accepted' }];
+  const accepted = (plugin, wall) => rewrites.accepted({ env, registry, plugin,
+    walled: () => wall }, { ended_at: '2026-10-19T09:00:00Z' });
+  assert.deepEqual([accepted(null, true), accepted(home, false),
+    accepted(composed.compose(fresh('home')), false)], [true, true, false]);
 });
 
 test('ledger: a criterion id in the quoted words of a finding or a point is no cause', () => {
@@ -3549,7 +3572,7 @@ test('ledger: a criterion id in the quoted words of a finding or a point is no c
     ...require(path.join(core, 'markdown.cjs')), itemIds: ['ac', 'd'] });
   const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
     version: { id: 'av_v1' } } };
-  const rewrites = require(path.join(software, 'rewrites.cjs'))({ ...base, walled: () => true,
+  const rewrites = require(path.join(software, 'rewrites.cjs'))({ ...base, inRun: () => true,
     qoryPath: () => 'qory', workItemShow: () => ({ item }),
     lockCache: { workItem: (io, verb, read) => read() },
     readOpen: require(path.join(core, 'findings.cjs')).readOpen,

@@ -320,13 +320,14 @@ class Run {
 const WALLED_QORY = '/qory/qory';
 
 // walled reports whether this process runs inside the wall of a run, by WALLED_QORY. Every
-// check of the wall calls it, so that a new sign of the wall changes this function alone.
+// check of the wall calls it, so that a new sign of the wall changes this function alone. A run
+// on the computer of a member has no wall: inRun of lib/run-id.cjs reports a run with or without.
 function walled() {
   return fs.existsSync(WALLED_QORY);
 }
 
-// qoryPath returns /qory/qory in a run and qory from PATH outside one, as run-artifacts
-// lists.
+// qoryPath returns /qory/qory inside the wall of a run and qory from PATH without it, as
+// run-artifacts lists.
 function qoryPath() {
   return walled() ? WALLED_QORY : 'qory';
 }

@@ -620,14 +620,15 @@ fs.copyFileSync(path.join(SOFTWARE, 'process.yaml'), path.join(PLUGIN, 'process.
 // does, it sets qory.outbox of the inputs of w to the outbox folder of the run, call.outbox,
 // and qory.run_id to the run, call.run, and writes the same bytes to inputs.json of the home
 // of the plugin: HOME, or the folder above w.plugin, the harness home that screenPlugin makes.
+// number is qory.session, which qory writes only on the computer of a member.
 let runs = 0;
-function session(w, run = `run-${++runs}`) {
+function session(w, run = `run-${++runs}`, number = undefined) {
   const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: run,
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   const outbox = path.join(w.repo, '.qory/outbox', run);
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data,
-    qory: { ...data.qory, outbox, run_id: run } }));
+    qory: { ...data.qory, outbox, run_id: run, session: number } }));
   for (const name of ['inputs.json', 'outputs.json']) {
     fs.copyFileSync(path.join(w.in, name), path.join(w.plugin ? path.dirname(w.plugin) : HOME,
       name));
@@ -2624,6 +2625,9 @@ test('film pages --way end: pictures only when each step replayed and a picture 
     DEVELOPER).status, 0);
   // This session ran the step, so it filmed or could not: it takes no second try.
   assert.equal(way(w, call, 'end'), 'Way: submission');
+  // On the computer of a member, qory.session of inputs.json tells one session from the next.
+  assert.equal(way(w, session(w, call.run, 1), 'end'), 'Way: submission');
+  assert.equal(way(w, session(w, call.run, 2), 'end'), 'Way: pictures');
   // The next session has the same files, so the step replays and nothing filmed.
   const next = laterSession(w);
   assert.match(begin(w, next, [open]).lines.at(-1), /^Replay small-change from pass 2: /);

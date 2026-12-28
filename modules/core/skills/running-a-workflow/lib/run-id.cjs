@@ -1,10 +1,11 @@
-// The ID of the run that a session is in: qory.run_id of inputs.json in the harness home.
+// The run that a session is in, and its session: qory.run_id and qory.session of inputs.json in
+// the harness home.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { Missing, isObject, jsonKind } = require('./base.cjs');
+const { Missing, isObject, jsonKind, walled } = require('./base.cjs');
 const { pluginHome } = require('./plugin.cjs');
 
 // The file that qory writes in the harness home of a run.
@@ -78,6 +79,31 @@ function runQory(io, verb) {
   return qory;
 }
 
+// inRun reports whether a call is in a run: inside the wall of a run, as one.walled or walled of
+// lib/base.cjs reports it, or in a harness home whose inputs.json has a run id, as on the
+// computer of a member, which has no wall. one is the io of a verb or the Context of a check, and
+// verb is the command that the lines of runId name.
+function inRun(one, verb) {
+  return (one.walled || walled)() || runId({ ...one, homeless: 'outside' }, verb) !== null;
+}
+
+// sessionEnv returns env with QORY_RUN_ID and QORY_SESSION set to qory.run_id and qory.session of
+// inputs.json in the harness home of plugin, or env as it is when the file has no qory.session.
+// qory writes that member only for a session on the computer of a member, whose shell has no
+// variable of the run. For a file that cannot be read, env stays as it is: each verb that needs
+// the file has its own line for it.
+function sessionEnv(env, plugin) {
+  let qory;
+  try {
+    qory = runQory({ plugin, homeless: 'outside' }, 'the call');
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+    return env;
+  }
+  if (qory === null || qory.session === undefined) return env;
+  return { ...env, QORY_RUN_ID: qory.run_id, QORY_SESSION: String(qory.session) };
+}
+
 // reviewReports returns the folder of the reports of a review session,
 // qory.review_session.reports of qory, the member qory of an inputs.json, or null in any other
 // session, and when that is no absolute path.
@@ -95,4 +121,4 @@ function reviewPoints(qory) {
   return reports === null ? null : path.join(reports, 'session');
 }
 
-module.exports = { reviewPoints, reviewReports, runId, runQory };
+module.exports = { inRun, reviewPoints, reviewReports, runId, runQory, sessionEnv };

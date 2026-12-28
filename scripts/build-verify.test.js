@@ -34,7 +34,7 @@ const schema = { ...core, load: (type) => (type === 'demo-script'
   ? scriptSchema(HOME_PLUGIN, 'check') : core.load(path.join(SKILL, 'schemas'), type)) };
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
-const { folderOf } = require('./composed-home.js');
+const { compose, folderOf } = require('./composed-home.js');
 
 const JSON_TYPES = ['pull-request', 'build-ledger', 'acceptance-lock', 'demo-script',
   'demo-evidence', 'feedback', 'verification'];
@@ -7790,8 +7790,9 @@ test('a stage.json that cannot be read refuses the push, and so do notes that ca
 // checkCriteria runs the check of doc, a draft at the top of root, as a session does. With show,
 // the check runs inside the wall of a run, and `qory work-item show` prints show, or exits 1
 // when show is null; started lists each call of qory. workflow is the name of the workflow
-// in the inputs of the check, or undefined for a check with no --inputs.
-function checkCriteria(root, doc, show, workflow) {
+// in the inputs of the check, or undefined for a check with no --inputs. With home, the plugin of a
+// harness home, the check runs from it with no wall, as on the computer of a member.
+function checkCriteria(root, doc, show, workflow, home) {
   write(root, 'acceptance-criteria.json', doc);
   const started = [];
   const spawn = (program, args) => {
@@ -7800,7 +7801,8 @@ function checkCriteria(root, doc, show, workflow) {
       : { status: 0, stdout: JSON.stringify(show), stderr: '' };
   };
   const result = call({ cwd: tmp, artifacts: [root], spawn,
-    walled: () => show !== undefined }, ['check', 'acceptance-criteria',
+    walled: () => show !== undefined && !home, ...(home ? { plugin: home } : {}) },
+  ['check', 'acceptance-criteria',
     ...(workflow === undefined ? [] : ['--inputs', workflowInputs(workflow)]),
     path.join(root, 'acceptance-criteria.json')]);
   return { ...result, started };
@@ -7812,6 +7814,13 @@ test('a check in a run reads the stage and the notes, and names the criteria to 
   const passed = checkCriteria(root, reworded(['ac-3']), show);
   accepted(passed);
   assert.deepEqual(passed.started, ['work-item show']);
+  // On the computer of a member, which has no wall, inputs.json shows the run.
+  const member = checkCriteria(root, reworded(['ac-3']), show, undefined,
+    runHome());
+  accepted(member);
+  assert.deepEqual(member.started, passed.started);
+  assert.deepEqual(checkCriteria(root, reworded(['ac-3']), show, undefined,
+    compose(path.join(tmp, `no-run-${++folders}`))).started, []);
   const refused = checkCriteria(root, reworded(['ac-2', 'ac-3']), show);
   fails(refused, /^Leave ac-2 as version 1 has it, or ask a question about each: a member's /);
   // A stage whose criteria are not locked lets the check pass.

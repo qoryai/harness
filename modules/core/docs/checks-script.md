@@ -92,6 +92,19 @@ In a copy of `core`, the tool guard then finds no home and reads the lock as out
 (`modules/core/hooks/tool-guard.cjs:889-890`): from the working folder, which the session
 can change, in place of the run's lock.
 
+## A run on the computer of a member
+
+Such a run has no container and sets no `QORY_*` variable. Two functions of `lib/run-id.cjs`
+stand in for them, from `inputs.json` in the harness home:
+
+- `inRun` tells whether a call is in a run. It looks for the container first, then for
+  `qory.run_id`. A check that reads the work item in a run asks `inRun`; `walled` of
+  `lib/base.cjs` tells of the container alone, for the path of `qory` and for a command that
+  needs the container.
+- `sessionEnv` sets `QORY_RUN_ID` and `QORY_SESSION` for every verb from `qory.run_id` and
+  `qory.session`. qory writes `qory.session` only for such a run, so on a machine the variables
+  of the session stay.
+
 ## Files outside the folder of a skill
 
 A script can start from a copy of its skill: qory copies each skill in a walled run, and

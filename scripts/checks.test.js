@@ -10618,6 +10618,11 @@ test('questions: end --offline and a push read no run number', () => {
   assert.equal(runNumber({ ...context, mode: 'push' }), null);
   assert.equal(runNumber({ ...context, walled: () => false }), null);
   assert.deepEqual(started, ['work-item show']);
+  // On the computer of a member, which has no wall, inputs.json shows the run.
+  const outside = { ...context, walled: () => false };
+  const home = (name) => path.join(tmp, `${name}-${++folders}`);
+  assert.equal(runNumber({ ...outside, plugin: composed.compose(home('no-run')) }), null);
+  assert.equal(runNumber({ ...outside, plugin: composed.runHome(home('member-run')) }), 5);
 });
 
 test('questions: a new question has its limits of characters', () => {
@@ -13216,6 +13221,18 @@ test('end: each session counts its own failed checks', () => {
   assert.match(next.lines.at(-1), /; check 1 of 3\. /);
   assert.deepEqual([endJson(root).failures, endJson(root).session], [1, '2']);
   assert.deepEqual(verdicts(qory.args), []);
+});
+
+test('end: qory.session of inputs.json is the session when no variable gives it', () => {
+  const root = fixture();
+  started(root, {});
+  const qory = sessionsQory({ 5: { verdict: 'passed', track: STANDARD } });
+  const env = { ...qory.env };
+  delete env.QORY_SESSION;
+  delete env.QORY_RUN_ID;
+  passes(end(root, env, composed.runHome(path.join(tmp, `member-${++folders}`),
+    { run_id: 'run_9f4n2', session: 2 })));
+  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 2: 5 } });
 });
 
 test('end: with QORY_SESSION, a failed lookup of the verdict is a finding', () => {

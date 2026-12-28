@@ -4,7 +4,8 @@
 // record them in .reports/rewrites/<run>/<session>/<key>.json of the artifact folder, where run
 // is QORY_RUN_ID and session the number in QORY_SESSION, or 0 with none, as
 // .reports/end.json keys its records. qory numbers the sessions of each run from 1, and the
-// artifact folder can outlive a run, so a record binds only its run and its session. With no
+// artifact folder can outlive a run, so a record binds only its run and its session. The checks set
+// both variables on the computer of a member (sessionEnv of lib/run-id.cjs of core). With no
 // QORY_RUN_ID, the session is in no run of qory: no tool records a cause, and none counts. An
 // agent can set either variable on its command, and so name the causes of another session of
 // the artifact folder; lock still needs the check review of each changed check (unreviewed
@@ -293,12 +294,12 @@ module.exports = (lib) => {
   // verdict, as newestVerdict of the core checks finds it, that names a criterion
   // (namedIn, with locked), when that verdict is changes-requested and index.json of root
   // lists its version with the stage id of the work item, else []: the criteria, and a "Fix
-  // first:" line as `fixes` of the core checks prints it. It reads the work item only inside
-  // the wall of a run, as walled of the core checks or io.walled reports it, through the cache
+  // first:" line as `fixes` of the core checks prints it. It reads the work item only in a
+  // run, as inRun of the core checks reports it, through the cache
   // of lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for `fixes`.
   // With every, it returns each run_again point, one that names no criterion with no ids.
   function pointCauses(io, root, every = false, locked = NO_LOCK) {
-    if (!(io.walled || lib.walled)()) return [];
+    if (!lib.inRun(io, 'step begin')) return [];
     let item;
     let verdict;
     try {
@@ -376,14 +377,14 @@ module.exports = (lib) => {
   // item has one open escalation at a time, so the first one that a member resolved after
   // the row ended is the one of that step, and a later accept of an escalation of another
   // session of the stage ends nothing. A step that fails after the accept ends after it.
-  // Outside the wall of a run, or with a work item that cannot be read, it reports false:
+  // Outside a run, or with a work item that cannot be read, it reports false:
   // the checks stay causes.
   // shortcut: an escalation of another session that a member resolved between the end of
   // the row and the escalation of its step would take its place, which fails closed unless
   // that one was accepted; replace it when the note has the run of its escalation.
   function accepted(io, row) {
     const ended = Date.parse(row.ended_at);
-    if (!(io.walled || lib.walled)() || Number.isNaN(ended)) return false;
+    if (!lib.inRun(io, 'step begin') || Number.isNaN(ended)) return false;
     let item;
     try {
       ({ item } = lib.lockCache.workItem(io, 'step begin',

@@ -2095,6 +2095,19 @@ test('built ends with no verdict when qory run verdict fails, and exits 2 and 3'
   assert.match(result.out + result.err, /Give built --inputs the inputs\.json that qory wrote for the run\.\n.*has no qory\.review_session\.commit\./);
 });
 
+test('built counts the session by qory.session of inputs.json when no variable gives it', () => {
+  const { w, call, built } = builtWork([{ id: 'deliverable:d-1', state: 'failed',
+    report: 'Change: none' }], null);
+  const inputs = path.join(w.home, 'inputs.json');
+  const data = JSON.parse(read(inputs));
+  data.qory.session = 2;
+  fs.writeFileSync(inputs, JSON.stringify(data));
+  delete call.env.QORY_RUN_ID;
+  const result = built();
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.equal(result.lines.at(-1), RECORDED);
+});
+
 test('built leaves out a reason with a key', () => {
   const key = `ghp_${'a1B2'.repeat(10)}`;
   const { w, built } = builtWork([{ id: 'fix:f1', state: 'failed',
