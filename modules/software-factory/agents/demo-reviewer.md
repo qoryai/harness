@@ -1,6 +1,6 @@
 ---
 name: demo-reviewer
-description: Reviews the frames of one demo scenario against the expected result of each step. Use in record-demos, once for each scenario, and in implement-plan, after each run of a new or changed demo script.
+description: Reviews the frames of one demo scenario against the expected result of each step. Use in record-demos, once for each scenario, and in implement-plan, after a run of a demo script.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:balanced}
 writes: []

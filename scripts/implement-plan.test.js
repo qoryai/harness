@@ -4302,23 +4302,26 @@ test('the demos that ran before the last change of the code play again, and none
     // Catches: a fix that breaks an older demo, which Verify is the first to see, and a Build
     // that ends with nothing submitted because a demo script has no correction left.
     const demos = section(WORKFLOW, 'The demos of the final code');
-    inOrder(demos, 'Nothing in this section ends the run: Verify films each demo.',
+    inOrder(demos, 'No demo ends the run here: Verify films each demo.',
       '1. Take the last step `deliverable:` or `fix:` that this session ended done with a ' +
         'change of the code. With none, end this section.',
-      'when this session ran no `demo run` of it after that step.',
+      'of which this session ran no `demo run` after that step.',
       '2. Copy the pushed script with the largest `<N>`',
       'run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`, alone in its call',
-      'With another 0, the demo passed: start no ${qory:agents/demo-reviewer}.',
-      'With another exit, write "The demo of <id> did not run: " and its second line in your ' +
-        'output, and end this section.',
+      'With another exit than 0, write "The demo of <id> did not run: " and its second line in ' +
+        'your output, and end this section.',
+      // Catches: a script that plays to its end while the frames do not show the result.
+      '3. When each has run, do "The frames of a demo" for each that printed its frames',
+      'cannot start, fails or ends `blocked`, write "Nobody looked at the demo of <id>: "',
+      '4. Repair each demo that fails, once',
+      'do "A defect that a demo shows" from step 3 on, for the `<d>` that its step 2 names.',
+      'Otherwise, load the skill that `demo surface` names',
       // Catches: an author who starts for a script with no correction left.
-      '3. With a done step `script:<id>#3`', 'start no author, and do only steps 3.2 and 3.3.',
-      'Otherwise load the skill that `demo surface` names',
-      'as a correction, with the lines of `demo run` as the lines that asked for it.',
-      'When a step there would end or stop the run:',
-      'Run `step end <step> failed` when `<step>` is open.',
-      'Copy the pushed script to `<folder>/.demo/<id>.json` again.', 'go on with the next scenario.',
-      '4. When step 3 changed the code, do this section again.');
+      'With a done step `script:<id>#3`', 'the script has no correction left: start no author.',
+      'or a step of the skill would end or stop the run, run `step end <step> failed`',
+      'copy the pushed script to `<folder>/.demo/<id>.json` again', 'go on with the next.',
+      // Catches: demos that play and get repaired with no end.
+      '5. When step 4 changed the code, do steps 1 to 3 once more. Then repair nothing');
   });
 
 // ---- The pictures of the changed pages ------------------------------------------------------

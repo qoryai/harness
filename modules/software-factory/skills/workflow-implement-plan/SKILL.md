@@ -163,30 +163,38 @@ steps and "Cause:". `<file>` is `<folder>/.reports/<id>-defect.md`.
 
 ## The demos of the final code
 
-A later change of the code can break a demo that passed. Nothing in this section ends the run:
-Verify films each demo.
+A later change of the code can break a demo that passed. No demo ends the run here: Verify
+films each demo. Only a step `deliverable:` that does not end done goes as "A step" lists.
 
 1. Take the last step `deliverable:` or `fix:` that this session ended done with a change of
-   the code. With none, end this section. Do step 2 for each scenario with a pushed
-   `demo-script` that is not withdrawn, when this session ran no `demo run` of it after that
-   step.
+   the code. With none, end this section. Do steps 2 and 3 for each pushed `demo-script` that
+   is not withdrawn and of which this session ran no `demo run` after that step.
 2. Copy the pushed script with the largest `<N>`, `<folder>/demo-script/<id>/v<N>/<id>.json`,
    to `<folder>/.demo/<id>.json`, and run `<skill folder>/checks.cjs demo run <id> --inputs
    <inputs>`, alone in its call, with a tool timeout of at least 600 s.
-   - When its last line says "it failed in", do step 3.
-   - With another 0, the demo passed: start no ${qory:agents/demo-reviewer}.
-   - With another exit, write "The demo of <id> did not run: " and its second line in your
-     output, and end this section.
-3. With a done step `script:<id>#3` in `<folder>/.reports/build-ledger.json`, the script has no
-   correction left: start no author, and do only steps 3.2 and 3.3. Otherwise load the skill
-   that `demo surface` names, and do its "For each scenario" for `<id>` as a correction, with
-   the lines of `demo run` as the lines that asked for it. Leave out the `preflight`: the app
-   ran. When a step there would end or stop the run:
-   1. Run `step end <step> failed` when `<step>` is open.
-   2. Copy the pushed script to `<folder>/.demo/<id>.json` again.
-   3. Write "The demo of <id> fails: " and the second line of `demo run` in your output, and
-      go on with the next scenario.
-4. When step 3 changed the code, do this section again.
+   - When its last line says "it failed in", the demo fails, and its first two lines say why.
+   - With another exit than 0, write "The demo of <id> did not run: " and its second line in
+     your output, and end this section.
+3. When each has run, do "The frames of a demo" for each that printed its frames, with these
+   reviewers side by side. With a failed step, the demo fails, and the lines of the failed
+   steps and "Cause:" say why. When the review of `<id>` cannot start, fails or ends
+   `blocked`, write "Nobody looked at the demo of <id>: " and the cause in your output, and do
+   no more for it.
+4. Repair each demo that fails, once, those with `Class: product` first:
+   - With `Class: product`, write the lines that say why to `<folder>/.reports/<id>-defect.md`,
+     and do "A defect that a demo shows" from step 3 on, for the `<d>` that its step 2 names.
+   - With `Class: setup`, repair nothing.
+   - Otherwise, load the skill that `demo surface` names, and do its "For each scenario" for
+     `<id>` as a correction, with the lines that say why as the lines that asked for it. Leave
+     out the `preflight`: the app ran. With a done step `script:<id>#3` in
+     `<folder>/.reports/build-ledger.json`, the script has no correction left: start no author.
+
+   When the demo is not repaired, or a step of the skill would end or stop the run, run `step
+   end <step> failed` when its step `script:` is open, copy the pushed script to
+   `<folder>/.demo/<id>.json` again, write "The demo of <id> fails: " and why in your output,
+   and go on with the next.
+5. When step 4 changed the code, do steps 1 to 3 once more. Then repair nothing: for each demo
+   that fails, write that line.
 
 ## The folder of a step
 
