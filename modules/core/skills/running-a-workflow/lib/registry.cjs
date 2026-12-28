@@ -123,6 +123,7 @@ const LIBRARY = Object.freeze({
   readLimited: require('../verbs/findings.cjs').readLimited,
   roundArgs: require('../verbs/findings.cjs').roundArgs,
   openAfter: require('../verbs/findings.cjs').openAfter,
+  END_POINT: require('./end.cjs').END_POINT,
   outboxFolder: require('./outbox.cjs').outboxFolder,
   FAULT: require('./outbox.cjs').FAULT,
   faultFile: require('./outbox.cjs').faultFile,

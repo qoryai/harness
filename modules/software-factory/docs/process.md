@@ -601,8 +601,9 @@ When no way can build such a part, Build stops for a person, on both tracks:
 3. While another blocking finding is open and a round is left, the next round fixes it first,
    and does no step of the part again. Otherwise `checks.cjs cannot-build` records `escalate`
    with one `run_again` point per part, `"<their words>" can't be built: <why>.`
-   (`skills/running-a-software-workflow/verbs/built.cjs`). In the last round, one more point
-   counts the other findings. The end check asks a review that forgot it.
+   (`skills/running-a-software-workflow/verbs/built.cjs`). In the last round, one point for each
+   other blocking finding follows, with the finding's own text. The end check asks a review that
+   forgot it.
 4. After a person accepts the stop, no later run of Build does the step, and Verify's reviewer
    gets the part as in step 2. After Run another round, the step runs again
    (`skills/running-a-software-workflow/lib/cannot-build.cjs`, `left`).

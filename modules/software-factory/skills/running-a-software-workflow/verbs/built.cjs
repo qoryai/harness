@@ -78,9 +78,10 @@
 // before the review. With no such part it changes nothing. While another blocking finding is
 // open after the round and a round is left, it records nothing, so that the next round fixes it
 // first. Otherwise it writes one point run_again per part to .reports/cannot-build.json, with
-// the text of the row, and in the last round one more for the other findings, runs `<qory> run
-// verdict escalate --points` with that file, and prints each point and the line of the verdict,
-// which starts "Stopped:". A finding is of such a part when its step fix:<id> is one, or, with
+// the text of the row, and in the last round one per other blocking finding, with its own point.
+// Of more than MAX_POINTS, the last one counts the points left out. It runs `<qory> run verdict
+// escalate --points` with that file, and prints each point and the line of the verdict, which
+// starts "Stopped:". A finding is of such a part when its step fix:<id> is one, or, with
 // the step of the fast track, when its reviewer left it open. It exits 0, also with the verdict,
 // 1 when qory run verdict failed, 2 for wrong arguments, and 3 for an input that it cannot read.
 //
@@ -776,18 +777,21 @@ const make = (lib) => {
       writeJson(file, points);
       mark(io, file);
     };
-    const count = plural(others.length, 'other blocking finding');
     if (others.length && !lastRound(io)) {
       save([]);
-      io.out.write(`Go on: the next round fixes ${count} first.\n`);
+      io.out.write(`Go on: the next round fixes ${plural(others.length,
+        'other blocking finding')} first.\n`);
       return 0;
     }
-    const texts = [...new Set(parts.map(({ text }) => text))].slice(0, MAX_POINTS - 1);
-    const points = texts.map((text) => pointOf(io, [text, cutWords(text, REASON_WORDS),
-      'A part that a person asked for can\'t be built.'], 'run_again'));
-    if (others.length) {
-      points.push({ text: `The review also left ${plural(others.length, 'finding')} open.`,
-        action: 'run_again' });
+    const once = (texts, other) => [...new Set(texts)].map((text) => [text,
+      cutWords(text, REASON_WORDS), other]);
+    const all = [...once(parts.map(({ text }) => text),
+      'A part that a person asked for can\'t be built.'),
+    ...once(others.map(({ point }) => point), 'The review left a finding open.')];
+    const kept = all.length > MAX_POINTS ? all.slice(0, MAX_POINTS - 1) : all;
+    const points = kept.map((texts) => pointOf(io, texts, 'run_again'));
+    if (kept.length < all.length) {
+      points.push({ text: lib.END_POINT(all.length - kept.length), action: 'run_again' });
     }
     save(points);
     const sent = send(io, 'escalate', '--points', file) || send(io, 'escalate');

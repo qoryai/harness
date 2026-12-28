@@ -2711,7 +2711,7 @@ test('of two missing parts, one is built and reviewed, and the other stops the w
   assert.deepEqual(parts(again), []);
 });
 
-test('in the last round, a stop also counts the findings that the review left open', () => {
+test('in the last round, a stop also lists each other blocking finding', () => {
   const w = work();
   const first = session(w);
   assert.equal(first('resume').status, 0);
@@ -2726,13 +2726,27 @@ test('in the last round, a stop also counts the findings that the review left op
     stage: { id: 'st_1', round: 2, rounds: 2 } }));
   const second = session(w, first, '2');
   assert.equal(second('resume').status, 0);
-  // The report of the reviewer is missing, which is one blocking finding.
-  const result = second('cannot-build', '--inputs', w.inputs, fresh('reports'), '--reviewers',
-    'acceptance-reviewer');
-  assert.equal(result.status, 0, result.out + result.err);
-  // Two steps of one part are one point.
-  assert.deepEqual(result.lines, [text, 'The review also left 1 finding open.',
-    'Stopped: the run recorded escalate with the points.']);
+  const reports = fresh('reports');
+  const review = (points) => {
+    fs.writeFileSync(path.join(reports, 'acceptance-reviewer.json'), JSON.stringify({
+      reviewer: 'acceptance-reviewer', findings: points.map((point) => ({ severity: 'blocking',
+        quote: 'Q.', problem: 'P.', fix: 'F.', proof: 'failing input: x', point })) }));
+    const result = second('cannot-build', '--inputs', w.inputs, reports, '--reviewers',
+      'acceptance-reviewer');
+    assert.equal(result.status, 0, result.out + result.err);
+    assert.equal(result.lines.at(-1), 'Stopped: the run recorded escalate with the points.');
+    return result.lines.slice(0, -1);
+  };
+  // Two steps of one part are one point, and the findings follow it with their own points.
+  assert.deepEqual(review(['The total is wrong.', 'The date is missing.']),
+    [text, 'The total is wrong.', 'The date is missing.']);
+  const points = JSON.parse(read(w.artifacts, '.reports', 'cannot-build.json'));
+  assert.deepEqual(points.map((one) => one.action), Array(3).fill('run_again'));
+  // 20 points fit. Of more, the last one counts those left out.
+  const many = Array.from({ length: 21 }, (_, at) => `The total of row ${at + 1} is wrong.`);
+  assert.deepEqual(review(many.slice(0, 19)), [text, ...many.slice(0, 19)]);
+  assert.deepEqual(review(many), [text, ...many.slice(0, 18),
+    'The run left out 3 more points.']);
   assert.equal(second('cannot-build', '--inputs', w.inputs).status, 2);
 });
 
