@@ -42,7 +42,7 @@
 //                         "Class: script" or "Class: setup" for a failed step. A line "Cause:
 //                         <text>" for a failed step becomes the cause of the evidence, which
 //                         Build reads; a report without it gives none. A line "Shows <ac-N>:
-//                         step <N>" gives the step that shows a criterion of the scenario; with
+//                         step <N>" gives a step that shows a criterion of the scenario; with
 //                         none, the evidence has the criterion alone. <N> of --media is the
 //                         version of the demo-video demo that the session pushed, and the times
 //                         are those of demo.json beside that film. A review in which each step
@@ -259,7 +259,7 @@ const CLASSES = ['product', 'script', 'setup'];
 // characters of the cause in the evidence, as its schema has it: a longer one is cut.
 const CAUSE_LINE = /^(?:\*\*)?Cause:(?:\*\*)?[ \t]+(\S.*)$/;
 const MAX_CAUSE = 2000;
-// The line of a report of demo-reviewer with the step that shows a criterion.
+// The line of a report of demo-reviewer with a step that shows a criterion.
 const SHOWS_LINE = /^Shows (ac-[1-9][0-9]{0,3}): step ([1-9])\b/;
 const RECORD_USAGE = 'Give film record a scenario id, then --review, or --class and --cause.\n' +
   'Add --media <N> with --review when each step passed, and --step <N> with --class and ' +
@@ -913,8 +913,8 @@ module.exports = (lib) => {
   // reviewOf returns the verdict of each step and the class from the report of demo-reviewer in
   // file, as { steps: [{ verdict, finding }], klass, cause, shows }, or { problem } with the
   // fix first. cause is the text of its first line "Cause:", or undefined. shows maps each
-  // criterion of a line "Shows" to its step, one of the count steps. A step "not-reached" counts
-  // too, for a reviewer who stops at the failed step.
+  // criterion of a line "Shows" to the set of its steps, of the count steps. A step
+  // "not-reached" counts too, for a reviewer who stops at the failed step.
   function reviewOf(file, count) {
     const read = boundedText(file);
     if (read.why) {
@@ -933,7 +933,9 @@ module.exports = (lib) => {
       const named = /^Class: (product|script|setup)$/.exec(line);
       if (named) klass = named[1];
       const shown = SHOWS_LINE.exec(line.trimEnd());
-      if (shown && Number(shown[2]) <= count) shows.set(shown[1], Number(shown[2]));
+      if (shown && Number(shown[2]) <= count) {
+        shows.set(shown[1], (shows.get(shown[1]) || new Set()).add(Number(shown[2])));
+      }
       if (cause === undefined) cause = (CAUSE_LINE.exec(line.trimEnd()) || [])[1];
     }
     const failed = steps.filter((one) => one.verdict === 'failed');
@@ -1030,8 +1032,9 @@ module.exports = (lib) => {
       script: { type: 'demo-script', name: id, version },
       ...(part ? { media: { type: MEDIA.film, name: DEMO_FILM, version: given.media },
         start_ms: Math.floor(part.start_ms) } : {}),
-      ...(criteria.length ? { shows: criteria.map((criterion) => ({ criterion,
-        ...(shows.has(criterion) ? { step: shows.get(criterion) } : {}) })) } : {}),
+      ...(criteria.length ? { shows: criteria.flatMap((criterion) => (shows.has(criterion)
+        ? [...shows.get(criterion)].sort((a, b) => a - b).map((step) => ({ criterion, step }))
+        : [{ criterion }])) } : {}),
       ...(script.stand_ins ? { stand_ins: script.stand_ins } : {}),
       steps: script.steps.map((step, at) => ({ step: at + 1, title: step.title,
         expected: step.expected, verdict: steps[at].verdict,
