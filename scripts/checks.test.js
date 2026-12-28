@@ -13397,7 +13397,8 @@ test('end: qory.session of inputs.json is the session when no variable gives it'
   delete env.QORY_RUN_ID;
   passes(end(root, env, composed.runHome(path.join(tmp, `member-${++folders}`),
     { run_id: 'run_9f4n2', session: 2 })));
-  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 2: 5 } });
+  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 2: 5 },
+    outputs: { 2: { 'verdict/main': 5 } } });
 });
 
 test('end: with QORY_SESSION, a failed lookup of the verdict is a finding', () => {
