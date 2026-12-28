@@ -131,7 +131,7 @@ another folder of the run is the head of that folder when the checks were locked
 
 - A flaky check, or a check whose result depends on its absolute path, can give a false
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
-  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:616`),
+  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:617`),
   and a step container of qory in Verify. In Build, each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:642-647`). In Verify, when the app
   started, a check that exits with a status other than 0 runs once more in the same pass, and

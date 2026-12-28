@@ -408,8 +408,8 @@ const make = (lib) => {
       const start = commits.find((one) => real(one.path) === real(work.top));
       const base = bases.find(Boolean) || (start ? start.commit : null);
       const since = base === null ? [] : git.ok(Missing, work.top, ['diff', '--name-only',
-        '--no-renames', '-z', base, '--'], `Make git diff work in the checkout, then run ${verb} ` +
-        'again', { env: io.env }).split('\0').filter(Boolean);
+        '--no-renames', '--ignore-submodules=none', '-z', base, '--'], 'Make git diff work in ' +
+        `the checkout, then run ${verb} again`, { env: io.env }).split('\0').filter(Boolean);
       return [...new Set([...since, ...work.changed.filter((file) => !work.ignores.has(file))])]
         .filter((file) => !git.isQory(file)).map((file) => entryOf(name, file));
     });
@@ -431,9 +431,9 @@ const make = (lib) => {
   function rowEntries(io, row, verb) {
     const name = row.folder || '.';
     const top = git.top(Missing, starts.homeFolder(io, name, verb).cwd, io.env);
-    return git.ok(Missing, top, ['diff', '--name-only', '--no-renames', '-z', row.base,
-      row.commit, '--'], `Make git diff work in the checkout, then run ${verb} again`,
-    { env: io.env }).split('\0').filter(Boolean).map((file) => entryOf(name, file));
+    return git.ok(Missing, top, ['diff', '--name-only', '--no-renames', '--ignore-submodules=none',
+      '-z', row.base, row.commit, '--'], `Make git diff work in the checkout, then run ${verb} ` +
+      'again', { env: io.env }).split('\0').filter(Boolean).map((file) => entryOf(name, file));
   }
 
   // changeScreens returns { screens, why } of the whole change of the fast track, for the

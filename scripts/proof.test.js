@@ -431,6 +431,22 @@ test('scope --plan: a fast-track proposal proves the commits of its kind', () =>
   assert.equal(wrong.status, 3, wrong.out);
 });
 
+// Catches a moved submodule that the proof of the kind leaves out by its ignore setting.
+test('prove: a moved submodule with ignore = all and the name of a document is none', () => {
+  const run = scene({ ...BASE, '.gitmodules': '[submodule "sub"]\n\tpath = docs/sub.md\n' +
+    '\turl = https://example.com/sub.git\n\tignore = all\n' });
+  const at = (digit) => {
+    sh(run.dir, 'update-index', '--add', '--cacheinfo', `160000,${digit.repeat(40)},docs/sub.md`);
+    sh(run.dir, 'commit', '-q', '-m', 'sub');
+    return sh(run.dir, 'rev-parse', 'HEAD');
+  };
+  fs.mkdirSync(path.join(run.dir, 'docs/sub.md'));
+  const base = at('1');
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  at('2');
+  fails(prove(run, base), /^Take "docs\/sub\.md" out of the commits since the base: /);
+});
+
 test('scope --plan: inputs.json gives the same base, and another --base exits 3', () => {
   const run = scene(BASE);
   const middle = commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });

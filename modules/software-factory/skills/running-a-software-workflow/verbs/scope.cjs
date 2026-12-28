@@ -600,8 +600,9 @@ module.exports = (lib) => {
   // differs between from and tree, a deleted path included with the mode 000000. utf8 is false
   // for a name whose bytes are not UTF-8: file then has U+FFFD in place of those bytes.
   function treeChanges(io, top, from, tree) {
-    const out = git.names(git.ok(Missing, top, ['diff', '--raw', '-z', '--no-renames',
-      '--no-abbrev', from, tree, '--'], 'Freeze the step again', { env: io.env, raw: true }));
+    const args = ['diff', '--raw', '-z', '--no-renames', '--no-abbrev', '--ignore-submodules=none'];
+    const out = git.names(git.ok(Missing, top, [...args, from, tree, '--'], 'Freeze the step again',
+      { env: io.env, raw: true }));
     const found = [];
     for (let at = 0; at + 1 < out.length; at += 2) {
       const meta = out[at].text.split(' ');

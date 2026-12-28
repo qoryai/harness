@@ -10415,6 +10415,74 @@ test('scope --plan: diff.ignoreSubmodules in the config of the checkout leaves n
   assert.ok(got.lines.some((line) => /^Rewrite commit [0-9a-f]{12} without the repository "evilsub": scope scans no repository\.$/.test(line)), got.out);
 });
 
+// movedSub commits in dir the submodule name with ignore = all in file, .gitmodules or
+// .git/config, then a commit that moves it, and returns the two commits as [from, to]. Its
+// folder is empty, as in a clone with no submodule checked out, which git counts as no change.
+function movedSub(dir, name, file = '.gitmodules') {
+  const entry = (digit) => Buffer.from(`160000 ${digit.repeat(40)}\t${name}\0`);
+  const set = (where, key, value) => sh(dir, 'config', '-f', path.join(dir, where),
+    `submodule.${name}.${key}`, value);
+  set('.gitmodules', 'path', name);
+  set('.gitmodules', 'url', 'https://example.com/sub.git');
+  set(file, 'ignore', 'all');
+  sh(dir, 'add', '.gitmodules');
+  fs.mkdirSync(path.join(dir, name));
+  commitIndex(dir, entry('1'), 'sub');
+  const from = sh(dir, 'rev-parse', 'HEAD');
+  commitIndex(dir, entry('2'), 'move sub');
+  assert.equal(sh(dir, 'diff', '--name-only', from, 'HEAD'), '', 'git lists the submodule');
+  return [from, sh(dir, 'rev-parse', 'HEAD')];
+}
+
+// Catches a call of git that lists changed paths with the ignore setting of a submodule.
+test('a moved submodule with ignore = all is a changed path of each check', () => {
+  const git = require(path.join(SKILL, 'lib/git.cjs'));
+  for (const file of ['.gitmodules', '.git/config']) {
+    const dir = checkout();
+    const [from, to] = movedSub(dir, 'sub', file);
+    const tree = sh(dir, 'rev-parse', `${from}^{tree}`);
+    const merge = { start: from, draft: from, tip: from, unfinished: new Set() };
+    assert.deepEqual(git.changedSince(LIB.Missing, dir, ENV, from, to), ['sub'], file);
+    assert.deepEqual(git.changedSince(LIB.Missing, dir, ENV, from, to, undefined, merge), ['sub'], file);
+    assert.deepEqual(git.treeChanges(LIB.Missing, dir, ENV, tree, to), ['sub'], file);
+    assert.deepEqual(git.resolved(LIB.Missing, { top: dir, commit: to, untracked: new Set() }, ENV,
+      merge), ['sub'], file);
+    // The scope check of qory's push, and its scan of each commit.
+    const got = call(dir, ['scope', '--plan', '--base', from]);
+    assert.equal(got.status, 1, got.out);
+    assert.equal(got.lines[0], 'Take "sub" out of the commits since the base: it is outside the scope.');
+    assert.ok(got.lines.some((line) => /^Rewrite commit [0-9a-f]{12} without the repository "sub": /
+      .test(line)), got.out);
+    const patch = call(dir, ['diff', '--from', from]);
+    assert.match(patch.lines[0], /: 1 file changed, /);
+    assert.match(fs.readFileSync(path.join(dir, /^Read (.*)\.$/.exec(patch.lines[1])[1]), 'utf8'),
+      /^\+Subproject commit 2{40}$/m);
+    const back = call(dir, ['revert-attempt', '--base', from]);
+    assert.equal(back.status, 3, back.out);
+    assert.equal(back.lines[1], '  "sub" is a submodule in HEAD or in the base.');
+    // The files of the whole change, and of a step, that decide which screens need a film.
+    const facts = require(path.join(SKILL, 'verbs/screens.cjs')).facts(LIB);
+    const io = { cwd: dir, env: ENV, plugin: OUTSIDE };
+    const shown = (entries) => entries.map((one) => one.shown);
+    assert.deepEqual(shown(facts.changedEntries(io, [{ base: from }], [], 'film')), ['sub'], file);
+    assert.deepEqual(shown(facts.rowEntries(io, { base: from, commit: to }, 'film')), ['sub'], file);
+    // The paths that film pages puts back.
+    sh(dir, 'init', '-q', 'sub');
+    sh(path.join(dir, 'sub'), '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q',
+      '--allow-empty', '-m', 'one');
+    const { changes } = require(path.join(SKILL, 'lib/restore.cjs'))(LIB);
+    assert.deepEqual([...changes(ENV, dir, path.join(dir, '.qory/artifacts'), false).keys()], ['sub'], file);
+  }
+});
+
+test('run locked --second-run: a moved submodule with ignore = all is in the record', () => {
+  const { dir } = againCheckout();
+  const [from] = movedSub(dir, 'checks/sub');
+  moveLock(dir, from);
+  twice(dir);
+  assert.equal(folders(dir)[0].files.find((one) => one.path === 'checks/sub').status, 'M');
+});
+
 test('scope --base: the id of an annotated tag is no commit, so it is no base', () => {
   const dir = checkout();
   const start = sh(dir, 'rev-parse', 'HEAD');

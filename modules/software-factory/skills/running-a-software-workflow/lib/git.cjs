@@ -399,7 +399,7 @@ function inProgress(cwd, env, merge) {
 function resolved(Missing, work, env, merge) {
   const from = countsFrom(merge, null, [work.commit, merge.tip]);
   const paths = from.flatMap((one) => ok(Missing, work.top, ['diff', '--name-only', '-z',
-    '--no-renames', '--no-ext-diff', '--no-textconv', one, '--'],
+    '--no-renames', '--ignore-submodules=none', '--no-ext-diff', '--no-textconv', one, '--'],
   'Run the verb in the checkout of the work', { env }).split('\0'));
   return [...new Set([...paths, ...work.untracked])].filter((file) => file && !isQory(file));
 }
@@ -476,12 +476,12 @@ function changedSince(Missing, cwd, env, base, head, timeout, merge = null) {
   if (!merge) {
     return [...new Set(split(ok(Missing, cwd, ['log', '--no-show-signature', '--no-ext-diff',
       '--no-textconv', '--format=', '--name-only', '-z', '--no-renames', '-m',
-      `${base}..${head}`, '--'], fix, { env, timeout })))];
+      '--ignore-submodules=none', `${base}..${head}`, '--'], fix, { env, timeout })))];
   }
   // git diff-tree compares the first commit of a line with each commit after it.
   const paths = (lines) => split(ok(Missing, cwd, ['diff-tree', '--stdin', '--root', '-r', '-m',
-    '--no-commit-id', '--name-only', '-z', '--no-renames'], fix, { env, timeout,
-    input: lines.map((line) => `${line.join(' ')}\n`).join('') }));
+    '--no-commit-id', '--name-only', '-z', '--no-renames', '--ignore-submodules=none'], fix,
+  { env, timeout, input: lines.map((line) => `${line.join(' ')}\n`).join('') }));
   const all = commitsSince(Missing, cwd, env, base, head, merge, timeout);
   const made = all.filter((one) => one.qory);
   return [...new Set([
@@ -494,9 +494,9 @@ function changedSince(Missing, cwd, env, base, head, timeout, merge = null) {
 // treeChanges returns each path that the tree of head, a commit id, changes from the tree
 // tree. It reads no commit, so a checkout with no history works.
 function treeChanges(Missing, cwd, env, tree, head, timeout) {
-  return ok(Missing, cwd, ['diff-tree', '-r', '--name-only', '-z', '--no-renames', tree,
-    `${head}^{tree}`, '--'], 'Run the proof again', { env, timeout })
-    .split('\0').filter(Boolean);
+  return ok(Missing, cwd, ['diff-tree', '-r', '--name-only', '-z', '--no-renames',
+    '--ignore-submodules=none', tree, `${head}^{tree}`, '--'], 'Run the proof again',
+  { env, timeout }).split('\0').filter(Boolean);
 }
 
 // unpushed returns the commits that qory pushes, oldest first, at most most + 1 of them:
