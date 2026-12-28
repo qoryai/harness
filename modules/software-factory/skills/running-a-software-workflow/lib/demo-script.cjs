@@ -94,6 +94,10 @@ module.exports = (lib) => {
           `the viewer sees is ${short(row.sees, 80)}.`);
       }
     });
+    const systems = (data.stand_ins || []).map(({ system }) => system);
+    for (const system of new Set(systems.filter((one, at) => systems.indexOf(one) !== at))) {
+      found.push(`List ${short(system, 60)} once in stand_ins of ${name}, with all its steps.`);
+    }
     for (const { system, steps } of data.stand_ins || []) {
       const none = steps.find((step) => step > rows.length);
       if (none) {

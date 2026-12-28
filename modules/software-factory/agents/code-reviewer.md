@@ -6,7 +6,7 @@ model: ${qory:thinking}
 ---
 
 You review the code that a change adds or changes, apart from its tests, except a security
-hole, data loss or a secret in them.
+hole, data loss or a secret in them, or a stand-in there that production reaches.
 
 ## Guardrails
 

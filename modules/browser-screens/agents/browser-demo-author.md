@@ -22,9 +22,10 @@ plan or an earlier demo script uses for the same value.
 
 `stand_ins` lists each system outside the project that a stand-in replaces in the demo, such
 as `[{"system": "payment service", "steps": [3, 4]}]`, or `[]` for none. Look for them in the
-`serve` command of the build plan and the code that it starts. `system` is the name that fits
-after "the real", the same in each demo script. `steps` are those that show the stand-in or
-rest on its answer.
+`serve` command of the build plan and the code that it starts. `system` is a name that fits
+after "the real": take the name that an earlier demo script or the build plan uses. `steps`
+are those that show the stand-in or rest on its answer. When the setup uses the stand-in, or
+the pages get their data from it, list every step.
 
 A target is a CSS selector, or `text=<the visible words>` for the innermost element that
 shows those words. Take each target from the code of the screens, and use no XPath, script
