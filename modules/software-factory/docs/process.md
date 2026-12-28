@@ -201,10 +201,10 @@ of its own, such as `page-orders` for `/orders`
 (`skills/workflow-implement-plan/SKILL.md`, "Pictures"). A picture is current until a later
 step makes a commit. `review-implementation` gives the folder of the current pictures to each
 reviewer, and ends with a line that starts with "Nobody looked at the layout of" for the
-others, each with its reason when a report has one (`checks.cjs pictures`). No failure of the pictures ends the
-run: the log has the pages that failed and the cause. The older pictures are withdrawn only
-once each push went through. The log also has the changed screen files for which no report has
-a page.
+others, each with its reason when a report has one (`checks.cjs pictures`). No failure of the
+pictures ends the run: the log has the pages that failed and the cause. The older pictures are
+withdrawn only once each push went through. The log also has the changed screen files for
+which no report has a page.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. `implement-fast-track` makes one

@@ -1949,7 +1949,7 @@ test('a page of a file and a page with no picture are in the build report by the
     return read(w.artifacts, 'build-report.md').split('## Changed pages with no picture\n\n')[1]
       .split('\n')[0];
   };
-  assert.equal(lines('/gone'), '- /gone: the page showed an error, 404');
+  assert.equal(lines('/gone'), '- /gone: the page showed an error (404)');
   const list = path.join(w.artifacts, '.film', 'pages', 'pages.json');
   fs.writeFileSync(list, JSON.stringify({ pages: [{ path: '/help', name: 'page-help',
     why: 'see <http://localhost:3000/x>' }] }));

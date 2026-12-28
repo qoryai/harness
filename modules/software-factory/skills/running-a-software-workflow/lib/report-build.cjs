@@ -549,9 +549,9 @@ module.exports = (lib) => {
   }
 
   // filmedPages returns { path, name, files, why } of each page that film pages had to take
-  // pictures of, in the order of its list, PAGES_FILE in .film/pages/ of the artifact folder root, with
-  // files the names of its pictures that are regular files there, or that the list has as those
-  // of the stage, and why the reason that the list has for a page with no picture, or empty.
+  // pictures of, in the order of its list, PAGES_FILE in .film/pages/ of the artifact folder root,
+  // with files the names of its pictures that are regular files there, or that the list has as
+  // those of the stage, and why the reason that the list has for a page with no picture, or empty.
   // A missing or unreadable list gives no page, and so does a path that PAGE_PATH does not match
   // and that is no name of plainName.
   // shortcut: the list shows the pictures that film pages took in this session, not those that

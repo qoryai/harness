@@ -3813,7 +3813,7 @@ test('film pages: the reason of each page with no picture is in the list for the
   assert.equal(film(...pages.filter((one) => one !== '/never')).status, 0);
   film('/never');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'pages.json'), 'utf8')).pages
-    .map((one) => one.why), ['the page showed an error, 404', 'the page left the app',
+    .map((one) => one.why), ['the page showed an error (404)', 'the page left the app',
     'the page did not load', 'a click on the way there failed', 'a step on the way there failed',
     'a step on the way there failed']);
 });

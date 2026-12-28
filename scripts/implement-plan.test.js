@@ -4575,17 +4575,17 @@ test('a page of a file gets its pictures under its name, and one with no picture
     'only the link in the mail opens it']]);
   assert.equal(duePages(w, call).at(-1), DUE('The menu'));
   // The review takes the reason of a page of a file from the stored build report.
-  const NOT_SEEN = 'Nobody looked at the layout of: The menu';
-  const MAIL = 'The download page (only the link in the mail opens it).';
-  assert.equal(seen(w, call).at(-1), `${NOT_SEEN}; ${MAIL}`);
+  const NOT_SEEN = 'Nobody looked at the layout of these pages. The menu: ';
+  const MAIL = 'The download page: only the link in the mail opens it.';
+  assert.equal(seen(w, call).at(-1), `${NOT_SEEN}no picture. ${MAIL}`);
   storeReport(w, call, '# Build report\n\n## Changed pages with no picture\n\n' +
     '- The menu: a click on the way there failed\n- The download page\n');
-  assert.equal(seen(w, call).at(-1), `${NOT_SEEN} (a click on the way there failed); ${MAIL}`);
+  assert.equal(seen(w, call).at(-1), `${NOT_SEEN}a click on the way there failed. ${MAIL}`);
   // The developer corrects the file, and the next call has only that page.
   file('The menu', '#open');
   assert.deepEqual(filmPages(w, call, 'The menu').pushed, [['page-the-menu', 0]]);
   assert.deepEqual(duePages(w, call), [PICTURED]);
-  assert.equal(seen(w, call).at(-1), `Nobody looked at the layout of: ${MAIL}`);
+  assert.equal(seen(w, call).at(-1), `Nobody looked at the layout of this page. ${MAIL}`);
 });
 
 test('film pages: 13 pages in several calls, each page an artifact of its own', () => {
