@@ -123,8 +123,8 @@ function partsOf(root, file, folder = placeOf(root, path.dirname(file))) {
 }
 
 // gathered returns the new folder FOLDER/pictures-pages below root with the pictures of each
-// folder of sources for an agent: the parts of each that is cut, and a copy of each other one.
-// It returns null with no picture, or when one cannot be read or written.
+// folder of sources for an agent, as { folder, names }: the parts of each that is cut, and a copy
+// of each other one, with their file names. It returns null with no picture, or when one cannot be read or written.
 function gathered(root, sources) {
   const folder = path.join(root, FOLDER, 'pictures-pages');
   try {
@@ -133,12 +133,11 @@ function gathered(root, sources) {
       .filter((name) => name.endsWith('.png')).map((name) => path.join(source, name)));
     if (!files.length) return null;
     fs.mkdirSync(folder, { recursive: true });
-    for (const file of files) {
-      if (partsOf(root, file, folder)[0] === file) {
-        fs.copyFileSync(file, path.join(folder, path.basename(file)));
-      }
-    }
-    return folder;
+    const names = files.flatMap((file) => partsOf(root, file, folder).map((part) => {
+      if (part === file) fs.copyFileSync(file, path.join(folder, path.basename(file)));
+      return path.basename(part);
+    }));
+    return { folder, names };
   } catch {
     return null;
   }

@@ -81,7 +81,7 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/simple-communication}, before you write a finding.
 
 The prompt contains the path of the input file. It can also have the line "Pictures of the
-changed pages: <folder>": open those pictures as `checking-interfaces` lists.
+changed pages: <folder>, with <files>": open those pictures as `checking-interfaces` lists.
 
 ## Stop conditions
 

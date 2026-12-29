@@ -711,7 +711,7 @@ path stops the review. After the scenarios, the lines have each picture that a l
 took, with its criterion, from the screenshot `checks` of the run that pushed the reviewed
 verification (`skills/running-a-software-workflow/lib/measured.cjs`). Pictures of another run
 have the same names and show another commit, so they get no line. The last line has the
-folder of the current pictures of the changed pages, or says that there are none.
+folder and the files of the current pictures of the changed pages, or says that there are none.
 
 An agent gets a high picture made smaller, so a page of 11,000 px arrives too narrow to read.
 `checks.cjs pictures` puts the current pictures of all changed pages in one folder under

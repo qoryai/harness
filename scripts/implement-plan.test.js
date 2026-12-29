@@ -4708,7 +4708,11 @@ test('one refused push of three withdraws nothing, and the review opens the othe
   duePages(w, call);
   assert.equal(filmPages(w, call, '/orders', '/settings', '/old').pushed.length, 3);
   const folder = path.join(w.artifacts, '.notes', 'pictures-pages');
-  assert.deepEqual(seen(w, call), [`Pictures of the changed pages: ${folder}`]);
+  // A reviewer runs no command, so the line has the name of each file.
+  const files = (...pages) => pages.flatMap((page) => [1280, 360, 768].map((width) =>
+    `page-${page}-${width}.png`)).join(', ');
+  assert.deepEqual(seen(w, call),
+    [`Pictures of the changed pages: ${folder}, with ${files('orders', 'settings', 'old')}`]);
   // The next step makes a new commit, so each stored picture is of an older change.
   const second = session(w, call, '3');
   assert.equal(second('resume').status, 0);
@@ -4719,7 +4723,8 @@ test('one refused push of three withdraws nothing, and the review opens the othe
   assert.equal(duePages(w, second).at(-1), DUE('/orders', '/settings', '/old'));
   const film = filmPages(w, second, '/orders', '/settings');
   assert.deepEqual([film.pushed, film.withdrawn], [[['page-orders', 0], ['page-settings', 4]], []]);
-  assert.deepEqual(seen(w, second), [`Pictures of the changed pages: ${folder}`,
+  assert.deepEqual(seen(w, second), [`Pictures of the changed pages: ${folder}, with ` +
+    files('orders'),
     'Nobody looked at the layout of /settings and /old: the run has no picture of them.']);
   // Parts from several artifacts are in one folder, with no picture of an earlier call.
   assert.deepEqual(fs.readdirSync(folder).sort(), ['page-orders-1280.png', 'page-orders-360.png',

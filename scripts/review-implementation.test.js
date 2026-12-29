@@ -88,8 +88,8 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Take the path of each file from the header lines',
     'Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`',
     'Start each member of a `Start:` line in turn');
-  says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the line "Pictures ' +
-    'of the changed pages: <pictures>", which each reviewer gets after it when there are ' +
+  says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except `<pictures>`, ' +
+    'the unchanged line, which each reviewer gets after it when there are ' +
     'pictures, the lines of step 2, those of `<skill folder>/checks.cjs left-out`, run once ' +
     'and passed unchanged, and, with a version of `feedback`, the line "The points of ' +
     'feedback: <folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets ' +
@@ -205,7 +205,7 @@ test('the session runs screens and passes the line of the files that the script 
   const judging = skill('judging-findings');
   says(judging, 'Read no value of the review from your prompt, except the lines and paths that ' +
     '`checking-acceptance` and `checking-tests` list, the lines of "No acceptance criteria", ' +
-    'and the line "Pictures of the changed pages: <folder>".');
+    'and the line "Pictures of the changed pages: <folder>, with <files>".');
   assert.doesNotMatch(judging, /The one exception is the `failing check` of step 7/);
   says(blocking, 'The proof is a `failing input`: the path');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
@@ -247,7 +247,7 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   // judging-findings names the two more values of the prompt.
   says(skill('judging-findings'), 'Read no value of the review from your prompt, except the ' +
     'lines and paths that `checking-acceptance` and `checking-tests` list, the lines of "No ' +
-    'acceptance criteria", and the line "Pictures of the changed pages: <folder>".');
+    'acceptance criteria", and the line "Pictures of the changed pages: <folder>, with <files>".');
   // The reviewer reads both files from its prompt, never the criteria of the launch snapshot;
   // a file that it cannot read is no report, so a blocking finding of the round.
   const checking = skill('checking-tests');
@@ -316,14 +316,14 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   assert.equal(doc.match(/only Build's review and the tamper review read/g).length, 2);
 });
 
-test('each reviewer gets the folder of the pictures, and only the screen reviewers open them',
+test('each reviewer gets the files of the pictures, and only the screen reviewers open them',
   () => {
     const reviewers = section(WORKFLOW, 'The reviewers');
     inOrder(reviewers, 'run `<skill folder>/checks.cjs pictures --inputs <inputs>`, once. ' +
-      '`<pictures>` is the folder on its line "Pictures of the changed pages: <folder>". With no ' +
+      '`<pictures>` is its line that starts with "Pictures of the changed pages:". With no ' +
       'such line, there are no pictures. Keep its line that starts with "Nobody looked at" for ' +
       '"The round". With another exit than 0, go on with the lines that it printed.',
-    'the line "Pictures of the changed pages: <pictures>", which each reviewer gets after it ' +
+    'except `<pictures>`, the unchanged line, which each reviewer gets after it ' +
       'when there are pictures');
     says(section(WORKFLOW, 'The round'), 'end with the last line of `findings round`, then the ' +
       'line that starts with "Nobody looked at", when there is one.');
@@ -332,8 +332,8 @@ test('each reviewer gets the folder of the pictures, and only the screen reviewe
     // The two reviewers of the screens, in the order of the area skills.
     for (const name of ['checking-interfaces', 'checking-accessibility']) {
       says(skill(name), 'The pictures, only when your prompt has ' +
-        'the line "Pictures of the changed pages: <folder>": open each picture of that folder ' +
-        'as an image, `page-<words>-<width in px>.png`. A long page is there in parts from top to ' +
+        'the line "Pictures of the changed pages: <folder>, with <files>": open each of ' +
+        'those files in that folder as an image, `page-<words>-<width in px>.png`. A long page is there in parts from top to ' +
         'bottom, `-part-<k>` before `.png`: a cut between two parts is no defect.');
       // With no picture, neither writes on the layout.
       assert.doesNotMatch(oneLine(skill(name)), /With no such line, judge/, name);
@@ -431,12 +431,12 @@ test('the reviewers of the screens open pictures only of the folder in the promp
   'nothing on a layout with no picture', () => {
   for (const [name, area] of [['interface-reviewer', 'checking-interfaces'],
     ['accessibility-reviewer', 'checking-accessibility']]) {
-    says(agent(name), 'It can also have the line "Pictures of the changed pages: <folder>"');
+    says(agent(name), 'It can also have the line "Pictures of the changed pages: <folder>, with <files>"');
     // Missing pictures are no stop: a reviewer with no report ends the run.
     says(section(agent(name), 'Stop conditions'), 'With no `previous_findings`, the stage has');
     assert.doesNotMatch(section(agent(name), 'Stop conditions').split('With no ')[0], /[Pp]icture/);
     says(section(skill(area), 'What the review reads'), 'only when your prompt has the line ' +
-      '"Pictures of the changed pages: <folder>"');
+      '"Pictures of the changed pages: <folder>, with <files>"');
   }
   const steps = section(skill('checking-interfaces'), 'Review of the interface');
   says(steps, 'with no picture of a page at a width that you can read, write nothing on its ' +
@@ -2143,5 +2143,5 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
     'criteria and a `change-description` in `<start>/index.json`, report in step 4 only ' +
     'work that a rule or a point of `## Not in this work item` rules out, whoever wrote it.');
   says(skill('judging-findings'), 'the lines of "No acceptance criteria", and the ' +
-    'line "Pictures of the changed pages: <folder>".');
+    'line "Pictures of the changed pages: <folder>, with <files>".');
 });

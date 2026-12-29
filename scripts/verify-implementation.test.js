@@ -3181,7 +3181,9 @@ test('the pictures of several artifacts in one folder: a long one in parts of it
   // A picture of an earlier call goes.
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, 'page-old-360.png'), short);
-  assert.equal(gathered(wk.store, [source, other]), folder);
+  const found = gathered(wk.store, [source, other]);
+  assert.equal(found.folder, folder);
+  assert.deepEqual(found.names.sort(), fs.readdirSync(folder).sort());
   assert.deepEqual(fs.readdirSync(folder).sort(), ['page-help-360.png',
     'page-orders-1280.png', 'page-orders-360-part-1.png',
     'page-orders-360-part-2.png', 'page-orders-360-part-3.png', 'page-orders-768-part-1.png',
@@ -3223,7 +3225,8 @@ test('evidence: a long picture of a check in parts, and the folder of the pages 
   const cut = path.join(wk.store, '.notes', 'pictures-checks-v2');
   assert.deepEqual(evidenceOf(wk), [HEAD, `- ac-4: ${path.join(cut, 'ac-4-2-part-1.png')}`,
     `- ac-4: ${path.join(cut, 'ac-4-2-part-2.png')}`, ...pictureLines(wk).slice(1),
-    `Pictures of the changed pages: ${path.join(wk.store, '.notes', 'pictures-pages')}`]);
+    `Pictures of the changed pages: ${path.join(wk.store, '.notes', 'pictures-pages')}, with ` +
+      'page-orders-360-part-1.png, page-orders-360-part-2.png']);
   // A step that ended after the pictures with a new commit makes them older ones, and a step
   // with no new commit does not.
   index.artifacts.push(listing('build-ledger', 'main', [stored('av_l', 1, {})]));
