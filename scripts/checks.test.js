@@ -8537,6 +8537,10 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
   assert.ok(writer.lines.includes('  acceptance-check-writer-1.md has a Blocked: line for ' +
     'it, and the session has no points.json.'), writer.out);
   assert.ok(!writer.lines.includes(ANSWER_LINE), writer.out);
+  // So does the session of resolve-conflicts, of its developer: it asks no question.
+  const resolver = ended('software-developer', 'resolve-conflicts');
+  assert.ok(resolver.lines.includes(BACK_LINE), resolver.out);
+  assert.ok(!resolver.lines.includes(ANSWER_LINE), resolver.out);
   for (const agent of ['build-planner', 'software-developer']) {
     assert.ok(ended(agent, 'write-acceptance-checks').lines.includes(ANSWER_LINE), agent);
   }
@@ -11349,7 +11353,8 @@ test('fixes prints the points of a red hook as it prints those of a review', () 
 // returnWith runs fixes after a return: the work item is in SHAPE, inputs lists version 5 of
 // verdict, av_5, with from: return, the newest verdict is newest, and body, when it is not
 // undefined, is the verdict.json of that version in the artifact folder.
-function returnWith(body, newest, { stage = SHAPE, inputs, index } = {}) {
+// others are the verdicts of further versions, by their numbers.
+function returnWith(body, newest, { stage = SHAPE, inputs, index, others = {} } = {}) {
   const entry = { type: 'verdict', required: false, version: { id: 'av_5', number: 5 },
     from: 'return' };
   const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE }, verdict: newest,
@@ -11357,6 +11362,9 @@ function returnWith(body, newest, { stage = SHAPE, inputs, index } = {}) {
   const root = pulled([['av_5', stage], ['av_6', SHAPE], ['av_7', EXPLORE], ['av_8', 'st_later'],
     ['av_9', EXPLORE]]);
   if (body !== undefined) version(root, 'verdict', 5, 'verdict.json', body);
+  for (const [number, other] of Object.entries(others)) {
+    version(root, 'verdict', Number(number), 'verdict.json', other);
+  }
   if (index !== undefined) fs.writeFileSync(path.join(root, 'index.json'), index);
   const result = call({ cwd: tmp, env: qory.env, artifacts: [root], spawn: shSpawn(tmp) },
     ['fixes']);
@@ -11406,16 +11414,19 @@ test('fixes takes the return of its own stage alone, beside the return of one la
   const own = entry('av_5', 5);
   const one = [entry('av_7', 7), entry('av_v', 1, 'verification')];
   const two = [...one, entry('av_8', 8)];
+  // Verify returns the work item with points run_again, or with none.
+  const others = { 7: { verdict: 'changes-requested', points: WENT.points.slice(0, 1) },
+    8: { verdict: 'changes-requested' } };
   const alone = returnWith(WENT, passed, { inputs: [own] });
   assert.equal(alone.status, 0, alone.out);
   assert.match(alone.lines[2], /^Went back: .*v5.verdict\.json$/);
   for (const inputs of [[own, ...one], [...one, own], [own, ...two], [...two, own]]) {
-    const both = returnWith(WENT, passed, { inputs });
+    const both = returnWith(WENT, passed, { inputs, others });
     assert.equal(both.status, 0, both.out);
     assert.deepEqual(both.lines, alone.lines.map((line) => line.replace(alone.root, both.root)));
   }
   // Only the returns of later stages: no point of them is a point to fix first.
-  assert.deepEqual(returnWith(WENT, passed, { inputs: two }).lines,
+  assert.deepEqual(returnWith(WENT, passed, { inputs: two, others }).lines,
     ['Checked the newest verdict of the work item: passed, so no point comes first.']);
   // A second entry of one stage is a fault, of the own stage or of a later one.
   for (const inputs of [[own, entry('av_6', 6)], [own, ...one, entry('av_9', 9)]]) {
@@ -11423,6 +11434,38 @@ test('fixes takes the return of its own stage alone, beside the return of one la
     assert.equal(twice.status, 3, twice.out);
     assert.match(twice.out, /is not the only one of its stage in inputs\./);
   }
+});
+
+// A run of another process, such as Resolve conflicts, sends the work item to the start of its
+// stage by the then of its process: its verdict has the stage of that process.
+test('fixes prints the points go_back of a verdict of another process, with its line "Went ' +
+  'back:", also beside the return of its own stage', () => {
+  // Catches: a planner that does not start, or does not learn what no longer fits the base.
+  const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
+  const entry = (id, number) => ({ type: 'verdict', required: false, version: { id, number },
+    from: 'return' });
+  const gone = 'This work item no longer fits main: it shows 20 orders, and main now shows 10.';
+  const others = { 7: { verdict: 'changes-requested', points: [
+    { text: 'The conflicts could not be resolved.', action: 'run_again' },
+    { text: gone, action: 'go_back' }] } };
+  const file = (result, number) =>
+    `Went back: ${path.join(result.root, 'verdict', 'main', `v${number}`, 'verdict.json')}`;
+  const alone = returnWith(undefined, passed, { inputs: [entry('av_7', 7)], others });
+  assert.equal(alone.status, 0, alone.out);
+  assert.deepEqual(alone.lines, [`Fix first: ${gone}`, file(alone, 7),
+    'Checked the verdict that returned the work item to the start of its stage, and its ' +
+      'newest verdict: 1 point of the return above "Went back:", and 0 points below it.']);
+  const both = returnWith(WENT, passed,
+    { inputs: [entry('av_7', 7), entry('av_5', 5)], others });
+  assert.deepEqual(both.lines.slice(0, 5), [`Fix first: ${gone}`, file(both, 7),
+    ...WENT.points.map((one) => `Fix first: ${one.text}`).reverse(), file(both, 5)]);
+  // Without a point go_back, the verdict of another stage is a return of a later stage.
+  const later = returnWith(undefined, passed, { inputs: [entry('av_7', 7)],
+    others: { 7: { ...others[7], points: others[7].points.slice(0, 1) } } });
+  assert.deepEqual(later.lines,
+    ['Checked the newest verdict of the work item: passed, so no point comes first.']);
+  // One that cannot be read stops the round.
+  assert.equal(returnWith(undefined, passed, { inputs: [entry('av_7', 7)] }).status, 3);
 });
 
 // After a later verdict of the stage, the pull of the session fetched that newest verdict
@@ -11463,7 +11506,8 @@ test('fixes pulls the version of the verdict that returned the work item, and re
 test('fixes takes no return of another stage and no escalate verdict that a member moved back', () => {
   const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
   const none = ['Checked the newest verdict of the work item: passed, so no point comes first.'];
-  assert.deepEqual(returnWith(WENT, passed, { stage: EXPLORE }).lines, none);
+  const found = { ...WENT, points: WENT.points.slice(0, 1) };
+  assert.deepEqual(returnWith(found, passed, { stage: EXPLORE }).lines, none);
   assert.deepEqual(returnWith({ verdict: 'escalate', points: WENT.points.slice(0, 1) }, passed)
     .lines, none);
   assert.deepEqual(returnWith(WENT, passed, { inputs: [{ type: 'verdict', required: false,

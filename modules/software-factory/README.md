@@ -27,7 +27,7 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
 - Release has no workflow: a person on your team reviews and merges each pull request that
   Build sends.
 - Resolve conflicts: [Resolve conflicts][] resolves the conflicts of a merge of the base
-  into the work item's branch.
+  into the work item's branch. A work item that no longer fits the base goes back to Build.
 - Analyze feedback: [Analyze feedback][] sorts a person's feedback, once the work item has
   reached Build. Build runs it first when feedback is open.
 - Fix failed checks: [Fix failed checks][] fixes the checks that failed on the change.

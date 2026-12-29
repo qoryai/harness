@@ -88,6 +88,10 @@ test('the session reads the approved proposal, starts the developer once and com
     'the first line of `## Track`', '`findings open <in>/open-findings.json`',
     'Each line `Fix first: <id>` or `Left unfixed: <id>` is one finding.',
     '`<skill folder>/checks.cjs feedback points`',
+    // Catches: a part that a conflict took off the branch, and that no developer makes again.
+    'With a line "Went back: <path>" of `fixes`, the branch lost a part of the change: in "The ' +
+    'step", give `step begin` one more file, `<path>`, and the developer the "Fix first:" ' +
+    'lines above that line, and go on with step 6.',
     '`<skill folder>/checks.cjs film pages --way start --inputs <inputs>`', 'Do "The step".',
     'Do "A point of feedback" for each open point of step 4',
     '`<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints "Way: ' +

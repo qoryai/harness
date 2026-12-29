@@ -2330,11 +2330,17 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   // Only this workflow takes the points of a go-back: fixes prints them in every session of
   // Build, above "Went back:", and the shared section keeps them from the other agents.
   assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(
-    'Outside `plan-implementation`, pass no "Fix first:" line above "Went back:" to an ' +
-    'agent.'));
+    'Outside `plan-implementation` and `implement-fast-track`, pass no "Fix first:" line ' +
+    'above "Went back:" to an agent.'));
   assert.ok(flat(read(CORE, 'skills', 'running-a-workflow', 'SKILL.md')).includes('Pass no line ' +
     'above "Went back:" to an agent unless your workflow says what to do with it.'));
-  assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`.'), back);
+  assert.ok(back.includes('In step 2, give `step begin` one more file for each such line: ' +
+    '`<path>`.'), back);
+  // Catches: a deliverable that counts as built, though the run that solved a conflict kept
+  // the base's side in its place. A deliverable that the planner changes gets a new id.
+  assert.ok(back.includes('For "This work item no longer fits", also tell it that the branch ' +
+    'lost that part of the work, so that it changes each deliverable of the part and Build ' +
+    'makes it again.'), back);
   assert.ok(back.includes('In step 4, tell the planner that each of those lines states what ' +
     'the plan must change'), back);
   assert.ok(none.includes('Run no `step begin`, start no agent, and push nothing.'), none);

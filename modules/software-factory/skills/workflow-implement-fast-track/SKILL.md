@@ -50,8 +50,11 @@ Give the line "Working folder: read" at each start of the developer.
    point, the file of the points is `<folder>/feedback/main/v<F>/feedback.json`, where `<F>`
    is the largest `number` of the versions of `feedback` in `<folder>/index.json` with no
    `cancelled` set to `true`.
-5. Run `<skill folder>/checks.cjs film pages --way start --inputs <inputs>`. With 2 or 3,
-   end as "Failures" lists for the checks script. Its one line is the way of this session:
+5. With a line "Went back: <path>" of `fixes`, the branch lost a part of the change: in "The
+   step", give `step begin` one more file, `<path>`, and the developer the "Fix first:"
+   lines above that line, and go on with step 6. Otherwise run
+   `<skill folder>/checks.cjs film pages --way start --inputs <inputs>`. With 2 or 3, end
+   as "Failures" lists for the checks script. Its one line is the way of this session:
    - "Way: build": go on with step 6.
    - "Way: pictures": do "The pictures alone", then steps 2 to 4 of "The submission", then
      "The end", and none of steps 6 to 8.

@@ -163,39 +163,35 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
   inOrder(section('The merge'), '`.` when `qory` of `<inputs>` has `merge_start`, and the ' +
     '`folder` of each entry of `qory.change_requests` that has `merge_start`', 'Commit nothing, ' +
     'and run `git reset`, `git stash` or `git merge` only to take a merge back');
-  inOrder(section('A merge'), 'Start the developer with', 'With `blocked`, take the merge back.',
+  inOrder(section('A merge'), 'Start the developer with',
+    'With any other `blocked`, take the merge back.',
     'Take the merge back when this command prints a line before its last line',
     'Make the calls of "The tests of the touched files" of ' +
       '`running-a-software-workflow`',
     'After each new start of the developer, do steps 3 and 4 first.',
-    'With no red call, run in `.`, off the Fast track, `scope --plan --inputs <inputs>`, then ' +
-    '`lock --verify`', 'When each exits with 0, the merge is resolved. With a 1, take it back.');
+    'With no red call but `<own>` that may stay red, run in `.`, off the Fast track, `scope ' +
+    '--plan --inputs <inputs>`, then `lock --verify`', 'When each exits with 0, the merge is ' +
+    'resolved. With a 1, take it back.');
   assert.doesNotMatch(FLAT, /attempts?\b|Keep: |<resolved>/);
   assert.doesNotMatch(FLAT, /git (?:commit|rebase|merge --)|step begin|checks\.cjs freeze/);
 });
 
-test('a choice goes to a member as an answer point', () => {
-  inOrder(section('A merge taken back'), 'Keep one point, and go on with the next checkout:',
-    'For `Blocked: a choice for a member: <path>: <question>`, the `answer` point "<File> ' +
-    'conflicts with <base>: <question>?"', '`<question>` with no question mark',
-  'For a line `Blocked: needs a change to criterion` or `to the answer of`, take back each ' +
-    'other merge, and end as "A blocked criterion" or "A blocked answer"',
-  'Else, once, the `run_again` point "The conflicts could not be resolved." with no `fix`.');
-});
-
-test('the session may push the questions of a choice, which no output of its stage lists', () => {
-  const dir = fresh('work');
-  fs.cpSync(path.join(MODULES, 'software-factory/testdata'), path.join(dir, 'artifacts'),
-    { recursive: true });
-  const root = path.join(dir, 'artifacts');
-  // A question that no member has answered.
-  const { questions } = JSON.parse(read(root, 'questions.json'));
-  const open = questions.find((one) => one.state === 'open' && !one.history && !one.follows);
-  write(root, 'questions.json', { questions: [{ ...open, about: { work_item: true } }] });
-  for (const verb of ['check', 'push']) {
-    const ran = call(dir, root, verb, 'questions', path.join(root, 'questions.json'));
-    assert.equal(ran.status, 0, ran.out);
-  }
+test('what no longer fits the base goes back to Build, and the run asks no question', () => {
+  // Catches: a run that takes the merge back and asks a member, though the work item must be
+  // built again on what the base has now.
+  inOrder(section('A merge'), 'Where this work item no longer fits the base, or both fit only ' +
+    'after a choice about the product, a changed criterion or a changed answer, keep the ' +
+    'base\'s side, and report "No longer fits: <path>: <what the work item does, and what the ' +
+    'base does there now, in words that a member knows>".',
+  'For a line `Blocked: needs a change to criterion` or `to the answer of`, do "The base\'s ' +
+    'side". With any other `blocked`, take the merge back.');
+  inOrder(section('The base\'s side'), 'Once per merge, start the developer again',
+    '"Keep the base\'s side where the work item no longer fits it."', 'go on with step 3.',
+    'The second time, or with no line "No longer fits:" in its report, take the merge back.');
+  inOrder(section('The end'), 'For each line "No longer fits: <path>: <what>" on a merge that ' +
+    'is resolved, keep the `go_back` point "This work item no longer fits <base>: <what>."',
+  '", so the check of <AC-N> fails."', '", so the checks of <AC-N> and <AC-N> fail."');
+  assert.doesNotMatch(FLAT, /questions writer|`answer` point|a choice for a member/);
 });
 
 test('no merge is pushed before the tests of its touched files ran', () => {
@@ -224,10 +220,15 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   assert.doesNotMatch(developer + session, /conflict|merge/i);
   assert.doesNotMatch(FLAT, /`run targeted/);
   inOrder(section('A merge'), 'Do "The tests of the touched files" of `running-checks` for ' +
-    '<touched>, and each other file that you change.', 'Still red: take the merge back.',
-  'The change is not the cause, or it could not run: take back each merge, and stop the run ' +
-    'with a line, as "Failures" lists: "The run stopped at the tests after the merge, because ' +
-    '<cause>."');
+    '<touched>, and each other file that you change.', '`<own>` are the red calls of a locked ' +
+    'check or of a check path of the build plan.', 'After a line "No longer fits:" on this ' +
+    'merge, `<own>` start no developer, and may stay red.', 'Still red, all of them `<own>`, ' +
+    'with no such line: do "The base\'s side".', 'Another call still red, with no such line: ' +
+    'take the merge back.',
+  // Catches: a merge with the base's side that is pushed though it breaks another test.
+  'Another call still red after such a line, the change is not the cause, or it could not run: ' +
+    'take back each merge, and stop the run with a line, as "Failures" lists: "The run stopped ' +
+    'at the tests after the merge, because <cause>."', '"<what> still fails"');
   // Catches: a check beside a folder whose conflict markers are still there.
   inOrder(section('The order of the run'), 'Do steps 1 to 4 of "A merge" for each checkout ' +
     'with a merge in progress, then steps 5 and 6 for each that you did not take back');
@@ -236,21 +237,22 @@ test('no merge is pushed before the tests of its touched files ran', () => {
 });
 
 test('the session passes only with every merge resolved', () => {
-  inOrder(section('The end'), 'When every merge is resolved, run `<qory> run verdict passed` as ' +
-    'the last command, and end with "The run resolved the conflict."', 'Otherwise end as ' +
+  inOrder(section('The end'), 'When every merge is resolved and you kept no point, run `<qory> ' +
+    'run verdict passed` as the last command, and end with "The run resolved the conflict."',
+  'Otherwise end as ' +
     '"Points" lists, with the points that you kept, never with `passed`.', 'A failure takes ' +
     'back each merge before it ends');
   assert.equal(FLAT.match(/run verdict passed/g).length, 2);
-  // The stage has no loop: changes-requested would pass it with the conflict left.
+  // The stage has no loop: with another point, changes-requested would leave the conflict.
   assert.ok(FLAT.includes('The stage has this one workflow and no loop, so an end through ' +
-    '"Points" records `escalate`.'));
-  assert.doesNotMatch(FLAT, /changes-requested/);
+    '"Points" records `escalate`, or `changes-requested` with a `go_back` point.'));
+  assert.equal(FLAT.match(/changes-requested/g).length, 1);
 });
 
 test('the developer may change the files of a merge in the folder of a change request', () => {
   inOrder(section('A merge'), 'In another checkout than `.`, add the line "Folder: <name> at ' +
-    '<checkout>".', 'Change only these files, and for a repair also the Files of the build plan ' +
-    'in this folder.');
+    '<checkout>".', 'Change only these files, and for a repair or the base\'s side also the ' +
+    'Files of the build plan in this folder.');
   const file = (name) => oneLine(fs.readFileSync(path.join(MODULES, 'software-factory', name),
     'utf8'));
   const agent = file('agents/software-developer.md');
@@ -281,27 +283,15 @@ test('each text that a person reads is in the skill, and each point passes its c
     pointCheck({ did() {}, find: (line) => found.push(line) }, point, 1, new Set(['q4']));
     return found;
   };
-  for (const text of ['<File> conflicts with <base>: <question>?',
+  for (const text of ['This work item no longer fits <base>: <what>.',
     'The conflicts could not be resolved.', 'The run resolved the conflict.',
     'The base merged with no conflict.']) {
     assert.ok(FLAT.includes(`"${text}"`), text);
   }
-  assert.deepEqual(check({ action: 'answer', question: 'q4',
-    text: 'src/list.ts conflicts with main: does the list show 10 or 20 orders?' }), []);
+  assert.deepEqual(check({ action: 'go_back', text: 'This work item no longer fits main: it ' +
+    'shows 20 orders on a page, and main now shows 10, so the check of AC-2 fails.' }), []);
   assert.deepEqual(check({ text: 'The conflicts could not be resolved.', action: 'run_again' }),
     []);
-});
-
-test('the Blocked: line of the developer passes the report check', () => {
-  const line = 'Blocked: a choice for a member: src/list.txt: Does the list show 10 or 20 orders?';
-  assert.ok(FLAT.includes('Blocked: a choice for a member: <path>: '));
-  const root = fresh('run');
-  write(root, 'index.json', { artifacts: [] });
-  write(root, '.reports/software-developer-1.md', 'What you read:\n- none\n\nFiles:\n- none\n\n' +
-    `Checks:\n- none\n\nChange: none\n${line}\nLeft out: none\nblocked\n`);
-  const got = call(tmp, root, 'report', 'software-developer',
-    path.join(root, '.reports/software-developer-1.md'));
-  assert.equal(got.status, 0, got.out);
 });
 
 // ---- The commands on a merge ------------------------------------------------------------------
@@ -416,7 +406,7 @@ test('the commands find each path that only the session changed, with no conflic
   inOrder(section('A merge'), 'In another checkout than `.`, and on the Fast track, ' +
     '`<before>` are the paths that these two commands print', 'Start the developer with',
   'with `<before>`, when its two commands now print a path that `<files>`, `<before>` and the ' +
-    'Files of the build plan in this folder lack', 'With no red call');
+    'Files of the build plan in this folder lack', 'With no red call but `<own>`');
   for (const checkout of ['.', '.qory/change-requests/shop-1']) {
     const top = fresh('work');
     const dir = path.join(top, checkout);

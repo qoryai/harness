@@ -8,6 +8,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A work item that no longer fits the base goes back to Build. Resolve conflicts keeps the
+  base's side at those places, runs the tests again, and ends `changes-requested` with one
+  `go_back` point per place, such as "This work item no longer fits main: it shows 20 orders on
+  a page, and main now shows 10, so the check of AC-2 fails." qory pushes the merge, and the new
+  `then` of the process moves Deliver to Build, which plans that part again. Only a locked check
+  or a check path of the build plan may be red then: with another red test, the run takes the
+  merge back and stops. Before, the run took the merge back and asked a member. It needs a Qory
+  Apiary that lists this verdict in `inputs` with `"from": "return"`.
+  - `checks.cjs fixes` prints the `go_back` points of a verdict of another process too, with
+    its line "Went back: <path>". `demo check` and `step begin` do not count such a verdict as
+    a return of Verify, and `implement-plan` makes no fix of its points.
+  - `implement-fast-track` gives these points to the developer, as the Fast track has no plan.
 - Resolve conflicts runs the tests of the touched files, one test file per call, before qory
   pushes a merge: the files with a conflict, those that both sides changed and those that the
   developer changed. The locked checks of their criteria run too, and with no test from these,
@@ -482,10 +494,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks. Each has one stage with one workflow, no loop, the gate `none` and
   `shared_run: true`, and starts at most 2 times before a member is asked. Resolve conflicts
   starts on the event `change.conflicted` and Fix failed checks on `change.checks_failed`,
-  each also from the menu. Neither has a `then`: they move no stage of Deliver. The stack
-  `software` declares both workflows, and the settings allow their skills. The registry
-  lists both under the new member `writes_in_any_stage`, the workflows whose session writes
-  in any stage, which the end check of uncommitted changes reads.
+  each also from the menu. Fix failed checks has no `then`: it moves no stage of Deliver.
+  The stack `software` declares both workflows, and the settings allow their skills. The
+  registry lists both under the new member `writes_in_any_stage`, the workflows whose session
+  writes in any stage, which the end check of uncommitted changes reads.
 - The workflow `fix-failed-checks`, in the skill `workflow-fix-failed-checks`: when the
   checks of an open change request fail, it fixes them in the change. It takes the failed
   checks from the newest `change.checks_failed` note, while its `event.key` is the head
@@ -497,10 +509,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   base in progress, and a run with no open note, start no agent and end with a point.
 - The workflow `resolve-conflicts`, in the skill `workflow-resolve-conflicts`: when qory's
   merge of the base has conflicts, the developer resolves them once, and the session runs
-  the build and the tests of the plan. qory commits the merge. A conflict
-  that hides a choice about the product ends with a question to a member, and a merge that
-  the run cannot resolve is taken back, so qory pushes nothing more of it. In the folder of
-  another change request, the developer may change the files that conflict, and no check
+  the build and the tests of the plan. qory commits the merge. A merge that the run cannot
+  resolve is taken back, so qory pushes nothing more of it. In the folder of another change
+  request, the developer may change the files that conflict, and no check
   runs there yet. There and on the fast track, the session finds each other file that the
   developer changed. With no merge of the base in progress and none that qory left, the run
   passes with "The base merged with no conflict."

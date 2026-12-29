@@ -1617,11 +1617,11 @@ test('process.yaml runs Build as one shared run: new feedback, then one loop for
 const { processOf, processesOf, stageOf, workItem, store, note, runStage, requestChanges } =
   require('./stage-runner.cjs');
 
-// movesDeliver returns the stage of Deliver that the changes-requested of Analyze feedback
+// movesDeliver returns the stage of Deliver that the changes-requested of the process name
 // moves it to, by its then (1205 (a)).
-const movesDeliver = () => {
+const movesDeliver = (name = 'Analyze feedback') => {
   const processes = processesOf(processOf());
-  const { then } = processes.find((one) => one.name === 'Analyze feedback');
+  const { then } = processes.find((one) => one.name === name);
   assert.equal(then['changes-requested'].process,
     processes.find((one) => one.name === 'Deliver').id);
   return then['changes-requested'].stage;
@@ -1773,10 +1773,15 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
 });
 
 // Resolve conflicts and Fix failed checks each run their one workflow once, with no loop. Their
-// gate none approves the stage on passed, and on changes-requested too: neither process has a
-// then, so no stage of Deliver moves. A run that ends with questions makes the stage wait, and
-// a run with no verdict escalates.
+// gate none approves the stage on passed, and on changes-requested too, which moves Deliver
+// back to Build by the then of Resolve conflicts. Fix failed checks has none. A run that ends
+// with questions makes the stage wait, and a run with no verdict escalates.
 test('Resolve conflicts and Fix failed checks on a qory stub: one run of their workflow', () => {
+  assert.equal(movesDeliver('Resolve conflicts'), stageOf('Build').id);
+  assert.equal(processesOf(processOf()).find((one) => one.name === 'Fix failed checks').then,
+    undefined);
+  // A pull fetches the newest version of an output: the developer reads the newest answers.
+  assert.deepEqual(stageOf('Resolve conflicts').outputs.map((one) => one.type), ['questions']);
   for (const [name, workflow] of [['Resolve conflicts', 'resolve-conflicts'],
     ['Fix failed checks', 'fix-failed-checks']]) {
     const stage = stageOf(name);
