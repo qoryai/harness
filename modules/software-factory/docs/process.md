@@ -802,7 +802,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:33-44`, `:144`).
+  (`skills/workflow-record-demos/SKILL.md:33-44`, `:145`).
 
 ## Folders of a run
 
