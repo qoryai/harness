@@ -47,7 +47,7 @@ page. With the line "Fast track: no spec", the one draft is `acceptance-criteria
 check it as "The acceptance criteria" of `writing-proposals` lists, against `## Track` of
 `proposal.md` at the top of the artifact folder. There no rule of `checking-specs` on a
 spec applies: a criterion rests on the change of `## Track`, not on a rule, and `Person` is
-right on a criterion that no test can check, as the fast track writes no `Tests`.
+right on a criterion that no test can check.
 
 ## Stop conditions
 

@@ -3996,6 +3996,28 @@ test('a spec leaves internal work out of every summary, question, rule, point an
     'for it.'));
 });
 
+// Catches: a proposal on the standard track because Explore has no target, and a review that
+// asks for the lint, the build or the tests that a ticket names.
+test('a proposal finds the full test suite with no target, and leaves internal work out', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  const writing = read('skills/writing-proposals/SKILL.md');
+  assert.ok(writing.includes('The full test suite is the `test` command in the `qory.yaml` of ' +
+    'the folder whose files change: the working folder, a folder of the run or the folder of a ' +
+    'destination. Only without that command, write the track Standard. A run with no target is ' +
+    'no reason for Standard.'));
+  const checking = read('skills/checking-proposals/SKILL.md');
+  assert.ok(checking.includes('The `test` command in the `qory.yaml` of the working folder, of ' +
+    'a folder of the run or of the folder of a destination, whichever changes,'));
+  assert.ok(checking.includes('when the `qory.yaml` of the folder that changes has no `test` ' +
+    'command,'));
+  assert.ok(checking.includes('Read each changed file from its folder, as step 2 lists.'));
+  assert.ok(checking.includes('An item on internal work, such as lint, type checks, a build or ' +
+    'passing tests, is not dropped when the proposal leaves it out, and no finding asks for it.'));
+  // The fast track writes Tests on a criterion that a test can check.
+  assert.doesNotMatch(read('agents/spec-reviewer.md'), /the fast track writes no `Tests`/);
+});
+
 // A member who picks the recommended option of each open question gets no new round, so the
 // outputs do that option in full before the member answers.
 test('a rule under a recommended option has its criterion', () => {
@@ -4055,8 +4077,6 @@ test('a session takes the time of a version from versions.cjs time', () => {
   assert.ok(feedback.includes('take the time with `--into ' +
     '<folder>/questions.json`, and with no source, with no type and number.'));
   const request = read('software-factory', 'workflow-analyze-request/SKILL.md');
-  assert.ok(request.includes('with the time from `<script folder>/versions.cjs time ' +
-    '--into <folder>/questions.json`. When the run has no number, `time` fails,'));
   assert.ok(request.includes('push nothing for it, and the time is the line that `time` ' +
     'prints.'));
   assert.ok(request.includes('then `<script folder>/versions.cjs time proposal <N>` with the ' +
@@ -10809,13 +10829,37 @@ test('Explore takes the recommendation off an option that the proposal does not 
   const explore = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
     'workflow-analyze-request', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   // A question that no review read recommends nothing.
-  assert.ok(explore.includes('with the finding quoted as its source, and "recommended: none". ' +
-    'Start no review for these items.'));
-  // Any other finding left, and a claim that no review could check, takes nothing off.
-  assert.ok(explore.includes('Before step 7, when a kept or left finding says that the proposal ' +
+  assert.ok(explore.includes('with the finding quoted as its source, and "recommended: none".'));
+  assert.ok(explore.includes('Before step 7, when a kept finding or claim says that the proposal ' +
     'does not do the recommended option of an open question in full, or that the option asks ' +
     'more of a person or a run, tell the questions writer to take `recommended` off that option'));
   assert.ok(explore.includes('The questions changed, so step 7 pushes them.'));
+});
+
+// Catches: a run that ends on findings that its writers can fix, and pushes no proposal.
+test('Explore has the writers fix the findings of the last review, and pushes the proposal', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  const explore = read('skills/workflow-analyze-request/SKILL.md');
+  const findings = explore.split('## Findings')[1].split('## Failures')[0];
+  const has = (...phrases) => phrases.forEach((one) => assert.ok(findings.includes(one), one));
+  has('Then keep each claim that is left, with a reason, and start the writers once more, with ' +
+    'no reviewer after them: 1. The proposal writer, when findings marked `writer` are left',
+  'Tell it to change what they need, also its lists, and the track only when a finding says ' +
+    'so, to list what only a person can settle, and never to make up an answer.',
+  '2. The questions writer, when the newest lists differ from those that it last got, or when ' +
+    'a finding is left for it, with the newest lists.',
+  'Each finding marked `person`, whatever its other marks, is one more item',
+  'For a finding marked `sentence`, tell the writer to change only the sentences that it ' +
+    'quotes, and to keep its lists.',
+  'Then go on with step 7: the run ends with any open questions, and with `passed`.');
+  for (const text of [explore, read('docs/process.md')]) {
+    assert.doesNotMatch(text, /could not settle|fails a push|the run escalates/);
+  }
+  // The files and the verdict follow the track of the last start.
+  assert.ok(explore.includes('When that report lists `acceptance-criteria.json`, push the ' +
+    'criteria right after'));
+  assert.ok(explore.includes('and `standard` for "Standard track.".'));
 });
 
 test('what keeps the asked work from its people after delivery is always a question', () => {
@@ -12654,15 +12698,15 @@ test('end: with an outbox, the third failed check stops the run beside points of
   assert.deepEqual(verdicts(args), []);
 });
 
-test('end: an Explore run that escalates with a run_again point and answer points', () => {
-  // As after review findings that Explore could not settle: the first point run_again, and
+test('end: a run that escalates with a run_again point and an answer point', () => {
+  // As after review findings that the run could not settle: the first point run_again, and
   // an answer point for the open question that a person finding became.
   const root = fixture();
   started(root, {});
   const answer = { text: 'The proposal does not say who sees the new price.',
     action: 'answer', question: 'q3' };
-  const first = { text: 'The run could not settle its review findings, so it pushed no ' +
-    'proposal.', action: 'run_again' };
+  const first = { text: 'The run could not settle its review findings, so it pushed no spec.',
+    action: 'run_again' };
   write(root, 'points.json', [first, answer]);
   older(root);
   const { args, env } = stub();

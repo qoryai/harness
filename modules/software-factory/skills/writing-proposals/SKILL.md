@@ -206,7 +206,9 @@ point. List each under "What only a person can settle" as an `Add:` item: ask th
 make the change that its fix states, with the fix quoted as its source. It has no
 recommended option. For that kind, the rules above apply as with no module line.
 
-With no full test suite, write the track Standard.
+The full test suite is the `test` command in the `qory.yaml` of the folder whose files
+change: the working folder, a folder of the run or the folder of a destination. Only without
+that command, write the track Standard. A run with no target is no reason for Standard.
 
 When the `serve` row has a command, write one line under the table: `App address: ` and the
 app's address in backticks, from the code explorer's report, a file, or the line
