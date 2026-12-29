@@ -3453,8 +3453,10 @@ test('a session and an agent wait for the end of a command whose call returned e
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('When a call returns before ' +
     'its command ends, wait for the end of that command, never start it again, and read no ' +
     'result before.'));
-  assert.ok(read('software-factory/skills/running-checks/SKILL.md').includes('Wait for the end ' +
-    'of a command whose call returned early, and never start it again.'));
+  for (const skill of ['running-checks', 'writing-acceptance-checks']) {
+    assert.ok(read(`software-factory/skills/${skill}/SKILL.md`).includes('Wait for the end of a ' +
+      'command whose call returned early, and never start it again.'), skill);
+  }
 });
 
 // Catches: a decided behaviour with no criterion asks the member for a word again or stops
@@ -17104,7 +17106,7 @@ test('the push programs pass --inputs before the files to checks.cjs', () => {
 });
 
 // check proposal prints the software-factory object that it used on stderr, for the session to
-// pass to the proposal writer and the proposal reviewer, which have no shell.
+// pass to the proposal writer and the proposal reviewer, which may have no shell.
 test('check proposal prints the extensions that it used on stderr', () => {
   const root = fastWith(BILLING_FILE);
   const files = FILES.proposal.map((f) => path.join(root, f));

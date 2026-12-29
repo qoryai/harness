@@ -19,8 +19,9 @@ modules too. A path that starts with `qory` is in the qory repository at commit 
 ## Codex: the tools key and the sandbox
 
 - qory writes `shell_tool = false` under `[features]` for an agent whose `tools` key lists
-  neither `Bash` nor `PowerShell` (`qory internal/render/codex/codex.go:219-220`,
-  `:261-266`). Whether Codex then runs no command for that agent is untested.
+  none of `Read`, `Grep`, `Glob`, `Bash` and `PowerShell`, or whose `disallowedTools` key lists
+  `Bash` (`qory docs/harness.md:1018` at commit `f6a1b229`). Whether Codex then runs no
+  command for that agent is untested.
 - Codex has no setting for any other tool of an agent.
 - The documentation of Codex 0.162.1 states that subagents inherit the sandbox and approval
   settings of the parent turn, so no sandbox per agent exists. A reviewer's read-only rule,

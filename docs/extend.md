@@ -506,7 +506,7 @@ the fix first; for the first of these, every finding of `check`, each with its c
 line after its fix. `checks.cjs end` and `checks.cjs end --offline` give that fix as a
 finding of the proposal draft and exit with status 1. `check proposal` also prints one line
 on stderr: `Extensions:` and the `software-factory` object that it used, or `Extensions:
-none`. `proposal-writer` and `proposal-reviewer` have no shell, so the Explore session
+none`. `proposal-writer` and `proposal-reviewer` may have no shell, so the Explore session
 passes them that line, unchanged, for the names of the added areas and the removed kinds. A
 run without a wall can push a proposal with no push check, so the checks of the fast track
 bind only walled runs.

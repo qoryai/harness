@@ -259,7 +259,7 @@ module.exports = (lib) => {
   }
 
   function proposal(run, files) {
-    // The proposal writer and the proposal reviewer have no shell to read the extensions, so
+    // The proposal writer and reviewer may have no shell to read the extensions, so
     // check prints the software-factory object that it used, on stderr, and the session
     // passes that line to them unchanged. Extensions that cannot be read, or that break
     // extensions.schema.json or the lists of short-path.json, stop check and push with exit 3
