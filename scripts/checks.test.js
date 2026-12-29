@@ -4927,6 +4927,37 @@ test('panel: a member starts only when its paths match a file of the change', ()
   assert.match(result.lines.at(-1), /^Checked the group reviewers: 3 members, 2 with a file of the change, 2 places;/);
 });
 
+test('the path of an agent\'s file in the harness home is its name for every verb', () => {
+  const { deps, home, work } = panelSetup({ members: [['a-reviewer'], ['b-reviewer']] });
+  const root = path.join(work, 'artifacts');
+  fs.mkdirSync(root);
+  fs.mkdirSync(path.join(home, 'agents'));
+  const names = ['a-reviewer', 'b-reviewer'].map((name) => {
+    const file = path.join(home, 'agents', `${name}.md`);
+    fs.writeFileSync(file, '');
+    return file;
+  });
+  const result = panelCall(deps, names);
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.deepEqual(result.lines.filter((line) => line.startsWith('Start: ')),
+    ['Start: a-reviewer, 1 file of the change.', 'Start: b-reviewer, 1 file of the change.']);
+  const run = (...argv) => call({ ...deps, artifacts: [root] }, argv);
+  assert.equal(run('starts', 'run-1', `review-1-${names[0]}`, '2').out,
+    'review-1-a-reviewer: start 1 of 2.\n');
+  const report = path.join(root, '.reports', 'a-reviewer-1.md');
+  fs.writeFileSync(report, CLEAN);
+  assert.match(run('report', names[0], report).out, /^Recorded the report of a-reviewer\.$/m);
+  // A path that is no agent of the home is refused: one with no file, and one outside the home.
+  const outside = path.join(work, 'agents', 'b-reviewer.md');
+  fs.mkdirSync(path.dirname(outside));
+  fs.writeFileSync(outside, '');
+  for (const wrong of [path.join(home, 'agents', 'c-reviewer.md'), outside]) {
+    const refused = panelCall(deps, [names[0], wrong]);
+    assert.equal(refused.status, 2, refused.out);
+    assert.match(refused.err, /^Give each name of --names as <agent> or <prefix>:<agent>\./);
+  }
+});
+
 // The reviewers of security, data and failures are members of the group role reviewers, each
 // with the paths of its agent file. qory writes those paths into roles.json; the tests read
 // them from the real files, so a change to a glob in a file changes these tests. The value of

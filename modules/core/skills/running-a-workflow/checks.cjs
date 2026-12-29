@@ -64,7 +64,8 @@
 // starts local counts under that key.
 // report and starts take <agent> with the prefix of the runtime, as <prefix>:<agent>, and starts
 // <workflow>-<n>-<prefix>:<agent> too, such as harness:questions-writer; the record and the count
-// leave the prefix out. starts reads and writes starts.json under the lock
+// leave the prefix out. Every verb also takes the path of an agent's file in the harness home,
+// <home>/agents/<agent>.md, as <agent>. starts reads and writes starts.json under the lock
 // .reports/starts.json.lock, as withLock of lib/base.cjs takes it, so that starts at once
 // count each start once. begin and starts use the first artifact folder that exists.
 // keep-points moves `points.json` of the first artifact folder that exists to
@@ -349,7 +350,7 @@ const {
   ARTIFACTS, MAX_FINDING_LINES, Missing, findingLines, plainLine,
 } = require('./lib/base.cjs');
 const { crashed } = require('./lib/offline.cjs');
-const { pluginFolder } = require('./lib/plugin.cjs');
+const { agentPathsToNames, pluginFolder } = require('./lib/plugin.cjs');
 const { loadRegistry } = require('./lib/registry.cjs');
 const { sessionEnv } = require('./lib/run-id.cjs');
 const { pointsType } = require('./types/points.cjs');
@@ -455,7 +456,7 @@ function main(argv, deps = {}) {
       io.out.write([...printed, plainLine(last)].join('\n') + '\n');
     }
   };
-  const [verb, what, ...given] = argv;
+  const [verb, what, ...given] = argv.map((one) => agentPathsToNames(io.plugin, one));
   const offline = verb === 'end' && what === '--offline';
   io.summaryToErr = ['check', 'push', 'end', 'destinations'].includes(verb);
   // Only a verb that is none of VERBS, and a usage, read the registry here: starts and begin

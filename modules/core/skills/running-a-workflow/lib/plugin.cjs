@@ -214,6 +214,20 @@ function namesIn(folders) {
   return names;
 }
 
+// The path of an agent's file at the end of text or before a comma.
+const AGENT_PATH = /\/[^,\n]*?\/agents\/([a-z0-9][a-z0-9-]{0,63})\.md(?=,|$)/g;
+
+// agentPathsToNames returns text with the name of each agent in place of the path of its file,
+// <home>/agents/<agent>.md: in the session of a member, qory writes a reference to an agent as
+// that path. Any other path stays.
+function agentPathsToNames(plugin, text) {
+  return text.replace(AGENT_PATH, (file, name) => {
+    const home = pluginHome(plugin);
+    return home && fs.existsSync(file) && sameFolder(path.dirname(path.dirname(file)), home)
+      ? name : file;
+  });
+}
+
 module.exports = {
-  pluginFolder, pluginFolders, pluginHome, agentFolders, agentNames,
+  pluginFolder, pluginFolders, pluginHome, agentFolders, agentNames, agentPathsToNames,
 };
