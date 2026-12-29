@@ -12,16 +12,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   base's side at those places, runs the tests again, and ends `changes-requested` with one
   `go_back` point per place, such as "This work item no longer fits main: it shows 20 orders on
   a page, and main now shows 10, so the check of AC-2 fails." qory pushes the merge, and the new
-  `then` of the process moves Deliver to Build, which plans that part again. Only a locked check
-  or a check path of the build plan may be red then: with another red test, the run takes the
-  merge back and stops. Before, the run took the merge back and asked a member. It needs a Qory
-  Apiary that lists this verdict in `inputs` with `"from": "return"`.
-  - An update whose package cannot get its version on the new base goes back too. On the Fast
-    track, the developer may also change the paths of `## Track` for a repair or the base's side.
+  `then` of the process moves Deliver to Build, which plans that part again. This also happens
+  when both sides fit only with another build plan, or when a test is still red after two
+  repairs. Only a locked check, or a test file that the base lacks, may be red then: with
+  another red test, the run takes the merge back and stops. Before, the run took the merge back
+  and asked a member. It needs a Qory Apiary that lists this verdict in `inputs` with `"from":
+  "return"`.
+  - An update whose package cannot get its version on the new base, or that then needs a
+    change of code, goes back too. On the Fast track, the developer may also change the paths
+    of `## Track` for a repair or the base's side.
   - `checks.cjs fixes` prints the `go_back` points of a verdict of another process too, with
     its line "Went back: <path>". `demo check` and `step begin` do not count such a verdict as
     a return of Verify, and `implement-plan` makes no fix of its points.
   - `implement-fast-track` gives these points to the developer, as the Fast track has no plan.
+    The developer makes the lost part again, also one that a point of feedback asked for.
 - A version update can take the Fast track, in any language, when only the versions, the
   lockfile and the lines that go with them change. The proposal has the new kind `a version
   update` and lists each changed file, such as `package.json`, `go.sum`, a `Dockerfile` or a

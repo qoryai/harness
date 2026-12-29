@@ -92,9 +92,9 @@ qory commits each merge.
    file that you change.
    ```
 
-3. Check its report, as "Check each report" lists. For a line `Blocked: needs a change to
-   criterion`, `to the answer of` or `the update gets another version`, do "The base's side".
-   With any other `blocked`, take the merge back.
+3. Check its report, as "Check each report" lists. For a line that starts with `Blocked:
+   needs a change to` or `Blocked: the update`, do "The base's side". With any other
+   `blocked`, take the merge back.
 4. Take the merge back when this command prints a line before its last line, or, with
    `<before>`, when its two commands now print a path that `<files>`, `<before>` and
    `<planned>` lack:
@@ -106,11 +106,10 @@ qory commits each merge.
 5. Make the calls of "The tests of the touched files" of `running-a-software-workflow`, with
    `--inputs <inputs>`. After each new start of the developer, do steps 3 and 4 first. This
    session writes no report, so the line "Name these files in your report" asks nothing of it.
-   `<own>` are the red calls of a locked check or of a check path of the build plan.
-   - After a line "No longer fits:" on this merge, `<own>` start no developer, and may stay
-     red.
-   - Still red, all of them `<own>`, with no such line: do "The base's side".
-   - Another call still red, with no such line: take the merge back.
+   `<own>` are the red calls of a locked check, or of a test file that the base lacks:
+   `git -C '<checkout>' ls-tree MERGE_HEAD -- '<path>'` prints nothing for it.
+   - Still red, with no line "No longer fits:" on this merge: do "The base's side".
+   - After such a line, `<own>` may stay red. Those that fail for it start no developer.
    - Another call still red after such a line, the change is not the cause, or it could not
      run: take back each merge, and stop the run with a line, as "Failures" lists: "The run
      stopped at the tests after the merge, because <cause>." `<cause>` is "<what> still
@@ -144,10 +143,10 @@ on with the next checkout.
 
 ## The end
 
-For each line "No longer fits: <path>: <what>" on a merge that is resolved, keep the `go_back`
-point "This work item no longer fits <base>: <what>." When this makes some of `<own>` red, it
-ends with ", so the check of <AC-N> fails." or ", so the checks of <AC-N> and <AC-N> fail."
-`<base>` is the branch in "Merge branch <base>, with conflict markers" that
+For the newest line "No longer fits: <path>: <what>" of each path on a merge that is resolved,
+keep the `go_back` point "This work item no longer fits <base>: <what>." When a locked check is
+red for this, it ends with ", so the check of <AC-N> fails." or ", so the checks of <AC-N> and
+<AC-N> fail." `<base>` is the branch in "Merge branch <base>, with conflict markers" that
 `git -C '<checkout>' show -s --format=%s <merge start>` prints.
 
 When every merge is resolved and you kept no point, run `<qory> run verdict passed` as the

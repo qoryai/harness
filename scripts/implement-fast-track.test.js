@@ -89,9 +89,10 @@ test('the session reads the approved proposal, starts the developer once and com
     'Each line `Fix first: <id>` or `Left unfixed: <id>` is one finding.',
     '`<skill folder>/checks.cjs feedback points`',
     // Catches: a part that a conflict took off the branch, and that no developer makes again.
-    'With a line "Went back: <path>" of `fixes`, the branch lost a part of the change: in "The ' +
-    'step", give `step begin` one more file, `<path>`, and the developer the "Fix first:" ' +
-    'lines above that line, and go on with step 6.',
+    'With a line "Went back: <path>" of `fixes`, go on with step 6, and in "The step", give ' +
+    '`step begin` one more file, `<path>`, and the developer the "Fix first:" lines above that ' +
+    'line, then "The branch lost this part: make it again, also when a point of feedback asked ' +
+    'for it."',
     '`<skill folder>/checks.cjs film pages --way start --inputs <inputs>`', 'Do "The step".',
     'Do "A point of feedback" for each open point of step 4',
     '`<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints "Way: ' +
@@ -368,8 +369,11 @@ test('the developer takes ## Track with the points of feedback as the approved p
     'feedback that you get: change only the files that the first line of `## Track` lists in ' +
     'code spans, and the files of the same kind that a point needs, in `a version update` only ' +
     'documents.');
+  // Catches: a developer who leaves out a lost part, as ## Track does not state a change that a
+  // point of feedback asked for.
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
-    'states, and change nothing that it does not state.');
+    'states, with the part that a line "The branch lost this part" means, and change nothing ' +
+    'else.');
   assert.doesNotMatch(oneLine(text), /the exact change in `## Track`/);
   // A step fix:p<N> has one point, which changes the work within the kind; a point that the
   // code already meets needs no change, and the report has the reply to the point.

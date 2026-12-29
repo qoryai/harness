@@ -552,8 +552,8 @@ the planner, and of a developer on the Fast track, still end with a question to 
 
 `resolve-conflicts` sends the work item back to Build from another process, by the `then` of
 its process, when the work item no longer fits the base. The run asks no question. It keeps the
-base's side at those places and runs the tests of the touched files again. Only a locked check
-or a check path of the build plan may be red then; with any other red call, the run takes the
+base's side at those places and runs the tests of the touched files again. Only a locked check,
+or a test file that the base lacks, may be red then; with any other red call, the run takes the
 merge back and stops. qory pushes the merge, and the verdict has one `go_back` point per
 place, such as "This work item no longer fits main: it shows 20 orders on a page, and main now
 shows 10, so the check of AC-2 fails." (`skills/workflow-resolve-conflicts/SKILL.md`). No
@@ -568,11 +568,11 @@ note. `checks.cjs fixes` of `plan-implementation` reads it there, pulls that ver
 `verdict`, and prints its points as "Fix first:" lines and the line "Went back: <path>"
 after them. A verdict of another process, such as Resolve conflicts, has a line "Went back:"
 too when one of its points is a `go_back` point: `fixes` prints those points alone. On the
-Fast track, `implement-fast-track` gives them to the developer. No other workflow of Build
-passes a line above "Went back:" to an agent.
-`inputs` may list the return of a later stage, such as Verify, beside it, which has no
-`go_back` point: `implement-plan` takes these entries, and `fixes` the others. With that line
-the planner starts also when no criterion changed since the lock, and `step begin` gets
+Fast track, `implement-fast-track` gives them to the developer, who makes the lost part again,
+also one that a point of feedback asked for: that point is closed. No other workflow of Build
+passes a line above "Went back:" to an agent. `inputs` may list the return of a later stage,
+such as Verify, beside it, which has no `go_back` point: `implement-plan` takes these entries,
+and `fixes` the others. With that line the planner starts also when no criterion changed since the lock, and `step begin` gets
 the file of the verdict, so one go-back is planned once. The planner then rewords the
 criterion, plans another way, or reports that it is blocked, which ends with the
 planner's question. `fixes` exits with 3 when it cannot read that verdict.
@@ -767,18 +767,18 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:152-159`). `film pages --way
+(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:153-160`). `film pages --way
 start` reads the build ledger, the points, the findings and the pictures, and prints the way
 of the session. With the change built and no open point, finding or missing picture, such as
 after a note that sorts into no point, the session starts no agent. It pushes nothing,
 unless the newest feedback has a request outside the fast track that the newest build report
-lacks: then it pushes the build report with that request under `## Left out` (`:53-62`).
+lacks: then it pushes the build report with that request under `## Left out` (`:53-63`).
 When only the picture of a criterion is missing, the session takes it in a new pass of
-`small-change`, and starts a developer only to correct the file of a page (`:59-60`,
-`:161-170`). When the criterion is an open finding and an earlier run ended its last step on
+`small-change`, and starts a developer only to correct the file of a page (`:60-61`,
+`:162-171`). When the criterion is an open finding and an earlier run ended its last step on
 this commit with no picture, a developer runs first: only a developer can correct the
 address of a page. After the steps, `film pages --way end` prints whether a session whose
-steps all replayed takes a picture that is due (`:65-68`;
+steps all replayed takes a picture that is due (`:66-69`;
 `skills/running-a-software-workflow/verbs/film.cjs:1466-1517`).
 
 ## The fast track
@@ -827,7 +827,7 @@ is `{track: fast-track}`.
   checks. `implement-fast-track` keeps them: its proof leaves out each locked check that the
   change adds with the bytes of the lock
   (`skills/running-a-software-workflow/lib/proof.cjs`, `lockedAdds`), and it runs them with
-  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:105-112`).
+  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:106-113`).
   `analyze-feedback` has no track condition: on the fast track, it sorts a person's
   feedback into points before `implement-fast-track` reads them.
 - When no run stored a required output of Build, Qory Apiary runs another round of the last
@@ -922,7 +922,7 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:102-112`, `:177-189`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:103-113`, `:178-190`,
   `skills/running-a-software-workflow/lib/proof.cjs:613-644`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

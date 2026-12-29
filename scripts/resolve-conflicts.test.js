@@ -183,8 +183,17 @@ test('what no longer fits the base goes back to Build, and the run asks no quest
     'after a choice about the product, a changed criterion or a changed answer, keep the ' +
     'base\'s side, and report "No longer fits: <path>: <what the work item does, and what the ' +
     'base does there now, in words that a member knows>".',
-  'For a line `Blocked: needs a change to criterion`, `to the answer of` or `the update gets ' +
-    'another version`, do "The base\'s side". With any other `blocked`, take the merge back.');
+  'For a line that starts with `Blocked: needs a change to` or `Blocked: the update`, do "The ' +
+    'base\'s side". With any other `blocked`, take the merge back.');
+  // Catches: a line of the developer for a changed criterion, answer or build plan, another
+  // version or a change of code that starts in another way, and takes the merge back.
+  const developer = fs.readFileSync(path.join(MODULES,
+    'software-factory/agents/software-developer.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const line of ['needs a change to criterion <ac-N>', 'needs a change to the answer of ' +
+    '<question id>', 'needs a change to the build plan', 'the update needs a change of code',
+  'the update gets another version']) {
+    assert.ok(developer.includes(`\`Blocked: ${line}: `), line);
+  }
   // Catches: an update that the base has passed, and that stops the run in place of going
   // back to Build, or that is taken back for a manifest with no conflict.
   inOrder(section('A merge'), '`<planned>` are the Files of the build plan in this folder, or ' +
@@ -194,8 +203,10 @@ test('what no longer fits the base goes back to Build, and the run asks no quest
   inOrder(section('The base\'s side'), 'Once per merge, start the developer again',
     '"Keep the base\'s side where the work item no longer fits it."', 'go on with step 3.',
     'The second time, or with no line "No longer fits:" in its report, take the merge back.');
-  inOrder(section('The end'), 'For each line "No longer fits: <path>: <what>" on a merge that ' +
-    'is resolved, keep the `go_back` point "This work item no longer fits <base>: <what>."',
+  // Catches: two points on one path, of two reports of the developer.
+  inOrder(section('The end'), 'For the newest line "No longer fits: <path>: <what>" of each ' +
+    'path on a merge that is resolved, keep the `go_back` point "This work item no longer fits ' +
+    '<base>: <what>." When a locked check is red for this,',
   '", so the check of <AC-N> fails."', '", so the checks of <AC-N> and <AC-N> fail."');
   assert.doesNotMatch(FLAT, /questions writer|`answer` point|a choice for a member/);
 });
@@ -227,10 +238,11 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   assert.doesNotMatch(FLAT, /`run targeted/);
   inOrder(section('A merge'), 'Do "The tests of the touched files" of `running-checks` for ' +
     '<touched>, and each other file that you change.', '`<own>` are the red calls of a locked ' +
-    'check or of a check path of the build plan.', 'After a line "No longer fits:" on this ' +
-    'merge, `<own>` start no developer, and may stay red.', 'Still red, all of them `<own>`, ' +
-    'with no such line: do "The base\'s side".', 'Another call still red, with no such line: ' +
-    'take the merge back.',
+    'check, or of a test file that the base lacks:',
+  // Catches: a work item whose red test of the base asks a member in place of going back.
+  'Still red, with no line "No longer fits:" on this merge: do "The base\'s side".',
+  // Catches: an own check that broke for another cause, and that nobody repairs.
+  'After such a line, `<own>` may stay red. Those that fail for it start no developer.',
   // Catches: a merge with the base's side that is pushed though it breaks another test.
   'Another call still red after such a line, the change is not the cause, or it could not run: ' +
     'take back each merge, and stop the run with a line, as "Failures" lists: "The run stopped ' +
@@ -321,6 +333,7 @@ const TOUCHED = of(/<skill folder>\/checks\.cjs (paths touched [^\n]+)\n/);
 const CHANGED = of(/(git -C '<checkout>' \S+ \S+ diff --name-only --no-renames <merge start> -- ':[^\n]+\n *git -C '<checkout>' \S+ \S+ ls-files [^\n]+)\n/);
 const LEFT = of(/<skill folder>\/checks\.cjs (paths markers [^\n]+)\n/);
 const BASE = of(/`(git -C '<checkout>' show [^`]+)`/);
+const LACKS = of(/`(git -C '<checkout>' ls-tree [^`]+)`/);
 const BACK = of(/(git -C '<checkout>' reset -q\ngit -C '<checkout>' stash push [^\n]+)\n/);
 // paths runs command, a call of checks.cjs paths, in dir, with the quotes of the shell
 // removed. It returns its status and the lines before its last line, and its last line.
@@ -414,6 +427,15 @@ test('a merge taken back leaves the files of HEAD', () => {
       assert.notEqual(shell(m.dir, 'git rev-parse -q --verify MERGE_HEAD').status, 0, name);
     }
   }
+});
+
+test('a test file is one of the work item when the base lacks it', () => {
+  // Catches: a red test of the base that counts as one of the work item, and is pushed.
+  const { dir } = conflicted(fresh('own'));
+  const lacks = (file) =>
+    sh(dir, LACKS.replace('<checkout>', '.').replace('<path>', file)) === '';
+  assert.deepEqual(['draft.txt', 'base.txt', 'new.txt', 'both.txt'].map(lacks),
+    [true, false, false, false]);
 });
 
 test('the commands find each path that only the session changed, with no conflict in it', () => {

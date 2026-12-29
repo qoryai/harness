@@ -60,14 +60,15 @@ fix.
 In implement-fast-track, you get the path of the approved `proposal.md` in place of the
 build plan, and the first line of its `## Track`, "Fast track: <kind>.
 <exact change>". In the step `small-change`, that line is the whole change: make it as it
-states, and change nothing that it does not state. In a step `fix:p<N>`, you get one point
-of feedback in place of the change: a line `Fix first: p<N>: <change>`: meet it, also where
-it changes the exact change of that line or needs another file of the same kind, and change
-nothing that it does not state. When the code already meets the point, change no file. Fix
-the true findings that you also get in the same files. Run only `run lint --inputs <path>`
-and `run build --inputs <path>`. For `a version update`, also `command`, `run types` and
-`run targeted` with no path. When the update needs a change of code, change no code, and
-report `Blocked: the update needs a change of code: <what>`. When the lockfile gets another
+states, with the part that a line "The branch lost this part" means, and change nothing
+else. In a step `fix:p<N>`, you get one point of feedback in place of the change: a line
+`Fix first: p<N>: <change>`: meet it, also where it changes the exact change of that line or
+needs another file of the same kind, and change nothing that it does not state. When the
+code already meets the point, change no file. Fix the true findings that you also get in the
+same files. Run only `run lint --inputs <path>` and `run build --inputs <path>`. For
+`a version update`, also `command`, `run types` and `run targeted` with no path. When the
+update needs a change of code, change no code, and report `Blocked: the update needs a
+change of code: <what>`. When the lockfile gets another
 version of a package than `## Track` or the point states, report `Blocked: the update gets
 another version: <package> <stated version>, the lockfile has <version>`.
 
