@@ -18,9 +18,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   On a machine, nothing changes.
 - On a member's computer with no ffmpeg or no browser, `film`, `demo run` and `preflight` say
   what to install, such as "Install ffmpeg, restart this program, then take the work item
-  again: the film needs it." The run ends with that line as a point `run_again`, so the member
-  reads it and runs again. A browser that is installed and fails still stops the run as a
-  problem in Qory, and so does each missing program on a machine.
+  again: the film needs it." When the demos need it, the run ends with that line as a point
+  `run_again`, so the member reads it and runs again.
 - `film steps` counts only the demo scenarios with a film. Before, it printed "Filmed 1 demo
   scenario" also when ffmpeg was missing.
 - `checks.cjs hooks` takes `--inputs <file>`, which qory adds to each verb that it runs in a
