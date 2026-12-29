@@ -282,7 +282,7 @@ The changes that count:
   A file that the index marks skip-worktree or assume-unchanged counts when its content
   differs (`skills/running-a-software-workflow/lib/git.cjs:243-251`).
 - An untracked Result file of the build plan is no change, as for `step` and `scope`
-  (`skills/running-a-software-workflow/lib/plan.cjs:760-776`).
+  (`skills/running-a-software-workflow/lib/plan.cjs:760-777`).
 - A checkout where qory's merge of the base is in progress has no such change: qory commits
   it after the session. The merge is in progress when `MERGE_HEAD` is the second parent of a
   `merge_start` of `qory`, or of an entry of `qory.change_requests`

@@ -757,11 +757,13 @@ module.exports = (lib) => {
     return work.changed.filter((file) => !(work.untracked.has(file) && results.has(file)));
   }
 
-  // resultFiles returns the set of the Result files of folder, '.' or the name of a folder of
-  // the run, each as a path from top, the top of its checkout: those of the plan that the
-  // session started with, which run reads, and of the newest pulled one. It has none of a plan
-  // that cannot be read. io is the io of the call, whose cwd is the working folder.
-  function resultFiles(io, top, folder = '.') {
+  // resultFiles returns the set of the Result files of place, '.', the name of a folder of the
+  // run, or the path of a further repository, whose rows are those of '.', as for run locked.
+  // Each is a path from top, the top of its checkout: those of the plan that the session
+  // started with, which run reads, and of the newest pulled one. It has none of a plan that
+  // cannot be read. io is the io of the call, whose cwd is the working folder.
+  function resultFiles(io, top, place = '.') {
+    const folder = place.includes('/') ? '.' : place;
     const files = [() => io, () => starts.planIo(io, undefined, starts.homeStart(io).start)]
       .flatMap((from) => {
         try {
