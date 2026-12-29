@@ -767,18 +767,18 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:127-134`). `film pages --way
+(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:129-136`). `film pages --way
 start` reads the build ledger, the points, the findings and the pictures, and prints the way
 of the session. With the change built and no open point, finding or missing picture, such as
 after a note that sorts into no point, the session starts no agent. It pushes nothing,
 unless the newest feedback has a request outside the fast track that the newest build report
-lacks: then it pushes the build report with that request under `## Left out` (`:53-59`).
+lacks: then it pushes the build report with that request under `## Left out` (`:53-61`).
 When only the picture of a criterion is missing, the session takes it in a new pass of
-`small-change`, and starts a developer only to correct the file of a page (`:56-57`,
-`:136-145`). When the criterion is an open finding and an earlier run ended its last step on
+`small-change`, and starts a developer only to correct the file of a page (`:58-59`,
+`:138-147`). When the criterion is an open finding and an earlier run ended its last step on
 this commit with no picture, a developer runs first: only a developer can correct the
 address of a page. After the steps, `film pages --way end` prints whether a session whose
-steps all replayed takes a picture that is due (`:62-65`;
+steps all replayed takes a picture that is due (`:64-67`;
 `skills/running-a-software-workflow/verbs/film.cjs:1466-1517`).
 
 ## The fast track
@@ -914,7 +914,7 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:97-106`, `:152-164`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:99-108`, `:154-166`,
   `skills/running-a-software-workflow/lib/proof.cjs:554-583`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
