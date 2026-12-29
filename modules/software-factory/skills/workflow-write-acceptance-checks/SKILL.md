@@ -68,8 +68,7 @@ the questions writer with the artifact folder and the time.
      work item back to Explore, so that a run there writes the acceptance criteria."
    - With no live Tests criterion, do "No check to write".
    - With no deliverable, skip the next case, and tell the writer and the reviewer at each
-     start that each Tests check is at a new path that one targeted row matches, as
-     `writing-acceptance-checks` lists.
+     start that each Tests check is at a new path that one targeted row matches.
    - When a live Tests criterion is in the Criteria cell of no row with a check path, start
      no agent, push nothing, and end as "Points" lists, with one `run_again` point for each.
      Its text is "The build plan has no check path for <criterion>, a criterion planned as
