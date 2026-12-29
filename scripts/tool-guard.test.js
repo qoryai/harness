@@ -5801,6 +5801,17 @@ test('the guard denies Edit, MultiEdit and NotebookEdit of .env and .gemini/.env
   }
 });
 
+test('the read rules of Claude Code deny .env and .env.*, then open the four env templates', () => {
+  // On Claude Code 2.1.358, a rule with ! opens a file only after the rule that denies it, and
+  // only with **/ (modules/software-factory/docs/settings.md, "Files with secrets").
+  const { deny } = JSON.parse(fs.readFileSync(path.join(MODULES,
+    'software-factory/settings/claude/settings.json'), 'utf8')).permissions;
+  assert.deepEqual(deny.filter((rule) => rule.startsWith('Read(')), [
+    'Read(./.env)', 'Read(./.env.*)', 'Read(**/.env)', 'Read(**/.env.*)',
+    'Read(!**/.env.example)', 'Read(!**/.env.sample)', 'Read(!**/.env.template)',
+    'Read(!**/.env.dist)']);
+});
+
 test('a write that names .env as text passes, and a patch that writes the file .env is denied', () => {
   const reports = require(path.join(HOOKS, 'reports-guard.cjs'));
   const work = next('gitignore');
