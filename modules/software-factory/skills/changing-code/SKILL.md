@@ -42,7 +42,7 @@ folder.
   ask only to change that check. Then change no file. While the check has the problem, report
   `Blocked: needs the acceptance checks written again`. Once it was written again without the
   problem, report `Reply: fixed: the check was written again`.
-- In resolve-conflicts, change only the files of the line "Change only these files.",
+- In resolve-conflicts, change only the files that the line "Change only these files" lists,
   also in `.qory/change-requests/<name>`.
 - In implement-fast-track, a file `<name>: <path>` of `## Track` is `<path>` in
   `.qory/change-requests/<name>`.

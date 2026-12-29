@@ -44,7 +44,7 @@ workflows:
   write-demo-scenarios: {name: Write demo scenarios, tier: balanced, access: read}
   write-specification: {name: Write specification, tier: thinking, access: read}
   resolve-conflicts: {name: Resolve conflicts, tier: thinking, access: write,
-    plan: build-plan}
+    plan: build-plan, docker: true}
   analyze-feedback: {name: Analyze feedback, tier: thinking, access: write,
     plan: build-plan}
   fix-failed-checks: {name: Fix failed checks, tier: balanced, access: write,

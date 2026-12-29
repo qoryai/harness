@@ -371,3 +371,33 @@ When `changes` exits with 1, end the session with "The run stopped at the compar
 criteria with the acceptance lock, because its format checks could not load.", after you
 write it as `{"reason": "<the line>", "module": "<qory.workflow.module of the input file>"}`
 to `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
+
+## The tests of the touched files
+
+The developer reports one line per touched file: `- <touched file>: <its test files, or
+none>`. Then make these calls, one at a time, with `--folder <name>` for another folder than
+the working folder, but not on `run locked`:
+
+1. `run build`.
+2. `run targeted '<path>'` for each test file of those lines, one path per call.
+3. `run locked <criterion>` for each locked criterion of a deliverable whose Files cover a
+   touched file.
+4. When 2 and 3 ran no test, `run targeted '<path>'` for each check path of the folder's
+   deliverables, one path per call, and `run locked`.
+
+In a folder with no `targeted` command, with no build plan and on the Fast track, `run
+targeted` with no path, the project's `test` command, takes the place of 2 to 4.
+
+- "not run" in the last line: the base skips the same tests. The call is not red, and it ran
+  no test.
+- Could not run: the call exits with 2 or 3, ran past its time limit, or is a `run targeted`
+  whose last line starts with "Ran no". The same counts when no call ran a test. Start no
+  developer for it.
+- Red: the last line says red, or the call exits with 1 for another cause. Then:
+  1. At the first red of a call, make it once more with `--start`, which runs it on the
+     commit before the change. In place of `run locked`, it is `run targeted '<path>'
+     --start` with the path of the check. When it fails there in the same way, the change is
+     not the cause: start no developer for it.
+  2. When the change is the cause, start the developer again with the red lines, twice at
+     most, and make all calls again after each start.
+  3. Still red: a call is red after the second of these starts.

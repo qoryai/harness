@@ -8,6 +8,27 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Resolve conflicts runs the tests of the touched files, one test file per call, before qory
+  pushes a merge: the files with a conflict, those that both sides changed and those that the
+  developer changed. The locked checks of their criteria run too, and with no test from these,
+  every check of the build plan. A build or test that also fails without the merge, or that
+  cannot run, stops the run with "The run stopped at the tests after the merge, because
+  <cause>." The developer repairs any other red one, twice at most, also in other files of the
+  build plan. This also counts for a merge in the folder of another change request. With several
+  merges, no check runs before each conflict is resolved. The session gets a Docker daemon for
+  tests that open the app, so its run needs an image that allows Docker. Before, the run started
+  every test of the project, one red test took the merge back, and a merge in another folder, or
+  with no build plan, was pushed with no test.
+- `checks.cjs paths touched <checkout> <merge start>` prints the files that conflict and those
+  that both sides changed. During a merge of the base, `run --start` runs a check on the commit
+  before the merge, and `run targeted` with no path runs the project's `test` command in a
+  folder with no `targeted` command. `run --folder` then also works for a change request with
+  no section of commands in the build plan.
+- Acceptance checks can run at the same time. Each check makes a temporary folder with a new
+  name in each run, and shares no folder or file that it writes, and no port that it listens
+  on, with another test file. A check that breaks this rule is a blocking finding of
+  `check-reviewer`. Before, checks that used one folder with a fixed name failed when the test
+  tool ran them together.
 - A criterion that several steps of a demo show in parts has a link to each of these moments in
   the film, such as "Watch at 1:12" and "1:30". `demo-reviewer` names each step that shows a
   part, and `film record` and `matrix` keep them all. A step that shows the criterion whole is
@@ -378,7 +399,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Locked checks reach the app at `QORY_APP_ADDRESS`. When the build plan has a `serve` row,
   the lock writes `start` to the step manifest: the serve command, the port of the App
   address and the targeted-check limit, so qory starts the app before the checks in Verify.
-  In a session with a Docker daemon (Implement plan), `run targeted` and `run locked` start
+  In a session with a Docker daemon, `run targeted` and `run locked` start
   the app, or use the one that answers at the App address, set `QORY_APP_ADDRESS` to
   `http://<host>:<port>/` and stop the app after. An app that does not start runs no check,
   and `run` exits 3 with the cause. A session with no daemon starts no app: a check that

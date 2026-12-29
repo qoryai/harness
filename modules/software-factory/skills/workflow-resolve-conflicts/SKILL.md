@@ -41,19 +41,21 @@ qory commits each merge.
    progress in `.`, run `<qory> run verdict passed` as the last command, and end with "The
    base merged with no conflict." With no merge in progress otherwise, keep the point "The
    conflicts could not be resolved.", and go to step 5.
-3. When `.` has a merge in progress, read with `run-artifacts` the `## Commands` of the
-   newest build plan in `<start>`, or on the Fast track the first two lines of `## Track`
-   of the approved proposal. With none, take the merge of `.` back; on a change request,
-   keep it and, in step 5 of "A merge", run only the last item.
-4. Do "A merge" for each checkout with a merge in progress.
+3. Read with `run-artifacts` the `## Deliverables` and each table of commands of the newest
+   build plan in `<start>`, or on the Fast track the first two lines of `## Track` of the
+   approved proposal. With none, take a merge of `.` back, but keep it on a change request.
+4. Do steps 1 to 4 of "A merge" for each checkout with a merge in progress, then steps 5 and
+   6 for each that you did not take back, so that no check runs beside a conflict marker.
 5. Do "The end".
 
 ## A merge
 
-1. `<files>` are the paths that this command prints before its last line:
+1. `<files>` are the paths that the first command prints before its last line, and
+   `<touched>` those of the second, which adds each file that both sides changed:
 
    ```
    <skill folder>/checks.cjs paths conflicts '<checkout>' <merge start>
+   <skill folder>/checks.cjs paths touched '<checkout>' <merge start>
    ```
 
    In another checkout than `.`, and on the Fast track, `<before>` are the paths that these
@@ -64,11 +66,12 @@ qory commits each merge.
    git -C '<checkout>' -c core.quotePath=false ls-files --others --exclude-standard -- ':/' ':!/.qory'
    ```
 
-2. Run `notes <agent>` with `<files>`, as "Notes in a start" lists. Start the developer
-   once, with `<inputs>`, `<folder>`, the run's number, the notes file, the line "Further
+2. Run `notes <agent>` with `<files>`, as "Notes in a start" lists. Start the developer with
+   `<inputs>`, `<folder>`, the run's number, the notes file, the line "Further
    repositories", `<checkout>`, `<files>`, and the build plan, or on the Fast track the
-   proposal and the two lines of `## Track`. Add these lines, the last but one only with
-   `<before>`, and the last one only in another checkout than `.`:
+   proposal and the two lines of `## Track`. In another checkout than `.`, add the line
+   "Folder: <name> at <checkout>". While another checkout has conflict markers, add the line
+   "Run no check yet, and report the test files." Add these lines:
 
    ```
    qory merged the base into <checkout>, and these files conflict.
@@ -76,33 +79,35 @@ qory commits each merge.
    An answer in the newest questions settles its choice.
    When a conflict hides a choice about the product, change no file, and report
    "Blocked: a choice for a member: <path>: <the choice, as one question>".
-   Change only these files.
-   Run no check, and read no build plan.
+   Change only these files, and for a repair also the Files of the build plan in this folder.
+   Do "The tests of the touched files" of `running-checks` for <touched>, and each other
+   file that you change.
    ```
 
 3. Check its report, as "Check each report" lists. With `blocked`, take the merge back. For
    an item under "Changed:", do "A change an agent made".
-4. Each line that this command prints before its last line is red, and with `<before>`,
-   each path that its two commands now print that neither `<files>` nor `<before>` has:
+4. Take the merge back when this command prints a line before its last line, or, with
+   `<before>`, when its two commands now print a path that `<files>`, `<before>` and the
+   Files of the build plan in this folder lack:
 
    ```
    <skill folder>/checks.cjs paths markers '<checkout>' '<file>'...
    ```
 
-5. With no red line, the merge is resolved in another checkout than `.`; in a named change
-   request's folder, once `scope --plan --inputs <inputs> --folder <name>` exits 0: it
-   allows that change request's files and the conflicts of its base. In `.`, run these calls
-   of `checks.cjs`:
-   - `run build --inputs <inputs>`
-   - `run targeted --inputs <inputs>`, with no path, when `## Commands` has a `targeted`
-     command, or on the Fast track
-   - off the Fast track, `scope --plan --inputs <inputs>`, then `lock --verify`
-
-   When each `run` is green and each other call exits with 0, the merge is resolved. A `run
-   targeted` whose last line says "not run" counts as green: the base skips the same tests.
-   This session writes no report, so the line "Name these files in your report" asks nothing
-   of it. With 2 or 3, end as "Failures" lists.
-6. With a red line, a `run` whose last line says red, or a 1, take the merge back.
+5. Make the calls of "The tests of the touched files" of `running-a-software-workflow`, with
+   `--inputs <inputs>`. After each new start of the developer, do steps 3 and 4 first. This
+   session writes no report, so the line "Name these files in your report" asks nothing of it.
+   - Still red: take the merge back.
+   - The change is not the cause, or it could not run: take back each merge, and stop the run
+     with a line, as "Failures" lists: "The run stopped at the tests after the merge, because
+     <cause>." `<cause>` is "<what> also fails without the merge", "<what> could not run:
+     <why, in one clause>", or "no test could run". `<what>` is the test file, "the build",
+     or for the project's `test` command, "the test command".
+6. With no red call, run in `.`, off the Fast track, `scope --plan --inputs <inputs>`, then
+   `lock --verify`, and in a named change request's folder `scope --plan --inputs <inputs>
+   --folder <name>`: it allows that change request's files and the conflicts of its base.
+   When each exits with 0, the merge is resolved. With a 1, take it back. With 2 or 3, end as
+   "Failures" lists.
 
 ## A merge taken back
 
