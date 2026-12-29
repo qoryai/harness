@@ -5287,6 +5287,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Resolve conflicts takes each merge back when the project's install command fails. Before,
+  qory pushed the merge with no test run.
 - When a criterion that a demo shows changes, or is removed, the other demo scenarios follow:
   the scenario writer also changes each intro, starting state, step and result that the change
   makes wrong, and nothing else there. This happens for a person's feedback, and in

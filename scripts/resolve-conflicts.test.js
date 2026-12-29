@@ -247,7 +247,15 @@ test('the session passes only with every merge resolved', () => {
     'run verdict passed` as the last command, and end with "The run resolved the conflict."',
   'Otherwise end as ' +
     '"Points" lists, with the points that you kept, never with `passed`.', 'A failure takes ' +
-    'back each merge before it ends');
+    'back each merge before it ends',
+  // Catches: a merge that qory pushes with no test run, as its install failed. The rules for a
+  // failed install come before each line that does not name their section.
+  'Before an end by "A failed install" of `running-a-software-workflow`, take back each merge ' +
+    'too, and keep only the point of that section.');
+  const rules = oneLine(fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/SKILL.md'), 'utf8'));
+  inOrder(rules, '## A failed install', 'It comes before every line of your workflow for that ' +
+    'call or report that does not name this section', 'The install command in qory.yaml failed.');
   assert.equal(FLAT.match(/run verdict passed/g).length, 2);
   // The stage has no loop: with another point, changes-requested would leave the conflict.
   assert.ok(FLAT.includes('The stage has this one workflow and no loop, so an end through ' +
