@@ -138,4 +138,6 @@ Keep one point, and go on with the next checkout:
 When every merge is resolved, run `<qory> run verdict passed` as the last command, and end
 with "The run resolved the conflict." Otherwise end as "Points" lists, with the points that
 you kept, never with `passed`. A failure takes back each merge before it ends as "Failures"
-lists, with "The conflicts could not be resolved." for "Any other case".
+lists, with "The conflicts could not be resolved." for "Any other case". Before an end by "A
+failed install" of `running-a-software-workflow`, take back each merge too, and keep only
+the point of that section.

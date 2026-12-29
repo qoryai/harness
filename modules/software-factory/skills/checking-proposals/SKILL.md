@@ -139,6 +139,8 @@ marked `writer`, `direction` and `no break`, with the fix "Standard track.":
 - A tests-only change that leaves out a test that goes or checks less, or its reason.
 - A removal of something that is still used, also by its name in a text, a setting or a route:
   search again.
+- The `test` command does not cover the folder of a version update or of a package that goes, or
+  the project commits its vendored packages.
 
 On the fast track, each command of `## Commands` and the line `App address:` come from the
 code explorer's report, a file or a module line: read each `found:` Source. A command that

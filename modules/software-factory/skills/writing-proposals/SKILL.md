@@ -164,7 +164,8 @@ Write `## Track` in one of two forms:
   - For a removal of unused code: what goes, with the manifest and the lockfile of a package.
     Search for each use, also by name in texts, settings and routes, and list the files that
     you read for it under `## Sources`. With a use, or when you cannot tell, write "Standard
-    track.".
+    track.". Write it also for a package in a subfolder that the `test` command does not
+    reach, and in a project that commits its vendored packages, such as `vendor/`.
 
 List each changed file as a `file` entry of `sources.json` and under `## Sources`, by its
 exact path, never a folder or a pattern. A change to a file with no extension takes the
@@ -312,7 +313,8 @@ blocker. Each package that a person asks to move is a main package.
   requirements.", or the blocker you found.
 - Write no other point on a package, and no change of behaviour.
 - Propose the fast track when the release notes ask for no change of code, else the standard
-  track.
+  track. Also propose the standard track when the `test` command does not reach the subfolder
+  of the update, and in a project that commits its vendored packages, such as `vendor/`.
 
 ## A run with no number
 

@@ -50,6 +50,12 @@ The plan lists each package that moves, with its versions today and after, in th
 deliverable that moves the main package. Move them together, the lockfile with the manifest:
 leave none behind, unless a person's word keeps it back.
 
+## Vendored packages
+
+`lock-go` also writes a committed `vendor/` folder. To move a package there, edit `go.mod`,
+then run only `lock-go`. Change no file of `vendor/` by hand, and review only its
+`modules.txt`.
+
 ## Findings
 
 - A coupled package that a spec, a plan or a change leaves at its old version is a finding.

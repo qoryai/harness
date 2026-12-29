@@ -15,19 +15,24 @@ run, as the tests of the project do, so that code gets no access that the agent 
 wall and its proxy limit the network, and the `writes` globs of the row and the verb
 `scope` limit the files.
 The verb adds no flag that turns such scripts off: it runs the `command` of the row with
-the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:149-151`). A
+the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:165-168`). A
 module that wants such a flag writes it into the `command` of its row in
 `change-commands.json`.
 
 With `--folder <name>`, the verb runs the row in the checkout of that folder of the run,
 with its files, the settings of its entry in `qory.change_requests` and its limits
-(`skills/running-a-software-workflow/verbs/command.cjs:104-113`, `:136-137`), so that a
+(`skills/running-a-software-workflow/verbs/command.cjs:112-128`, `:152-153`), so that a
 writer of a step there adds a package to that folder. The folder is inside the working
 folder, where the wall lets the writer write, so qory needs no new form for it.
 
+With `--in <path>`, the verb runs the row in that folder of the checkout, and matches `when` and
+`writes` from there, so each row of each module works in a subfolder unchanged. A change outside
+the folder is red. The agent gives the folder, since a checkout can have a lockfile of one tool
+in several folders. The install and fetch commands run in the top folder.
+
 The guard of change commands points the agent to the verb, and the wall is the limit. The
 guard matches a shell call only when its command word has the base name of the program of
-a row (`skills/running-a-software-workflow/lib/change-commands.cjs:240-259`). The guard
+a row (`skills/running-a-software-workflow/lib/change-commands.cjs:287-300`). The guard
 does not match these calls:
 
 - a program under another name, such as a copy of it or a link to it;

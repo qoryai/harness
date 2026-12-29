@@ -36,6 +36,7 @@ section "Checks" of `running-a-workflow` describes, with these forms:
 <skill folder>/checks.cjs film result <id>
 <skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs command <name> [<argument>...] --inputs <path> [--folder <name>]
+    [--in <path>]
 <skill folder>/checks.cjs undo --find <text> [--folder <name or clone>]
 <skill folder>/checks.cjs undo <commit>... --check [--folder <name or clone>]
 <skill folder>/checks.cjs undo <commit>... --inputs <path> [--folder <name>]
@@ -329,12 +330,13 @@ it, and they add a package or generate a file only with this verb.
 1. Give the name, such as `add`. An unknown name exits 3 and lists the names.
 2. Give each argument as a separate word, with no leading `-`.
 3. The command runs in the top folder of the checkout, or of the folder of
-   `--folder <name>`.
+   `--folder <name>`. For a lockfile in a subfolder, add `--in <path>`, such as `--in infra`.
 
 To move a package, run `update-<manager> <package>`, such as `update-cargo serde`. To add or
 remove one, or to change its range, edit the manifest, then run `lock-<manager>`, such as
-`lock-npm`. npm and yarn 1 have only `lock-<manager>`. For Go, run `lock-go` after `update-go`.
-The call then installs the packages, with the project's install command.
+`lock-npm`. npm and yarn 1 have only `lock-<manager>`. For Go, run `lock-go` after `update-go`,
+and after a change of the imports. With a committed `vendor/`, edit `go.mod` and run only
+`lock-go`. The call then installs the packages, with the project's install command.
 
 The call is red when the command exits other than 0, makes a commit, or changes a path that
 the module does not list for it. Undo the change to the path in the first line, or end the

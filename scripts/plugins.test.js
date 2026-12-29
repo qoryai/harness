@@ -519,7 +519,8 @@ const PACKAGE_MANAGERS = [
     takes: ['github.com/BurntSushi/toml@v1.4.0', 'golang.org/x/text', 'go@1.25.0',
       'toolchain@go1.25.0'],
     refuses: ['golang.org/x/text@none', './a', 'https://example.com/a'],
-    denies: [['go get example.com/a', 'update-go'], ['go mod tidy', 'lock-go']] },
+    denies: [['go get example.com/a', 'update-go'], ['go mod tidy', 'lock-go'],
+      ['go mod vendor', 'lock-go']] },
   { files: ['Cargo.lock'], names: ['update-cargo', 'lock-cargo'], takes: ['serde', 'rand@0.8.5'],
     refuses: ['https://example.com/a#b'], denies: [['cargo update', 'update-cargo']] },
   { files: ['Gemfile.lock'], names: ['update-bundler', 'lock-bundler'],
@@ -530,7 +531,8 @@ const PACKAGE_MANAGERS = [
     refuses: ['monolog', 'a/b:dev-main'], denies: [['composer update', 'update-composer']] },
   { files: ['mix.lock'], names: ['update-mix', 'lock-mix'], takes: ['phoenix_live_view'],
     refuses: ['../a'],
-    denies: [['mix deps.update jason', 'update-mix'], ['mix deps.get', 'lock-mix']] },
+    denies: [['mix deps.update jason', 'update-mix'], ['mix deps.get', 'lock-mix'],
+      ['mix deps.unlock --unused', 'lock-mix']] },
 ];
 
 test('package-managers offers the commands of each lockfile, with the packages they take', () => {
@@ -561,6 +563,13 @@ test('package-managers offers the commands of each lockfile, with the packages t
     }
   }
   assert.deepEqual([...listed].sort(), [...new Set(rows.map((row) => row.name))].sort());
+  // A lock row of Go writes vendor/ only when the project commits it.
+  const lockGo = (...files) => rowFor([{ name: 'x', folder: 'x', rows }], files, 'lock-go')
+    .found.row;
+  assert.equal(lockGo('go.mod').command, 'go mod tidy');
+  const vendored = lockGo('go.mod', 'vendor/modules.txt');
+  assert.deepEqual([vendored.command, vendored.writes], ['go mod tidy && go mod vendor',
+    ['go.mod', 'go.sum', 'vendor/**']]);
   // Two lockfiles get the commands of both, and one below the top folder gets none.
   assert.deepEqual(offered(['Gemfile.lock', 'yarn.lock']),
     ['lock-yarn', 'update-bundler', 'lock-bundler']);

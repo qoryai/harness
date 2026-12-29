@@ -12,9 +12,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change`, `a tests-only change` and `a removal of unused code`.
   - A run takes only the files that the proposal lists, documents, and in a bug fix tests. A
     tests-only change takes only tests and documents. The sensitive areas stay closed, but a
-    removal may take a package out of `dependencies`.
+    removal may take a package out of `dependencies`, with the limits of a version update on
+    subfolders and vendored packages.
   - A bug fix needs a test that fails before the change. Without one, the run ends with "The
     change did not finish: no test shows the bug."
+  - The new command `checks.cjs undo` writes the reverse of merged commits. A run compares the
+    change with the reverse, and ends when it is more than the undo.
   - Lint, the type check, the build and the tests run before the commit. When one is red, or the
     change needs more than the proposal states, nothing of the change is pushed, and a member can
     switch the work item to Standard.
@@ -68,6 +71,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Gemfile.lock` and `yarn.lock`, gets the commands of both. The policy of the run must allow
   the hosts of the manager. Before, only a project that listed the module `pnpm` had such
   commands.
+- `checks.cjs command <name> --in <path>` runs a change command in a subfolder of the checkout,
+  such as `command lock-npm --in tools/web` for the lockfile there. The install command of
+  `qory.yaml` still runs in the top folder. In a Go project that commits `vendor/`, `lock-go`
+  also runs `go mod vendor`. A version update takes the Standard track in a subfolder that the
+  `test` command does not reach, and in a project that commits its vendored packages. Before, a
+  change command ran only in the top folder.
 - A `met` row of the verification names the outside systems that a stand-in replaced in the
   demo steps that show its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
   writes it, and `check verification` and the push refuse a row whose list differs. Before,
@@ -5293,6 +5302,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Resolve conflicts takes each merge back when the project's install command fails. Before,
+  qory pushed the merge with no test run.
 - When a criterion that a demo shows changes, or is removed, the other demo scenarios follow:
   the scenario writer also changes each intro, starting state, step and result that the change
   makes wrong, and nothing else there. This happens for a person's feedback, and in
