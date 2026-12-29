@@ -92,6 +92,9 @@ it. Use only these forms:
 <skill>/render-mockups.cjs --pages=<folder>/mockup-draft --out=<folder>/mockup-render
 ```
 
+When a call returns while its command still runs, wait for the end of that command, and do
+not start it again meanwhile.
+
 `<start>` is the id of the screen that a member sees first. Every screen must be reachable
 from it.
 

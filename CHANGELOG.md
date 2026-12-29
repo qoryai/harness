@@ -5245,11 +5245,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- `running-a-workflow` starts every agent without the history of the main session when the
-  runtime offers that. With it and `running-checks`, each session and agent waits for the end
-  of a command whose call returned early. Before, on Codex, a reviewer could read what the
-  session had concluded, and a session or an agent could go on or start a check again while it
-  still ran.
+- Every agent starts without the history of the main session when the runtime offers that, and
+  sessions and agents wait for the end of a command that still runs when its call returns.
+  Before, on Codex, a reviewer could read what the session had concluded, and a session or an
+  agent could go on or start a check again while it still ran.
 - When a criterion that a demo shows changes, or is removed, the other demo scenarios follow:
   the scenario writer also changes each intro, starting state, step and result that the change
   makes wrong, and nothing else there. This happens for a person's feedback, and in

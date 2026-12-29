@@ -3440,22 +3440,22 @@ test('a claim under "Unverified:" starts no writer, and a clean report ends the 
 });
 
 // On Codex, `fork_turns` is "all" by default: the agent gets the history of the main session.
-test('an agent starts without the history of the main session', () => {
-  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
-    'utf8').replace(/\s+/g, ' ');
-  assert.ok(text.includes('Start every agent without the history of this session when your ' +
-    'runtime offers that, such as with `fork_turns: "none"`.'));
+test('each skill with the rules for a start gives an agent no history of the session', () => {
+  for (const skill of ['core/skills/running-a-workflow',
+    'software-factory/skills/workflow-analyze-request']) {
+    assert.ok(fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
+      .includes('`fork_turns: "none"`'), skill);
+  }
 });
 
 // A shell call of Codex returns after 30 seconds at most, while its command goes on.
-test('a session and an agent wait for the end of a command whose call returned early', () => {
-  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('When a call returns before ' +
-    'its command ends, wait for the end of that command, never start it again, and read no ' +
-    'result before.'));
-  for (const skill of ['running-checks', 'writing-acceptance-checks']) {
-    assert.ok(read(`software-factory/skills/${skill}/SKILL.md`).includes('Wait for the end of a ' +
-      'command whose call returned early, and never start it again.'), skill);
+test('each skill for long commands says to wait for the end of a command that still runs', () => {
+  for (const skill of ['core/skills/running-a-workflow',
+    'software-factory/skills/designing-mockups', 'software-factory/skills/running-checks',
+    'software-factory/skills/workflow-analyze-request',
+    'software-factory/skills/writing-acceptance-checks']) {
+    assert.match(fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
+      .replace(/\s+/g, ' '), /wait for the end[^.]*start it again/, skill);
   }
 });
 

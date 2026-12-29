@@ -873,7 +873,7 @@ holds them.
 - `analyze-request` gives the code explorer, the proposal writer and the proposal reviewer
   the line `Folders:` and the module lines of each folder, so that a fast-track proposal can
   change a file there
-  (`skills/workflow-analyze-request/SKILL.md:176-187`).
+  (`skills/workflow-analyze-request/SKILL.md:180-191`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
   (`skills/workflow-plan-implementation/SKILL.md:118-127`).

@@ -320,9 +320,9 @@ allow rule matches these forms:
 `<type>` is the files' type, or `points`, and `<file>` is as for `versions.cjs`. The script
 exits with 0 when it found nothing, 1 when it found something, 2 for wrong arguments, and 3
 when it cannot read an input. `check` exits with 0 also with findings: its line that starts
-with `Checked` ends with their count, such as `; 2 findings.`. When a call returns before its
-command ends, wait for the end of that command, never start it again, and read no result
-before.
+with `Checked` ends with their count, such as `; 2 findings.`. When a call returns while its
+command still runs, wait for the end of that command, do not start it again meanwhile, and
+read no result before.
 
 ## Check before each review
 
