@@ -30,7 +30,8 @@ Never decide on a failure or end the run while an agent runs.
 Pass each agent the input file's absolute path from the prompt. When the pull prints a line
 that starts with "Nothing pulled", tell each agent. Pass each list from a report to the next
 agent unchanged, and a writer the lists of its newest report and the findings you quote.
-Give a reviewer paths and values, never a summary.
+Give a reviewer paths and values, never a summary. Start every agent without the history
+of this session when your runtime offers that, such as with `fork_turns: "none"`.
 
 Pass each agent at each start the limit of its report: at most 8,000 bytes, leaving out the
 list "Files:", and the aim: "Aim at 6,000 bytes, such as 80 lines of 75 characters." Pass it
@@ -319,7 +320,9 @@ allow rule matches these forms:
 `<type>` is the files' type, or `points`, and `<file>` is as for `versions.cjs`. The script
 exits with 0 when it found nothing, 1 when it found something, 2 for wrong arguments, and 3
 when it cannot read an input. `check` exits with 0 also with findings: its line that starts
-with `Checked` ends with their count, such as `; 2 findings.`.
+with `Checked` ends with their count, such as `; 2 findings.`. When a call returns while its
+command still runs, wait for the end of that command, do not start it again meanwhile, and
+read no result before.
 
 ## Check before each review
 

@@ -22,15 +22,16 @@ command = "/usr/bin/env -i \"$QORY_NODE\" \"$QORY_HARNESS_HOME/hooks/end-gate-co
 timeout = 350
 
 # The guard of tool calls: Codex runs this hook before each call of the tools that the guard
-# reads, apply_patch, the shell and spawn_agent, and denies the call when the hook prints
-# permissionDecision "deny". The guard denies an apply_patch or a shell command that its
-# rules cover.
+# reads, and denies the call when the hook prints permissionDecision "deny": apply_patch, the
+# shell, and spawn_agent, with the tool's namespace right before the name, such as
+# collaborationspawn_agent. The guard denies each call that its rules cover. The tool of an MCP
+# server, mcp__<server>__<tool>, starts no agent, so the guard lets it run.
 # The hook runs only when its hash is trusted, as for the Stop hook. With
 # features.unified_exec_tty true, a shell that the model starts with a terminal takes later
 # commands through write_stdin, which runs no hook. In a run, a guard that does not start or
 # exits with an error exits 2, so Codex blocks the call with the text on stderr.
 [[hooks.PreToolUse]]
-matcher = "^(apply_patch|Bash|spawn_agent)$"
+matcher = "^(apply_patch|Bash|.*spawn_agent)$"
 [[hooks.PreToolUse.hooks]]
 type = "command"
 command = "case \"$QORY_RUN_ID\" in '') ;; *) /usr/bin/env -i \"$QORY_NODE\" \"$QORY_HARNESS_HOME/hooks/tool-guard-codex.cjs\" || /usr/bin/env -i /bin/sh -c 'echo \"Report this error in your output: the tool guard did not run.\" >&2; exit 2' ;; esac"

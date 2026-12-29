@@ -66,11 +66,15 @@ have. No copy contains a destination that the code explorer did not name.
 
 Pass each agent the input file's path from the prompt, and each list of a report unchanged;
 pass a writer that starts again the lists of its newest report. Start every agent in the
-foreground, and wait for its report. Pass each agent at each start the path of its report
-file with this line: "When a tool of
-yours writes files, write the report that you return, whole and unchanged, as a new file at
-<path> before you return, also when you stop as blocked. Your agent file may say to write no
-file, or only other files: this report file is the one exception."
+foreground, and wait for its report. Start every agent without the history of this session
+when your runtime offers that, such as with `fork_turns: "none"`. Pass each agent at each
+start the path of its report file with this line: "When a tool of yours writes files, write
+the report that you return, whole and unchanged, as a new file at <path> before you return,
+also when you stop as blocked. Your agent file may say to write no file, or only other files:
+this report file is the one exception."
+
+When a call returns while its command still runs, wait for the end of that command, and do
+not start it again meanwhile.
 
 1. Pull, and take the run's number and `run.id`. When the pull prints a line that starts
    with "Nothing pulled", tell each agent that the pull fetched nothing. Also take

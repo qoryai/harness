@@ -2014,7 +2014,7 @@ expect "checkout extending software by path: harness compose --runtime codex exi
 	0 "$TMP/software" "$QORY" harness compose --runtime codex
 for line in 'web_search = "disabled"' '[agents]' 'max_threads = 10' '[[hooks.Stop]]' \
 	'hooks/end-gate-codex.cjs' '[[hooks.PreToolUse]]' \
-	'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
+	'matcher = "^(apply_patch|Bash|.*spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	if grep -Fq -- "$line" "$CODEX_CONFIG" 2>/dev/null; then
 		pass "harness compose --runtime codex writes $line into config.toml"
@@ -2026,7 +2026,7 @@ CORE_CODEX="$TMP/consumer/.qory/harness/codex/config.toml"
 expect "checkout extending core by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/consumer" "$QORY" harness compose --runtime codex
 for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs' \
-	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
+	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|.*spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	grep -Fq -- "$line" "$CORE_CODEX" 2>/dev/null ||
 		fail "core: harness compose --runtime codex writes $line into $CORE_CODEX"

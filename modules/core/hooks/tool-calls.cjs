@@ -14,10 +14,13 @@ const FILE_TOOLS = {
   NotebookEdit: { form: 'edit', keys: ['notebook_path'] },
 };
 // The tool that writes a patch in its key command, the shell tool and the tools that start an
-// agent. Agent and Task have the key run_in_background.
+// agent. Agent and Task have the key run_in_background. startsAgent also takes spawn_agent of
+// Codex, with the tool's namespace right before it, but no tool of an MCP server.
 const PATCH_TOOLS = ['apply_patch'];
 const SHELL_TOOLS = ['Bash'];
-const AGENT_TOOLS = ['Agent', 'Task', 'spawn_agent'];
+const AGENT_TOOLS = ['Agent', 'Task'];
+const startsAgent = (name) => AGENT_TOOLS.includes(name) ||
+  (/spawn_agent$/.test(name) && !name.startsWith('mcp__'));
 // The hook events of a step: PostToolBatch ends a step, and PreModelRequest starts a step.
 // Any other event is a call.
 const STEP_EVENTS = { PostToolBatch: 'stepEnd', PreModelRequest: 'stepStart' };
@@ -38,7 +41,7 @@ function call(input) {
     return { ...call, kind: 'write', form: 'patch', patch: args.command || '' };
   }
   if (SHELL_TOOLS.includes(name)) return { ...call, kind: 'shell', command: args.command };
-  if (AGENT_TOOLS.includes(name)) {
+  if (startsAgent(name)) {
     return { ...call, kind: 'agent',
       background: args.run_in_background === true || args.run_in_background === 'true' };
   }
