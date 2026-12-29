@@ -1305,8 +1305,8 @@ test('a later session keeps an undo that the branch has, and takes back what is 
   inOrder(text, 'With 0, the undo is there: go on with what you got to fix.',
     'With "Differs from the reverse:", take back the differences in each listed file that is no ' +
     'document and no locked check, then go on.',
-    'With another 1, the undo does not apply. But in another folder, when both calls print ' +
-    '"Nothing to undo", an earlier run undid it there: go on.');
+    'With another 1, the undo does not apply. But when both calls print "Nothing to undo", an ' +
+    'earlier run undid it there: go on.');
 });
 
 test('an undo in two folders gets the commits of each folder, and compares each', () => {
@@ -1377,6 +1377,11 @@ test('the texts name the commits of another folder, and a test-like file that sh
     '<commit id>", in the same quotes.');
   contains(skill('workflow-analyze-request'), 'Run the calls also for each folder of "Folders ' +
     'of the run", with `--folder <name>`.');
+  // A folder without the commit says "Not found in", which is no reason for the Standard track.
+  contains(skill('workflow-analyze-request'), 'Leave out the "Not found in" lines of a folder ' +
+    'when another folder has the commit.');
+  contains(skill('writing-proposals'), 'or when they say that the change was not found in any ' +
+    'folder, or does not apply in one, write "Standard track.".');
   contains(agent('code-reviewer'), 'and a changed file that ships with the product, also when ' +
     'its name looks like that of a test, such as `src/tests/ExamPage.tsx`.');
 });

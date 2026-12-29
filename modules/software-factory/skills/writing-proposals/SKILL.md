@@ -160,7 +160,7 @@ Write `## Track` in one of two forms:
   - For an undo of a merged change: each full commit id, in double quotes, and each file that the
     lines under "Undo:" list. A commit of a folder on the line "Folders:" is "<name>: <commit
     id>", in the same quotes. With no such lines, or when they say that the change was not
-    found or does not apply, write "Standard track.".
+    found in any folder, or does not apply in one, write "Standard track.".
   - For a tests-only change: each test that goes or checks less than before, and why.
   - For a removal of unused code: what goes, with the manifest and the lockfile of a package.
     Search for each use, also by name in texts, settings and routes, and list the files that

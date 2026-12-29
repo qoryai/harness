@@ -89,8 +89,8 @@ the run:
     document and no locked check, then go on. `<skill folder>/checks.cjs diff --from
     <commit>`, with the `commit` of `qory.branch_base` of the input file, writes the change of
     the branch to a file: run it before you change a file.
-  - With another 1, the undo does not apply. But in another folder, when both calls print
-    "Nothing to undo", an earlier run undid it there: go on.
+  - With another 1, the undo does not apply. But when both calls print "Nothing to undo", an
+    earlier run undid it there: go on.
 - `a tests-only change`: a repair never makes a test check less.
 - `a removal of unused code`: also `command lock-<manager>`, after you take a package out of the
   manifest. Search for each use again first.

@@ -71,11 +71,14 @@ run", with `--folder <name>`.
 1. When the ticket has no full commit id of the change, run `<script folder>/checks.cjs undo
    --find '<text>'` with its number, such as `#42`, its title, with no `'` in it, or its short
    id. It prints the full id, the date and the title of each commit that has the text.
-2. Run `<script folder>/checks.cjs undo <commit>... --check` with the full id of each commit of
-   the change. It prints each file that the reverse changes, or why the reverse does not apply.
+2. Run `<script folder>/checks.cjs undo <commit>... --check` in each folder, only with the full
+   ids of the commits of the change that step 1 found there. It prints each file that the
+   reverse changes, or why the reverse does not apply. Check a full id of the ticket alone in
+   each folder first: "Not found in" says that the folder does not have it.
 3. Give the proposal writer and the proposal reviewer, at each start, the line "Undo:" and the
    lines of these calls, unchanged, with the line "In <name>:" before those of a folder, also
-   with an exit of 1, which is an answer. With 2 or 3, end the run as the section "Failures"
+   with an exit of 1, which is an answer. Leave out the "Not found in" lines of a folder when
+   another folder has the commit. With 2 or 3, end the run as the section "Failures"
    lists for the checks script.
 
 ## The order of the run

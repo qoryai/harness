@@ -18,9 +18,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     change did not finish: no test shows the bug."
   - The new command `checks.cjs undo` writes the reverse of merged commits. A run compares the
     change with the reverse, and ends when it is more than the undo.
-  - Lint, the type check, the build and the tests run before the commit. When one is red, or the
-    change needs more than the proposal states, nothing of the change is pushed, and a member can
-    switch the work item to Standard.
+  - Lint, the type check, the build and the tests run before the commit. When one is red,
+    nothing of the change is pushed. Then, and when the change needs more than the proposal
+    states, a member can switch the work item to Standard.
   - The developer repairs its change until these checks are green, before it reports.
   - `code-reviewer` reports a change that does more than the proposal states.
 
