@@ -125,6 +125,10 @@ const claude = (tool, args, agent) => ({ session_id: 's-1', transcript_path: '/t
   tool_input: args, tool_use_id: 'toolu_1',
   ...(agent ? { agent_id: 'a4d2c8f1e0b3a297', agent_type: agent } : {}) });
 
+// The tools that start an agent on Codex, by model, the last with an invented namespace, and a
+// tool of an MCP server that is none.
+const CODEX_STARTS = ['spawn_agent', 'collaborationspawn_agent', 'examplespawn_agent'];
+const MCP_SPAWN = 'mcp__other__spawn_agent';
 // codex returns the input of Codex for a call of tool with args, as the probe recorded it,
 // from the main session, or from an agent when agent is set.
 const codex = (tool, args, agent) => ({ session_id: '01a1df95-ebfe-71e0-8775-8259849b8df7',
@@ -1810,7 +1814,7 @@ test('a write to .qory/build/ is denied, on Claude Code and on Codex', () => {
   assert.equal(guard(codex('Bash', { command: 'cat .qory/build/x.json' })), null);
 });
 
-test('an agent in the background is denied on Claude Code; spawn_agent runs on Codex', () => {
+test('an agent in the background is denied on Claude Code; an agent starts on Codex', () => {
   const agent = { description: 'Write the spec', prompt: 'Write it.',
     subagent_type: 'spec-writer' };
   for (const tool of ['Agent', 'Task']) {
@@ -1821,15 +1825,19 @@ test('an agent in the background is denied on Claude Code; spawn_agent runs on C
     assert.equal(guard(claude(tool, { ...agent, run_in_background: false })), null);
     assert.equal(guard(claude(tool, agent)), null);
   }
-  // The call that the probe recorded: Codex has no agent in the foreground, so it runs.
-  assert.equal(guard(codex('spawn_agent', { message: 'say done' })), null);
+  // The calls that Codex sends, by model: it has no agent in the foreground, so each runs.
+  for (const tool of [...CODEX_STARTS, MCP_SPAWN]) {
+    assert.equal(guard(codex(tool, { message: 'say done' })), null, tool);
+  }
 });
 
 test('agents and the main session start agents, and the background rule comes first', () => {
   // Agents and the main session start agents.
   for (const type of ['harness:spec-writer', 'implementer', 'harness:reviewer-helper']) {
     assert.equal(guard(claude('Agent', { prompt: 'x' }, type)), null, type);
-    assert.equal(guard(codex('spawn_agent', { message: 'x' }, type)), null, type);
+    for (const tool of [...CODEX_STARTS, MCP_SPAWN]) {
+      assert.equal(guard(codex(tool, { message: 'x' }, type)), null, `${tool} ${type}`);
+    }
   }
   assert.equal(guard(claude('Agent', { prompt: 'x' })), null);
   // The background rule still comes first.
@@ -6104,8 +6112,10 @@ test('an agent whose file has a writes key writes those files of the artifact fo
   // On Codex, apply_patch in the shell is a shell command, and the agent starts no agent.
   firstLine(call(codex('Bash', { command: `apply_patch <<'EOF'\n${patch(walkthrough).command}EOF` },
     'walkthrough-writer')), SCOPED_SHELL_START);
-  firstLine(call(codex('spawn_agent', { message: 'x' }, 'walkthrough-writer')),
-    'Start no agent');
+  for (const tool of CODEX_STARTS) {
+    firstLine(call(codex(tool, { message: 'x' }, 'walkthrough-writer')), 'Start no agent');
+  }
+  assert.equal(call(codex(MCP_SPAWN, { message: 'x' }, 'walkthrough-writer')), null);
   // A link at the name, or a second hard link of the file, writes another file.
   const elsewhere = next('scoped-target');
   fs.writeFileSync(elsewhere, 'x');

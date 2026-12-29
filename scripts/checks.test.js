@@ -274,6 +274,7 @@ const fastLine = (change = FAST_CHANGE, kind = 'a text that the product shows') 
   `Fast track: ${kind}. ${change}`;
 const fastLines = (change, kind) => [fastLine(change, kind), FAST_REASON];
 const FAST_LINE = fastLine();
+const UNDO_KIND = 'an undo of a merged change';
 // FAST_TRACK is the track that a run sends with its verdict for a proposal with FAST_REASON.
 const FAST_TRACK = { id: 'fast-track', reason: FAST_REASON.slice('Reason: '.length) };
 // COMMANDS is the table of ## Commands of a proposal on the fast track, as the text layout of
@@ -616,13 +617,17 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
 test('proposal: the skills list the kinds and the sensitive areas of short-path.json', () => {
   const lists = JSON.parse(fs.readFileSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow/short-path.json'), 'utf8'));
   assert.deepEqual(lists.kinds, ['a document', 'a text that the product shows', 'a comment',
-    'a text value in a code file', 'a look-only change', 'a version update']);
+    'a text value in a code file', 'a look-only change', 'a version update', 'a small bug fix',
+    'an undo of a merged change', 'a tests-only change', 'a removal of unused code']);
   assert.equal(lists.sensitive_areas.length, 8);
   const names = lists.sensitive_areas.map((area) => area.name);
   for (const name of ['writing-proposals', 'checking-proposals']) {
     const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills', name, 'SKILL.md'), 'utf8');
     const section = text.split(/^## /m).find((part) => part.startsWith('The track\n'));
     assert.ok(section, name);
+    assert.ok(section.replace(/\s+/g, ' ').includes('Standard stays for anything new for people, ' +
+      'for restructuring, and for sign-in and permissions, stored data, billing, secrets, public ' +
+      'interfaces and production settings, also when the change is small.'), name);
     const read = (heading) => {
       const after = section.split(`${heading}\n\n`)[1];
       assert.ok(after, `${name}: ${heading}`);
@@ -862,8 +867,10 @@ test('proposal: an added pattern that no file can match is refused', () => {
 });
 
 // fastWith returns a proposal fixture whose fast track changes file, which sources.json lists.
-function fastWith(file, kind = undefined) {
-  const change = FAST_CHANGE.replace(FAST_FILE, file);
+// A change of the kind UNDO_KIND has the commit to undo.
+function fastWith(file, kind = undefined, commit = `"${'a1'.repeat(20)}"`) {
+  const change = FAST_CHANGE.replace(FAST_FILE, file) +
+    (kind === UNDO_KIND ? ` It undoes ${commit}.` : '');
   const root = fixture(trackLines(...fastLines(change, kind)),
     ['proposal.md', 'No public page and no file.', `- ${file}`]);
   write(root, 'sources.json', { sources: [{ kind: 'file', ref: file, why: 'Has the text.' }] });
@@ -960,6 +967,80 @@ test('proposal: a version update may change a file of its two areas, also one wi
     patterns: ['package.json'] }] }), /"root manifest"/);
 });
 
+test('proposal: the kinds that ## Track lists files for take product files, and tests-only none', () => {
+  for (const kind of [UNDO_KIND, 'a removal of unused code']) {
+    passes(push(fastWith('src/cart.js', kind), 'proposal'));
+    fails(push(fastWith('src/billing/total.js', kind), 'proposal'), /sensitive area "billing"/);
+    fails(push(fastWith('Makefile', kind), 'proposal'), /"Makefile" has no extension/);
+  }
+  for (const file of ['package.json', 'Gemfile']) {
+    passes(push(fastWith(file, 'a removal of unused code'), 'proposal'));
+  }
+  fails(push(fastWith('package.json', 'an undo of a merged change'), 'proposal'),
+    /sensitive area "dependencies"/);
+  for (const file of ['src/cart.test.ts', 'tests/helpers/cart.js', 'docs/hours.md']) {
+    passes(push(fastWith(file, 'a tests-only change'), 'proposal'));
+  }
+  fails(push(fastWith('src/cart.js', 'a tests-only change'), 'proposal'),
+    /^Write "Standard track\." in proposal\.md: a tests-only change cannot change a listed file\. "src\/cart\.js" is no document, and none of the tests\.$/);
+});
+
+test('proposal: an undo needs the full id of a commit in double quotes, in a folder of the ' +
+  'run', () => {
+  const id = 'a1'.repeat(20);
+  const NONE = new RegExp('^Write each commit to undo by its full id in double quotes under ' +
+    '## Track of proposal\\.md\\. The change has no such id\\.$');
+  passes(push(fastWith('src/cart.js', UNDO_KIND), 'proposal'));
+  for (const commit of [id, `"${id.slice(0, 12)}"`, '"#42"', `"web: api: ${id}"`]) {
+    fails(push(fastWith('src/cart.js', UNDO_KIND, commit), 'proposal'), NONE);
+  }
+  // A commit of another folder has its name, as a path has.
+  const name = 'web-12-1a2b3c4d';
+  const run = (at) => call({ cwd: tmp, artifacts: [at], plugin: checkPlugin }, ['check', 'proposal',
+    '--inputs', inputsFile(JSON.stringify({ qory: { harness_extensions: {}, change_requests: [
+      { name: 'shop-3-0a0b0c0d', folder: '.', why: 'source' },
+      { name, folder: `.qory/change-requests/${name}`, why: 'source' }] } })),
+    ...FILES.proposal.map((f) => path.join(at, f))]);
+  const found = (commit, file = 'src/cart.js') => run(fastWith(file, UNDO_KIND, commit)).findings
+    .filter((line) => line.startsWith('Write ') && line.includes('commit'));
+  assert.deepEqual(found(`"${id}" and "api: ${id}"`), ['Write each commit under ## Track of ' +
+    'proposal.md with a folder of the run, or with no name. "api" is no folder of a change ' +
+    'request that every run of the work item has.']);
+  assert.deepEqual(found(`"${name}: ${id}"`, `${name}: src/cart.js`), []);
+  // A folder with a changed file and no commit would be compared with nothing.
+  const bare = (file) => ['Write the commit to undo in the folder of each changed file under ' +
+    `## Track of proposal.md. "${file}" is in a folder with no commit in double quotes.`];
+  assert.deepEqual(found(`"${name}: ${id}"`), bare('src/cart.js'));
+  assert.deepEqual(found(`"${id}"`, `${name}: src/cart.js`), bare(`${name}: src/cart.js`));
+});
+
+test('proposal: a small bug fix needs a targeted row, and a criterion with the check Tests', () => {
+  // bug returns the folder of a proposal of the kind, with a targeted row, and the draft of the
+  // criteria whose checks are given.
+  const bug = (row, ...checks) => {
+    const root = fastWith('src/cart.js', 'a small bug fix');
+    const file = path.join(root, 'proposal.md');
+    if (row) {
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(COMMANDS, `${COMMANDS}\n` +
+        '| targeted | `node --test {path}` | `**/*.test.js` | none | none | none | repository: `package.json` |'));
+    }
+    if (checks.length) {
+      write(root, 'acceptance-criteria.json', { criteria: checks.map((check, at) =>
+        ({ id: `ac-${at + 1}`, text: 'An empty cart shows "0".', check })) });
+    }
+    return root;
+  };
+  passes(push(bug(true), 'proposal'));
+  passes(checkFiles(bug(true)));
+  passes(checkFiles(bug(true, 'Person', 'Tests')));
+  fails(push(bug(false), 'proposal'),
+    /^Add a targeted row with a command to ## Commands of proposal\.md, or write "Standard track\."\. For a small bug fix, a test fails before the change\.$/);
+  fails(checkFiles(bug(true, 'Person')),
+    /^Give a criterion the check Tests, or write "Standard track\." in proposal\.md\. For a small bug fix, a test fails before the change, and no criterion has the check Tests\.$/);
+  // Another kind needs neither.
+  passes(push(fastWith('src/cart.js', 'an undo of a merged change'), 'proposal'));
+});
+
 test('proposal: a repository adds a sensitive area that refuses a fast track', () => {
   const changes = factory({ add_sensitive_areas: [SEARCH] });
   passes(inFolder(fastWith('docs/opening-hours.md'), changes));
@@ -1008,7 +1089,7 @@ test('proposal: a harness report with changes in another form is refused', () =>
     [{ remove_kinds: null }, /^Write remove_kinds in qory\.yaml as a list\. It is null\.$/],
     [{ remove_sensitive_areas: null }, /^Write remove_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
     [{ add_sensitive_areas: null }, /^Write add_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
-    [{ remove_kinds: ['a picture'] }, /: remove the name not in short-path\.json\. remove_kinds has "a picture", which is not a kind in short-path\.json\. Write each name exactly as one of: a document, a text that the product shows, a comment, a text value in a code file, a look-only change, a version update\.$/],
+    [{ remove_kinds: ['a picture'] }, /: remove the name not in short-path\.json\. remove_kinds has "a picture", which is not a kind in short-path\.json\. Write each name exactly as one of: a document, a text that the product shows, a comment, a text value in a code file, a look-only change, a version update, a small bug fix, an undo of a merged change, a tests-only change, a removal of unused code\.$/],
     [{ remove_kinds: [3] }, /^Write item 1 of remove_kinds in qory\.yaml as text\. It is a whole number\.$/],
     [{ remove_sensitive_areas: ['search ranking'] }, /\. remove_sensitive_areas has "search ranking", which is not a sensitive area in short-path\.json\./],
     [{ remove_sensitive_areas: ['Billing'] }, /\. remove_sensitive_areas has "Billing", which is not a sensitive area/],
@@ -3477,6 +3558,26 @@ test('a claim under "Unverified:" starts no writer, and a clean report ends the 
   assert.ok(shape.includes('and each finding one of the workflow it lists. An ' +
     '"Unverified:" claim starts no writer and is kept.'));
   assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
+});
+
+// On Codex, `fork_turns` is "all" by default: the agent gets the history of the main session.
+test('each skill with the rules for a start gives an agent no history of the session', () => {
+  for (const skill of ['core/skills/running-a-workflow',
+    'software-factory/skills/workflow-analyze-request']) {
+    assert.ok(fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
+      .includes('`fork_turns: "none"`'), skill);
+  }
+});
+
+// A shell call of Codex returns after 30 seconds at most, while its command goes on.
+test('each skill for long commands says to wait for the end of a command that still runs', () => {
+  for (const skill of ['core/skills/running-a-workflow',
+    'software-factory/skills/designing-mockups', 'software-factory/skills/running-checks',
+    'software-factory/skills/workflow-analyze-request',
+    'software-factory/skills/writing-acceptance-checks']) {
+    assert.match(fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
+      .replace(/\s+/g, ' '), /wait for the end[^.]*start it again/, skill);
+  }
 });
 
 // Catches: a decided behaviour with no criterion asks the member for a word again or stops
@@ -7291,6 +7392,10 @@ test('command --folder: the row runs in the checkout of that folder of the run',
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm',
     'start'], { cwd: work });
   const folder = changeCheckout({ '.gitignore': 'deps/\n' });
+  for (const one of [work, folder]) {
+    fs.mkdirSync(path.join(one, 'sub'));
+    fs.writeFileSync(path.join(one, 'sub', 'fake.lock'), '');
+  }
   const inWeb = path.join(work, '.qory', 'change-requests', name);
   fs.mkdirSync(path.dirname(inWeb), { recursive: true });
   fs.renameSync(folder, inWeb);
@@ -7318,6 +7423,11 @@ test('command --folder: the row runs in the checkout of that folder of the run',
     .find((one) => one.endsWith('.json'))), 'utf8'));
   assert.deepEqual([record.verb, record.folder, record.changed], ['command', name,
     ['fake.lock', 'manifest.json']]);
+  // With --in too, the subfolder is that of the other checkout, not of the working folder.
+  const both = run('add', 'is-odd', '--folder', name, '--in', 'sub');
+  assert.equal(both.status, 0, both.out + both.err);
+  assert.equal(fs.readFileSync(path.join(inWeb, 'sub', 'fake.lock'), 'utf8'), 'is-odd');
+  assert.equal(fs.readFileSync(path.join(work, 'sub', 'fake.lock'), 'utf8'), '');
   const unknown = run('add', 'left-pad', '--folder', 'web-9-0a0b0c0d');
   assert.equal(unknown.status, 3);
   assert.equal(unknown.lines[0], 'Give --folder the name of a folder of the run, then run ' +
@@ -7327,6 +7437,60 @@ test('command --folder: the row runs in the checkout of that folder of the run',
     assert.equal(wrong.status, 2, wrong.out + wrong.err);
     assert.ok(`${wrong.out}${wrong.err}`.includes('Give --folder once, with the name of a ' +
       'folder of the run.'), wrong.out + wrong.err);
+  }
+});
+
+test('command --in: the row runs in that folder of the checkout, the install in the top one', () => {
+  // Catches: a lockfile in a subfolder that no row can write, a command that writes the one of
+  // the top folder instead, and a change outside the folder that passes.
+  const plugin = changeModules({ fake: [...FAKE_ROWS, fakeRow('up', { command:
+    `${process.execPath} -e "require('fs').writeFileSync('../../fake.lock', 'x')"` })] });
+  const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
+  const below = path.join(checkout, 'tools', 'web');
+  fs.mkdirSync(below, { recursive: true });
+  fs.writeFileSync(path.join(below, 'fake.lock'), '');
+  fs.writeFileSync(path.join(checkout, 'tools', 'notes.txt'), '');
+  fs.rmSync(FETCHED, { force: true });
+  const install = `${process.execPath} ${FAKE_TOOL} fetched`;
+  const top = fs.readFileSync(path.join(checkout, 'fake.lock'), 'utf8');
+  for (const [name, given] of [['left-pad', 'tools/web'], ['is-odd', 'tools/web/']]) {
+    const got = changeCall(plugin, checkout, ['add', name, '--in', given],
+      { qory: { commands: { install } } });
+    assert.equal(got.status, 0, got.out);
+    assert.equal(got.lines.at(-1), 'Ran command add of fake: green, 2 paths changed.');
+    const runs = path.join(got.artifacts, '.reports', 'runs');
+    const record = JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
+      .find((one) => one.endsWith('.json'))), 'utf8'));
+    assert.deepEqual([record.in, record.changed], ['tools/web/',
+      ['tools/web/fake.lock', 'tools/web/manifest.json']]);
+  }
+  assert.equal(fs.readFileSync(path.join(checkout, 'fake.lock'), 'utf8'), top);
+  assert.deepEqual(fs.readFileSync(FETCHED, 'utf8').trim().split('\n'),
+    Array(2).fill(fs.realpathSync(checkout)));
+  const first = (argv) => {
+    const got = changeCall(plugin, checkout, argv);
+    return [got.status, got.findings[0]];
+  };
+  assert.deepEqual(first(['up', '--in', 'tools/web']), [1, 'Undo the change to fake.lock: ' +
+    'command up may not change it. Command up may change only manifest.json, fake.lock in ' +
+    'tools/web/. It changed 1 path outside them.']);
+  // The folder of downloaded files is the one below --in, not the first of the path.
+  fs.rmSync(path.join(checkout, '.gitignore'));
+  fs.rmSync(path.join(below, 'deps'), { recursive: true });
+  assert.match(first(['add', 'is-odd', '--in', 'tools/web'])[1], new RegExp('^Undo the change ' +
+    'to tools/web/deps/is-odd/index\\.js: .* When tools/web/deps/ holds only downloaded files,'));
+  // A folder with files and no lockfile gets no row; a path with no file below it is none.
+  assert.deepEqual(first(['add', 'x', '--in', 'tools']), [3, 'Compose a module that offers ' +
+    'command add, then run it again. No module offers add for this folder.']);
+  for (const none of ['web', '..', '/tools/web', 'tools/notes.txt']) {
+    assert.deepEqual(first(['add', 'x', '--in', none]), [3, 'Give --in once, with the path of ' +
+      `a folder of the checkout. The checkout has no file below "${none}".`]);
+  }
+  for (const argv of [['--in'], ['--in', 'tools', '--in', 'tools']]) {
+    const wrong = changeCall(plugin, checkout, ['add', 'x', ...argv]);
+    assert.equal(wrong.status, 2, wrong.out + wrong.err);
+    assert.ok(`${wrong.out}${wrong.err}`.includes('Give --in once, with the path of a folder ' +
+      'of the checkout.'), wrong.out + wrong.err);
   }
 });
 
@@ -7668,7 +7832,8 @@ test('command: arguments, names and rows that the verb does not take', () => {
     `Give command stray no argument: its row takes none. ${where}`]);
   // generate needs fake.config.json, so the checkout is not offered it.
   assert.deepEqual(first(['generate']), [3, 'Give command a name that a module offers: add, ' +
-    'echo, fail, stray. No module offers generate for this checkout.']);
+    'echo, fail, stray. No module offers generate for this checkout. For a lockfile in a ' +
+    'subfolder, add --in <path>.']);
   assert.doesNotMatch(changeCall(plugin, checkout, ['generate']).out, /Checked nothing/);
   // Two modules that offer one name.
   const two = changeModules({ fake: FAKE_ROWS, other: [fakeRow('add')] });
@@ -12745,6 +12910,18 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   assert.deepEqual(rows(end(lacking, trackStub({ verdict: 'passed', track: FAST_TRACK }))),
     [`Add a targeted row with a command to ## Commands of proposal.md. ${data.criteria[0].id} ` +
       'has the check Tests, and Build runs its check with that command.']);
+  // A small bug fix needs a stored criterion with that check.
+  const bug = (check) => {
+    const root = fastWith('src/cart.js', 'a small bug fix');
+    started(root, {});
+    data.criteria[0].check = check;
+    fs.writeFileSync(path.join(root, 'acceptance-criteria', 'main', 'v1',
+      'acceptance-criteria.json'), JSON.stringify(data));
+    return end(root, trackStub({ verdict: 'passed', track: FAST_TRACK })).findings
+      .filter((line) => /^Give a criterion the check Tests/.test(line));
+  };
+  assert.equal(bug('Person').length, 1);
+  assert.deepEqual(bug('Tests'), []);
 });
 
 // Shape writes the proposal of a work item from a change request, and its gate has no tracks.
@@ -17192,7 +17369,7 @@ test('the push programs pass --inputs before the files to checks.cjs', () => {
 });
 
 // check proposal prints the software-factory object that it used on stderr, for the session to
-// pass to the proposal writer and the proposal reviewer, which have no shell.
+// pass to the proposal writer and the proposal reviewer, which may have no shell.
 test('check proposal prints the extensions that it used on stderr', () => {
   const root = fastWith(BILLING_FILE);
   const files = FILES.proposal.map((f) => path.join(root, f));
@@ -17538,7 +17715,7 @@ test('proposal: every bad name and every bad area of the extensions is reported'
   assert.equal(result.status, 3, result.out);
   const found = result.findings.slice(0, -1);
   assert.equal(found.length, 4, result.out);
-  assert.match(found[0], /^Fix harness\.extensions\.software-factory in qory\.yaml: remove the name not in short-path\.json\. remove_kinds has "a picture", which is not a kind in short-path\.json\. Write each name exactly as one of: a document, a text that the product shows, a comment, a text value in a code file, a look-only change, a version update\.$/);
+  assert.match(found[0], /^Fix harness\.extensions\.software-factory in qory\.yaml: remove the name not in short-path\.json\. remove_kinds has "a picture", which is not a kind in short-path\.json\. Write each name exactly as one of: a document, a text that the product shows, a comment, a text value in a code file, a look-only change, a version update, a small bug fix, an undo of a merged change, a tests-only change, a removal of unused code\.$/);
   assert.match(found[1], /^Fix .*: remove the name not in short-path\.json\. remove_kinds has "a video", /);
   assert.match(found[2], /^Fix .*: fix area 1 of add_sensitive_areas\. In area 1 of add_sensitive_areas, it has no name/);
   assert.match(found[3], /^Fix .*: rename area 2 of add_sensitive_areas\. Area 2 of add_sensitive_areas has the name "Billing", which is already the name of an area in short-path\.json\./);

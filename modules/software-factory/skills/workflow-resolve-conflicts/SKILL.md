@@ -60,8 +60,14 @@ qory commits each merge.
    ```
 
    `<planned>` are the Files of the build plan in this folder, or on the Fast track the paths
-   of `## Track` in it. In another checkout than `.`, and on the Fast track, `<before>` are
-   the paths that these two commands print:
+   of `## Track` in it and those that the work item changed, which this command prints:
+
+   ```
+   git -C '<checkout>' -c core.quotePath=false diff --name-only --no-renames 'MERGE_HEAD...<merge start>^'
+   ```
+
+   In another checkout than `.`, and on the Fast track, `<before>` are the paths that these
+   two commands print:
 
    ```
    git -C '<checkout>' -c core.quotePath=false diff --name-only --no-renames <merge start> -- ':/' ':!/.qory'
@@ -97,8 +103,9 @@ qory commits each merge.
    ```
 
 3. Check its report, as "Check each report" lists. For a line that starts with `Blocked:
-   needs a change to` or `Blocked: the update`, do "The base's side". With any other
-   `blocked`, take the merge back.
+   needs a change to`, `Blocked: the update gets another version` or `Blocked: the change
+   needs the Standard track`, do "The base's side". With any other `blocked`, take the merge
+   back.
 4. Take the merge back when this command prints a line before its last line, or, with
    `<before>`, when its two commands now print a path that `<files>`, `<before>` and
    `<planned>` lack:

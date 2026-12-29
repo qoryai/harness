@@ -28,6 +28,10 @@ const CLOSING = 'The result of the last round is in the review in Qory Apiary, n
 const NO_CRITERIA = 'No acceptance checks: the work item has no acceptance criteria.';
 // The line of ## Checks with no locked check.
 const NO_CHECKS = 'No acceptance check.';
+// The title of the first section of the fast track, which ends with the kind words of the change,
+// and the title in its place for a kind whose proof reads only the paths of the changed files.
+const CHECKS = 'Checks that the change is ';
+const CHANGED_FILES = 'Checks of the changed files';
 // The headings of the parts that the steps left out: those that are still not built when Build
 // ends, and with no such list, the list of each step as it ended.
 const LEFT = 'Left out';
@@ -631,9 +635,27 @@ module.exports = (lib) => {
     });
   }
 
+  // checksTitle returns the title of the first section of the report of the fast track, and
+  // kindCheck the check of its first row. A proof that reads only the paths of the changed files
+  // (fileRules of lib/short-path.cjs) says which files changed, not that the change is kind.
+  const rulesOf = (kind) => lib.fileRules(lib.TRACK_LISTS, kind);
+  const checksTitle = (kind) => (rulesOf(kind) ? CHANGED_FILES : `${CHECKS}${kind}`);
+  function kindCheck(kind) {
+    const rules = rulesOf(kind);
+    if (!rules) return `The change is ${kind}`;
+    const files = [rules.listed ? 'listed files' : null, rules.files].filter(Boolean);
+    return `Only ${files.join(', ')} and documents changed`;
+  }
+
+  // strayText returns the text of the point for count changed files outside the kind of rules,
+  // as fileRules returns them.
+  const strayText = (count, rules) => `The change touches ${plural(count, 'file')} that ` +
+    `${rules.listed ? 'the proposal does not list'
+      : count === 1 ? `is not a ${rules.files.replace(/s$/, '')}` : `are not ${rules.files}`}.`;
+
   // renderFast returns the text of build-report.md of the fast track for what gather returned and
-  // the kind words of the change, as `a document`: an opening, then ## Checks that the change is
-  // <kind>, ## Not run and the section of leftSection, which has the outsideLines after the parts
+  // the kind words of the change, as `a document`: an opening, then the section of checksTitle,
+  // ## Not run and the section of leftSection, which has the outsideLines after the parts
   // that the steps left out, and the section UNSEEN when a page lacks a picture. The caller has
   // proved the kind, so each check passed. Its short commit id has 12 characters, as the lines
   // of the proof print it. After the table of the checks, a line for each page of pages, what
@@ -656,15 +678,15 @@ module.exports = (lib) => {
       ...(escalated ? [escalationTitle(), '']
         : ['# Build report: Fast track', '',
           `The change is ${kind}, made on commit ${data.head.slice(0, 12)}.`, '']),
-      `## Checks that the change is ${kind}`, '',
+      `## ${checksTitle(kind)}`, '',
       ...table(['Check', 'Result'], [
-        [`The change is ${kind}`, escalated ? escalated.kind : 'passed'],
+        [kindCheck(kind), escalated ? escalated.kind : 'passed'],
         [lib.mayTouch(lib.TRACK_LISTS, kind).length
           ? 'Each changed file in a sensitive area is one that you approved'
           : 'No changed file is in a sensitive area', escalated ? escalated.area : 'passed']]), '',
       ...(shots.length ? [...shots, ''] : []),
       '## Not run', '',
-      `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
+      `- Shape: a member picked the Fast track in Explore, for ${kind}.`,
       '- The build plan: the checks of the kind replace it.',
       '',
       ...(left ? [`## ${left[0]}`, '', ...left[1], ''] : []),
@@ -733,6 +755,7 @@ module.exports = (lib) => {
       return { cause: 'track', why: [],
         text: `The approved proposal has no ${trackName(lib.TRACK_LISTS.track)} change.` };
     }
+    const rules = rulesOf(kind);
     const now = data.ledger.steps.at(-1);
     const begun = Boolean(now && now.state === 'running');
     const areas = begun ? [] : proof.areas || [];
@@ -748,14 +771,16 @@ module.exports = (lib) => {
     // The proof could not finish: no time left, a tool or a git that the machine lacks, or
     // too many files. What it did not check has no result in the table of the report.
     const stopped = begun || proof.empty ? [] : proof.stopped || [];
+    const strays = begun ? 0 : proof.strays || 0;
     const UNFINISHED = 'did not finish';
     const result = (passed) => (passed ? 'passed' : 'failed');
     const base = { pushed: !failed.length,
-      kind: stopped.length ? UNFINISHED : result(failed.length <= areas.length),
+      kind: stopped.length ? UNFINISHED : result(failed.length <= areas.length && !strays),
       area: areas.length ? 'failed' : stopped.length && !proof.areas ? UNFINISHED : 'passed' };
     if (review.length) {
       const clause = plainText(review[0].point.slice(outside().length)).replace(/[.!?]+$/, '');
-      const start = 'The change can alter what the product does';
+      const start = rules ? 'The change does more than the proposal states'
+        : 'The change can alter what the product does';
       const full = `${start}: ${clause}.`;
       return { ...base, cause: 'review',
         text: clause && passes(full, data.machine) ? full : `${start}.`,
@@ -771,14 +796,18 @@ module.exports = (lib) => {
       const [first, ...cause] = one.split('\n');
       return shown(cause.length ? cause.join(' ') : first);
     }));
-    if (areas.length) {
+    // A file in an area that the kind may touch is there only because ## Track does not list it.
+    const closed = areas.filter((name) => !strays ||
+      !lib.mayTouch(lib.TRACK_LISTS, kind).includes(name));
+    if (closed.length) {
       return { ...base, cause: 'area', why,
-        text: `The change touches ${areas[0]}, a sensitive area.` };
+        text: `The change touches ${closed[0]}, a sensitive area.` };
     }
     if (stopped.length) {
       return { ...base, cause: 'check', why,
         text: `The check of the change could not finish: ${stopped[0]}.` };
     }
+    if (strays) return { ...base, cause: 'kind', why, text: strayText(strays, rules) };
     const one = failed.length === 1;
     return { ...base, cause: 'kind', why,
       text: `The change is not ${kind}: ${failed.length} of its changes ${one ? 'is' : 'are'} ` +
@@ -801,7 +830,8 @@ module.exports = (lib) => {
     return out;
   }
 
-  return { BUILD_REPORT_FILE: FILE, LEFT_FILE, NOT_SENT, UNSEEN, answered, escalation,
+  return { BUILD_REPORT_FILE: FILE, CHANGED_FILES, CHECKS, LEFT_FILE, NOT_SENT, UNSEEN, answered,
+    checksTitle, escalation,
     escalationTitle,
     gatherReport: gather, leftItems, leftOut, newOutside, picturedPages, readLedger, readRecords,
     refused, renderFast, readRound, renderReport: render,

@@ -11278,7 +11278,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
     '| Check | Result |', '|---|---|', '| The change is a document | passed |',
     '| No changed file is in a sensitive area | passed |', '',
     '## Not run', '',
-    '- Shape: a member picked the Fast track in Explore, for a change that is a document.',
+    '- Shape: a member picked the Fast track in Explore, for a document.',
     '- The build plan: the checks of the kind replace it.',
     '',
     '## Left out when each step ended', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));

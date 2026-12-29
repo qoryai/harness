@@ -25,7 +25,10 @@
 // - a version update: every changed file is a document or in an area that the kind may touch,
 //   and one changed line differs from its old line in a version alone. The proof judges no
 //   other line: the reviewer of the change does;
-// - a change that only adds or removes whitespace is no change of any kind;
+// - a kind whose entry of kind_data has listed: every changed file is a document, a file of the
+//   list files of that entry, or with listed true a file that ## Track lists. The proof reads no
+//   line of a file: the reviewer of the change does;
+// - in every other kind, a change that only adds or removes whitespace is no change of the kind;
 // - a file that the change adds with the path and the bytes of a check of the stored
 //   acceptance lock is a locked check, proved against the sensitive areas only.
 // A finding has its fix on the first line, at most 100 characters, and the cause on the
@@ -48,8 +51,8 @@ const BUDGET_MS = 60000;
 
 module.exports = (lib) => {
   const {
-    Context, Missing, closedArea, cut, documentTests, globRegExp, mayTouch, openArea, outsideAreas,
-    quote, trackLists,
+    Context, Missing, closedArea, cut, documentTests, fileRules, globRegExp, mayTouch, openArea,
+    outsideKind, quote, trackLists,
   } = lib;
   const starts = require('./start.cjs')(lib);
   const text = require('./proof-text.cjs')(lib);
@@ -319,7 +322,7 @@ module.exports = (lib) => {
   function versionProof(ctx, found) {
     const kind = 'a version update';
     for (const file of ctx.paths) {
-      if (outsideAreas(file, ctx.lists, kind)) {
+      if (outsideKind(file, ctx.lists, kind)) {
         found.push(notOfKind(ctx, file, 'a file of versions', `The kind ${quote(kind)} changes ` +
           'documents and files of these sensitive areas only: ' +
           `${mayTouch(ctx.lists, kind).join(', ')}.`));
@@ -348,6 +351,28 @@ module.exports = (lib) => {
     found.push(finding('Propose the standard track: no changed line differs in its version alone.',
       `The kind ${quote(kind)} needs one line that changes from one version to another and ` +
       'otherwise stays the same.'));
+  }
+
+  // filesProof adds the findings of a kind of fileRules, by its data alone: each touched path is a
+  // document, a file of the list of the kind, or with listed one that ## Track lists. ctx.strays
+  // counts the others.
+  function filesProof(ctx, found) {
+    const { listed, files } = fileRules(ctx.lists, ctx.kind);
+    const passes = [...(listed ? ['files that ## Track lists'] : []), ...(files ? [files] : []),
+      'documents'];
+    const words = `${passes.slice(0, -1).join(', ')} and ${passes.at(-1)}`;
+    const strays = new Set(ctx.paths.filter((file) =>
+      outsideKind(file, ctx.lists, ctx.kind, ctx.approved.includes(file))));
+    ctx.strays = strays.size;
+    for (const file of strays) {
+      found.push(takeOut(ctx, file, listed ? '## Track does not list it'
+        : `it is not in the ${files} of the project`,
+      `The kind ${quote(ctx.kind)} changes ${words} only.`));
+    }
+    for (const change of ctx.net) {
+      if (late(ctx, found)) return;
+      if (!strays.has(change.file)) regular(ctx, change, found);
+    }
   }
 
   // blobs returns { before, after } of change as bytes, or null after a finding for a file
@@ -477,7 +502,8 @@ module.exports = (lib) => {
     };
   }
 
-  // The proofs by kind. Each takes the context and the list of findings.
+  // The proofs by kind, but of the kinds that filesProof proves. Each takes the context and the
+  // list of findings.
   const PROOFS = {
     'a document': documentProof,
     'a text that the product shows': (ctx, found) => text.productTextProof(ctx, found, {
@@ -493,8 +519,9 @@ module.exports = (lib) => {
   // prove returns { findings, count, left }: the findings of the commits since the start commit of
   // the checkout at cwd, proved against kind with the lists of the track, the count of the paths
   // that they touch, and left, the lines that say what the machine lacks to prove a file that the
-  // proof left to the push step, with parsers.leave. With a path in a sensitive area, it also
-  // returns areas, the name of the area of each such finding, and with no commit since the start
+  // proof left to the push step, with parsers.leave. It also returns strays, the count of the paths
+  // that filesProof finds outside the kind, with a path in a sensitive area areas, the name of the
+  // area of each such finding, and with no commit since the start
   // commit, empty: true. With no such commit, branch true, a folder that is not a source folder and
   // a qory.branch_base, it proves the paths that the tree of HEAD changes from the tree of
   // branch_base instead, the change that an earlier run committed, and returns already: true. When
@@ -582,7 +609,7 @@ module.exports = (lib) => {
     const ctx = { top, env, base: tree || base, merge, merged, commits, head, paths, lists,
       kind, approved, cut, already: Boolean(tree),
       values: secrets.secretValues(env), net: null, left: new Set(), limits, deadline,
-      spent: false, areas: [], stopped: [],
+      spent: false, areas: [], strays: 0, stopped: [],
       parsers: { ...where, leave: Boolean(where.leave) },
       programs: new Map(), lacks: new Set() };
     // A locked check that the change adds counts only for the sensitive areas.
@@ -613,9 +640,9 @@ module.exports = (lib) => {
         stopped: ctx.stopped, ...mark };
     }
     ctx.net = netChanges(ctx).filter((one) => !checks.has(one.file));
-    PROOFS[kind](ctx, found);
+    (fileRules(lists, kind) ? filesProof : PROOFS[kind])(ctx, found);
     return { findings: found, count: own.length, left: [...ctx.left], areas: ctx.areas,
-      stopped: ctx.stopped, ...mark };
+      strays: ctx.strays, stopped: ctx.stopped, ...mark };
   }
 
   // proveTrack returns what prove returns, for the commits of the fast track of track, as
@@ -646,6 +673,7 @@ module.exports = (lib) => {
       count: some.reduce((sum, one) => sum + one.done.count, 0),
       left: [...new Set(some.flatMap((one) => one.done.left))],
       areas: some.flatMap((one) => one.done.areas || []),
+      strays: some.reduce((sum, one) => sum + (one.done.strays || 0), 0),
       stopped: some.flatMap((one) => one.done.stopped || []),
       ...(some.every((one) => one.done.already) ? { already: true } : {}),
     };

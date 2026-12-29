@@ -1,10 +1,19 @@
 // The lists of the fast track: the id of the track, the kinds and the sensitive areas of
 // short-path.json in this skill's folder, each area with its name and the file patterns of
 // its files, the changes that a repository makes to them, and the match of a file against the
-// patterns. kind_data of short-path.json has the data of the proofs of five kinds: the file
+// patterns. kind_data of short-path.json has the data of each kind but a comment: the file
 // patterns of a document, the file patterns and placeholders of a text that the product shows,
-// the display positions of a text value in a code file, the tables of a look-only change, and
-// may_touch of a version update, the sensitive areas that the kind may touch.
+// the display positions of a text value in a code file and the tables of a look-only change. The
+// other kinds have these members:
+// - may_touch: the sensitive areas that the kind may touch;
+// - listed: the proof of the kind reads the paths of the changed files alone. A document passes,
+//   with true a file that ## Track lists, and a file of the list files;
+// - files: the name of a list of file_lists of short-path.json, such as tests;
+// - needs_tests: the project's checks run before the commit, and a project with no test command
+//   does not pass them;
+// - fails_first: at least one acceptance check fails before the change;
+// - reverse: the change is the reverse of the commits that ## Track has in double quotes
+//   (undoneCommits).
 // trackLine reads the first line of ## Track of a proposal.
 'use strict';
 
@@ -14,6 +23,8 @@ const path = require('node:path');
 // A character that no name or pattern of an area contains: the one rule of the characters of a
 // string, as extensions.schema.json writes it.
 const REFUSED = require('./refused.cjs');
+const { COMMIT } = require('./git.cjs');
+const { FOLDER_NAME } = require('./start.cjs');
 
 module.exports = (lib) => {
   const {
@@ -190,10 +201,35 @@ module.exports = (lib) => {
       !instruction(file) };
   }
 
-  // outsideAreas reports whether kind has may_touch and file is no document and in no area that
-  // the kind may touch.
-  const outsideAreas = (file, lists, kind) => mayTouch(lists, kind).length > 0 &&
-    !openArea(file, lists, kind) && !documentTests(lists).documents(plainRef(file));
+  // kindIs reports whether member, needs_tests, fails_first or reverse, is true for kind.
+  const kindIs = (lists, kind, member) => (lists.kindData[kind] || {})[member] === true;
+
+  // fileRules returns { listed, files } of a kind whose proof reads the paths of the changed files
+  // alone: whether a file that ## Track lists passes, and the name of its list of files, or null.
+  // It returns null for any other kind.
+  function fileRules(lists, kind) {
+    const data = lists.kindData[kind] || {};
+    return typeof data.listed === 'boolean'
+      ? { listed: data.listed, files: data.files || null } : null;
+  }
+
+  // inFileList reports whether file matches a pattern of the list name of file_lists and steers no
+  // agent. Upper and lower case count: FooTest.java is a test, and Latest.java is none.
+  const inFileList = (file, lists, name) => !documentTests(lists).instruction(file) &&
+    lists.fileLists[name].some((pattern) => new RegExp(globRegExp(pattern).source, 'u').test(file));
+
+  // outsideKind reports whether the path of file rules it out for kind: it is no document, and
+  // for a kind of fileRules neither a file of its list nor, with listed true, one that ## Track
+  // lists, else for a kind with may_touch in no area that it may touch. closedArea judges the
+  // sensitive areas.
+  function outsideKind(file, lists, kind, listed) {
+    const plain = plainRef(file);
+    if (documentTests(lists).documents(plain)) return false;
+    const rules = fileRules(lists, kind);
+    if (!rules) return mayTouch(lists, kind).length > 0 && !openArea(file, lists, kind);
+    return !(rules.listed && listed) &&
+      !(rules.files !== null && inFileList(plain, lists, rules.files));
+  }
 
   // trackPaths returns each path of the folder name, '.' or the name of a folder of the run,
   // that change, the exact change of the fast track, lists.
@@ -201,6 +237,19 @@ module.exports = (lib) => {
   const trackPaths = (change, name = '.') => lib.trackFiles(change)
     .map((one) => lib.filesCell(one)).filter((one) => !one.problem && one.folder === name)
     .flatMap((one) => one.paths);
+
+  // undoneCommits returns the commits that change, the exact change of the fast track, has in
+  // double quotes, as a Map from each folder of the run, '.' for the working folder, to its full
+  // ids, once each: "<id>", or "<name>: <id>" for a commit of the folder name.
+  function undoneCommits(change) {
+    const found = new Map();
+    for (const [, text] of change.matchAll(/"([^"]*)"/g)) {
+      const [id, name = '.', ...more] = text.split(': ').reverse();
+      if (more.length || !COMMIT.test(id) || !(name === '.' || FOLDER_NAME.test(name))) continue;
+      found.set(name, [...new Set([...(found.get(name) || []), id])]);
+    }
+    return found;
+  }
 
   // areaForm returns why value is no area in the form of short-path.json, { name, patterns },
   // with a name and at least one pattern, each a string on one line, or null.
@@ -237,13 +286,14 @@ module.exports = (lib) => {
   const TEXT = 'a text value in a code file';
   const SHOWN = 'a text that the product shows';
   const VERSION = 'a version update';
+  const LISTED = ['may_touch', 'files', 'listed', 'needs_tests', 'fails_first', 'reverse'];
   const KIND_DATA = {
     'a document': ['files', 'exclude'],
     [SHOWN]: ['files', 'placeholders'],
     [TEXT]: ['attributes', 'props', 'deny'],
     'a look-only change': ['token_files', 'token_types', 'properties', 'variable_words',
       'tailwind'],
-    [VERSION]: ['may_touch'],
+    [VERSION]: ['may_touch', 'needs_tests'],
   };
   const LANG = '<lang>';
 
@@ -356,18 +406,49 @@ module.exports = (lib) => {
     return why ? `deny ${why}` : null;
   }
 
+  // listedForm returns why entry, the data of a kind with the member listed or of a version update,
+  // is in no form that the proofs read, or null: may_touch is a list of names of areas, files is
+  // one of lists, the names of file_lists, and each other member is true or false.
+  function listedForm(entry, areas, lists) {
+    const other = Object.keys(entry).find((key) => !LISTED.includes(key));
+    if (other !== undefined) return `has the key ${quote(other)}`;
+    const flag = ['listed', 'needs_tests', 'fails_first', 'reverse'].find((key) =>
+      entry[key] !== undefined && typeof entry[key] !== 'boolean');
+    if (flag) return `has a ${flag} that is not true or false`;
+    if (entry.files !== undefined && !lists.includes(entry.files)) {
+      return 'has files that name no list of file_lists';
+    }
+    if (entry.may_touch === undefined) return null;
+    return listOfTexts(entry.may_touch) || (entry.may_touch.every((name) => areas.includes(name))
+      ? null : 'has a may_touch that is no name of a sensitive area');
+  }
+
+  // fileListsForm returns why value, file_lists of short-path.json, is no object of lists of file
+  // patterns, or null.
+  function fileListsForm(value) {
+    if (!isObject(value)) return `file_lists is ${jsonKind(value)}, not an object`;
+    for (const [name, list] of Object.entries(value)) {
+      const why = filePatterns(list, 0);
+      if (why) return `the list ${quote(name)} of file_lists ${why}`;
+    }
+    return null;
+  }
+
   // kindDataForm returns why value, the kind_data of short-path.json for the kinds in kinds, is
   // in no form that the proofs read, or null. Each kind of KIND_DATA has an entry with its
   // members and no other; files is a list of file patterns that globRegExp reads, one line
   // each, and for a text that the product shows each has <lang> once; placeholders is a list
-  // of regular expressions that compile and match no empty text; each item of may_touch is one
-  // of areas, the names of the sensitive areas.
-  function kindDataForm(value, kinds, areas) {
+  // of regular expressions that compile and match no empty text. Any other entry has the member
+  // listed, in the form of listedForm with areas, the names of the sensitive areas, and lists.
+  function kindDataForm(value, kinds, areas, lists) {
     if (!isObject(value)) return `kind_data is ${jsonKind(value)}, not an object`;
-    for (const key of Object.keys(value)) {
-      if (!Object.hasOwn(KIND_DATA, key)) {
+    for (const [key, entry] of Object.entries(value)) {
+      if (Object.hasOwn(KIND_DATA, key)) continue;
+      if (!isObject(entry) || entry.listed === undefined) {
         return `kind_data has the key ${quote(key)}, a kind with no data`;
       }
+      const why = listedForm(entry, areas, lists);
+      if (why) return `the entry ${quote(key)} ${why}`;
     }
     for (const [kind, members] of Object.entries(KIND_DATA)) {
       if (!kinds.includes(kind)) continue;
@@ -398,8 +479,7 @@ module.exports = (lib) => {
       } else if (kind === TEXT) {
         why = displayForm(entry);
       } else if (kind === VERSION) {
-        why = listOfTexts(entry.may_touch) || (entry.may_touch.every((name) =>
-          areas.includes(name)) ? null : 'has a may_touch that is no name of a sensitive area');
+        why = listedForm(entry, areas, lists);
       } else {
         why = lookForm(entry);
       }
@@ -408,7 +488,7 @@ module.exports = (lib) => {
     return null;
   }
 
-  // moduleLists returns the track id, the kinds, the areas and the kind data of
+  // moduleLists returns the track id, the kinds, the areas, the kind data and the file lists of
   // short-path.json. The track id is words in lower case joined by hyphens, which a proposal
   // writes as the name of the track, such as fast-track in "Fast track", in the form of the
   // track_id of the process schema of Qory Apiary. A file in another form is a fault of the
@@ -421,11 +501,12 @@ module.exports = (lib) => {
         ? 'kinds is no list of texts'
         : !Array.isArray(data.sensitive_areas) ? 'sensitive_areas is no list'
           : data.sensitive_areas.map(areaForm).find(Boolean) ||
-            kindDataForm(data.kind_data, data.kinds, data.sensitive_areas.map((one) => one.name));
+            fileListsForm(data.file_lists) || kindDataForm(data.kind_data, data.kinds,
+            data.sensitive_areas.map((one) => one.name), Object.keys(data.file_lists));
     if (why) throw new Error(`Fix ${FILE}: ${why}.`);
     return {
       track: data.track, kinds: data.kinds, areas: data.sensitive_areas,
-      kindData: data.kind_data, removedKinds: [],
+      kindData: data.kind_data, fileLists: data.file_lists, removedKinds: [],
     };
   }
 
@@ -508,6 +589,7 @@ module.exports = (lib) => {
       kinds: MODULE.kinds.filter((kind) => !removedKinds.includes(kind)),
       areas: [...kept, ...added],
       kindData: MODULE.kindData,
+      fileLists: MODULE.fileLists,
       removedKinds,
     }, context);
   }
@@ -581,8 +663,9 @@ module.exports = (lib) => {
     (id === TRACK_STEP || /^fix:p[1-9][0-9]{0,8}$/.test(String(id)));
 
   return {
-    TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, closedArea, documentTests, folderRef,
-    globRegExp, mayTouch, openArea, openByName, outsideAreas, plainRef, trackLists,
-    trackLine, trackHead, trackFix, trackId, trackName, trackPaths, trackStep,
+    TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, closedArea, documentTests, fileRules,
+    folderRef, globRegExp, kindIs, mayTouch, openArea, openByName, outsideKind, plainRef,
+    trackLists, trackLine, trackHead, trackFix, trackId, trackName, trackPaths, trackStep,
+    undoneCommits,
   };
 };

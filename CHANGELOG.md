@@ -20,14 +20,33 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writes them again. With another red test, the run takes the merge back and stops. Before, the
   run took the merge back and asked a member. It needs a Qory Apiary that lists this verdict
   in `inputs` with `"from": "return"`.
-  - An update whose package cannot get its version on the new base, or that then needs a
-    change of code, goes back too. On the Fast track, the developer may also change the paths
-    of `## Track` for a repair or the base's side.
+  - An update whose package cannot get its version on the new base goes back too, and so does a
+    change that then needs the Standard track. On the Fast track, the developer may also change
+    the paths of `## Track`, and each other file that the work item changed, for a repair or
+    the base's side.
   - `checks.cjs fixes` prints the `go_back` points of a verdict of another process too, with
     its line "Went back: <path>". `demo check` and `step begin` do not count such a verdict as
     a return of Verify, and `implement-plan` makes no fix of its points.
   - `implement-fast-track` gives these points to the developer, as the Fast track has no plan.
     The developer makes the lost part again, also one that a point of feedback asked for.
+- Four more kinds of change can take the Fast track: `a small bug fix`, `an undo of a merged
+  change`, `a tests-only change` and `a removal of unused code`.
+  - A run takes only the files that the proposal lists, documents, and in a bug fix tests. A
+    tests-only change takes only tests and documents. The sensitive areas stay closed, but a
+    removal may take a package out of `dependencies`, with the limits of a version update on
+    subfolders and vendored packages.
+  - A bug fix needs a test that fails before the change. Without one, the run ends with "The
+    change did not finish: no test shows the bug."
+  - The new command `checks.cjs undo` writes the reverse of merged commits. A run compares the
+    change with the reverse, and ends when it is more than the undo.
+  - Lint, the type check, the build and the tests run before the commit. When one is red,
+    nothing of the change is pushed. Then, and when the change needs more than the proposal
+    states, a member can switch the work item to Standard.
+  - The developer repairs its change until these checks are green, before it reports.
+  - `code-reviewer` reports a change that does more than the proposal states.
+
+  Standard stays for anything new for people, for restructuring, and for the sensitive areas,
+  also when the change is small. Before, each of these changes took the Standard track.
 - A version update can take the Fast track, in any language, when only the versions, the
   lockfile and the lines that go with them change. The proposal has the new kind `a version
   update` and lists each changed file, such as `package.json`, `go.sum`, a `Dockerfile` or a
@@ -73,6 +92,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Gemfile.lock` and `yarn.lock`, gets the commands of both. The policy of the run must allow
   the hosts of the manager. Before, only a project that listed the module `pnpm` had such
   commands.
+- `checks.cjs command <name> --in <path>` runs a change command in a subfolder of the checkout,
+  such as `command lock-npm --in tools/web` for the lockfile there. The install command of
+  `qory.yaml` still runs in the top folder. In a Go project that commits `vendor/`, `lock-go`
+  also runs `go mod vendor`. A version update takes the Standard track in a subfolder that the
+  `test` command does not reach, and in a project that commits its vendored packages. Before, a
+  change command ran only in the top folder.
 - A `met` row of the verification names the outside systems that a stand-in replaced in the
   demo steps that show its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
   writes it, and `check verification` and the push refuse a row whose list differs. Before,
@@ -3157,6 +3182,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The build report of the Fast track says "a member picked the Fast track in Explore, for a
+  document." in place of "for a change that is a document.", for every kind.
+- A version update in a project with no `test` command in `qory.yaml` ends with "The change did
+  not finish: the project has no test command." Before, it went on with no test.
 - A member's note is enough to change an acceptance criterion. Once the criteria are locked, a
   request for changes, a move back, an escalation or a comment with a run that asks to change
   a criterion lets the run change that criterion, and no other, with no tick and no second
@@ -5293,6 +5322,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Codex, the tool guard also reads the start of an agent when the tool's namespace stands
+  before its name, such as `collaborationspawn_agent` with newer models. Before, an agent with a
+  `writes` key could start another agent there.
+- Every agent starts without the history of the main session when the runtime offers that, and
+  sessions and agents wait for the end of a command that still runs when its call returns.
+  Before, on Codex, a reviewer could read what the session had concluded, and a session or an
+  agent could go on or start a check again while it still ran.
 - Resolve conflicts takes each merge back when the project's install command fails. Before,
   qory pushed the merge with no test run.
 - When a criterion that a demo shows changes, or is removed, the other demo scenarios follow:

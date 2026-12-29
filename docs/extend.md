@@ -396,7 +396,7 @@ a module that films demos, such as browser-screens, to the harness."
 ## Change the lists of the fast track
 
 The `software` stack adds Explore, whose proposal states a track: the standard track or the
-fast track. The fast track is allowed only for a change of one of six kinds, and never for
+fast track. The fast track is allowed only for a change of one of ten kinds, and never for
 a change to a file of a sensitive area that its kind may not touch.
 `modules/software-factory/skills/running-a-software-workflow/short-path.json` lists the id
 of the fast track, `fast-track`, the kinds, and the eight sensitive areas, each with a name
@@ -507,7 +507,7 @@ the fix first; for the first of these, every finding of `check`, each with its c
 line after its fix. `checks.cjs end` and `checks.cjs end --offline` give that fix as a
 finding of the proposal draft and exit with status 1. `check proposal` also prints one line
 on stderr: `Extensions:` and the `software-factory` object that it used, or `Extensions:
-none`. `proposal-writer` and `proposal-reviewer` have no shell, so the Explore session
+none`. `proposal-writer` and `proposal-reviewer` may have no shell, so the Explore session
 passes them that line, unchanged, for the names of the added areas and the removed kinds. A
 run without a wall can push a proposal with no push check, so the checks of the fast track
 bind only walled runs.

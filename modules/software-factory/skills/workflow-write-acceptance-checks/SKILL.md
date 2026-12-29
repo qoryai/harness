@@ -150,6 +150,8 @@ the questions writer with the artifact folder and the time.
      criteria, else as "Failures" lists.
    - A line that starts with "Fix the setup": start no writer, and end as "Points" lists,
      with the line of "Any other case" of "Failures" of `running-a-workflow`.
+   - The line "Stop the run: no test shows the bug.": start no writer, and do "No test shows
+     the bug".
    - A line that starts with "Push again": start no writer, and stop the run as "Failures"
      of `running-a-workflow` lists, with "Qory lacks the newest acceptance lock, so the run
      could not lock the checks."
@@ -228,11 +230,21 @@ Each locked check must fail on the start commit, unless the lock has it with
    meets <id>: <what it checked>`, do step 6 of "The order of the run". A finding sends the
    check back to the writer, as step 1 lists; with no start left, end as "Failures" lists.
    Once the review is clean, keep the check, ask no one, and record it as for a green
-   check of step 1 of "The run on the start commit".
+   check of step 1 of "The run on the start commit". But for the kind `a small bug fix`, when
+   no check of the lock failed on the start commit, do "No test shows the bug".
 3. When the writer wrote a check again, do steps 5 to 8 of "The order of the run" again,
    then "The run on the start commit" with the criteria of those checks. When such a check
-   is still wrong after the second start of the writer, end as "Failures" lists. When each
-   is right, or kept with a clean review, go to step 10 of "The order of the run".
+   is still wrong after the second start of the writer, do "No test shows the bug" for the
+   kind `a small bug fix` when no check of the lock failed on the start commit, else end as
+   "Failures" lists. When each is right, or kept with a clean review, go to step 10 of "The
+   order of the run".
+
+## No test shows the bug
+
+On the Fast track, a change of the kind `a small bug fix` needs one check that fails on the
+start commit. Start no agent, run `step end checks failed`, and end as "Points" lists, with
+one `run_again` point: "The change did not finish: no test shows the bug." Record it with
+`<qory> run verdict escalate --points <folder>/points.json`.
 
 ## No criterion changed
 

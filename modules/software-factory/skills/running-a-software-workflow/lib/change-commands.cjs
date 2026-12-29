@@ -231,30 +231,37 @@ module.exports = (lib) => {
   const changedPaths = (before, after) => [...new Set([...before.keys(), ...after.keys()])]
     .filter((file) => before.get(file) !== after.get(file)).sort();
 
-  // changedWhen reports whether changed, the paths that the command of row changed, has a path
-  // that a glob of when of row matches, such as the lockfile of an add: then the installed
-  // versions changed, and the verb runs the fetch commands of the modules.
-  const changedWhen = (row, changed) => {
-    const when = globs.compileGlobs(row.when);
-    return changed.some((file) => globs.matchesAny(when, file));
+  // matcher returns a function that reports whether a path of the checkout is below at, '' for
+  // the top or a folder that ends with /, and matches a glob of list from there.
+  const matcher = (list, at) => {
+    const compiled = globs.compileGlobs(list);
+    return (file) => file.startsWith(at) && globs.matchesAny(compiled, file.slice(at.length));
   };
 
+  // changedWhen reports whether changed, the paths that the command of row changed, has a path
+  // that a glob of when of row matches from at, such as the lockfile of an add: then the
+  // installed versions changed, and the verb runs the fetch commands of the modules.
+  const changedWhen = (row, changed, at = '') => changed.some(matcher(row.when, at));
+
   // outsideFinding returns the finding, fix first, of the paths of changed that no glob of
-  // writes of row matches, or null. tracked is the Set of the tracked paths after the command.
-  // The fix is always to undo the change to the first such path, as a generated file outside
-  // writes, such as a migration, is a change to undo. When that path is untracked, in a
-  // folder at the top of the checkout with no tracked file, the second line adds the case of
-  // a folder of downloaded files, such as packages: report to a member that git should ignore
-  // it, as the agent changes no ignore rule of the project itself.
-  function outsideFinding(row, changed, tracked, values) {
-    const writes = globs.compileGlobs(row.writes);
-    const outside = changed.filter((file) => !globs.matchesAny(writes, file));
+  // writes of row matches from at, or null. tracked is the Set of the tracked paths after the
+  // command. The fix is always to undo the change to the first such path, as a generated file
+  // outside writes, such as a migration, is a change to undo. When that path is untracked, in a
+  // folder directly below the top, or below at, with no tracked file, the second line adds the
+  // case of a folder of downloaded files, such as packages: report to a member that git should
+  // ignore it, as the agent changes no ignore rule of the project itself.
+  function outsideFinding(row, changed, tracked, values, at = '') {
+    const writes = matcher(row.writes, at);
+    const outside = changed.filter((file) => !writes(file));
     if (!outside.length) return null;
     const shown = (file) => secrets.shown(file, values);
-    const allowed = `Command ${row.name} may change only ${cut(row.writes.join(', '), 120)}. ` +
+    const allowed = `Command ${row.name} may change only ${cut(row.writes.join(', '), 120)}` +
+      `${at ? ` in ${cut(shown(at), 60)}` : ''}. ` +
       `It changed ${plural(outside.length, 'path')} outside them.`;
     const first = outside[0];
-    const folder = first.includes('/') ? first.split('/')[0] : null;
+    const from = first.startsWith(at) ? at.length : 0;
+    const end = first.indexOf('/', from);
+    const folder = end < 0 ? null : first.slice(0, end);
     const under = (file) => file.startsWith(`${folder}/`);
     let more = allowed;
     if (folder !== null && !tracked.has(first) && ![...tracked].some(under)) {

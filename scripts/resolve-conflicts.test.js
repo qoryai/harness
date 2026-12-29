@@ -183,21 +183,23 @@ test('what no longer fits the base goes back to Build, and the run asks no quest
     'after a choice about the product, a changed criterion or a changed answer, keep the ' +
     'base\'s side, and report "No longer fits: <path>: <what the work item does, and what the ' +
     'base does there now, in words that a member knows>".',
-  'For a line that starts with `Blocked: needs a change to` or `Blocked: the update`, do "The ' +
-    'base\'s side". With any other `blocked`, take the merge back.');
+  'For a line that starts with `Blocked: needs a change to`, `Blocked: the update gets another ' +
+    'version` or `Blocked: the change needs the Standard track`, do "The base\'s side". With ' +
+    'any other `blocked`, take the merge back.');
   // Catches: a line of the developer for a changed criterion, answer or build plan, another
-  // version or a change of code that starts in another way, and takes the merge back.
+  // version or the Standard track that starts in another way, and takes the merge back.
   const developer = fs.readFileSync(path.join(MODULES,
     'software-factory/agents/software-developer.md'), 'utf8').replace(/\s+/g, ' ');
   for (const line of ['needs a change to criterion <ac-N>', 'needs a change to the answer of ' +
-    '<question id>', 'needs a change to the build plan', 'the update needs a change of code',
+    '<question id>', 'needs a change to the build plan', 'the change needs the Standard track',
   'the update gets another version']) {
     assert.ok(developer.includes(`\`Blocked: ${line}: `), line);
   }
   // Catches: an update that the base has passed, and that stops the run in place of going
   // back to Build, or that is taken back for a manifest with no conflict.
   inOrder(section('A merge'), '`<planned>` are the Files of the build plan in this folder, or ' +
-    'on the Fast track the paths of `## Track` in it.',
+    'on the Fast track the paths of `## Track` in it and those that the work item changed, ' +
+    'which this command prints:',
     'In a lockfile, keep the base\'s side,', 'When it gets another version, this work item no ' +
     'longer fits the base there.');
   inOrder(section('The base\'s side'), 'Once per merge, start the developer again',
@@ -336,6 +338,7 @@ const LEFT = of(/<skill folder>\/checks\.cjs (paths markers [^\n]+)\n/);
 const BASE = of(/`(git -C '<checkout>' show [^`]+)`/);
 const [LACKS, RENAMED] = [of(/(git -C '<checkout>' ls-tree [^\n]+)\n/),
   of(/(git -C '<checkout>' \S+ \S+ diff -M [^\n]+)\n/)];
+const OURS = of(/(git -C '<checkout>' [^\n]+ 'MERGE_HEAD\.\.\.<merge start>\^')\n *```\n\n *In another/);
 const BACK = of(/(git -C '<checkout>' reset -q\ngit -C '<checkout>' stash push [^\n]+)\n/);
 // paths runs command, a call of checks.cjs paths, in dir, with the quotes of the shell
 // removed. It returns its status and the lines before its last line, and its last line.
@@ -440,6 +443,10 @@ test('a test file is one of the work item when the base lacks it', () => {
   assert.deepEqual(['draft.txt', 'base.txt', 'new.txt', 'both.txt'].map(lacks),
     [true, false, false, false]);
   assert.equal(run(RENAMED), '');
+  // Catches: on the Fast track, a merge taken back for a test of the work item that ## Track
+  // does not list, or a file that only the base changed and that the developer may change.
+  assert.deepEqual(run(OURS).split('\n').sort(),
+    [...CONFLICTS, 'both.txt', 'draft.txt'].sort());
 });
 
 test('a test file of the base that the work item renamed is one of the base', () => {
