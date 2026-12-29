@@ -13028,6 +13028,45 @@ test('merge_start: a bad member exits 3, and a checkout without the commit count
   assert.deepEqual(outsideOf(m.dir, merging({ ...m, start: 'f'.repeat(40) }, m.draft)), ALL_PATHS);
 });
 
+test('run: while a merge of the base is in progress, --start runs on the commit before it, and a folder with no targeted command runs the test command', () => {
+  // Catches: --start on qory's merge-start commit, which has the conflict markers, or on the
+  // base of an earlier step, and a merge with no test in a folder that the build plan has no
+  // targeted command for.
+  const commands = { build: 'test "$(cat conflict.txt)" = draft',
+    test: 'test "$(cat conflict.txt)" = draft' };
+  const started = (m) => new RegExp(`^Ran \\w+ on the start commit ${m.draft.slice(0, 12)}: green`);
+  const top = conflicted();
+  write(top.dir, '.git/MERGE_HEAD', `${top.tip}\n`);
+  write(top.dir, 'conflict.txt', 'main\n');
+  write(top.dir, 'src/a.js', 'exports.add = () => 0;\n');
+  ledgerAt(top.dir, top.root);
+  const inputs = merging(top, top.draft, [], { commands });
+  for (const argv of [['build'], ['targeted', 'tests/a.test.js']]) {
+    const at = (...more) => call(top.dir, ['run', ...argv, '--inputs', inputs, ...more]);
+    assert.match(at().lines.at(-1), /: red/, argv[0]);
+    const before = at('--start');
+    assert.equal(before.status, 0, before.out);
+    assert.match(before.lines.at(-1), started(top), argv[0]);
+  }
+  assert.deepEqual(startCopies(), []);
+
+  for (const rows of [[], [NO_FILE]]) {
+    const m = conflicted();
+    const run = inFolder(m.dir, FOLDER_PLAN(rows));
+    const made = run.inputs({ harness_extensions: {}, merge_start: m.start, commands });
+    const targeted = (...more) => call(run.dir, ['run', 'targeted', '--inputs', made,
+      '--folder', 'r-2', ...more]);
+    // With no merge in progress, the folder needs a targeted command, as in Build.
+    assert.notEqual(targeted().status, 0);
+    write(run.folder, '.git/MERGE_HEAD', `${m.tip}\n`);
+    const green = targeted();
+    assert.match(green.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green\.$/, green.out);
+    write(run.folder, 'conflict.txt', 'main\n');
+    assert.match(targeted().lines.at(-1), /: red\.$/);
+    assert.match(targeted('--start').lines.at(-1), started(m));
+  }
+});
+
 test('merge_start: each folder of a run has the members of its entry of qory.change_requests', () => {
   const git = require(path.join(SKILL, 'lib/git.cjs'));
   const { readStart } = require(path.join(SKILL, 'lib/start.cjs'))({ ...CORE,

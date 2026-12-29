@@ -148,6 +148,42 @@ checks first.", and for the other kinds "Run no lint on this checkout: Verify ru
 checks first.". `probe`, `preflight`, `demo run` and `film` exit 3 with such a line. Follow
 the line.
 
+## The tests of the touched files
+
+Your workflow lists the touched files. The test files of a touched file are those that test
+its code, and the file itself when it is a test file.
+
+The developer runs `run build` and, in a folder with a `targeted` command, `run targeted
+'<path>'` for each of these test files, one path per call, and repairs what is red. It never
+weakens, skips or deletes a test. Under `Checks:` it reports one line per touched file:
+`- <touched file>: <its test files>`, or `none`.
+
+Then the session makes these calls, one at a time, with `--folder <name>` for another folder
+than the working folder, but not on `run locked`:
+
+1. `run build`.
+2. `run targeted '<path>'` for each test file of those lines that a `targeted` row matches,
+   one path per call.
+3. `run locked <criterion>` for each locked criterion of a deliverable whose Files cover a
+   touched file.
+4. When 2 and 3 have no test, `run targeted '<path>'` for each check path of the folder's
+   deliverables, one path per call, and `run locked`.
+
+In a folder with no `targeted` command, with no build plan and on the Fast track, `run
+targeted` with no path, the project's `test` command, takes the place of 2 to 4. In a session
+with no Docker daemon, leave out each test that opens the running app, such as one with
+`QORY_APP_ADDRESS`, and the criterion of a locked one.
+
+- Red: the last line says red, or the call exits with 1 for another cause than its time
+  limit. Start the developer again with the red lines, twice at most, and make all calls
+  again.
+- Still red: make that call once more with `--start`, which runs it on the commit before the
+  change. In place of `run locked`, it is `run targeted '<path>' --start` with the path of
+  the check. When it fails there in the same way, the change is not the cause.
+- Could not run: the call exits with 2 or 3, or ran past its time limit, or no test is left
+  to run. Start no developer for it.
+- "not run" in the last line counts as green: the base skips the same tests.
+
 ## Preflight
 
 `preflight` checks that the dev container has what a demo of the app needs:

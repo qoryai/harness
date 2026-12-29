@@ -26,10 +26,12 @@ const oneLine = (text) => text.replace(/\s+/g, ' ').trim();
 const WORKFLOW = fs.readFileSync(path.join(MODULES,
   'software-factory/skills/workflow-resolve-conflicts/SKILL.md'), 'utf8');
 const FLAT = oneLine(WORKFLOW);
+const CHECKS = fs.readFileSync(path.join(MODULES,
+  'software-factory/skills/running-checks/SKILL.md'), 'utf8');
 
-// section returns the text of the ## section of WORKFLOW with that title, on one line.
-function section(title) {
-  const found = WORKFLOW.split(/\n(?=## )/).find((one) => one.startsWith(`## ${title}\n`));
+// section returns the text of the ## section of skill with that title, on one line.
+function section(title, skill = WORKFLOW) {
+  const found = skill.split(/\n(?=## )/).find((one) => one.startsWith(`## ${title}\n`));
   assert.ok(found, `no section ${title}`);
   return oneLine(found);
 }
@@ -93,7 +95,8 @@ const commit = (dir) => {
 
 // conflicted makes dir a checkout as qory leaves it after a merge of the base with conflicts:
 // in src/list.txt and src/liste-é.txt, in old.txt, which the base removed, and in gone.txt,
-// which the change removed. The base also changes base.txt and adds new.txt, with name in it,
+// which the change removed. Both sides change both.txt with no conflict, and only the change
+// adds draft.txt. The base also changes base.txt and adds new.txt, with name in it,
 // so that the commits of two checkouts differ. ignore is the .gitignore; with '', the base
 // changes .qory/note.md, adds .qory/new.md, and sets a merge of src/list.txt with no conflict,
 // which counts only from the next merge on. It returns { dir, draft, tip, start }.
@@ -102,14 +105,18 @@ const CONFLICTS = ['gone.txt', 'old.txt', ...TEXTS];
 function conflicted(dir, name = 'one', ignore = '/.qory/\n') {
   sh(dir, 'git init -q -b main');
   for (const file of [...CONFLICTS, 'base.txt']) write(dir, file, '1\n');
+  const both = (first, last) => write(dir, 'both.txt', `${first}\n2\n3\n4\n5\n${last}\n`);
+  both('1', '6');
   write(dir, '.gitignore', ignore);
   if (!ignore) write(dir, '.qory/note.md', '1\n');
   commit(dir);
   sh(dir, 'git checkout -q -b work && git rm -q gone.txt');
-  for (const file of [...TEXTS, 'old.txt']) write(dir, file, 'change\n');
+  for (const file of [...TEXTS, 'old.txt', 'draft.txt']) write(dir, file, 'change\n');
+  both('change', '6');
   const draft = commit(dir);
   sh(dir, 'git checkout -q main && git rm -q old.txt');
   for (const file of [...TEXTS, 'gone.txt', 'base.txt', 'new.txt']) write(dir, file, 'base\n');
+  both('1', 'base');
   write(dir, 'name.txt', name);
   if (!ignore) {
     write(dir, '.qory/note.md', 'base\n');
@@ -143,7 +150,8 @@ test('the skill loads the shared skills and starts the developer alone', () => {
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
   assert.deepEqual([...new Set(WORKFLOW.match(/\$\{qory:[^}]+\}/g))].sort(), [
     '${qory:agents/developer}', '${qory:skills/run-artifacts}',
-    '${qory:skills/running-a-software-workflow}', '${qory:skills/running-a-workflow}']);
+    '${qory:skills/running-a-software-workflow}', '${qory:skills/running-a-workflow}',
+    '${qory:skills/running-checks}']);
 });
 
 test('the rules name no forge, vendor, language or tool that runs checks', () => {
@@ -154,12 +162,12 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
   inOrder(section('The merge'), '`.` when `qory` of `<inputs>` has `merge_start`, and the ' +
     '`folder` of each entry of `qory.change_requests` that has `merge_start`', 'Commit nothing, ' +
     'and run `git reset`, `git stash` or `git merge` only to take a merge back');
-  // One attempt: the developer starts once, and a red line takes the merge back.
-  inOrder(section('A merge'), 'Start the developer once', 'With `blocked`, take the merge ' +
-    'back.', 'With no red line, the merge is resolved in another checkout than `.`;',
-  '`run build --inputs <inputs>`',
-  '`run targeted --inputs <inputs>`, with no path', '`scope --plan --inputs <inputs>`, then ' +
-    '`lock --verify`', 'With a red line, a `run` whose last line says red, or a 1, take the merge back.');
+  inOrder(section('A merge'), 'Start the developer with', 'With `blocked`, take the merge back.',
+    'Take the merge back when this command prints a line before its last line',
+    'Make the calls of "The tests of the touched files" of `running-checks`',
+    'After each new start of the developer, do steps 3 and 4 first.',
+    'With no red call, run in `.`, off the Fast track, `scope --plan --inputs <inputs>`, then ' +
+    '`lock --verify`', 'When each exits with 0, the merge is resolved. With a 1, take it back.');
   assert.doesNotMatch(FLAT, /attempts?\b|Keep: |<resolved>/);
   assert.doesNotMatch(FLAT, /git (?:commit|rebase|merge --)|step begin|checks\.cjs freeze/);
 });
@@ -188,10 +196,29 @@ test('the session may push the questions of a choice, which no output of its sta
   }
 });
 
-test('a run targeted that ran only tests skipped on the base counts as green', () => {
-  // Catches: a merge taken back for skips of the base.
-  inOrder(section('A merge'), 'When each `run` is green', 'A `run targeted` whose last line says ' +
-    '"not run" counts as green: the base skips the same tests.');
+test('no merge is pushed before the tests of its touched files ran', () => {
+  // Catches: a run of the project's whole test set, whose unrelated red tests take a good
+  // resolution back, and a merge pushed with no test.
+  const rule = section('The tests of the touched files', CHECKS);
+  inOrder(rule, 'The developer runs `run build`', 'one path per call, and repairs what is red. ' +
+    'It never weakens, skips or deletes a test.', '`- <touched file>: <its test files>`, or ' +
+    '`none`.', 'Then the session makes these calls, one at a time', '1. `run build`.',
+  '2. `run targeted \'<path>\'` for each test file of those lines', '3. `run locked ' +
+    '<criterion>` for each locked criterion of a deliverable whose Files cover a touched file.',
+  '4. When 2 and 3 have no test, `run targeted \'<path>\'` for each check path',
+  'In a folder with no `targeted` command, with no build plan and on the Fast track, `run ' +
+    'targeted` with no path', 'Start the developer again with the red lines, twice at most',
+  'make that call once more with `--start`', 'When it fails there in the same way, the change ' +
+    'is not the cause.', 'Start no developer for it.',
+  '"not run" in the last line counts as green: the base skips the same tests.');
+  // Other workflows use the rule too.
+  assert.doesNotMatch(rule, /conflict|merge/i);
+  assert.doesNotMatch(FLAT, /`run targeted/);
+  inOrder(section('A merge'), 'Do "The tests of the touched files" of `running-checks` for ' +
+    '<touched>, and each other file that you change.', 'Still red, and not in the same way ' +
+    'before the change: take the merge back.', 'Red before the change too, or it could not ' +
+    'run: take back each merge, and stop the run with a line, as "Failures" lists: "The run ' +
+    'stopped at the tests after the merge, because <cause>."');
 });
 
 test('the session passes only with every merge resolved', () => {
@@ -207,7 +234,9 @@ test('the session passes only with every merge resolved', () => {
 });
 
 test('the developer may change the files of a merge in the folder of a change request', () => {
-  assert.ok(section('A merge').includes('Change only these files.'));
+  inOrder(section('A merge'), 'In another checkout than `.`, add the line "Folder: <name> at ' +
+    '<checkout>".', 'Change only these files, and for a repair also the Files of the build plan ' +
+    'in this folder.');
   const file = (name) => oneLine(fs.readFileSync(path.join(MODULES, 'software-factory', name),
     'utf8'));
   const agent = file('agents/software-developer.md');
@@ -215,8 +244,8 @@ test('the developer may change the files of a merge in the folder of a change re
   inOrder(agent, 'as `changing-code` lists.', '`run targeted \'<path>\'...`, with no path or ' +
     'with `--row <n>` only when the session gives it');
   inOrder(file('skills/changing-code/SKILL.md'), 'nothing under `.qory/`',
-    'In resolve-conflicts, change only the files of the line "Change only these files.", ' +
-    'also in `.qory/change-requests/<name>`.');
+    'In resolve-conflicts, change only the files that the line "Change only these files" ' +
+    'lists, also in `.qory/change-requests/<name>`.');
 });
 
 // ---- The texts and the lines ------------------------------------------------------------------
@@ -229,7 +258,7 @@ test('with no merge_start and no merge in progress, the run passes with no agent
     'its `change_requests`, and no merge in progress in `.`, run `<qory> run verdict passed` ' +
     'as the last command, and end with "The base merged with no conflict."', 'With no merge ' +
     'in progress otherwise, keep the point "The conflicts could not be resolved.", and go to ' +
-    'step 5.', '3. When `.` has a merge in progress');
+    'step 5.', '3. Read with `run-artifacts`');
 });
 
 test('each text that a person reads is in the skill, and each point passes its check', () => {
@@ -270,6 +299,7 @@ const of = (pattern) => {
   return found[1];
 };
 const FILES = of(/<skill folder>\/checks\.cjs (paths conflicts [^\n]+)\n/);
+const TOUCHED = of(/<skill folder>\/checks\.cjs (paths touched [^\n]+)\n/);
 const CHANGED = of(/(git -C '<checkout>' \S+ \S+ diff --name-only --no-renames <merge start> -- ':[^\n]+\n *git -C '<checkout>' \S+ \S+ ls-files [^\n]+)\n/);
 const LEFT = of(/<skill folder>\/checks\.cjs (paths markers [^\n]+)\n/);
 const BASE = of(/`(git -C '<checkout>' show [^`]+)`/);
@@ -294,6 +324,10 @@ test('the commands find the conflicts, find each marker, and take the merge back
     const listed = paths(top, at(FILES, checkout, { '<merge start>': m.start }));
     assert.deepEqual(listed, { status: 0, out: CONFLICTS,
       last: `${CONFLICTS.length} files conflict.` });
+    // A file that one side alone changed, such as draft.txt or base.txt, is none of them.
+    assert.deepEqual(paths(top, at(TOUCHED, checkout, { '<merge start>': m.start })),
+      { status: 0, out: [...CONFLICTS, 'both.txt'],
+        last: `${CONFLICTS.length + 1} files are touched.` });
     assert.equal(run(BASE, { '<merge start>': m.start }).out,
       'Merge branch main, with conflict markers');
 
@@ -366,9 +400,9 @@ test('a merge taken back leaves the files of HEAD', () => {
 
 test('the commands find each path that only the session changed, with no conflict in it', () => {
   inOrder(section('A merge'), 'In another checkout than `.`, and on the Fast track, ' +
-    '`<before>` are the paths that these two commands print', 'Start the developer once',
-  'with `<before>`, each path that its two commands now print that neither `<files>` nor ' +
-    '`<before>` has', 'With no red line, the merge is resolved');
+    '`<before>` are the paths that these two commands print', 'Start the developer with',
+  'with `<before>`, when its two commands now print a path that `<files>`, `<before>` and the ' +
+    'Files of the build plan in this folder lack', 'With no red call');
   for (const checkout of ['.', '.qory/change-requests/shop-1']) {
     const top = fresh('work');
     const dir = path.join(top, checkout);
@@ -446,10 +480,10 @@ test('in a named change request\'s folder, scope --plan allows the resolved conf
 // a fix in a named change request's folder is checked by its scope.
 test('with no build plan, the conflict of a change request is resolved', () => {
   const order = oneLine(section('The order of the run'));
-  assert.ok(order.includes('With none, take the merge of `.` back; on a change request, keep ' +
-    'it and, in step 5 of "A merge", run only the last item.'));
-  assert.ok(oneLine(section('A merge')).includes('in a named change request\'s folder, once ' +
-    '`scope --plan --inputs <inputs> --folder <name>` exits 0: it allows that change ' +
+  assert.ok(order.includes('With none, take a merge of `.` back, but keep it on a change ' +
+    'request.'));
+  assert.ok(oneLine(section('A merge')).includes('in a named change request\'s folder ' +
+    '`scope --plan --inputs <inputs> --folder <name>`: it allows that change ' +
     'request\'s files and the conflicts of its base.'));
   const skill = oneLine(fs.readFileSync(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/SKILL.md'), 'utf8'));

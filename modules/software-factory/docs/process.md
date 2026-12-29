@@ -30,7 +30,11 @@ This template has four processes:
 - **Deliver** (`process.yaml:33-207`): Explore, Shape, Build, Verify and Release. It starts
   at take in.
 - **Resolve conflicts** (`process.yaml:208-230`): it runs `resolve-conflicts` on the event
-  `change.conflicted` or from the menu.
+  `change.conflicted` or from the menu. Before qory pushes a merge, the run runs the tests of
+  its touched files, the files with a conflict, those that both sides changed and those that
+  the developer changed, as the section "The tests of the touched files" of `running-checks`
+  lists. The developer repairs a red test twice at most. A test that also fails before the
+  merge, or that cannot run, stops the run, and qory pushes nothing.
 - **Analyze feedback** (`process.yaml:231-262`): it runs `analyze-feedback` on new feedback
   or from the menu, once the work item has reached Build. Its `changes-requested` moves
   Deliver back to Build. It has the output `build-ledger`, which it never writes, so that a
@@ -275,7 +279,9 @@ On any work item taken in from a change request (`takenIn`), criteria or not:
 With no build plan, `run lint`, `run types` and `run build` run the commands of `qory.yaml`,
 and `run targeted` its `test` command, as on the fast track
 (`skills/running-a-software-workflow/verbs/run.cjs`). So `fix-failed-checks` and
-`resolve-conflicts` can fix a work item that started at Verify.
+`resolve-conflicts` can fix a work item that started at Verify. While qory's merge of the
+base is in progress, `run targeted` with no path also runs that command in a folder whose
+commands in the build plan have no `targeted` command.
 
 ### Feedback
 
