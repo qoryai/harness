@@ -9,6 +9,7 @@ const path = require('node:path');
 const git = require('./git.cjs');
 const { readQory } = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
+const { FOLDERS } = require('./start.cjs');
 
 // The members of qory in inputs.json that mark a session that writes no commit: a review, a
 // reviewer and a hook's agent.
@@ -54,11 +55,14 @@ module.exports = (lib) => {
   }
 
   // left returns { top, files } of the checkout at folder: its top folder and its changed
-  // paths, sorted, or null when git fails.
-  function left(folder, env) {
+  // paths, sorted, with no untracked Result file of a check, or null when git fails.
+  function left(folder, io) {
     try {
-      const work = git.checkout(Missing, { cwd: folder, env });
-      const files = work.changed.filter((file) => !work.ignores.has(file)).sort();
+      const work = git.checkout(Missing, { cwd: folder, env: io.env });
+      const [parent, name] = [path.dirname(folder), path.basename(folder)];
+      const results = lib.resultFiles(io, work.top, parent.endsWith(`/${FOLDERS}`) ? name : '.');
+      const files = lib.changesOf(work, null, [...results])
+        .filter((file) => !work.ignores.has(file)).sort();
       return { top: work.top, files };
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
@@ -106,7 +110,7 @@ module.exports = (lib) => {
       // shortcut: a git call may take 120 s, with 5 or more per checkout, and end-gate.cjs stops
       // the whole check after CHECK_MS, which counts no git call, so that the session ends
       // unchecked; set one time limit for all the calls when a checkout needs longer.
-      const work = left(one.path, io.env);
+      const work = left(one.path, io);
       if (!work || seen.has(work.top)) continue;
       seen.add(work.top);
       if (work.files.length && !merging(got.qory, work.top, io.env)) found.push(work.files);

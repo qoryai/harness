@@ -5248,6 +5248,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A result file of the tests that the project does not ignore, such as `junit.xml`, no longer
+  stops a build. The check that runs the tests removes the file that it made, and a step and the
+  end of a session do not count one that is left. A file that the project tracks, or that was
+  there before, stays.
 - A picture of `film pages` shows an open drawer or menu on a page that fits the window. Before,
   the picture made the page 1 px wide for a moment, and a page that closes such a part on a
   narrow screen could close it first.

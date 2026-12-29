@@ -22,6 +22,7 @@ module.exports = (lib) => {
     PLACEHOLDER, RERUN_FIELDS, placeholders, plainLine, quote, readFile, rowNumbers, sections,
     table, testFiles, withRerun,
   } = lib;
+  const starts = require('./start.cjs')(lib);
 
   const FILE = 'build-plan.md';
 
@@ -740,20 +741,43 @@ module.exports = (lib) => {
     };
   }
 
+  // resultsOf returns the Result files of commands, as commandsOf returns them.
+  const resultsOf = (commands) => Object.values(commands).flat().map((row) => row.resultFile);
+
+  // resultPaths returns the set of files, Result files of a plan, each as a path from top, the
+  // top of the checkout.
+  const resultPaths = (files, top) => new Set(files.filter(Boolean).map((file) =>
+    (path.isAbsolute(file) ? path.relative(top, file) : path.normalize(file))));
+
   // changesOf returns the changed paths of work, a git.checkout, that count as a change: an
   // untracked result file of the plan, or of files when given, is output of a check, not a
   // change.
-  function changesOf(work, plan, files = Object.values(plan.commands).flat()
-    .map((row) => row.resultFile)) {
-    const results = new Set(files.filter(Boolean).map((file) => (path.isAbsolute(file)
-      ? path.relative(work.top, file) : path.normalize(file))));
+  function changesOf(work, plan, files = resultsOf(plan.commands)) {
+    const results = resultPaths(files, work.top);
     return work.changed.filter((file) => !(work.untracked.has(file) && results.has(file)));
+  }
+
+  // resultFiles returns the set of the Result files of folder, '.' or the name of a folder of
+  // the run, each as a path from top, the top of its checkout: those of the plan that the
+  // session started with, which run reads, and of the newest pulled one. It has none of a plan
+  // that cannot be read. io is the io of the call, whose cwd is the working folder.
+  function resultFiles(io, top, folder = '.') {
+    const files = [() => io, () => starts.planIo(io, undefined, starts.homeStart(io).start)]
+      .flatMap((from) => {
+        try {
+          return resultsOf(readPlan(from(), { none: true, folder }).commands);
+        } catch (error) {
+          if (!(error instanceof Missing)) throw error;
+          return [];
+        }
+      });
+    return resultPaths(files, top);
   }
 
   return {
     filesCell, checkCell, folderWords, lastingFolders, oneFolder, trackFiles, trackFolders, covers,
     plainCell, isPath, isTestPath, appAddress, appPort, planAddress,
-    readPlan, fastPlan, writeScope, changesOf, STEP,
+    readPlan, fastPlan, writeScope, changesOf, resultFiles, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
     commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill, rerunCommand,
   };

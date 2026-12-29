@@ -99,12 +99,12 @@ folders (`skills/running-a-software-workflow/types/build-plan.cjs:60-70`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:495`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:291-300`, `:307-322`, `:488`, `:760`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:292-301`, `:308-323`, `:489`, `:761`).
 The fix of a finding from an earlier session replays only when the finding is `answered`
 (`docs/process.md`, "Verify and its returns").
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
-back the rows of its folder only (`:315-348`, `:455`, `:488-489`). Each reader of the rows
+back the rows of its folder only (`:316-349`, `:456`, `:489-490`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
@@ -112,13 +112,13 @@ points`, `feedback build`, `changes`, the build report and the rewrites of a loc
 `skills/running-a-software-workflow/lib/start.cjs:565-600`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:731-738`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:732-739`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
-<folder>`, since the path would make the first line too long (`:466-472`). At the end of the
+<folder>`, since the path would make the first line too long (`:467-473`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
-(`skills/running-a-software-workflow/lib/ledger.cjs:197-274`). `built` reads the rows of
+(`skills/running-a-software-workflow/lib/ledger.cjs:204-275`). `built` reads the rows of
 each folder (`skills/running-a-software-workflow/verbs/built.cjs:225-234`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
@@ -137,7 +137,7 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:491`, `:517-550`, `:752`, `:818`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:492`, `:518-551`, `:753`, `:819`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 Each git call of the checks script that lists changed paths has `--ignore-submodules=none`, so
@@ -259,7 +259,7 @@ The sessions it checks:
   (`skills/running-a-software-workflow/workflow-checks.cjs:268-271`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:14-16`, `:29-36`, `:92-101`).
 - The second case is the Build sessions of `analyze-feedback`, `plan-implementation`,
   `write-acceptance-checks` and `implement-plan` on the standard track
   (`process.yaml:104-124`). The stage of Analyze feedback has no `pull-request`. Not
@@ -275,18 +275,20 @@ The changes that count:
 - It reads each entry of `qory.start_commits` with an absolute path, except a read target
   (`read_only: true`) and a folder that the session cannot write, such as the read-only
   checkout of a review. Two entries in one checkout count as one
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:45-54`, `:100-111`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:46-55`, `:104-115`).
 - A change is a path that `git status` lists, outside `.qory/`: a tracked, staged or
   untracked file that git does not ignore, or a submodule whose commit or files changed,
   whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:176-206`).
   A file that the index marks skip-worktree or assume-unchanged counts when its content
   differs (`skills/running-a-software-workflow/lib/git.cjs:243-251`).
+- An untracked Result file of the build plan is no change, as for `step` and `scope`
+  (`skills/running-a-software-workflow/lib/plan.cjs:760-776`).
 - A checkout where qory's merge of the base is in progress has no such change: qory commits
   it after the session. The merge is in progress when `MERGE_HEAD` is the second parent of a
   `merge_start` of `qory`, or of an entry of `qory.change_requests`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:37-43`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:38-44`).
 - When a git call fails, the check finds no change in that checkout
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:56-67`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:57-71`).
 
 The finding and the point:
 
@@ -295,7 +297,7 @@ The finding and the point:
   at 80 characters, fewer when the line would pass 200 characters, then `, …` when paths
   are left out, and `(<n> in all)`. A path with a key in it shows as
   `a path with a key in its name`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:69-83`,
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:73-87`,
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
 - Its point is `The run left changes uncommitted.` At the third failed end check,
   `analyze-request` before the last round of its loop ends with no verdict first, as the
@@ -640,7 +642,7 @@ Before `report-build`, on both tracks, the session commits the step's change and
 `revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.
 A row of the fast track has no folder and commits in each folder of the change, so its `base`
 is that of the working folder, and the session also reverts each folder of its `folder_bases`
-with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:516-534`). qory
+with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:517-535`). qory
 pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
 next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
 and the change of the stopped pass is in no step.
