@@ -18,8 +18,10 @@ files that its section `## Guardrails` lists.
   prints, and the files that your section `## Guardrails` lists. A main session writes only
   the files that its workflow's skills list.
 - `<qory>` is `/qory/qory` in a run, which is not on `PATH`, and `qory` outside one.
-- Open no file whose name marks it as holding secrets, such as `.env` or a private key.
-  Write no secret, key, token or password in any text: write where it is.
+- Open no file whose name marks it as holding secrets, such as `.env` or a private key. You
+  may open `.env.example`, `.env.sample`, `.env.template` and `.env.dist`, and change them
+  when the task needs it. Write no secret, key, token or password in any text: write where
+  it is.
 - Use the file tools of your runtime. With Grep, pass `glob: "!.env*"`. Without them, read
   with `grep -a -n -- '' '<path>'`, or in parts with `grep -a -n -m <N> -- '' '<path>'` and
   `grep -a -n -A <N> -- <quoted word> '<path>'`, and search with

@@ -5352,6 +5352,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Claude Code, agents can read and edit `.env.example`, `.env.sample`, `.env.template` and
+  `.env.dist`, in each folder. `.env` and every other `.env.*` stay denied. Before, these four
+  were denied too, and Build stopped at a change to `.env.example`.
 - Explore proposes the Fast track also in a run with no target: the full test suite is the
   `test` command in the `qory.yaml` of the folder whose files change. Before, it found no test
   suite there and proposed Standard.

@@ -101,6 +101,10 @@
       "Read(./.env.*)",
       "Read(**/.env)",
       "Read(**/.env.*)",
+      "Read(!**/.env.example)",
+      "Read(!**/.env.sample)",
+      "Read(!**/.env.template)",
+      "Read(!**/.env.dist)",
       "Edit(//tmp/qory-artifacts/**/mockup-draft/**)",
       "Edit(//tmp/qory-artifacts/**/mockup-render/**)"
     ],
