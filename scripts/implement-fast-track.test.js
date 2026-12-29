@@ -191,8 +191,13 @@ test('a kind with tests passes lint, types, build and tests before its commit, e
   const text = section(WORKFLOW, 'The checks before the commit');
   inOrder(text, '`run lint --inputs <inputs>`', '`run types --inputs <inputs>`',
     '`run build --inputs <inputs>`', '`run targeted --inputs <inputs>`, with no path',
+    'for each folder of the change, but only where `## Track` lists a file or the step changed ' +
+    'one.',
     'or starts with "Ran no test command", run no later call, and do "Take the change back"',
-    'end as "Failures"', 'do "A step that fails", in `a version update` for a failed install in place of "A failed install" of ' +
+    'end as "Failures"', 'A red `run` whose output in `.reports/runs/` says that a variable is ' +
+    'not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set".',
+    'do "A step that fails", in `a version update` for a failed install in place of "A ' +
+    'failed install" of ' +
     '`running-a-software-workflow`');
   contains(read(SOFTWARE, 'skills/running-a-software-workflow/SKILL.md'), 'before every line ' +
     'of your workflow for that call or report that does not name this section');
@@ -398,7 +403,9 @@ test('the developer takes ## Track with the points of feedback as the approved p
   }
   contains(text, 'Run only `run lint --inputs <path>` and `run build --inputs <path>`');
   contains(text, 'and for these kinds also `run types`, `run targeted` with no path and, with ' +
-    'locked checks, `run locked`. Repair your change until each is green before you report:');
+    'locked checks, `run locked`. Repair your change until each is green before you report. When ' +
+    'you cannot repair a red one, such as with no `test` command, a variable that is not set, or ' +
+    'an undo, report `done` with its last line under "Checks:", and the session ends the run:');
   assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
 });
 
@@ -1181,7 +1188,8 @@ function undoWork() {
 }
 
 // undone starts a session of w in which the developer runs undo, then writes more, and the session
-// commits. It returns the report of the developer and the call that the green prove prints.
+// commits. It returns the report of the developer and the call that the green prove prints, as
+// its words.
 function undone(w, call, more = []) {
   assert.equal(begin(w, call).status, 0);
   const ran = call('undo', w.merged, ...I(w));
@@ -1189,10 +1197,28 @@ function undone(w, call, more = []) {
   assert.deepEqual(ran.lines.slice(0, -1).sort(), ['src/extra.js', 'src/orders.js']);
   const written = changed(w, call, more);
   commitChange(w, 'Undo the change of the label');
+  return { written, compare: compareCall(w, call) };
+}
+
+// compareCall returns the words of the one call that a green prove prints for w.
+function compareCall(w, call) {
   const proved = call('prove', ...I(w));
   assert.equal(proved.status, 0, proved.out + proved.err);
-  assert.equal(proved.lines[0], `Compare: undo ${w.merged} --compare`);
-  return { written, compare: proved.lines[0].slice('Compare: '.length).split(' ') };
+  const lines = proved.lines.filter((line) => line.startsWith('Compare: '));
+  assert.deepEqual(lines, [`Compare: undo ${w.merged} --compare --inputs ${w.inputs}`]);
+  return lines[0].slice('Compare: '.length).split(' ');
+}
+
+// pushedLater returns a session of w after a push of the head, with the commit where the work
+// branch was cut as qory.branch_base.
+function pushedLater(w, base) {
+  const later = laterSession(w);
+  const data = JSON.parse(read(w.inputs));
+  data.qory.branch_base = { commit: base, tree: git(w.repo, w.env, 'rev-parse', `${base}^{tree}`) };
+  for (const file of [w.inputs, path.join(HOME, 'inputs.json')]) {
+    fs.writeFileSync(file, JSON.stringify(data));
+  }
+  return later;
 }
 
 test('an undo is found, checked, written and compared, and passes when it is the reverse', () => {
@@ -1208,7 +1234,7 @@ test('an undo is found, checked, written and compared, and passes when it is the
   const { written, compare } = undone(w, call);
   assert.equal(read(w.repo, 'src/orders.js'), "exports.label = 'Go';\n");
   assert.equal(fs.existsSync(path.join(w.repo, 'src/extra.js')), false);
-  const same = call(...compare, ...I(w));
+  const same = call(...compare);
   assert.equal(same.status, 0, same.out + same.err);
   assert.equal(call('freeze', 'small-change', ...I(w)).status, 0);
   assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
@@ -1220,27 +1246,139 @@ test('an undo with another line goes to a member, and one with a document goes o
   const w = undoWork();
   const call = session(w);
   const { written, compare } = undone(w, call, [['src/orders.js', "exports.label = 'Run';\n"]]);
-  const other = call(...compare, ...I(w));
+  const other = call(...compare);
   assert.equal(other.status, 1, other.out + other.err);
   assert.deepEqual(other.lines.slice(0, 2), ['Differs from the reverse:', 'src/orders.js']);
   failedEnd(w, call, written, 'the change is more than the undo');
   const documented = undoWork();
   const next = session(documented);
-  const got = next(...undone(documented, next, [['README.md', 'The shop.\n']]).compare,
-    ...I(documented));
+  const got = next(...undone(documented, next, [['README.md', 'The shop.\n']]).compare);
   assert.equal(got.status, 1, got.out + got.err);
   assert.deepEqual(got.lines.slice(0, 2), ['Differs from the reverse:', 'README.md']);
   const step = section(WORKFLOW, 'The step');
-  contains(step, 'When a green `prove` prints a line "Compare: undo <commit>... --compare", run ' +
-    'that call of the checks script next with `--inputs <inputs>`');
-  contains(step, 'When it exits with 1, its first line is "Differs from the reverse:", and a file ' +
-    'that it lists is no document and no locked check, do "A step that fails", and run no later ' +
-    'call. With 0 or any other 1, go on.');
+  contains(step, 'When a green `prove` prints lines "Compare: undo <commit>... --compare", run ' +
+    'the call of each line of the checks script next, as it is printed, with the longest ' +
+    'tool timeout. Do "A step that fails", and run no later call, when one exits with 1 and its ' +
+    'first line starts with "Not found in", or is "Differs from the reverse:" and a file that it ' +
+    'lists is no document and no locked check. With 0 or any other 1, go on.');
   // The session of Explore runs the calls, as the writer and the reviewer have no shell.
   const explore = section(skill('workflow-analyze-request'), 'An undo');
   inOrder(explore, "`<script folder>/checks.cjs undo --find '<text>'`",
     '`<script folder>/checks.cjs undo <commit>... --check`',
     'Give the proposal writer and the proposal reviewer, at each start, the line "Undo:"');
+});
+
+test('a later session keeps an undo that the branch has, and takes back what is beside it', () => {
+  // The first session commits the undo with another line, and its commits are pushed.
+  const w = undoWork();
+  const first = session(w);
+  const base = w.startCommit;
+  const { written } = undone(w, first, [['src/orders.js', "exports.label = 'Run';\n"]]);
+  assert.equal(first('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const next = pushedLater(w, base);
+  assert.match(begin(w, next).lines.at(-1), /^Run small-change as pass 2/);
+  const again = next('undo', w.merged, ...I(w));
+  assert.equal(again.status, 1, again.out + again.err);
+  assert.match(again.lines[0], /^Does not apply cleanly: /);
+  const compare = ['undo', w.merged, '--compare', ...I(w)];
+  const differs = next(...compare);
+  assert.deepEqual([differs.status, ...differs.lines], [1, 'Differs from the reverse:',
+    'src/orders.js']);
+  const shown = next('diff', '--from', base);
+  assert.equal(shown.status, 0, shown.out + shown.err);
+  const fixed = changed(w, next, [['src/orders.js', "exports.label = 'Go';\n"]]);
+  commitChange(w, 'Take the other line back');
+  const same = next(...compareCall(w, next));
+  assert.equal(same.status, 0, same.out + same.err);
+  assert.equal(next('step', 'end', 'small-change', 'done', '--report', fixed, '--attempt',
+    DEVELOPER).status, 0);
+  // Now the branch has the undo alone: undo has nothing to write, and the comparison passes.
+  const last = pushedLater(w, base);
+  const nothing = last('undo', w.merged, ...I(w));
+  assert.equal(nothing.status, 1, nothing.out + nothing.err);
+  assert.match(nothing.lines[0], /^Nothing to undo: /);
+  assert.equal(last(...compare).status, 0);
+  const text = agent('software-developer');
+  contains(text, 'With 1, the branch can have the undo already: run `undo <commit>... --compare ' +
+    '--inputs <path>`, with the same `--folder`.');
+  inOrder(text, 'With 0, the undo is there: go on with what you got to fix.',
+    'With "Differs from the reverse:", take back the differences in each listed file that is no ' +
+    'document and no locked check, then go on.',
+    'With another 1, the undo does not apply. But in another folder, when both calls print ' +
+    '"Nothing to undo", an earlier run undid it there: go on.');
+});
+
+test('an undo in two folders gets the commits of each folder, and compares each', () => {
+  const name = 'web-12-1a2b3c4d';
+  const w = undoWork();
+  const folder = inFolder(w, name);
+  fs.writeFileSync(path.join(folder, 'locales/en.json'), EN('OK'));
+  const there = commitChange(w, 'Change the label (#42)', folder);
+  const data = JSON.parse(read(w.inputs));
+  data.qory.start_commits[1].commit = there;
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  fs.writeFileSync(w.proposal, read(w.proposal).replace(/The change .*\n/, `The changes ` +
+    `"${w.merged}" and "${name}: ${there}" are undone in \`src/orders.js\`, \`src/extra.js\` ` +
+    `and \`${name}: locales/en.json\`.\n`));
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  for (const argv of [[w.merged, ...I(w)], [there, ...I(w), '--folder', name]]) {
+    const got = call('undo', ...argv);
+    assert.equal(got.status, 0, got.out + got.err);
+  }
+  assert.equal(read(folder, 'locales/en.json'), EN('Go'));
+  commitChange(w, 'Undo the change of the label');
+  commitChange(w, 'Undo the change of the label', folder);
+  const proved = call('prove', ...I(w));
+  assert.equal(proved.status, 0, proved.out + proved.err);
+  assert.deepEqual(proved.lines.slice(0, -1), [
+    `Compare: undo ${w.merged} --compare --inputs ${w.inputs}`,
+    `Compare: undo ${there} --compare --inputs ${w.inputs} --folder ${name}`]);
+  for (const line of proved.lines.slice(0, -1)) {
+    const got = call(...line.slice('Compare: '.length).split(' '));
+    assert.equal(got.status, 0, got.out + got.err);
+  }
+  contains(agent('software-developer'), 'A commit "<name>: <commit id>" is of the folder ' +
+    '`<name>`: undo the commits of each folder in a separate call, with `--folder <name>` at its ' +
+    'end.');
+});
+
+test('a check before the commit that is red for a variable that is not set names it', () => {
+  for (const kind of ['build', 'test']) {
+    const w = kindWork(FILE_KINDS[0]);
+    const data = JSON.parse(read(w.inputs));
+    data.qory.commands[kind] = NEEDS_URL;
+    fs.writeFileSync(w.inputs, JSON.stringify(data));
+    const call = session(w);
+    assert.equal(begin(w, call).status, 0);
+    const written = changed(w, call, FILE_KINDS[0].files);
+    const verb = kind === 'test' ? 'targeted' : kind;
+    assert.match(updateChecks(w, call).at(-1), /: red[,.]/);
+    // The change goes back first, so the revert of the section finds a clean checkout.
+    takeBack(w);
+    const atStart = call('run', verb, ...I(w), '--start');
+    assert.equal(atStart.status, 0, atStart.out + atStart.err);
+    assert.match(atStart.lines.at(-1), /on the start commit [0-9a-f]{12}.*: red\.$/);
+    assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+      DEVELOPER).status, 0);
+    const { base } = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1);
+    const reverted = call('revert-attempt', '--base', base);
+    assert.equal(reverted.status, 0, reverted.out + reverted.err);
+    assert.match(reverted.lines.at(-1), /^Nothing to revert: /);
+    assert.equal(call('report-build', '--fast', '--variables', 'SITE_URL', ...I(w)).status, 0);
+    assert.deepEqual(JSON.parse(read(w.artifacts, 'points.json')), [{ text: 'SITE_URL is not set.',
+      action: 'run_again', variables: ['SITE_URL'] }]);
+  }
+});
+
+test('the texts name the commits of another folder, and a test-like file that ships', () => {
+  contains(skill('writing-proposals'), 'A commit of a folder on the line "Folders:" is "<name>: ' +
+    '<commit id>", in the same quotes.');
+  contains(skill('workflow-analyze-request'), 'Run the calls also for each folder of "Folders ' +
+    'of the run", with `--folder <name>`.');
+  contains(agent('code-reviewer'), 'and a changed file that ships with the product, also when ' +
+    'its name looks like that of a test, such as `src/tests/ExamPage.tsx`.');
 });
 
 test('an undo that does not apply writes nothing, and goes to a member with the words of the developer', () => {

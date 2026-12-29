@@ -274,6 +274,7 @@ const fastLine = (change = FAST_CHANGE, kind = 'a text that the product shows') 
   `Fast track: ${kind}. ${change}`;
 const fastLines = (change, kind) => [fastLine(change, kind), FAST_REASON];
 const FAST_LINE = fastLine();
+const UNDO_KIND = 'an undo of a merged change';
 // FAST_TRACK is the track that a run sends with its verdict for a proposal with FAST_REASON.
 const FAST_TRACK = { id: 'fast-track', reason: FAST_REASON.slice('Reason: '.length) };
 // COMMANDS is the table of ## Commands of a proposal on the fast track, as the text layout of
@@ -866,8 +867,10 @@ test('proposal: an added pattern that no file can match is refused', () => {
 });
 
 // fastWith returns a proposal fixture whose fast track changes file, which sources.json lists.
-function fastWith(file, kind = undefined) {
-  const change = FAST_CHANGE.replace(FAST_FILE, file);
+// A change of the kind UNDO_KIND has the commit to undo.
+function fastWith(file, kind = undefined, commit = `"${'a1'.repeat(20)}"`) {
+  const change = FAST_CHANGE.replace(FAST_FILE, file) +
+    (kind === UNDO_KIND ? ` It undoes ${commit}.` : '');
   const root = fixture(trackLines(...fastLines(change, kind)),
     ['proposal.md', 'No public page and no file.', `- ${file}`]);
   write(root, 'sources.json', { sources: [{ kind: 'file', ref: file, why: 'Has the text.' }] });
@@ -965,7 +968,7 @@ test('proposal: a version update may change a file of its two areas, also one wi
 });
 
 test('proposal: the kinds that ## Track lists files for take product files, and tests-only none', () => {
-  for (const kind of ['an undo of a merged change', 'a removal of unused code']) {
+  for (const kind of [UNDO_KIND, 'a removal of unused code']) {
     passes(push(fastWith('src/cart.js', kind), 'proposal'));
     fails(push(fastWith('src/billing/total.js', kind), 'proposal'), /sensitive area "billing"/);
     fails(push(fastWith('Makefile', kind), 'proposal'), /"Makefile" has no extension/);
@@ -980,6 +983,35 @@ test('proposal: the kinds that ## Track lists files for take product files, and 
   }
   fails(push(fastWith('src/cart.js', 'a tests-only change'), 'proposal'),
     /^Write "Standard track\." in proposal\.md: a tests-only change cannot change a listed file\. "src\/cart\.js" is no document, and none of the tests\.$/);
+});
+
+test('proposal: an undo needs the full id of a commit in double quotes, in a folder of the ' +
+  'run', () => {
+  const id = 'a1'.repeat(20);
+  const NONE = new RegExp('^Write each commit to undo by its full id in double quotes under ' +
+    '## Track of proposal\\.md\\. The change has no such id\\.$');
+  passes(push(fastWith('src/cart.js', UNDO_KIND), 'proposal'));
+  for (const commit of [id, `"${id.slice(0, 12)}"`, '"#42"', `"web: api: ${id}"`]) {
+    fails(push(fastWith('src/cart.js', UNDO_KIND, commit), 'proposal'), NONE);
+  }
+  // A commit of another folder has its name, as a path has.
+  const name = 'web-12-1a2b3c4d';
+  const run = (at) => call({ cwd: tmp, artifacts: [at], plugin: checkPlugin }, ['check', 'proposal',
+    '--inputs', inputsFile(JSON.stringify({ qory: { harness_extensions: {}, change_requests: [
+      { name: 'shop-3-0a0b0c0d', folder: '.', why: 'source' },
+      { name, folder: `.qory/change-requests/${name}`, why: 'source' }] } })),
+    ...FILES.proposal.map((f) => path.join(at, f))]);
+  const found = (commit, file = 'src/cart.js') => run(fastWith(file, UNDO_KIND, commit)).findings
+    .filter((line) => line.startsWith('Write ') && line.includes('commit'));
+  assert.deepEqual(found(`"${id}" and "api: ${id}"`), ['Write each commit under ## Track of ' +
+    'proposal.md with a folder of the run, or with no name. "api" is no folder of a change ' +
+    'request that every run of the work item has.']);
+  assert.deepEqual(found(`"${name}: ${id}"`, `${name}: src/cart.js`), []);
+  // A folder with a changed file and no commit would be compared with nothing.
+  const bare = (file) => ['Write the commit to undo in the folder of each changed file under ' +
+    `## Track of proposal.md. "${file}" is in a folder with no commit in double quotes.`];
+  assert.deepEqual(found(`"${name}: ${id}"`), bare('src/cart.js'));
+  assert.deepEqual(found(`"${id}"`, `${name}: src/cart.js`), bare(`${name}: src/cart.js`));
 });
 
 test('proposal: a small bug fix needs a targeted row, and a criterion with the check Tests', () => {

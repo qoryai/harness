@@ -157,9 +157,10 @@ Write `## Track` in one of two forms:
   - For a small bug fix: what happens today and what is right. The reason names what says so:
     the ticket, a document or a test. Without one, or with an open question on what is
     right, write "Standard track.".
-  - For an undo of a merged change: each full commit id, in double quotes, and each file that
-    the lines under "Undo:" list. With no such lines, or when they say that the change was
-    not found or does not apply, write "Standard track.".
+  - For an undo of a merged change: each full commit id, in double quotes, and each file that the
+    lines under "Undo:" list. A commit of a folder on the line "Folders:" is "<name>: <commit
+    id>", in the same quotes. With no such lines, or when they say that the change was not
+    found or does not apply, write "Standard track.".
   - For a tests-only change: each test that goes or checks less than before, and why.
   - For a removal of unused code: what goes, with the manifest and the lockfile of a package.
     Search for each use, also by name in texts, settings and routes, and list the files that

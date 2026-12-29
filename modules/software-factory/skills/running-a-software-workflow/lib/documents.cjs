@@ -10,7 +10,7 @@ module.exports = (lib) => {
 
   // paths checks a text for `.qory/repositories`, the folder of the copied destinations
   // and a path of the machine the run is on:
-  // writing-proposals (SKILL.md:70, 212-216: "Never write a path of the machine").
+  // writing-proposals (SKILL.md:70, 213-217: "Never write a path of the machine").
   // For the spec and the decision record,
   // writing-specs (SKILL.md:33-34: "a file of a further repository the folder's path") and
   // writing-decisions (SKILL.md:52-53: "A file of a further repository is the folder's path")

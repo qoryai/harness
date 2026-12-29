@@ -115,11 +115,11 @@ change`, `a tests-only change` and `a removal of unused code`.
    - In a step `fix:p<N>`, or with an open finding, when the first line of `prove` is "The
      branch already has the change.", do "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
-   - When a green `prove` prints a line "Compare: undo <commit>... --compare", run that call of
-     the checks script next with `--inputs <inputs>`, then also with `--folder <name>` for each
-     folder of the change, each with the longest tool timeout. When it exits with 1, its first
-     line is "Differs from the reverse:", and a file that it lists is no document and no locked
-     check, do "A step that fails", and run no later call. With 0 or any other 1, go on.
+   - When a green `prove` prints lines "Compare: undo <commit>... --compare", run the call of
+     each line of the checks script next, as it is printed, with the longest tool timeout.
+     Do "A step that fails", and run no later call, when one exits with 1 and its first line
+     starts with "Not found in", or is "Differs from the reverse:" and a file that it lists is
+     no document and no locked check. With 0 or any other 1, go on.
    - A red `run` of lint or build whose output in `.reports/runs/` says that a variable is
      not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set",
      and run no later call. When the report of the developer quotes such lines of lint or
@@ -139,12 +139,17 @@ change`, `a tests-only change` and `a removal of unused code`.
 
 Run `run lint --inputs <inputs>`, `run types --inputs <inputs>`,
 `run build --inputs <inputs>` and `run targeted --inputs <inputs>`, with no path, each in a
-separate Bash call, and then each with `--folder <name>` for each folder of the change. When
-one exits with 1, 2 or 3, or its last line says red or starts with "Ran no test command", run
-no later call, and do "Take the change back". Then, with 2, or with 3 and no failed install,
-end as "Failures" of `running-a-workflow` lists for the checks script. Otherwise, do "A step
-that fails", in `a version update` for a failed install in place of "A failed install" of
-`running-a-software-workflow`.
+separate Bash call. Run them for the working folder and, with `--folder <name>`, for each
+folder of the change, but only where `## Track` lists a file or the step changed one. When one
+exits with 1, 2 or 3, or its last line says red or starts with "Ran no test command", run no
+later call, and do "Take the change back". Then:
+
+- With 2, or with 3 and no failed install, end as "Failures" of `running-a-workflow` lists for
+  the checks script.
+- A red `run` whose output in `.reports/runs/` says that a variable is not set, such as
+  `Missing required env var: SITE_URL`: do "A variable that is not set".
+- Otherwise, do "A step that fails", in `a version update` for a failed install in place of "A
+  failed install" of `running-a-software-workflow`.
 
 ## Take the change back
 
@@ -243,7 +248,7 @@ End as "Points" of `running-a-workflow` lists, with the line, for:
 - a red `prove` or `freeze` for which step 2 of "Escalation" prints the first line "No
   case.", and a red `report-build --fast` of "The submission": "the change did not pass the
   check of the Fast track";
-- a change that differs from the reverse: "the change is more than the undo";
+- a red call of a "Compare:" line: "the change is more than the undo";
 - a red `run locked`: "its acceptance checks failed";
 - a last line that starts with "Ran no test command": "the project has no test command";
 - any other red check of "The checks before the commit": "the project's checks failed with the

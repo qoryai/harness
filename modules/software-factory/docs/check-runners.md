@@ -452,16 +452,19 @@ and `run targeted` its `test` command, which covers any path
   - `fails_first`: the check of a proposal needs a criterion with `Tests` and a `targeted` row,
     and the check of the acceptance lock needs one check that failed on the start commit
     (`skills/running-a-software-workflow/types/acceptance-lock.cjs`, `unshown`).
-  - `reverse`: a passed `prove` prints the call `undo <commit>... --compare` with the commits
-    that `## Track` has in double quotes, and `implement-fast-track` runs it. A file that
-    differs ends the run, but for a document and a locked check.
+  - `reverse`: the check of a proposal needs a full commit id in double quotes in `## Track`,
+    written `"<name>: <commit id>"` for another folder of the run
+    (`skills/running-a-software-workflow/lib/short-path.cjs`, `undoneCommits`). A passed `prove`
+    prints the call `undo <commit>... --compare` for each folder with its commits, and
+    `implement-fast-track` runs it. A file that differs ends the run, but for a document and a
+    locked check, and so does a commit that is not found.
 - `file_lists.tests` in `short-path.json` has the file patterns of tests, with their helpers and
   fixtures. Upper and lower case count, so that `Latest.java` is no test. To add a language, add
   its patterns. A test inside a product file, as in Rust, takes the standard track.
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:528-579`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:544-595`).
 
 ## Secrets typed in demo scripts
 

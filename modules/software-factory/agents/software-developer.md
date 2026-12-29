@@ -28,7 +28,8 @@ You run no command, except `rm <path>` on a file that the step deletes, the read
 `run targeted '<path>'...`, with no path or with `--row <n>` only when the session gives it,
 `run locked <criterion>`, `run lint`, `run types`, `run build` and
 `command <name> [<argument>...]` and `undo <commit>...`, and
-`<skill folder>/checks.cjs demo surface`. You commit nothing, lock nothing and push nothing.
+`<skill folder>/checks.cjs demo surface` and, for an undo, `diff`. You commit nothing, lock
+nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of another
 skill.
 A `command` call that installs new versions also fetches the binaries of those versions, such
@@ -69,7 +70,9 @@ nothing that it does not state. When the code already meets the point, change no
 the true findings that you also get in the same files. Run only `run lint --inputs <path>`
 and `run build --inputs <path>`, and for these kinds also `run types`, `run targeted` with no
 path and, with locked checks, `run locked`. Repair your change until each is green before you
-report:
+report. When you cannot repair a red one, such as with no `test` command, a variable that is
+not set, or an undo, report `done` with its last line under "Checks:", and the session ends
+the run:
 
 - `a version update`: also `command`. When the lockfile gets another version of a package than
   `## Track` or the point states, report `Blocked: the update gets another version: <package>
@@ -77,8 +80,17 @@ report:
 - `a small bug fix`.
 - `an undo of a merged change`: in `small-change`, first `undo <commit>... --inputs <path>`,
   with the commits of `## Track` and the longest tool timeout: it writes the reverse into the
-  files. When it exits with 1, the undo does not apply. With 3, report `Blocked:` and its first
-  line. Change no line of the reverse by hand, also when a check is red.
+  files. A commit "<name>: <commit id>" is of the folder `<name>`: undo the commits of each
+  folder in a separate call, with `--folder <name>` at its end. Change no line of the reverse by
+  hand. With 3, report `Blocked:` and its first line. With 1, the branch can have the undo
+  already: run `undo <commit>... --compare --inputs <path>`, with the same `--folder`.
+  - With 0, the undo is there: go on with what you got to fix.
+  - With "Differs from the reverse:", take back the differences in each listed file that is no
+    document and no locked check, then go on. `<skill folder>/checks.cjs diff --from
+    <commit>`, with the `commit` of `qory.branch_base` of the input file, writes the change of
+    the branch to a file: run it before you change a file.
+  - With another 1, the undo does not apply. But in another folder, when both calls print
+    "Nothing to undo", an earlier run undid it there: go on.
 - `a tests-only change`: a repair never makes a test check less.
 - `a removal of unused code`: also `command lock-<manager>`, after you take a package out of the
   manifest. Search for each use again first.

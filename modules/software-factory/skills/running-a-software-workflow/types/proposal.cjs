@@ -17,7 +17,7 @@ module.exports = (lib) => {
     lexists, lines, markdownText, mayTouch, openByName, outsideKind, parseJson, paths,
     personRun, quote,
     same, sections, short,
-    TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
+    TRACK_LISTS, trackHead, trackLine, trackLists, trackName, undoneCommits,
   } = lib;
 
   // The kinds of ## Commands: targeted, the command of the locked checks of the criteria
@@ -250,7 +250,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:280: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:281: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -308,7 +308,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:282: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:283: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -362,6 +362,7 @@ module.exports = (lib) => {
     if (fast) {
       fastTrack(run, fast, fileEntries);
       if (kindIs(fast.lists, fast.kind, 'fails_first')) failsFirst(run, fast.kind, md);
+      if (kindIs(fast.lists, fast.kind, 'reverse')) undone(run, fast.change);
     }
     targetsCheck(run, files);
   }
@@ -553,6 +554,30 @@ module.exports = (lib) => {
           `file.\n${quote(file)} is no document, and ${rules ? `none of the ${rules.files}`
             : `in none of the sensitive areas ${mayTouch(fast.lists, fast.kind).join(', ')}`}.`);
       }
+    }
+  }
+
+  // undone finds a change of a kind with reverse that has no commit to undo (undoneCommits), or
+  // none in the folder of a changed file, and a commit of a folder that the run does not have.
+  function undone(run, change) {
+    const commits = undoneCommits(change);
+    if (!commits.size) {
+      run.find('Write each commit to undo by its full id in double quotes under ## Track of ' +
+        'proposal.md.\nThe change has no such id.');
+      return;
+    }
+    const bare = trackFiles(change).find((file) =>
+      !commits.has(filesCell(file, true, true).folder));
+    if (bare !== undefined) {
+      run.find('Write the commit to undo in the folder of each changed file under ## Track of ' +
+        `proposal.md.\n${quote(bare)} is in a folder with no commit in double quotes.`);
+    }
+    const lasting = runFolders(run.context);
+    for (const name of commits.keys()) {
+      if (name === '.' || !lasting || lasting.has(name)) continue;
+      run.find('Write each commit under ## Track of proposal.md with a folder of the run, or ' +
+        `with no name.\n${quote(name)} is no folder of a change request that every run of the ` +
+        'work item has.');
     }
   }
 

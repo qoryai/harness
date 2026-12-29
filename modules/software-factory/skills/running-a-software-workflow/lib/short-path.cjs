@@ -12,7 +12,8 @@
 // - needs_tests: the project's checks run before the commit, and a project with no test command
 //   does not pass them;
 // - fails_first: at least one acceptance check fails before the change;
-// - reverse: the change is the reverse of the commits that ## Track has in double quotes.
+// - reverse: the change is the reverse of the commits that ## Track has in double quotes
+//   (undoneCommits).
 // trackLine reads the first line of ## Track of a proposal.
 'use strict';
 
@@ -22,6 +23,8 @@ const path = require('node:path');
 // A character that no name or pattern of an area contains: the one rule of the characters of a
 // string, as extensions.schema.json writes it.
 const REFUSED = require('./refused.cjs');
+const { COMMIT } = require('./git.cjs');
+const { FOLDER_NAME } = require('./start.cjs');
 
 module.exports = (lib) => {
   const {
@@ -234,6 +237,19 @@ module.exports = (lib) => {
   const trackPaths = (change, name = '.') => lib.trackFiles(change)
     .map((one) => lib.filesCell(one)).filter((one) => !one.problem && one.folder === name)
     .flatMap((one) => one.paths);
+
+  // undoneCommits returns the commits that change, the exact change of the fast track, has in
+  // double quotes, as a Map from each folder of the run, '.' for the working folder, to its full
+  // ids, once each: "<id>", or "<name>: <id>" for a commit of the folder name.
+  function undoneCommits(change) {
+    const found = new Map();
+    for (const [, text] of change.matchAll(/"([^"]*)"/g)) {
+      const [id, name = '.', ...more] = text.split(': ').reverse();
+      if (more.length || !COMMIT.test(id) || !(name === '.' || FOLDER_NAME.test(name))) continue;
+      found.set(name, [...new Set([...(found.get(name) || []), id])]);
+    }
+    return found;
+  }
 
   // areaForm returns why value is no area in the form of short-path.json, { name, patterns },
   // with a name and at least one pattern, each a string on one line, or null.
@@ -650,5 +666,6 @@ module.exports = (lib) => {
     TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, closedArea, documentTests, fileRules,
     folderRef, globRegExp, kindIs, mayTouch, openArea, openByName, outsideKind, plainRef,
     trackLists, trackLine, trackHead, trackFix, trackId, trackName, trackPaths, trackStep,
+    undoneCommits,
   };
 };

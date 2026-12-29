@@ -10,8 +10,9 @@
 // lies since the start, with the first line "Commit the change of the fast track". When the
 // proof is of the change since qory.branch_base, which an earlier run committed, the first line
 // is "The branch already has the change.". For a kind with the member reverse, a passed proof
-// prints the call that compares the change with the reverse. Without --inputs, the run is on
-// the standard track; in a run, startOnly of lib/start.cjs stops such a call first.
+// prints, for each folder with such commits, the call that compares the change with the
+// reverse. Without --inputs, the run is on the standard track; in a run, startOnly of
+// lib/start.cjs stops such a call first.
 'use strict';
 
 const path = require('node:path');
@@ -51,13 +52,14 @@ module.exports = (lib) => {
     return got;
   }
 
-  // compareLine returns the line with the call that compares the change of track with the reverse
-  // of the commits that ## Track has in double quotes, in a list, which is empty for another kind.
-  function compareLine(track) {
+  // compareLines returns a line for each folder of the run with commits in ## Track of track
+  // (undoneCommits): the call that compares its change with their reverse, as the shell takes
+  // it, with the path inputs. It returns none for another kind.
+  function compareLines(track, inputs) {
     if (!lib.kindIs(lib.TRACK_LISTS, track.kind, 'reverse')) return [];
-    const ids = [...track.change.matchAll(/"([^"]*)"/g)].map((one) => one[1])
-      .filter((id) => git.COMMIT.test(id));
-    return ids.length ? [`Compare: undo ${[...new Set(ids)].join(' ')} --compare`] : [];
+    const word = /^[\w./-]+$/.test(inputs) ? inputs : `'${inputs.replaceAll("'", "'\\''")}'`;
+    return [...lib.undoneCommits(track.change)].map(([name, ids]) => `Compare: undo ` +
+      `${ids.join(' ')} --compare --inputs ${word}${name === '.' ? '' : ` --folder ${name}`}`);
   }
 
   function run(io, what, rest) {
@@ -90,7 +92,10 @@ module.exports = (lib) => {
       base: given.base, track: planned.pinned ? track : { ...track, locked: [] } });
     const first = done.already ? ['The branch already has the change.'] : [];
     if (!done.findings.length) {
-      io.print([...first, ...compareLine(track)],
+      // print cuts a long line, and a call is of use only whole.
+      const calls = compareLines(track, given.inputs);
+      if (calls.length) io.out.write(`${[...first, ...calls].join('\n')}\n`);
+      io.print(calls.length ? [] : first,
         `Passed: ${plural(done.count, 'changed path')} prove ${quote(track.kind)}.`);
       return 0;
     }

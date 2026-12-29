@@ -751,7 +751,7 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:50-55`, `:159-166`). `film pages --way
+(`skills/workflow-implement-fast-track/SKILL.md:50-55`, `:164-171`). `film pages --way
 start` reads the build ledger, the points, the findings and the pictures, and prints the way
 of the session. With the change built and no open point, finding or missing picture, such as
 after a note that sorts into no point, the session starts no agent. It pushes nothing,
@@ -890,7 +890,7 @@ holds them.
 - `analyze-request` gives the code explorer, the proposal writer and the proposal reviewer
   the line `Folders:` and the module lines of each folder, so that a fast-track proposal can
   change a file there
-  (`skills/workflow-analyze-request/SKILL.md:190-201`).
+  (`skills/workflow-analyze-request/SKILL.md:192-203`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
   (`skills/workflow-plan-implementation/SKILL.md:118-127`).
@@ -915,7 +915,7 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:39-41`, `:103-113`, `:184-196`,
+  (`skills/workflow-implement-fast-track/SKILL.md:39-41`, `:103-113`, `:189-201`,
   `skills/running-a-software-workflow/lib/proof.cjs:640-671`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

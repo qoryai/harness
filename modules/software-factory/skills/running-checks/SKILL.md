@@ -416,10 +416,10 @@ four kinds.
   `## Track` lists or a document. A removal may touch `dependencies`.
 - "a tests-only change": each changed file is a test or a document.
 
-For an undo, a passed `prove` prints a line "Compare: undo <commit>... --compare", with the
-commits of `## Track`. The proof of the last four reads no line of a file. A test is a file
-that a pattern of `file_lists` in `short-path.json` matches, in the same upper and lower
-case.
+For an undo, a passed `prove` prints a line "Compare: undo <commit>... --compare" for each
+folder with commits in `## Track`. The proof of the last four reads no line of a file. A test
+is a file that a pattern of `file_lists` in `short-path.json` matches, in the same upper and
+lower case.
 
 A file that no parser reads has the finding "Propose the standard track". Each finding
 starts with the fix, such as "Take "<path>" out of the commits since the base": take the
