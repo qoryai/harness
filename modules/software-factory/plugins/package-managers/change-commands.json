@@ -12,6 +12,7 @@
   {"name": "update-poetry", "when": ["poetry.lock"], "command": "poetry update --lock", "spellings": ["update"], "arguments": {"pattern": "(?!.{251})[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", "max": 5}, "writes": ["poetry.lock"]},
   {"name": "lock-poetry", "when": ["poetry.lock"], "command": "poetry lock", "writes": ["poetry.lock"]},
   {"name": "update-go", "when": ["go.mod"], "command": "go get", "arguments": {"pattern": "(?!.{251})(?:go|toolchain|[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?:/[A-Za-z0-9._~-]+)*)(?:@(?:v?[0-9]|go[0-9]|latest|upgrade|patch)[0-9A-Za-z.+-]*)?", "max": 5}, "writes": ["go.mod", "go.sum"]},
+  {"name": "lock-go", "when": ["go.mod", "vendor/modules.txt"], "command": "go mod tidy && go mod vendor", "spellings": ["mod tidy", "mod vendor"], "writes": ["go.mod", "go.sum", "vendor/**"]},
   {"name": "lock-go", "when": ["go.mod"], "command": "go mod tidy", "writes": ["go.mod", "go.sum"]},
   {"name": "update-cargo", "when": ["Cargo.lock"], "command": "cargo update", "arguments": {"pattern": "(?!.{251})[A-Za-z0-9_-]+(?:@[0-9][0-9A-Za-z.+-]*)?", "max": 5}, "writes": ["Cargo.lock"]},
   {"name": "lock-cargo", "when": ["Cargo.lock"], "command": "cargo update --workspace", "writes": ["Cargo.lock"]},
@@ -20,5 +21,5 @@
   {"name": "update-composer", "when": ["composer.lock"], "command": "composer update --no-install --no-scripts --no-interaction --with-dependencies", "spellings": ["update", "upgrade", "u"], "arguments": {"pattern": "(?!.{251})[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(?::[0-9v^~*][0-9A-Za-z.^~*|+-]*)?", "max": 5}, "writes": ["composer.lock"]},
   {"name": "lock-composer", "when": ["composer.lock"], "command": "composer update --no-install --no-scripts --no-interaction --minimal-changes", "writes": ["composer.lock"]},
   {"name": "update-mix", "when": ["mix.lock"], "command": "mix deps.update", "arguments": {"pattern": "(?!.{251})[a-z][a-z0-9_]*", "max": 5}, "writes": ["mix.lock"]},
-  {"name": "lock-mix", "when": ["mix.lock"], "command": "mix deps.get", "writes": ["mix.lock"]}
+  {"name": "lock-mix", "when": ["mix.lock"], "command": "mix deps.get && mix deps.unlock --unused", "spellings": ["deps.get", "deps.unlock"], "writes": ["mix.lock"]}
 ]

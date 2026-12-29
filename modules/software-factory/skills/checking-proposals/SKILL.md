@@ -123,6 +123,8 @@ marked `writer`, `direction` and `no break`, with the fix "Standard track.":
 - The change does not state which text changes, from what to what, and in which places.
 - The change or the reason does not hold against a changed file, such as a text that code
   reads.
+- The `test` command does not cover the folder of a version update, or the project commits its
+  vendored packages.
 
 On the fast track, each command of `## Commands` and the line `App address:` come from the
 code explorer's report, a file or a module line: read each `found:` Source. A command that

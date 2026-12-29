@@ -53,6 +53,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Gemfile.lock` and `yarn.lock`, gets the commands of both. The policy of the run must allow
   the hosts of the manager. Before, only a project that listed the module `pnpm` had such
   commands.
+- `checks.cjs command <name> --in <path>` runs a change command in a subfolder of the checkout,
+  such as `command lock-npm --in tools/web` for the lockfile there. The install command of
+  `qory.yaml` still runs in the top folder. In a Go project that commits `vendor/`, `lock-go`
+  also runs `go mod vendor`. A version update takes the Standard track in a subfolder that the
+  `test` command does not reach, and in a project that commits its vendored packages. Before, a
+  change command ran only in the top folder.
 - A `met` row of the verification names the outside systems that a stand-in replaced in the
   demo steps that show its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
   writes it, and `check verification` and the push refuse a row whose list differs. Before,
