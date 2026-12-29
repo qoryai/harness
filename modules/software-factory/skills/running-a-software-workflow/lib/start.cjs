@@ -369,11 +369,11 @@ module.exports = (lib) => {
     return { folder: qory.step_results, review };
   }
 
-  // homeData returns { qory, track } of inputs.json of the harness home of io, as parseQory
-  // of lib/repository-settings.cjs reads them, whether QORY_RUN_ID is set or not, or null when
-  // io has no harness home or the home has no inputs.json, as in a session outside a run. An
-  // inputs.json that is a link, no regular file or too large throws Missing, as homeInputs
-  // does, for verb, and one that is no JSON as homeFault does.
+  // homeData returns { qory, track, target, destinations } of inputs.json of the harness home
+  // of io, as parseQory of lib/repository-settings.cjs reads them, whether QORY_RUN_ID is set or
+  // not, or null when io has no harness home or the home has no inputs.json, as in a session
+  // outside a run. An inputs.json that is a link, no regular file or too large throws Missing,
+  // as homeInputs does, for verb, and one that is no JSON as homeFault does.
   function homeData(io, verb) {
     const home = harnessHome(io);
     if (home === null) return null;
@@ -621,8 +621,8 @@ module.exports = (lib) => {
   const runInputs = (start) => (start.artifacts === null ? null
     : path.join(path.dirname(start.artifacts), HOME_FILE));
 
-  return { readStart, baseMembers, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack,
-    homeHighlight, runTrack, homeStart, runInputs, sessionOf, reviewOf, runId, inReview,
+  return { readStart, baseMembers, startOnly, planIo, baseOf, homeInputs, homeData, homeQory,
+    homeTrack, homeHighlight, runTrack, homeStart, runInputs, sessionOf, reviewOf, runId, inReview,
     homeFolders, foldersOf, namedFolder, homeFolder, headsOf, folderTop };
 };
 
