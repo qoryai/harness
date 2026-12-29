@@ -166,14 +166,39 @@ test('the session reads the approved proposal, starts the developer once and com
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
     if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
-  // The workflow runs lint and build, and run locked only with locked checks: it calls no run
-  // types or run targeted.
-  assert.doesNotMatch(WORKFLOW, /run types|run targeted/);
+  // The step runs lint and build, and run locked only with locked checks. Only a version update
+  // has run types and run targeted, in a section of its own.
+  assert.doesNotMatch(step, /run types|run targeted/);
   contains(step, '`run build --inputs <inputs>`, with locked checks `run locked --inputs ' +
     '<inputs>`, and `freeze <step> --inputs <inputs>`');
   // One start of the developer, and no debugger.
   assert.doesNotMatch(WORKFLOW, /debugger/);
   contains(section(WORKFLOW, 'A step that fails'), 'Start no agent again');
+});
+
+test('a version update passes lint, types, build and tests before its commit, else it is taken back', () => {
+  const step = section(WORKFLOW, 'The step');
+  // The checks come before the pictures, as a push of a picture cannot be taken back.
+  inOrder(step, 'For a `blocked` report in `a version update`, first do "Take the update back".',
+    'Any other `blocked` report in `a version update` ends the step as "A step that fails" ' +
+    'lists, also one that "A failed install" of `running-a-software-workflow` lists.',
+    'For the kind `a version update`, do "The checks of a version update". Do "Pictures".',
+    'Commit the change as "The end" lists', '`<skill folder>/checks.cjs prove --inputs <inputs>`',
+    'For the kind `a version update`, run no lint and no build here');
+  const text = section(WORKFLOW, 'The checks of a version update');
+  inOrder(text, 'Before the commit', '`run lint --inputs <inputs>`', '`run types --inputs <inputs>`',
+    '`run build --inputs <inputs>`', '`run targeted --inputs <inputs>`, with no path',
+    'run no later call, and do "Take the update back"', 'end as "Failures"',
+    'do "A step that fails", for a failed install in place of "A failed install" of ' +
+    '`running-a-software-workflow`');
+  contains(read(SOFTWARE, 'skills/running-a-software-workflow/SKILL.md'), 'before every line ' +
+    'of your workflow for that call or report that does not name this section');
+  // "A step that fails" reads the start of these lines.
+  for (const start of ['`Blocked: the update needs a change of code:',
+    '`Blocked: the update gets another version:']) {
+    contains(agent('software-developer'), start);
+    contains(section(WORKFLOW, 'A step that fails'), start);
+  }
 });
 
 test('with locked checks, the developer gets their paths and the step runs them ' +
@@ -341,7 +366,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
   contains(section(text, 'Guardrails'), 'On the fast track, which has no build plan, the ' +
     'approved plan is `## Track` of the approved proposal with the points of ' +
     'feedback that you get: change only the files that the first line of `## Track` lists in ' +
-    'code spans, and the files of the same kind that a point needs.');
+    'code spans, and the files of the same kind that a point needs, in `a version update` only ' +
+    'documents.');
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
     'states, and change nothing that it does not state.');
   assert.doesNotMatch(oneLine(text), /the exact change in `## Track`/);
@@ -358,8 +384,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
   // skill reads.
   const stop = section(text, 'Stop conditions');
   contains(stop, 'In implement-fast-track, if a point of feedback asks for more than the kind ' +
-    'of the first line of `## Track`, change no file, and report `Blocked: the note asks for ' +
-    'more than the Fast track: <what the note asks for>`.');
+    'of the first line of `## Track`, or in `a version update` for another file that is no ' +
+    'document, change no file, and report `Blocked: the note asks for more than the Fast track: <what the note asks for>`.');
   contains(stop, 'In implement-fast-track, if the change cannot be made as `## Track` and the ' +
     'points of feedback state it, change no file');
   assert.doesNotMatch(oneLine(stop), /neither the line nor a note lists/);
@@ -867,6 +893,130 @@ test('a change to a translation file passes with the short report and the text o
   assert.match(again.lines.at(-1), /^Replay small-change from pass 1: /);
 });
 
+const VERSION_KIND = 'a version update';
+const GO_MOD = (version) => `module example.com/shop\n\nrequire example.com/acme ${version}\n`;
+const GO_SUM = (version) => `example.com/acme ${version} h1:Zm9v=\n`;
+
+// updateWork is a work item of a version update of go.mod and go.sum, whose tests fail with the
+// version v9.0.0. qory.yaml sets no type check.
+function updateWork() {
+  const w = work({ kind: VERSION_KIND, change: 'acme moves from "v1.2.3" to "v1.3.0" in ' +
+    '`go.mod` and `go.sum`.', build: true });
+  writeFile(w, 'go.mod', GO_MOD('v1.2.3'));
+  writeFile(w, 'go.sum', GO_SUM('v1.2.3'));
+  writeFile(w, 'tool/test.cjs', "process.exit(require('node:fs').readFileSync('go.mod', 'utf8')" +
+    ".includes('v9') ? 1 : 0);\n");
+  w.startCommit = commitChange(w, 'Add the module');
+  const data = JSON.parse(read(w.inputs));
+  data.qory.commands.test = 'node tool/test.cjs';
+  data.qory.start_commits[0].commit = w.startCommit;
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  return w;
+}
+
+// updateChecks runs the calls of "The checks of a version update", and stops at a red one. It
+// returns the last line of each.
+function updateChecks(w, call) {
+  const ran = [];
+  for (const kind of ['lint', 'types', 'build', 'targeted']) {
+    const got = call('run', kind, ...I(w));
+    assert.ok([0, 1].includes(got.status), got.out + got.err);
+    ran.push(got.lines.at(-1));
+    if (got.status === 1 || /: red[,.]/.test(ran.at(-1))) break;
+  }
+  return ran;
+}
+
+// takeBack runs the two commands of "Take the update back" in the checkout of w, and asserts
+// that nothing of the update is left to push.
+function takeBack(w) {
+  const block = section(WORKFLOW, 'Take the update back').split('```')[1];
+  const ran = childProcess.spawnSync('/bin/sh', ['-ec', block.replaceAll('<checkout>', w.repo)],
+    { env: { PATH: process.env.PATH, HOME: fresh('home'), GIT_CONFIG_NOSYSTEM: '1' },
+      encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', '.', ':!.qory'), '');
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), w.startCommit);
+}
+
+test('a version update passes with its four checks before the commit, and a report of its kind', () => {
+  const w = updateWork();
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [['go.mod', GO_MOD('v1.3.0')], ['go.sum', GO_SUM('v1.3.0')]]);
+  const ran = updateChecks(w, call);
+  assert.equal(ran.length, 4);
+  // A project with no type check has none to pass.
+  assert.match(ran[1], /^Ran no types command on /);
+  for (const line of [ran[0], ran[2], ran[3]]) assert.match(line, /: green[,.]/);
+  commitChange(w, 'Move acme to v1.3.0');
+  // Lint and build ran before the commit, and prove, freeze and the push need no other run.
+  for (const argv of [['prove'], ['freeze', 'small-change']]) {
+    const got = call(...argv, ...I(w));
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.doesNotMatch(got.lines.at(-1), /^(Froze nothing|Checked)/);
+  }
+  assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const text = read(submit(w, call).report);
+  assert.ok(text.includes('| The change is a version update | passed |\n| Each changed file in a ' +
+    'sensitive area is one that you approved | passed |\n'), text);
+  const pushed = call('scope', '--plan', ...I(w), '--base', w.startCommit, '--artifacts', w.start);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+});
+
+test('a version update whose tests fail is taken back before any commit, and goes to a member', () => {
+  const w = updateWork();
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [['go.mod', GO_MOD('v9.0.0')], ['go.sum', GO_SUM('v9.0.0')],
+    ['go.work.sum', GO_SUM('v9.0.0')]]);
+  const ran = updateChecks(w, call);
+  assert.equal(ran.length, 4);
+  assert.match(ran[3], /: red[,.]/);
+  takeBack(w);
+  contains(section(WORKFLOW, 'A step that fails'), '"the project\'s lint check failed with the ' +
+    'new versions", or "type check", "build" or "tests" in place of "lint check"');
+  failedEnd(w, call, written, 'the project\'s tests failed with the new versions', { listed: false });
+});
+
+test('a version update that cannot be installed is taken back, and goes to a member', () => {
+  const w = updateWork();
+  const data = JSON.parse(read(w.inputs));
+  data.qory.install = 'exit 1';
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  // The install runs once per session of a run, which has the harness home.
+  w.env = { ...w.env, QORY_HARNESS_HOME: HOME };
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [['go.mod', GO_MOD('v9.0.0')], ['go.sum', GO_SUM('v9.0.0')]]);
+  const got = call('run', 'lint', ...I(w));
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.match(got.lines[0], /^Report to a member that the install command /);
+  takeBack(w);
+  failedEnd(w, call, written, 'the new versions could not be installed');
+});
+
+for (const [blocked, cause] of [
+  ['the update needs a change of code: src/orders.js calls a function that acme v9.0.0 lacks.',
+    'the update needs a change of code'],
+  ['the update gets another version: acme v9.0.0, the lockfile has v9.0.1',
+    'the update gets another version than the proposal states'],
+  ['the install command of qory.yaml failed', 'the new versions could not be installed'],
+  ['command update-go exited 1: no matching versions', 'the run could not make the update'],
+]) test(`a version update with "Blocked: ${blocked}" goes to a member, with nothing to push`, () => {
+  const w = updateWork();
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  writeFile(w, 'go.mod', GO_MOD('v9.0.0'));
+  const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
+    `${blocked}\nblocked\n`);
+  const reported = call('report', 'software-developer', written);
+  assert.equal(reported.status, 0, reported.out + reported.err);
+  takeBack(w);
+  failedEnd(w, call, written, cause);
+});
+
 // inFolder adds to w the folder of a change request with name, a checkout below its working
 // folder with the translation file of w and a lint tool of its own, as qory makes it, and lists
 // it in the inputs of w as a folder that every run of the work item has, whose qory.yaml sets
@@ -1089,8 +1239,9 @@ test('a changed button label in a code file passes with the short report and the
 // point, or with stops as the reason of fault.json, which no person reads. It asserts that the
 // end check passes, that escalate runs once in this session, or with stops no verdict, and that
 // the session has no output file. Unless earlier, when a session before pushed a build report,
-// it asserts that the work item has none.
-function failedEnd(w, call, written, cause, { earlier = false, stops = false } = {}) {
+// it asserts that the work item has none. With listed false, the skill has the cause in parts.
+function failedEnd(w, call, written, cause,
+  { earlier = false, stops = false, listed = true } = {}) {
   const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
   const before = verdicts().length;
   const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
@@ -1099,7 +1250,7 @@ function failedEnd(w, call, written, cause, { earlier = false, stops = false } =
   assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state, 'failed');
   const [stop, member] = section(WORKFLOW, 'A step that fails').split('End as "Points" of ' +
     '`running-a-workflow` lists, with the line, for:');
-  contains(stops ? stop : member, `"${cause}"`);
+  if (listed) contains(stops ? stop : member, `"${cause}"`);
   const points = path.join(w.artifacts, 'points.json');
   const text = `The change did not finish: ${cause}.`;
   if (stops) {

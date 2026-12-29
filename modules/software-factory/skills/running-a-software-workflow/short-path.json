@@ -5,7 +5,8 @@
     "a text that the product shows",
     "a comment",
     "a text value in a code file",
-    "a look-only change"
+    "a look-only change",
+    "a version update"
   ],
   "kind_data": {
     "a document": {
@@ -787,6 +788,12 @@
           }
         ]
       }
+    },
+    "a version update": {
+      "may_touch": [
+        "dependencies",
+        "infrastructure and pipelines"
+      ]
     }
   },
   "sensitive_areas": [
@@ -876,7 +883,15 @@
         "**/*.mk",
         "**/Rakefile",
         "**/justfile",
-        "**/Taskfile.*"
+        "**/Taskfile.*",
+        "**/Containerfile",
+        "compose*.{yaml,yml}",
+        "**/docker/compose*.{yaml,yml}",
+        "**/.terraform.lock.hcl",
+        "**/.terraform-version",
+        "**/*.Dockerfile",
+        "**/.travis.yml",
+        "**/.drone.yml"
       ]
     },
     {
@@ -913,7 +928,38 @@
         "**/*.gemspec",
         "**/deno.json",
         "**/deno.lock",
-        "**/vendor/**"
+        "**/vendor/**",
+        "**/pnpm-workspace.yaml",
+        "**/npm-shrinkwrap.json",
+        "**/bun.lock",
+        "**/composer.lock",
+        "**/go.work",
+        "**/go.work.sum",
+        "**/packages.lock.json",
+        "**/Directory.Packages.props",
+        "global.json",
+        "**/*.fsproj",
+        "**/gradle.lockfile",
+        "**/libs.versions.toml",
+        "**/gradle-wrapper.properties",
+        "**/Package.swift",
+        "**/Package.resolved",
+        "**/pubspec.yaml",
+        "**/pubspec.lock",
+        "**/Podfile",
+        "**/Podfile.lock",
+        "**/pdm.lock",
+        "**/rebar.lock",
+        "**/build.sbt",
+        "**/flake.lock",
+        "**/.ruby-version",
+        "**/.node-version",
+        "**/.java-version",
+        "**/rust-toolchain*",
+        "**/mise.toml",
+        "**/.mise.toml",
+        "**/requirements/*.txt",
+        "**/settings.gradle*"
       ]
     },
     {

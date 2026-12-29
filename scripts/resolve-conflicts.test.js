@@ -183,8 +183,14 @@ test('what no longer fits the base goes back to Build, and the run asks no quest
     'after a choice about the product, a changed criterion or a changed answer, keep the ' +
     'base\'s side, and report "No longer fits: <path>: <what the work item does, and what the ' +
     'base does there now, in words that a member knows>".',
-  'For a line `Blocked: needs a change to criterion` or `to the answer of`, do "The base\'s ' +
-    'side". With any other `blocked`, take the merge back.');
+  'For a line `Blocked: needs a change to criterion`, `to the answer of` or `the update gets ' +
+    'another version`, do "The base\'s side". With any other `blocked`, take the merge back.');
+  // Catches: an update that the base has passed, and that stops the run in place of going
+  // back to Build, or that is taken back for a manifest with no conflict.
+  inOrder(section('A merge'), '`<planned>` are the Files of the build plan in this folder, or ' +
+    'on the Fast track the paths of `## Track` in it.',
+    'In a lockfile, keep the base\'s side,', 'When it gets another version, this work item no ' +
+    'longer fits the base there.');
   inOrder(section('The base\'s side'), 'Once per merge, start the developer again',
     '"Keep the base\'s side where the work item no longer fits it."', 'go on with step 3.',
     'The second time, or with no line "No longer fits:" in its report, take the merge back.');
@@ -251,8 +257,8 @@ test('the session passes only with every merge resolved', () => {
 
 test('the developer may change the files of a merge in the folder of a change request', () => {
   inOrder(section('A merge'), 'In another checkout than `.`, add the line "Folder: <name> at ' +
-    '<checkout>".', 'Change only these files, and for a repair or the base\'s side also the ' +
-    'Files of the build plan in this folder.');
+    '<checkout>".', 'Change only these files, and for a repair or the base\'s side also ' +
+    '<planned>.');
   const file = (name) => oneLine(fs.readFileSync(path.join(MODULES, 'software-factory', name),
     'utf8'));
   const agent = file('agents/software-developer.md');
@@ -405,8 +411,8 @@ test('a merge taken back leaves the files of HEAD', () => {
 test('the commands find each path that only the session changed, with no conflict in it', () => {
   inOrder(section('A merge'), 'In another checkout than `.`, and on the Fast track, ' +
     '`<before>` are the paths that these two commands print', 'Start the developer with',
-  'with `<before>`, when its two commands now print a path that `<files>`, `<before>` and the ' +
-    'Files of the build plan in this folder lack', 'With no red call but `<own>`');
+  'with `<before>`, when its two commands now print a path that `<files>`, `<before>` and ' +
+    '`<planned>` lack', 'With no red call but `<own>`');
   for (const checkout of ['.', '.qory/change-requests/shop-1']) {
     const top = fresh('work');
     const dir = path.join(top, checkout);

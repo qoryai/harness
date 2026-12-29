@@ -59,8 +59,9 @@ qory commits each merge.
    <skill folder>/checks.cjs paths touched '<checkout>' <merge start>
    ```
 
-   In another checkout than `.`, and on the Fast track, `<before>` are the paths that these
-   two commands print:
+   `<planned>` are the Files of the build plan in this folder, or on the Fast track the paths
+   of `## Track` in it. In another checkout than `.`, and on the Fast track, `<before>` are
+   the paths that these two commands print:
 
    ```
    git -C '<checkout>' -c core.quotePath=false diff --name-only --no-renames <merge start> -- ':/' ':!/.qory'
@@ -77,23 +78,26 @@ qory commits each merge.
    ```
    qory merged the base into <checkout>, and these files conflict.
    Keep what both sides changed, and leave no marker.
+   In a lockfile, keep the base's side, then run `command lock-<manager>` of `running-checks`.
+   When a package that the change moves is then not at its version, run
+   `command update-<manager> <package>`, with the version only for uv. When it gets another
+   version, this work item no longer fits the base there.
    An answer in the newest questions settles its choice.
    Where this work item no longer fits the base, or both fit only after a choice about the
    product, a changed criterion or a changed answer, keep the base's side, and report
    "No longer fits: <path>: <what the work item does, and what the base does there now, in
    words that a member knows>". Leave red each check of the work item that fails for this.
-   Change only these files, and for a repair or the base's side also the Files of the build
-   plan in this folder.
+   Change only these files, and for a repair or the base's side also <planned>.
    Do "The tests of the touched files" of `running-checks` for <touched>, and each other
    file that you change.
    ```
 
 3. Check its report, as "Check each report" lists. For a line `Blocked: needs a change to
-   criterion` or `to the answer of`, do "The base's side". With any other `blocked`, take the
-   merge back.
+   criterion`, `to the answer of` or `the update gets another version`, do "The base's side".
+   With any other `blocked`, take the merge back.
 4. Take the merge back when this command prints a line before its last line, or, with
-   `<before>`, when its two commands now print a path that `<files>`, `<before>` and the
-   Files of the build plan in this folder lack:
+   `<before>`, when its two commands now print a path that `<files>`, `<before>` and
+   `<planned>` lack:
 
    ```
    <skill folder>/checks.cjs paths markers '<checkout>' '<file>'...

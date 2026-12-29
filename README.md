@@ -65,7 +65,7 @@ repository extends.
 | Name | Kind | What it contains |
 |---|---|---|
 | `core` | stack | The `core` module, for any repository. |
-| `software` | stack | `core`, `software-factory`, `browser-screens` and `images`. |
+| `software` | stack | `core`, `software-factory`, `browser-screens`, `images` and `package-managers`. |
 | `authoring` | stack | `harness-authoring`, and `simple-communication` from `core`. |
 | [`core`][] | module | Rules for plain texts, questions, replies and reviews; the hooks. |
 | [`software-factory`][] | module | The stages of software work, with agents and checks. |
@@ -74,7 +74,7 @@ repository extends.
 | [`typescript`][] | module | Notes on TypeScript code. |
 | [`react`][] | module | Notes on React components and hooks. |
 | [`nextjs`][] | module | Notes on Next.js; a reviewer; commands that serve the app. |
-| [`pnpm`][] | module | Notes on pnpm; commands that install, add and update packages. |
+| [`pnpm`][] | module | Notes on pnpm; a command that adds packages. |
 | [`vitest`][] | module | Notes on Vitest tests; commands that run them. |
 | [`playwright`][] | module | Notes on Playwright tests; a command that runs them. |
 | [`drizzle`][] | module | Notes on Drizzle; a command that generates a migration. |
@@ -82,6 +82,7 @@ repository extends.
 | [`redis`][] | module | Notes on code that uses Redis. |
 | [`docker-compose`][] | module | The images that an app started with Docker Compose pulls. |
 | [`images`][] | module | A command that writes a resized copy of an image. |
+| [`package-managers`][] | module | Commands that move packages, for 11 package managers. |
 
 A note is a text on one tool that an agent gets when its work has files of that tool.
 
@@ -100,6 +101,7 @@ A note is a text on one tool that an agent gets when its work has files of that 
 [`redis`]: modules/software-factory/plugins/redis/README.md
 [`docker-compose`]: modules/software-factory/plugins/docker-compose/README.md
 [`images`]: modules/software-factory/plugins/images/README.md
+[`package-managers`]: modules/software-factory/plugins/package-managers/README.md
 
 Each module's README says what it contains. [docs/modules.md](docs/modules.md) shows how a
 module is laid out.

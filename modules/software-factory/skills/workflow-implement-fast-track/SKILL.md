@@ -86,17 +86,19 @@ Give the line "Working folder: read" at each start of the developer.
    `Locked checks: <path>, <path>. Change no locked check.`, with the `path` of each entry of
    `checks` in `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, where `<L>` is the
    newest version with no `cancelled` set to `true`.
-4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. A
-   `Blocked:` line that starts with `Blocked: the note asks for more than the Fast track:`
-   ends the step as "A step that fails" lists. One that starts with `Blocked: needs a
-   change to the answer of` ends the run as "A blocked answer" of
-   `running-a-software-workflow` lists, with `step end <step> failed --report <file>` as its
-   step 1. One that starts with `Blocked: cannot be built:` ends the step as "A part that
-   cannot be built" there lists. Any other `blocked` report: run `step end <step> failed
-   --report <file>`, then end as "Failures" lists. When the report lists a change under
-   "Changed:", do "A change an agent made" of `running-a-software-workflow` before `step
-   end <step> done`.
-5. Do "Pictures".
+4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. For
+   a `blocked` report in `a version update`, first do "Take the update back". A `Blocked:`
+   line that starts with `Blocked: the note asks for more than the Fast track:` ends the
+   step as "A step that fails" lists. One that starts with `Blocked: needs a change to the
+   answer of` ends the run as "A blocked answer" of `running-a-software-workflow` lists,
+   with `step end <step> failed --report <file>` as its step 1. One that starts with
+   `Blocked: cannot be built:` ends the step as "A part that cannot be built" there lists.
+   Any other `blocked` report in `a version update` ends the step as "A step that fails"
+   lists, also one that "A failed install" of `running-a-software-workflow` lists. Any
+   other `blocked` report: run `step end <step> failed --report <file>`, then end as
+   "Failures" lists. When the report lists a change under "Changed:", do "A change an agent
+   made" of `running-a-software-workflow` before `step end <step> done`.
+5. For the kind `a version update`, do "The checks of a version update". Do "Pictures".
 6. Commit the change as "The end" lists, with the exact change as the message, in the
    working folder and in each folder of the change. Make no commit in a checkout with no
    change.
@@ -106,7 +108,7 @@ Give the line "Working folder: read" at each start of the developer.
    `freeze <step> --inputs <inputs>`, then
    `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
    <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
-   change.
+   change. For the kind `a version update`, run no lint and no build here: step 5 ran them.
    - When the first line of `prove` starts with "Commit the change of the fast track", do
      "A session with no commit", and run no later call.
    - In a step `fix:p<N>`, or with an open finding, when the first line of `prove` is "The
@@ -126,6 +128,26 @@ Give the line "Working folder: read" at each start of the developer.
    `--attempt <agent>,developer,thinking` and, for each push of "Pictures" in this step,
    `--pushed screenshot/<name>/<N>`, with the name and the version that the push printed.
    Verify shows those pictures as the proof of each criterion.
+
+## The checks of a version update
+
+Before the commit, run `run lint --inputs <inputs>`, `run types --inputs <inputs>`,
+`run build --inputs <inputs>` and `run targeted --inputs <inputs>`, with no path, each in a
+separate Bash call, and then each with `--folder <name>` for each folder of the change. When
+one exits with 1, 2 or 3, or its last line says red, run no later call, and do "Take the
+update back". Then, with 2, or with 3 and no failed install, end as "Failures" of
+`running-a-workflow` lists for the checks script. Otherwise, do "A step that fails", for a
+failed install in place of "A failed install" of `running-a-software-workflow`.
+
+## Take the update back
+
+Run these two commands for the working folder and each folder of the change, so that qory
+pushes nothing of the update:
+
+```
+git -C '<checkout>' reset -q
+git -C '<checkout>' stash push --include-untracked -- ':/' ':!/[.]qory' ':!/[.]qory/*'
+```
 
 ## A point of feedback
 
@@ -215,6 +237,14 @@ End as "Points" of `running-a-workflow` lists, with the line, for:
   case.", and a red `report-build --fast` of "The submission": "the change did not pass the
   check of the Fast track";
 - a red `run locked`: "its acceptance checks failed";
+- a red check of "The checks of a version update": "the project's lint check failed with the
+  new versions", or "type check", "build" or "tests" in place of "lint check";
+- a report of the developer whose `Blocked:` line starts with `Blocked: the update needs a
+  change of code:`: "the update needs a change of code";
+- a report of the developer whose `Blocked:` line starts with `Blocked: the update gets
+  another version:`: "the update gets another version than the proposal states";
+- a failed install in `a version update`: "the new versions could not be installed";
+- any other `blocked` report in `a version update`: "the run could not make the update";
 - a report of the developer whose `Blocked:` line starts with `Blocked: the note asks for
   more than the Fast track:`: "your note asks for more than the Fast track allows".
 

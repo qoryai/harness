@@ -9,7 +9,9 @@
 // program on a file of the repository, except the parser plugins of lib/proof-parsers.cjs,
 // which parse and run nothing of it.
 // The proofs, in the order that prove runs them:
-// - no path that a commit touches, both sides of a rename included, is in a sensitive area;
+// - no path that a commit touches, both sides of a rename included, is in a sensitive area,
+//   except a file that ## Track lists in an area that the kind may touch, may_touch of
+//   kind_data in short-path.json;
 // - the kind is one that the lists of the track still have;
 // - a document: every changed file is a document, by the file patterns of kind_data in
 //   short-path.json;
@@ -20,6 +22,9 @@
 //   parser plugin of its extension in that mode (lib/proof-parsers.cjs); a file that no plugin
 //   reads, or a parser that the machine lacks, is a finding that says to propose the standard
 //   track;
+// - a version update: every changed file is a document or in an area that the kind may touch,
+//   and one changed line differs from its old line in a version alone. The proof judges no
+//   other line: the reviewer of the change does;
 // - a change that only adds or removes whitespace is no change of any kind;
 // - a file that the change adds with the path and the bytes of a check of the stored
 //   acceptance lock is a locked check, proved against the sensitive areas only.
@@ -42,7 +47,10 @@ const MOST_FILES = 200;
 const BUDGET_MS = 60000;
 
 module.exports = (lib) => {
-  const { Context, Missing, areaOf, cut, globRegExp, quote, trackLists } = lib;
+  const {
+    Context, Missing, closedArea, cut, documentTests, globRegExp, mayTouch, openArea, outsideAreas,
+    quote, trackLists,
+  } = lib;
   const starts = require('./start.cjs')(lib);
   const text = require('./proof-text.cjs')(lib);
   const parsers = require('./proof-parsers.cjs')(lib);
@@ -198,16 +206,20 @@ module.exports = (lib) => {
     return true;
   }
 
-  // sensitive adds a finding for each path in a sensitive area, and the name of the area to
-  // ctx.areas.
+  // sensitive adds a finding for each path in a sensitive area that the kind may not touch, and
+  // for each one in an area that it may touch and that ## Track does not list (ctx.approved), and
+  // the name of the area to ctx.areas.
   function sensitive(ctx, found) {
     for (const file of ctx.paths) {
-      const area = areaOf(file, ctx.lists.areas);
+      const closed = closedArea(file, ctx.lists, ctx.kind);
+      const area = closed ||
+        (ctx.approved.includes(file) ? null : openArea(file, ctx.lists, ctx.kind));
       if (area) {
         ctx.areas.push(area.name);
         found.push(takeOut(ctx, file, 'it is in a sensitive area',
           `${quote(shown(ctx, file))} is in the sensitive area ${quote(area.name)} ` +
-          `(${quote(area.pattern)}). The fast track covers no such file.`));
+          `(${quote(area.pattern)}). ${closed ? 'The fast track covers no such file.'
+            : '## Track of the approved proposal does not list it.'}`));
       }
     }
   }
@@ -263,17 +275,10 @@ module.exports = (lib) => {
   // notOfKind returns the finding for a path that matches no pattern of the kind.
   const notOfKind = (ctx, file, what, ...cause) => takeOut(ctx, file, `it is not ${what}`, ...cause);
 
-  // documentProof adds the findings of the kind "a document": each touched path matches a file
-  // pattern of the kind, and no pattern of the files that the kind excludes, the files that steer
-  // an agent.
+  // documentProof adds the findings of the kind "a document": each touched path is a document.
   function documentProof(ctx, found) {
     const kind = 'a document';
-    const data = ctx.lists.kindData[kind];
-    const patterns = data.files.map((pattern) => globRegExp(pattern));
-    const excluded = data.exclude.map((pattern) => globRegExp(pattern));
-    const instruction = (file) => excluded.some((pattern) => pattern.test(file));
-    const documents = (file) => patterns.some((pattern) => pattern.test(file)) &&
-      !instruction(file);
+    const { documents, instruction } = documentTests(ctx.lists);
     for (const file of ctx.paths) {
       if (!documents(file)) {
         found.push(notOfKind(ctx, file, 'a document file', instruction(file)
@@ -291,6 +296,58 @@ module.exports = (lib) => {
         found.push(whitespaceFinding(ctx, change.file));
       }
     }
+  }
+
+  // VERSION matches a version in a line: the id of a commit or an image, or a number, with or
+  // without dots, a v before it and a suffix, such as v4, 22-alpine or 1.2.3-rc.1.
+  const VERSION = /\b(?:[0-9a-f]{64}|[0-9a-f]{40})\b|v?\d[\w.+-]*/gi;
+
+  // versionMoved reports whether a line of after differs from a line of before in its version
+  // alone. Any number counts as a version, so it proves only that the change has such a line.
+  function versionMoved({ before, after }) {
+    const [old, now] = [before, after].map((text) => new Set(text.split('\n')));
+    const bare = (line) => line.replace(VERSION, '\0');
+    const gone = new Set([...old].filter((line) => !now.has(line)).map(bare));
+    return [...now].some((line) => !old.has(line) && gone.has(bare(line)));
+  }
+
+  // versionProof adds the findings of the kind "a version update": each touched path is a
+  // document or in an area that the kind may touch, where sensitive judges it, and one changed
+  // line differs in its version alone. A later round, such as the fix of a finding, can lack that
+  // line: then the change of the branch since branch_base (ctx.cut) has it, and with no
+  // branch_base, as in the folder of another change request, the proof asks for none.
+  function versionProof(ctx, found) {
+    const kind = 'a version update';
+    for (const file of ctx.paths) {
+      if (outsideAreas(file, ctx.lists, kind)) {
+        found.push(notOfKind(ctx, file, 'a file of versions', `The kind ${quote(kind)} changes ` +
+          'documents and files of these sensitive areas only: ' +
+          `${mayTouch(ctx.lists, kind).join(', ')}.`));
+      }
+    }
+    let moved = false;
+    for (const change of ctx.net) {
+      if (late(ctx, found)) return;
+      if (!regular(ctx, change, found)) continue;
+      const read = contents(ctx, change, found);
+      if (!read) continue;
+      if (whitespace(read.before, read.after)) found.push(whitespaceFinding(ctx, change.file));
+      moved = moved || versionMoved(read);
+    }
+    if (moved || !ctx.cut) return;
+    objects.verifyHistory({ ...ctx, base: ctx.head, merge: null, also: [ctx.cut.tree] });
+    for (const change of fileChanges(ctx, ctx.cut.tree, ctx.head)) {
+      if (late(ctx, found)) return;
+      if ([change.oldMode, change.mode].some((mode) => !ZERO.test(mode) && !MODES.has(mode))) {
+        continue;
+      }
+      const [before, after] = [change.oldBlob, change.blob]
+        .map((sha) => (blob(ctx, sha) || '').toString('utf8'));
+      if (versionMoved({ before, after })) return;
+    }
+    found.push(finding('Propose the standard track: no changed line differs in its version alone.',
+      `The kind ${quote(kind)} needs one line that changes from one version to another and ` +
+      'otherwise stays the same.'));
   }
 
   // blobs returns { before, after } of change as bytes, or null after a finding for a file
@@ -430,6 +487,7 @@ module.exports = (lib) => {
     'a comment': parsedProof('a comment'),
     'a text value in a code file': parsedProof('a text value in a code file'),
     'a look-only change': parsedProof('a look-only change'),
+    'a version update': versionProof,
   };
 
   // prove returns { findings, count, left }: the findings of the commits since the start commit of
@@ -445,10 +503,11 @@ module.exports = (lib) => {
   // commit is base, a full commit id, when given, else qory.start_commits of the inputs.json at
   // inputs; with both, they must be the same. A missing or bad input throws Missing. folder is the
   // folder of the run whose branch_base counts, as readStart of lib/start.cjs takes it: '.', the
-  // working folder, by default. A test gives parsers.dir and parsers.grammars, the folders that
+  // working folder, by default, and approved has each path of it that ## Track lists
+  // (lib.trackPaths). A test gives parsers.dir and parsers.grammars, the folders that
   // parsers.folders else reads from inputs.json of the harness home.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
-    limits: bound = {}, folder = '.', branch = true, locked = [] }) {
+    limits: bound = {}, folder = '.', branch = true, locked = [], approved = [] }) {
     if ((inputs === undefined || inputs === null) && !given) {
       throw new Missing('Give --inputs, or --base, to say where the commits of the run start.',
         ['The proof reads the start commit from qory.start_commits of inputs.json, or from ' +
@@ -480,7 +539,7 @@ module.exports = (lib) => {
     try {
       objects.verifyHistory({ top, env, base, head, merge, deadline });
       return proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
-        deadline, cut, locked });
+        deadline, cut, locked, approved });
     } catch (error) {
       if (error instanceof Missing && /ETIMEDOUT/.test(error.message)) {
         found.push(finding('Propose the standard track: the proof ran out of time.',
@@ -508,7 +567,7 @@ module.exports = (lib) => {
   // ids; it throws Forged for a blob that does not. With no commit since base, it proves the
   // change from the tree of cut, the branch_base of prove, when given.
   function proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
-    deadline, cut, locked = [] }) {
+    deadline, cut, locked = [], approved }) {
     const left = () => Math.max(1000, deadline - Date.now());
     const since = git.changedSince(Missing, top, env, base, head, left(), merge);
     const commits = merge ? git.commitsSince(Missing, top, env, base, head, merge, left()) : [];
@@ -521,7 +580,7 @@ module.exports = (lib) => {
     const paths = tree ? git.treeChanges(Missing, top, env, tree, head, left()) : since;
     const mark = tree ? { already: true } : {};
     const ctx = { top, env, base: tree || base, merge, merged, commits, head, paths, lists,
-      already: Boolean(tree),
+      kind, approved, cut, already: Boolean(tree),
       values: secrets.secretValues(env), net: null, left: new Set(), limits, deadline,
       spent: false, areas: [], stopped: [],
       parsers: { ...where, leave: Boolean(where.leave) },
@@ -572,10 +631,12 @@ module.exports = (lib) => {
     const got = inputs ? readQory(cwd, inputs, env) : { problem: true };
     const lasting = got.problem ? null : lib.lastingFolders(got.qory);
     const names = lasting ? lib.trackFolders(track.change, lasting) : [];
-    const all = [{ name: '.', done: prove({ ...given, cwd, base, locked: track.locked || [] }) },
+    const all = [{ name: '.', done: prove({ ...given, cwd, base, locked: track.locked || [],
+      approved: lib.trackPaths(track.change) }) },
       ...names.map((name) => {
         const place = starts.namedFolder({ cwd, env }, inputs, name, 'the proof');
-        return { name, done: prove({ ...given, cwd: place.cwd, folder: place.folder }) };
+        return { name, done: prove({ ...given, cwd: place.cwd, folder: place.folder,
+          approved: lib.trackPaths(track.change, name) }) };
       })];
     const some = all.filter((one) => one.done.empty !== true);
     if (all.length === 1 || !some.length) return all[0].done;

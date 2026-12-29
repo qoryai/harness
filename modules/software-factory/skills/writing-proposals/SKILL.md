@@ -95,7 +95,8 @@ number or code in it, except in the sentence that states where a secret is.
 ## The track
 
 Propose the fast track only when the whole change is of one of the kinds, and touches no
-sensitive area. Write each kind and each area exactly as these lists write it.
+sensitive area, except those that its kind may touch. Write each kind and each area exactly
+as these lists write it.
 
 The kinds:
 
@@ -104,6 +105,8 @@ The kinds:
 - `a comment`: a comment in code, so that the code without its comments stays the same.
 - `a text value in a code file`: a text that people read, in a place where the code shows it.
 - `a look-only change`: a change to how the product looks and nothing else.
+- `a version update`: newer versions, the lockfile and the lines that go with them. It may
+  touch `dependencies` and `infrastructure and pipelines`.
 
 The sensitive areas:
 
@@ -117,12 +120,9 @@ The sensitive areas:
 - `public interfaces`
 
 The section "The track" of `checking-proposals` lists what each kind covers, and how
-`Extensions:` changes the lists.
-
-The checks script refuses the fast track with a changed file in a sensitive area. Read each
-changed file that the code explorer's report does not name. Propose the standard track when
-the work fits no kind or more than one, touches a sensitive area, or leaves you unsure, and
-for a change of one line of code other than a comment.
+`Extensions:` changes the lists. Read each changed file that the code explorer's report does
+not name. Propose the standard track when the work fits no kind or more than one, or leaves
+you unsure, and for a change of one line of code other than a comment or a version.
 
 Write `## Track` in one of two forms:
 
@@ -141,11 +141,15 @@ Write `## Track` in one of two forms:
   Reason: only the shown words change, and no code reads them.
   ```
 
+  For a version update: each package or tool that moves, from and to, also each coupled
+  package, and each changed file, the lockfile too. In a CI or image file, also each other
+  changed line, in double quotes.
+
 List each changed file as a `file` entry of `sources.json` and under `## Sources`, by its
 exact path, never a folder or a pattern. A change to a file with no extension takes the
-standard track. Write nothing else under `## Track`, and judge the track again in each
-round. When a finding on the track stays open, write "Standard track.", with no
-`## Commands`.
+standard track, except in a version update. Write nothing else under `## Track`, and judge
+the track again in each round. When a finding on the track stays open, write "Standard
+track.", with no `## Commands`.
 
 ## The commands
 
@@ -285,8 +289,8 @@ blocker. Each package that a person asks to move is a main package.
 - Add one point on a blocker: "No blocker found in the 4.2.0 release notes and
   requirements.", or the blocker you found.
 - Write no other point on a package, and no change of behaviour.
-- Propose the standard track. No kind of the section "The track" covers a manifest or a
-  lockfile, so a move to newer versions never takes the fast track.
+- Propose the fast track when the release notes ask for no change of code, else the standard
+  track.
 
 ## A run with no number
 
