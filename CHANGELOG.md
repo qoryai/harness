@@ -399,7 +399,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Locked checks reach the app at `QORY_APP_ADDRESS`. When the build plan has a `serve` row,
   the lock writes `start` to the step manifest: the serve command, the port of the App
   address and the targeted-check limit, so qory starts the app before the checks in Verify.
-  In a session with a Docker daemon (Implement plan), `run targeted` and `run locked` start
+  In a session with a Docker daemon, `run targeted` and `run locked` start
   the app, or use the one that answers at the App address, set `QORY_APP_ADDRESS` to
   `http://<host>:<port>/` and stop the app after. An app that does not start runs no check,
   and `run` exits 3 with the cause. A session with no daemon starts no app: a check that
