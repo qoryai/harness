@@ -261,7 +261,13 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       path of its file, and the line of "The files of a change request". Pass the notes
       unchanged: never tell the agent to follow a criterion or the build plan over a note.
       From the second attempt on, also pass the lines of each red call before, quoted, and
-      the last report of each earlier attempt.
+      the last report of each earlier attempt. Add these lines:
+
+      ```
+      Do "The tests of the touched files" of `running-checks` for each file that this step
+      changes, also in an earlier attempt. No locked check is one of these tests.
+      ```
+
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a
       change to the build plan:` ends the step as "A change to the build plan" lists,
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
@@ -289,7 +295,8 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       types`, `run build` or `run targeted` whose output in `.reports/runs/` says that a
       variable is not set, such as `Missing required env var: SITE_URL`, goes to "A variable
       that is not set" before any later call. When the report of the agent quotes such lines
-      of such a `run`, do that section in place of that `run`.
+      of such a `run`, do that section in place of that `run`, but not for a test
+      of a touched file.
    6. A `run targeted` counts as not red when each finding is that skipped tests could not
       be compared with the start commit, also beside a line "Name these files in your
       report", and the newest report of the agent has each file that they list, with the
@@ -316,6 +323,12 @@ The targeted checks of a step:
   <inputs>`, when such checks exist.
 - A fix of a finding from `criterion <ac-N>`, as `findings open` prints its source: first
   `run locked <ac-N> --inputs <inputs>`, with that criterion, to see what fails.
+
+Then, in each step, make the calls of item 2 alone of "The tests of the touched files" of
+`running-a-software-workflow`, for the lines of the newest report, with `--inputs <inputs>`:
+none for a locked check, or for a path that a call of the list ran. At the first red of such
+a call in the step, make it once more with `--start`, on the commit before the build, in
+place of "A variable that is not set". When it fails there in the same way, it is not red.
 
 ## A step that fails
 
