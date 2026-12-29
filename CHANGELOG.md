@@ -14,10 +14,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a page, and main now shows 10, so the check of AC-2 fails." qory pushes the merge, and the new
   `then` of the process moves Deliver to Build, which plans that part again. This also happens
   when both sides fit only with another build plan, or when a test is still red after two
-  repairs. Only a locked check, or a test file that the base lacks, may be red then: with
-  another red test, the run takes the merge back and stops. Before, the run took the merge back
-  and asked a member. It needs a Qory Apiary that lists this verdict in `inputs` with `"from":
-  "return"`.
+  repairs. Only a locked check, or a test file that the base lacks, also under its old name,
+  may be red then. From another test file, the run takes out the cases of the work item that no
+  longer fit, and Build writes them again. With another red test, the run takes the merge back
+  and stops. Before, the run took the merge back and asked a member. It needs a Qory Apiary
+  that lists this verdict in `inputs` with `"from": "return"`.
   - An update whose package cannot get its version on the new base, or that then needs a
     change of code, goes back too. On the Fast track, the developer may also change the paths
     of `## Track` for a repair or the base's side.

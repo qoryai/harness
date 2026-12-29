@@ -91,8 +91,8 @@ test('the session reads the approved proposal, starts the developer once and com
     // Catches: a part that a conflict took off the branch, and that no developer makes again.
     'With a line "Went back: <path>" of `fixes`, go on with step 6, and in "The step", give ' +
     '`step begin` one more file, `<path>`, and the developer the "Fix first:" lines above that ' +
-    'line, then "The branch lost this part: make it again, also when a point of feedback asked ' +
-    'for it."',
+    'line, then "The branch lost this part, with its tests: make it again, also when a point ' +
+    'of feedback asked for it."',
     '`<skill folder>/checks.cjs film pages --way start --inputs <inputs>`', 'Do "The step".',
     'Do "A point of feedback" for each open point of step 4',
     '`<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints "Way: ' +

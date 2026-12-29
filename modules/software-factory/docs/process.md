@@ -553,10 +553,12 @@ the planner, and of a developer on the Fast track, still end with a question to 
 `resolve-conflicts` sends the work item back to Build from another process, by the `then` of
 its process, when the work item no longer fits the base. The run asks no question. It keeps the
 base's side at those places and runs the tests of the touched files again. Only a locked check,
-or a test file that the base lacks, may be red then; with any other red call, the run takes the
-merge back and stops. qory pushes the merge, and the verdict has one `go_back` point per
-place, such as "This work item no longer fits main: it shows 20 orders on a page, and main now
-shows 10, so the check of AC-2 fails." (`skills/workflow-resolve-conflicts/SKILL.md`). No
+or a test file that the base lacks, also under its old name, may be red then. From any other
+test file, the developer takes out the cases that the work item added and that no longer fit,
+and Build writes them again. With any other red call, the run takes the merge back and stops.
+qory pushes the merge, and the verdict has one `go_back` point per place, such as "This work
+item no longer fits main: it shows 20 orders on a page, and main now shows 10, so the check of
+AC-2 fails." (`skills/workflow-resolve-conflicts/SKILL.md`). No
 `return` limit counts these returns: `round_limit`, 2, limits the starts of Resolve conflicts,
 and `chain_limit`, 5, the starts through `then`.
 

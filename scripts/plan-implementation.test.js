@@ -2339,8 +2339,8 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   // Catches: a deliverable that counts as built, though the run that solved a conflict kept
   // the base's side in its place. A deliverable that the planner changes gets a new id.
   assert.ok(back.includes('For "This work item no longer fits", also tell it that the branch ' +
-    'lost that part of the work, so that it changes each deliverable of the part and Build ' +
-    'makes it again.'), back);
+    'lost that part of the work and its tests, so that it changes each deliverable of the ' +
+    'part and Build makes both again.'), back);
   assert.ok(back.includes('In step 4, tell the planner that each of those lines states what ' +
     'the plan must change'), back);
   assert.ok(none.includes('Run no `step begin`, start no agent, and push nothing.'), none);

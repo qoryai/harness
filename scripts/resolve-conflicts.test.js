@@ -238,7 +238,8 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   assert.doesNotMatch(FLAT, /`run targeted/);
   inOrder(section('A merge'), 'Do "The tests of the touched files" of `running-checks` for ' +
     '<touched>, and each other file that you change.', '`<own>` are the red calls of a locked ' +
-    'check, or of a test file that the base lacks:',
+    'check, or of a test file that the base lacks, also under its old name: the first command ' +
+    'prints nothing, and the second does not list it.',
   // Catches: a work item whose red test of the base asks a member in place of going back.
   'Still red, with no line "No longer fits:" on this merge: do "The base\'s side".',
   // Catches: an own check that broke for another cause, and that nobody repairs.
@@ -333,7 +334,8 @@ const TOUCHED = of(/<skill folder>\/checks\.cjs (paths touched [^\n]+)\n/);
 const CHANGED = of(/(git -C '<checkout>' \S+ \S+ diff --name-only --no-renames <merge start> -- ':[^\n]+\n *git -C '<checkout>' \S+ \S+ ls-files [^\n]+)\n/);
 const LEFT = of(/<skill folder>\/checks\.cjs (paths markers [^\n]+)\n/);
 const BASE = of(/`(git -C '<checkout>' show [^`]+)`/);
-const LACKS = of(/`(git -C '<checkout>' ls-tree [^`]+)`/);
+const [LACKS, RENAMED] = [of(/(git -C '<checkout>' ls-tree [^\n]+)\n/),
+  of(/(git -C '<checkout>' \S+ \S+ diff -M [^\n]+)\n/)];
 const BACK = of(/(git -C '<checkout>' reset -q\ngit -C '<checkout>' stash push [^\n]+)\n/);
 // paths runs command, a call of checks.cjs paths, in dir, with the quotes of the shell
 // removed. It returns its status and the lines before its last line, and its last line.
@@ -431,11 +433,48 @@ test('a merge taken back leaves the files of HEAD', () => {
 
 test('a test file is one of the work item when the base lacks it', () => {
   // Catches: a red test of the base that counts as one of the work item, and is pushed.
-  const { dir } = conflicted(fresh('own'));
-  const lacks = (file) =>
-    sh(dir, LACKS.replace('<checkout>', '.').replace('<path>', file)) === '';
+  const { dir, start } = conflicted(fresh('own'));
+  const run = (command, file) => sh(dir, command.replace('<checkout>', '.')
+    .replace('<path>', file).replace('<merge start>', start));
+  const lacks = (file) => run(LACKS, file) === '';
   assert.deepEqual(['draft.txt', 'base.txt', 'new.txt', 'both.txt'].map(lacks),
     [true, false, false, false]);
+  assert.equal(run(RENAMED), '');
+});
+
+test('a test file of the base that the work item renamed is one of the base', () => {
+  // Catches: a red test of the base that counts as one of the work item for its new name.
+  const dir = fresh('renamed');
+  const lines = (last) => `${['1', '2', '3', '4', '5', '6', '7', '8', last].join('\n')}\n`;
+  sh(dir, 'git init -q -b main');
+  write(dir, 'old-é.test.txt', lines('9'));
+  commit(dir);
+  sh(dir, 'git checkout -q -b work && git mv old-é.test.txt new-é.test.txt');
+  write(dir, 'new-é.test.txt', lines('change'));
+  write(dir, 'own.test.txt', 'own\n');
+  const draft = commit(dir);
+  sh(dir, 'git checkout -q main');
+  write(dir, 'old-é.test.txt', lines('base'));
+  const tip = commit(dir);
+  // The commit that qory makes with the markers, and its merge in progress.
+  sh(dir, 'git checkout -q work');
+  const tree = shell(dir, `git merge-tree --write-tree ${draft} ${tip}`).out.split('\n')[0];
+  const start = sh(dir, `git ${WHO} commit-tree ${tree} -p ${draft} -p ${tip} -m c`);
+  assert.notEqual(shell(dir, `git ${WHO} merge -q ${tip}`).status, 0);
+  assert.match(sh(dir, `git show ${start}:new-é.test.txt`), /^<<<<<<< /m);
+  const renamed = sh(dir, RENAMED.replace('<checkout>', '.').replace('<merge start>', start));
+  assert.match(renamed, /^R\d+\told-é\.test\.txt\tnew-é\.test\.txt$/);
+});
+
+test('the cases of the work item leave a test file of the base, and no other test does', () => {
+  // Catches: a case that the work item added to a test file of the base, that no longer fits,
+  // and that stops the run as a fault of the base.
+  const rule = 'It never weakens, skips or deletes a test';
+  inOrder(section('A merge'), 'When a test fails for this, leave red a locked check or a test ' +
+    'file that the base lacks, also under its old name. In any other test file, take out the ' +
+    'cases that this work item added and that fail for this, and no case of the base: the one ' +
+    `exception to "${rule}" of \`running-checks\`.`);
+  assert.ok(section('The tests of the touched files', CHECKS).includes(rule));
 });
 
 test('the commands find each path that only the session changed, with no conflict in it', () => {

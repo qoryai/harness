@@ -86,7 +86,10 @@ qory commits each merge.
    Where this work item no longer fits the base, or both fit only after a choice about the
    product, a changed criterion or a changed answer, keep the base's side, and report
    "No longer fits: <path>: <what the work item does, and what the base does there now, in
-   words that a member knows>". Leave red each check of the work item that fails for this.
+   words that a member knows>". When a test fails for this, leave red a locked check or a
+   test file that the base lacks, also under its old name. In any other test file, take out
+   the cases that this work item added and that fail for this, and no case of the base: the
+   one exception to "It never weakens, skips or deletes a test" of `running-checks`.
    Change only these files, and for a repair or the base's side also <planned>.
    Do "The tests of the touched files" of `running-checks` for <touched>, and each other
    file that you change.
@@ -106,8 +109,14 @@ qory commits each merge.
 5. Make the calls of "The tests of the touched files" of `running-a-software-workflow`, with
    `--inputs <inputs>`. After each new start of the developer, do steps 3 and 4 first. This
    session writes no report, so the line "Name these files in your report" asks nothing of it.
-   `<own>` are the red calls of a locked check, or of a test file that the base lacks:
-   `git -C '<checkout>' ls-tree MERGE_HEAD -- '<path>'` prints nothing for it.
+   `<own>` are the red calls of a locked check, or of a test file that the base lacks, also
+   under its old name: the first command prints nothing, and the second does not list it.
+
+   ```
+   git -C '<checkout>' ls-tree MERGE_HEAD -- '<path>'
+   git -C '<checkout>' -c core.quotePath=false diff -M --name-status --diff-filter=R 'MERGE_HEAD...<merge start>^'
+   ```
+
    - Still red, with no line "No longer fits:" on this merge: do "The base's side".
    - After such a line, `<own>` may stay red. Those that fail for it start no developer.
    - Another call still red after such a line, the change is not the cause, or it could not

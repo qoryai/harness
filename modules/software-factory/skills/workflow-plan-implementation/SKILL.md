@@ -259,7 +259,8 @@ verdict at `<path>`.
   but "The acceptance checks must be written again.", which needs no change to the plan,
   and after "No criterion changed since", to change only the deliverables that they concern.
   For "This work item no longer fits", also tell it that the branch lost that part of the
-  work, so that it changes each deliverable of the part and Build makes it again.
+  work and its tests, so that it changes each deliverable of the part and Build makes both
+  again.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.
 
