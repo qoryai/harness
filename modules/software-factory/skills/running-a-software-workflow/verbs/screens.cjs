@@ -408,7 +408,6 @@ const make = (lib) => {
   // is as startIn there takes it, for a session of a member that rewrote it.
   function changedEntries(io, inputs, steps, commits, verb) {
     const real = (dir) => (fs.existsSync(dir) ? fs.realpathSync(dir) : dir);
-    const cut = cutOf(io, inputs);
     return ['.', ...starts.homeFolders(io, verb).map((one) => one.name)].flatMap((name) => {
       const work = git.checkout(Missing, { cwd: starts.homeFolder(io, name, verb).cwd,
         env: io.env });
@@ -416,7 +415,8 @@ const make = (lib) => {
         : (row.folder_bases || []).filter((one) => one.folder === name).map((one) => one.base)));
       const start = commits.find((one) => real(one.path) === real(work.top));
       const first = bases.find(Boolean);
-      const known = first && !git.resolve(work.top, io.env, first) ? cut(name) : first;
+      const known = first && !git.resolve(work.top, io.env, first)
+        ? cutOf(io, inputs)(name) : first;
       const from = known || (start ? start.commit : null);
       const base = from && (starts.startIn(io, work.top, from, work.commit) || from);
       const since = base === null ? [] : git.ok(Missing, work.top, ['diff', '--name-only',

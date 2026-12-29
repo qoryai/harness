@@ -10758,7 +10758,8 @@ test('a moved submodule with ignore = all is a changed path of each check', () =
     const facts = require(path.join(SKILL, 'verbs/screens.cjs')).facts(LIB);
     const io = { cwd: dir, env: ENV, plugin: OUTSIDE };
     const shown = (entries) => entries.map((one) => one.shown);
-    assert.deepEqual(shown(facts.changedEntries(io, [{ base: from }], [], 'film')), ['sub'], file);
+    assert.deepEqual(shown(facts.changedEntries(io, null, [{ base: from }], [], 'film')), ['sub'],
+      file);
     assert.deepEqual(shown(facts.rowEntries(io, { base: from, commit: to }, 'film')), ['sub'], file);
     // The paths that film pages puts back.
     sh(dir, 'init', '-q', 'sub');
