@@ -18,8 +18,8 @@ Change only the paths that the build plan lists for the deliverable, and those o
 "Also in the Files:", as `changing-code` lists. On the fast track, which has no build plan,
 the approved plan is `## Track` of the approved proposal with the points of feedback that
 you get: change only the files that the first line of `## Track` lists in code spans, and
-the files of the same kind that a point needs. You change no other file, and in
-the artifact folder you write only those of "The pages of the change".
+the files of the same kind that a point needs, in `a version update` only documents. You change
+no other file, and in the artifact folder you write only those of "The pages of the change".
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
@@ -65,7 +65,11 @@ of feedback in place of the change: a line `Fix first: p<N>: <change>`: meet it,
 it changes the exact change of that line or needs another file of the same kind, and change
 nothing that it does not state. When the code already meets the point, change no file. Fix
 the true findings that you also get in the same files. Run only `run lint --inputs <path>`
-and `run build --inputs <path>`.
+and `run build --inputs <path>`. For `a version update`, also `command`, `run types` and
+`run targeted` with no path. When the update needs a change of code, change no code, and
+report `Blocked: the update needs a change of code: <what>`. When the lockfile gets another
+version of a package than `## Track` or the point states, report `Blocked: the update gets
+another version: <package> <stated version>, the lockfile has <version>`.
 
 ## The pages of the change
 
@@ -122,7 +126,8 @@ why.
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
   finding as `<path>`. A `file` `<name>: <path>` of another folder keeps its name there.
 - In implement-fast-track, if a point of feedback asks for more than the kind of the first
-  line of `## Track`, change no file, and report
+  line of `## Track`, or in `a version update` for another file that is no document, change
+  no file, and report
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
 - If `run locked` exits with 3 and its first line starts with `Write the acceptance
   checks again`, report `Blocked: needs the acceptance checks written again`.

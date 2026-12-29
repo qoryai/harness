@@ -21,14 +21,16 @@
 // git does not ignore. The call fails when the command changed such a path that no glob of
 // writes of the row matches, when it made a commit, or when it exits other than 0. A session
 // with no wall runs no command: the verb exits 3. When the command passed and changed a path
-// that a glob of when of the row matches, such as a lockfile, the verb runs each command of
-// qory.fetch of inputs.json in the top folder, in order, with the same limit, and the call
-// fails at the first that fails: these commands fetch the binaries of a tool, such as its
-// browsers, for the versions that the command installed. It writes the record and the output
-// of each command in .reports/runs/ of the artifact folder, as run does. It exits 0 when the
-// command passed, 1 when it or a fetch failed or it changed a path outside its writes, 2 for
-// wrong arguments, and 3 when an input is missing, no module or two modules with no pick offer
-// the name, the pick names a module that offers no such row, or the run has no wall.
+// that a glob of when of the row matches, such as a lockfile, the verb runs the install command
+// of the qory.yaml of the repository, for at most the limit of the full suite, as a row may
+// change the lockfile alone, then each command of qory.fetch of inputs.json, in order, with the
+// limit of the row: these fetch the binaries of a tool, such as its browsers, for the installed
+// versions. They run in the top folder, and the call fails at the first that fails. It writes
+// the record and the output of each command in .reports/runs/ of the artifact folder, as run
+// does. It exits 0 when the command passed, 1 when it, the install or a fetch failed or it
+// changed a path outside its writes, 2 for wrong arguments, and 3 when an input is missing, no
+// module or two modules with no pick offer the name, the pick names a module that offers no
+// such row, or the run has no wall.
 'use strict';
 
 const git = require('../lib/git.cjs');
@@ -138,6 +140,9 @@ module.exports = (lib) => {
     const fetches = repositorySettings.fetch({ inputs: path.resolve(io.cwd, inputs), top,
       env: io.env });
     if (fetches.problem) throw new Missing(fetches.problem, fetches.more);
+    const project = repositorySettings.commands({ inputs: path.resolve(io.cwd, inputs), top,
+      env: io.env, folder: place.folder });
+    if (project.problem) throw new Missing(project.problem, project.more);
     const record = newRecord(lib.artifactFolder(io));
     const head = git.head(top, io.env);
     const before = change.snapshot(top, io.env);
@@ -155,16 +160,19 @@ module.exports = (lib) => {
         `HEAD moved from ${head ? head.slice(0, 12) : 'no commit'} to ` +
         `${moved ? moved.slice(0, 12) : 'no commit'}.`);
     }
-    // A command that changed a path of its when, such as a lockfile, changed the installed
-    // versions: each fetch command of the modules runs after it, in order, until one fails.
-    const fetched = [];
+    // A command that changed a path of its when, such as a lockfile, changed the versions to
+    // install: the install command of the repository runs after it, then each fetch command of
+    // the modules, which can be a program that the install installs, until one fails.
+    const later = { install: [], fetch: [] };
     if (!findings.length && change.changedWhen(row, changed)) {
-      for (const command of fetches.fetch) {
-        const log = record.log(fetched.length + 1);
-        const got = runner.fetch({ cwd: top, when: `after command ${row.name}`, command,
-          minutes, log, env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
-          proc: io.proc });
-        fetched.push({ command, exit: got.result.exit, signal: got.result.signal,
+      const { install } = project.commands;
+      for (const [kind, command] of [...(install ? [['install', install]] : []),
+        ...fetches.fetch.map((one) => ['fetch', one])]) {
+        const log = record.log(later.install.length + later.fetch.length + 1);
+        const got = runner.fetch({ cwd: top, when: `after command ${row.name}`, command, kind,
+          minutes: kind === 'install' ? limit.minutes.full_suite : minutes, log, env: io.env,
+          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
+        later[kind].push({ command, exit: got.result.exit, signal: got.result.signal,
           timed_out: Boolean(got.result.timedOut),
           seconds: Math.round((got.result.ms || 0) / 1000), log: log.split('/').pop() });
         if (got.findings.length) {
@@ -182,8 +190,8 @@ module.exports = (lib) => {
       reasons: findings.flatMap((one) => one.split('\n')), limit_minutes: minutes,
       limit_source: limit.source, exit: ran.result.exit, signal: ran.result.signal,
       timed_out: Boolean(ran.result.timedOut), seconds: Math.round((ran.result.ms || 0) / 1000),
-      logs: [record.log(0).split('/').pop(), ...fetched.map((one) => one.log)],
-      fetch: fetched, at: new Date().toISOString() });
+      logs: [record.log(0).split('/').pop(), ...[...later.install, ...later.fetch]
+        .map((one) => one.log)], ...later, at: new Date().toISOString() });
     io.print([...findings, record.line], `Ran command ${row.name} of ${module}: ${state}, ` +
       `${plural(changed.length, 'path')} changed.`);
     return state === 'red' ? 1 : 0;

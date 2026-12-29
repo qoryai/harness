@@ -76,6 +76,10 @@ qory commits each merge.
    ```
    qory merged the base into <checkout>, and these files conflict.
    Keep what both sides changed, and leave no marker.
+   In a lockfile, keep the base's side, then run `command lock-<manager>` of `running-checks`.
+   When a package that the change moves is then not at its version, run
+   `command update-<manager> <package>`, with the version only for uv. Report `Blocked:` when
+   it gets another version.
    An answer in the newest questions settles its choice.
    When a conflict hides a choice about the product, change no file, and report
    "Blocked: a choice for a member: <path>: <the choice, as one question>".
