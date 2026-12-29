@@ -8,6 +8,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- On Codex, a call that the tool guard refuses shows "Not run: denied" on the run page, with the
+  reason in the transcript. It needs a Forager that reads the record `ToolDenied`. In a walled
+  run on a Mac nothing changes. Before, such a call showed "No end recorded".
 - A work item that no longer fits the base goes back to Build. Resolve conflicts keeps the
   base's side at those places, runs the tests again, and ends `changes-requested` with one
   `go_back` point per place, such as "This work item no longer fits main: it shows 20 orders on
