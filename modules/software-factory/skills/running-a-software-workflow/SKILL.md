@@ -168,12 +168,14 @@ contradicts <base>` ends the run as this section lists, unless "Back to the plan
    planner's line `needs a change to criterion <ac-N>: none:`, use `question`: "Withdraw
    AC-3, "<first sentence>"?", with options 3 and 2.
 
-   For a line `criterion <ac-N> contradicts <base>`, only these differ. The explorer's report
-   has the file and line of what `<base>` does now, and `git blame` and `git show` print the
-   commit that made it:
+   For a line `criterion <ac-N> contradicts <base>`, only these differ. The commit is the one
+   that `git blame` prints for the file and line in the explorer's report, or for a removal,
+   the newest one of `git log -- <file>` whose `git show` has the removal:
    - `context`: the cause is "<What `<base>` does now> since "<subject of the commit>" (<its
      day and month>).", such as "Main shows 10 orders on a page since "Show 10 orders on a
-     page" (28 December).". What you checked is the file, the commit and the check that fails.
+     page" (28 December).". With no such commit, or one that `git blame` marks with `^`, name
+     none, and end the cause after what `<base>` does now. What you checked is the file, the
+     commit, and the check that fails, if one does.
    - Option 2: `Keep AC-3 and change <base> back`, with the result in the words of the
      criterion as the explanation, such as "Main shows 20 orders on a page again."
    - Option 3: the explanation "<Base> stays as it is. AC-3 is marked withdrawn by you."

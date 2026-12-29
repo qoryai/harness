@@ -4334,6 +4334,10 @@ test('the question rule binds each criterion that the version changes, by the ha
       null);
   }
   assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ note: 'Within a day.' })), null);
+  // Keep with no note opens nothing, also when its option has a proposal.
+  const proposing = pick({ option: KEEP });
+  proposing.options[2].proposal = 'The changed criterion.';
+  assert.equal(linkOf(linked(REWORDED), docFor(1), proposing), unbound('ac-4', 'ac-4'));
 });
 
 test('a lock again of the locked version that changes only its commits passes as a self-relock',

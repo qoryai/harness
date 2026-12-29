@@ -23,7 +23,7 @@ const ITEM = /^ac-([1-9][0-9]*)$/;
 const TITLE = /^(Change|Withdraw) AC-([1-9][0-9]*)(?![0-9])/;
 const ANOTHER = 'Make it met another way';
 // The title of the option that keeps the criterion and undoes the change on the base branch.
-const KEEP = /^Keep AC-([1-9][0-9]*) and change [^\s:]+ back$/;
+const KEEP = /^Keep AC-([1-9][0-9]*) and change ([^\s:]+) back$/;
 const LABELS = { Change: 'Change AC-N', Another: ANOTHER,
   Keep: 'Keep AC-N and change <base> back', Withdraw: 'Withdraw AC-N' };
 
@@ -61,7 +61,7 @@ module.exports = (lib) => {
     if (typeof title !== 'string') return null;
     if (title === ANOTHER) return { kind: 'Another' };
     const keep = KEEP.exec(title);
-    if (keep) return { kind: 'Keep', number: Number(keep[1]) };
+    if (keep) return { kind: 'Keep', number: Number(keep[1]), base: keep[2] };
     const found = TITLE.exec(title);
     return found ? { kind: found[1], number: Number(found[2]) } : null;
   }
@@ -97,7 +97,7 @@ module.exports = (lib) => {
     const kinds = { Change: [], [second]: [], Withdraw: [] };
     options.forEach((option, place) => {
       const got = kindOf(option.title);
-      if (got && kinds[got.kind]) kinds[got.kind].push({ option, place, number: got.number });
+      if (got && kinds[got.kind]) kinds[got.kind].push({ option, place, ...got });
     });
     // The question "Withdraw AC-N?" has two options and no change to propose.
     const withdraws = !contradicts && typeof question.question === 'string' &&
@@ -125,6 +125,16 @@ module.exports = (lib) => {
       (typeof change.option.proposal !== 'string' || change.option.proposal.trim() === '')) {
       finds.push(`Write the proposed wording of the criterion in proposal of option ` +
         `${change.place + 1} of ${who}.\nThe option has no proposal.`);
+    }
+    for (const { option, place, base } of kinds.Keep || []) {
+      if (option.proposal !== undefined) {
+        finds.push(`Remove the proposal of option ${place + 1} of ${who}.\nThe option keeps ` +
+          'the criterion, so it proposes no wording.');
+      }
+      if (line && base !== line.base) {
+        finds.push(`Write the branch of the Blocked: line in the title of option ${place + 1} ` +
+          `of ${who}.\nThe line has ${short(line.base, 40)}, and the title ${short(base, 40)}.`);
+      }
     }
     finds.push(...contextFinds(question, who, contradicts
       ? 'the change on the base branch that contradicts it' : 'the reason it cannot be met'));

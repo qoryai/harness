@@ -2338,9 +2338,12 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
     '`<path>`.'), back);
   // Catches: a deliverable that counts as built, though the run that solved a conflict kept
   // the base's side in its place. A deliverable that the planner changes gets a new id.
+  // Nor one that undoes the base again for a criterion that contradicts it.
   assert.ok(back.includes('For "This work item no longer fits", also tell it that the branch ' +
-    'lost that part of the work and its tests, so that it changes each deliverable of the ' +
-    'part and Build makes both again.'), back);
+    'lost that part of the work and its tests. It changes each deliverable of the part, so ' +
+    'that Build makes both again, but not for a criterion that its "Stop conditions" report as ' +
+    'a contradiction, or that an answer changed or withdrew. After "Keep <AC-N> and change ' +
+    '<base> back", Build makes the part again.'), back);
   assert.ok(back.includes('In step 4, tell the planner that each of those lines states what ' +
     'the plan must change'), back);
   assert.ok(none.includes('Run no `step begin`, start no agent, and push nothing.'), none);
@@ -3080,8 +3083,8 @@ test('contradicted criterion: the planner asks before it plans, and an answer se
   assert.match(section(agent('build-planner'), 'Expected output'),
     /\nBlocked: criterion <ac-N> contradicts <base>: <wording that matches the base>\n/);
   assert.ok(words(section(skill('workflow-plan-implementation'), 'After a go-back')).includes(
-    'For "This work item no longer fits <base>", also ask for the file and line of what ' +
-    '`<base>` does there now.'));
+    'For "This work item no longer fits <base>", also ask for the file and any line of ' +
+    'what `<base>` does there now.'));
 });
 
 test('contradicted criterion: the question, its point and its push pass, and a mix is refused',
@@ -3134,6 +3137,14 @@ test('contradicted criterion: the question, its point and its push pass, and a m
     second.options[2]] }]).lines.includes('Give q2 1 option with the title "Keep AC-N and ' +
     'change <base> back".'));
   // The stub has no lock to pull, which is the one finding: none is on a question.
+  // The branch of the title is that of the line, and Keep proposes no wording.
+  const keep = (more) => checked([{ ...first, options: [first.options[0],
+    { ...first.options[1], ...more }, first.options[2]] }, second]);
+  const elsewhere = keep({ title: first.options[1].title.replace(base, 'main') });
+  assert.ok(elsewhere.out.includes('Write the branch of the Blocked: line in the title of ' +
+    'option 2 of q1.\n  The line has "release/1.2", and the title "main".\n'), elsewhere.out);
+  assert.ok(keep({ proposal: 'The page shows 10 orders.' }).lines.includes('Remove the ' +
+    'proposal of option 2 of q1.'));
   const passed = checked(both);
   assert.equal(passed.status, 0, passed.err);
   assert.doesNotMatch(passed.out, /q1|q2/);

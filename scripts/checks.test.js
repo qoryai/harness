@@ -8627,6 +8627,9 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
 test('blocked-criterion: the question about a contradicted criterion has its texts', () => {
   for (const text of ['For a line `criterion <ac-N> contradicts <base>`, only these differ.',
     '"Main shows 10 orders on a page since "Show 10 orders on a page" (28 December)."',
+    // A shallow checkout shows its oldest commit as the one of every older line.
+    'With no such commit, or one that `git blame` marks with `^`, name none, and end the cause ' +
+      'after what `<base>` does now.', 'and the check that fails, if one does.',
     '`Keep AC-3 and change <base> back`', '"Main shows 20 orders on a page again."',
     '"<Base> stays as it is. AC-3 is marked withdrawn by you."',
     '"AC-3, "<first sentence>", contradicts a newer change on <base>: <base> <does ' +

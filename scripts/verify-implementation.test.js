@@ -521,7 +521,8 @@ test('each finding of the rule for the question about a criterion has a first li
     { options: [change, change, { title: 'Make it met another way' }, { title: 'Withdraw AC-4' }],
       about: { item: 'ac-3' }, context: 'x' },
     { options: [{ title: 'Other' }], about: {} },
-    { options: [change, { title: 'Keep AC-4 and change main back' }], about: { item: 'ac-3' } },
+    { options: [change, { title: 'Keep AC-4 and change main back', proposal: 'x' }],
+      about: { item: 'ac-3' } },
     { options: [change, { title: 'Keep AC-3 and change main back' }, { title:
       'Keep AC-3 and change main back' }], about: { item: 'ac-3' }, context: '' },
   ];

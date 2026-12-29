@@ -255,14 +255,16 @@ verdict at `<path>`.
 - In step 2, give `step begin` one more file for each such line: `<path>`.
 - In step 3, give the code explorer those lines too, and ask for the criteria, the answers
   and the files that they name, or only for those after "No criterion changed since". For
-  "This work item no longer fits <base>", also ask for the file and line of what `<base>`
-  does there now.
+  "This work item no longer fits <base>", also ask for the file and any line of what
+  `<base>` does there now.
 - In step 4, tell the planner that each of those lines states what the plan must change,
   but "The acceptance checks must be written again.", which needs no change to the plan,
   and after "No criterion changed since", to change only the deliverables that they concern.
   For "This work item no longer fits", also tell it that the branch lost that part of the
-  work and its tests, so that it changes each deliverable of the part and Build makes both
-  again.
+  work and its tests. It changes each deliverable of the part, so that Build makes both
+  again, but not for a criterion that its "Stop conditions" report as a contradiction, or
+  that an answer changed or withdrew. After "Keep <AC-N> and change <base> back", Build makes
+  the part again.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.
 
