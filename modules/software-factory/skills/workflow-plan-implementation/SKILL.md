@@ -249,15 +249,18 @@ step 4 has `--decision <decision>`, with its `decision`.
 
 ## After a go-back
 
-After a line "Went back: <path>" of `fixes`, each line "Fix first:" above it is a point of
-the verdict at `<path>`.
+Each line "Fix first:" right above a line "Went back: <path>" of `fixes` is a point of the
+verdict at `<path>`.
 
-- In step 2, give `step begin` one more file: `<path>`.
+- In step 2, give `step begin` one more file for each such line: `<path>`.
 - In step 3, give the code explorer those lines too, and ask for the criteria, the answers
   and the files that they name, or only for those after "No criterion changed since".
 - In step 4, tell the planner that each of those lines states what the plan must change,
   but "The acceptance checks must be written again.", which needs no change to the plan,
   and after "No criterion changed since", to change only the deliverables that they concern.
+  For "This work item no longer fits", also tell it that the branch lost that part of the
+  work and its tests, so that it changes each deliverable of the part and Build makes both
+  again.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.
 

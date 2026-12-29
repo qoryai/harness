@@ -88,6 +88,11 @@ test('the session reads the approved proposal, starts the developer once and com
     'the first line of `## Track`', '`findings open <in>/open-findings.json`',
     'Each line `Fix first: <id>` or `Left unfixed: <id>` is one finding.',
     '`<skill folder>/checks.cjs feedback points`',
+    // Catches: a part that a conflict took off the branch, and that no developer makes again.
+    'With a line "Went back: <path>" of `fixes`, go on with step 6, and in "The step", give ' +
+    '`step begin` one more file, `<path>`, and the developer the "Fix first:" lines above that ' +
+    'line, then "The branch lost this part, with its tests: make it again, also when a point ' +
+    'of feedback asked for it."',
     '`<skill folder>/checks.cjs film pages --way start --inputs <inputs>`', 'Do "The step".',
     'Do "A point of feedback" for each open point of step 4',
     '`<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints "Way: ' +
@@ -377,8 +382,11 @@ test('the developer takes ## Track with the points of feedback as the approved p
     'code spans, and the files of the same kind that a point needs: in `a version update`, `an ' +
     'undo of a merged change` and `a removal of unused code` only documents, in `a small bug ' +
     'fix` and `a tests-only change` tests and documents.');
+  // Catches: a developer who leaves out a lost part, as ## Track does not state a change that a
+  // point of feedback asked for.
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
-    'states, and change nothing that it does not state.');
+    'states, with the part that a line "The branch lost this part" means, and change nothing ' +
+    'else.');
   assert.doesNotMatch(oneLine(text), /the exact change in `## Track`/);
   // A step fix:p<N> has one point, which changes the work within the kind; a point that the
   // code already meets needs no change, and the report has the reply to the point.

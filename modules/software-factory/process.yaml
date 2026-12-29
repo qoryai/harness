@@ -228,6 +228,8 @@ process:
             - type: questions
               required: false
           gate: {kind: none}
+      then:
+        changes-requested: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}
     - id: pr_sh3kxwa7kb
       name: Analyze feedback
       start:

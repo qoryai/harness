@@ -258,8 +258,8 @@ none of its points left to build.
 
 A workflow of Build after `plan-implementation` whose work needs a change to the plan or the
 criteria ends with `changes-requested` and one `go_back` point per cause. Outside
-`plan-implementation`, pass no "Fix first:" line above "Went back:" to an agent. The only
-causes:
+`plan-implementation` and `implement-fast-track`, pass no "Fix first:" line above "Went
+back:" to an agent. The only causes:
 
 - In `write-acceptance-checks`: a "Blocked:" line of the check writer that starts with
   `needs a change to criterion <ac-N>` or `needs a change to the answer of <question id>`.
