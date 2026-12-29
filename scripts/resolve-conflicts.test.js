@@ -28,6 +28,8 @@ const WORKFLOW = fs.readFileSync(path.join(MODULES,
 const FLAT = oneLine(WORKFLOW);
 const CHECKS = fs.readFileSync(path.join(MODULES,
   'software-factory/skills/running-checks/SKILL.md'), 'utf8');
+const SHARED = fs.readFileSync(path.join(MODULES,
+  'software-factory/skills/running-a-software-workflow/SKILL.md'), 'utf8');
 
 // section returns the text of the ## section of skill with that title, on one line.
 function section(title, skill = WORKFLOW) {
@@ -150,8 +152,7 @@ test('the skill loads the shared skills and starts the developer alone', () => {
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
   assert.deepEqual([...new Set(WORKFLOW.match(/\$\{qory:[^}]+\}/g))].sort(), [
     '${qory:agents/developer}', '${qory:skills/run-artifacts}',
-    '${qory:skills/running-a-software-workflow}', '${qory:skills/running-a-workflow}',
-    '${qory:skills/running-checks}']);
+    '${qory:skills/running-a-software-workflow}', '${qory:skills/running-a-workflow}']);
 });
 
 test('the rules name no forge, vendor, language or tool that runs checks', () => {
@@ -164,7 +165,8 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
     'and run `git reset`, `git stash` or `git merge` only to take a merge back');
   inOrder(section('A merge'), 'Start the developer with', 'With `blocked`, take the merge back.',
     'Take the merge back when this command prints a line before its last line',
-    'Make the calls of "The tests of the touched files" of `running-checks`',
+    'Make the calls of "The tests of the touched files" of ' +
+      '`running-a-software-workflow`',
     'After each new start of the developer, do steps 3 and 4 first.',
     'With no red call, run in `.`, off the Fast track, `scope --plan --inputs <inputs>`, then ' +
     '`lock --verify`', 'When each exits with 0, the merge is resolved. With a 1, take it back.');
@@ -199,12 +201,14 @@ test('the session may push the questions of a choice, which no output of its sta
 test('no merge is pushed before the tests of its touched files ran', () => {
   // Catches: a run of the project's whole test set, whose unrelated red tests take a good
   // resolution back, and a merge pushed with no test.
-  const rule = section('The tests of the touched files', CHECKS);
-  inOrder(rule, 'A renamed file counts at its new path, and a deleted file has no test.',
+  const developer = section('The tests of the touched files', CHECKS);
+  const session = section('The tests of the touched files', SHARED);
+  inOrder(developer, 'A renamed file counts at its new path, and a deleted file has no test.',
     'The developer runs `run build`', 'that a `targeted` row matches, one path per call, and ' +
     'repairs what is red. It never weakens, skips or deletes a test.', '`- <touched file>: ' +
-    '<those test files, or none>`.',
-    'Then the session makes these calls, one at a time', '1. `run build`.',
+    '<those test files, or none>`.');
+  inOrder(session, '`- <touched file>: <its test files, or none>`. Then make these calls, one ' +
+    'at a time', '1. `run build`.',
   '2. `run targeted \'<path>\'` for each test file of those lines', '3. `run locked ' +
     '<criterion>` for each locked criterion of a deliverable whose Files cover a touched file.',
   '4. When 2 and 3 ran no test, `run targeted \'<path>\'` for each check path',
@@ -217,7 +221,7 @@ test('no merge is pushed before the tests of its touched files ran', () => {
     'the cause, start the developer again with the red lines, twice at most', 'Still red: a ' +
     'call is red after the second of these starts.');
   // Other workflows use the rule too.
-  assert.doesNotMatch(rule, /conflict|merge/i);
+  assert.doesNotMatch(developer + session, /conflict|merge/i);
   assert.doesNotMatch(FLAT, /`run targeted/);
   inOrder(section('A merge'), 'Do "The tests of the touched files" of `running-checks` for ' +
     '<touched>, and each other file that you change.', 'Still red: take the merge back.',

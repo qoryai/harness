@@ -32,9 +32,10 @@ This template has four processes:
 - **Resolve conflicts** (`process.yaml:208-230`): it runs `resolve-conflicts` on the event
   `change.conflicted` or from the menu. Before qory pushes a merge, the run runs the tests of
   its touched files, the files with a conflict, those that both sides changed and those that
-  the developer changed, as the section "The tests of the touched files" of `running-checks`
-  lists. A test that also fails before the merge, or that cannot run, stops the run, and qory
-  pushes nothing. The developer repairs any other red test, twice at most.
+  the developer changed, as the section "The tests of the touched files" of
+  `running-a-software-workflow` lists. A test that also fails before the merge, or that
+  cannot run, stops the run, and qory pushes nothing. The developer repairs any other red
+  test, twice at most.
 - **Analyze feedback** (`process.yaml:231-262`): it runs `analyze-feedback` on new feedback
   or from the menu, once the work item has reached Build. Its `changes-requested` moves
   Deliver back to Build. It has the output `build-ledger`, which it never writes, so that a

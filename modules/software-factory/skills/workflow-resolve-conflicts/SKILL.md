@@ -7,14 +7,13 @@ description: "Orchestrate the resolution of the conflicts of qory's merge of the
 
 This workflow requires subagents.
 
-Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow},
-${qory:skills/running-checks}, then ${qory:skills/running-a-software-workflow}, with
-`<workflow>` `resolve-conflicts` and `<output>` "merge". The stage has this one workflow and
-no loop, so an end through "Points" records `escalate`. Without a skill, take each merge back,
-and end the session with "The run could not load the rules it needs, so it changed no code.",
-after you write it as `{"reason": "<the line>", "module": "<qory.workflow.module of the input
-file>"}` to `fault.json` in the folder `qory.outbox` of the input file when that is an
-absolute path.
+Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
+${qory:skills/running-a-software-workflow}, with `<workflow>` `resolve-conflicts` and
+`<output>` "merge". The stage has this one workflow and no loop, so an end through "Points"
+records `escalate`. Without a skill, take each merge back, and end the session with "The
+run could not load the rules it needs, so it changed no code.", after you write it as
+`{"reason": "<the line>", "module": "<qory.workflow.module of the input file>"}` to
+`fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
 
 `<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.
@@ -95,9 +94,9 @@ qory commits each merge.
    <skill folder>/checks.cjs paths markers '<checkout>' '<file>'...
    ```
 
-5. Make the calls of "The tests of the touched files" of `running-checks`, with `--inputs
-   <inputs>`. After each new start of the developer, do steps 3 and 4 first. This session
-   writes no report, so the line "Name these files in your report" asks nothing of it.
+5. Make the calls of "The tests of the touched files" of `running-a-software-workflow`, with
+   `--inputs <inputs>`. After each new start of the developer, do steps 3 and 4 first. This
+   session writes no report, so the line "Name these files in your report" asks nothing of it.
    - Still red: take the merge back.
    - The change is not the cause, or it could not run: take back each merge, and stop the run
      with a line, as "Failures" lists: "The run stopped at the tests after the merge, because
