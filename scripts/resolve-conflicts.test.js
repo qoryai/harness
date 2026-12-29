@@ -243,11 +243,11 @@ test('no merge is pushed before the tests of its touched files ran', () => {
     'check, or of a test file that the base lacks, also under its old name: the first command ' +
     'prints nothing, and the second does not list it.',
   // Catches: a Fast track whose one call of all tests stops the run for its own locked check,
-  // and one that pushes a merge though the output does not show which tests failed.
+  // and one that pushes a merge though the output does not show which tests ran and failed.
   'A red call of the project\'s `test` command counts as `<own>` when its output in ' +
-    '`.reports/runs/` shows that each failed test is in a locked check or such a test file. ' +
-    'When the output leaves that open, such as after a crash or with a shortened list, it ' +
-    'does not count.',
+    '`.reports/runs/` shows that all tests ran, that each failed one is in a locked check or ' +
+    'such a test file, and that nothing else failed. When the output leaves that open, such ' +
+    'as after a crash, a stop at the first failure or with a shortened list, it does not count.',
   // Catches: a work item whose red test of the base asks a member in place of going back.
   'Still red, with no line "No longer fits:" on this merge: do "The base\'s side".',
   // Catches: an own check that broke for another cause, and that nobody repairs.

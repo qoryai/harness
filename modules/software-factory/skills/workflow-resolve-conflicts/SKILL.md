@@ -128,9 +128,9 @@ qory commits each merge.
    ```
 
    A red call of the project's `test` command counts as `<own>` when its output in
-   `.reports/runs/` shows that each failed test is in a locked check or such a test file.
-   When the output leaves that open, such as after a crash or with a shortened list, it does
-   not count.
+   `.reports/runs/` shows that all tests ran, that each failed one is in a locked check or
+   such a test file, and that nothing else failed. When the output leaves that open, such as
+   after a crash, a stop at the first failure or with a shortened list, it does not count.
 
    - Still red, with no line "No longer fits:" on this merge: do "The base's side".
    - After such a line, `<own>` may stay red. Those that fail for it start no developer.
