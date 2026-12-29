@@ -102,10 +102,10 @@ with no rerun: its exit status is the result. On the fast track, `--row <n>` cou
 In a session with a Docker daemon (Implement plan, Resolve conflicts), with a `serve` row and
 an App address in the build plan, `run targeted` starts the app in the top folder of the
 checkout before the checks, also with `--folder`, and stops it after; an app that already
-answers at the address is used and left running. A session with no daemon starts no app. Each check gets
-`QORY_APP_ADDRESS`, the App address's host and port as `http://<host>:<port>/`. When the
-app does not start, no check runs and `run` exits 3 with the cause; its output is in
-`.reports/preflight/serve.log` of the artifact folder.
+answers at the address is used and left running. A session with no daemon starts no app. Each
+check gets `QORY_APP_ADDRESS`, the App address's host and port as `http://<host>:<port>/`.
+When the app does not start, no check runs and `run` exits 3 with the cause; its output is
+in `.reports/preflight/serve.log` of the artifact folder.
 
 ## The locked checks
 
