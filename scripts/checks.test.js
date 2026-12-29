@@ -3439,6 +3439,14 @@ test('a claim under "Unverified:" starts no writer, and a clean report ends the 
   assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
 });
 
+// On Codex, `fork_turns` is "all" by default: the agent gets the history of the main session.
+test('an agent starts without the history of the main session', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(text.includes('Start every agent without the history of this session when your ' +
+    'runtime offers that, such as with `fork_turns: "none"`.'));
+});
+
 // Catches: a decided behaviour with no criterion asks the member for a word again or stops
 // Shape, and a review of the record that lets it pass.
 test('a decision that needs a new criterion goes to write-requirements and back, in Shape', () => {
