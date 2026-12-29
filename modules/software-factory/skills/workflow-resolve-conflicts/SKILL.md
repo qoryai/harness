@@ -45,6 +45,8 @@ qory commits each merge.
 3. Read with `run-artifacts` the `## Deliverables` and each table of commands of the newest
    build plan in `<start>`, or on the Fast track the first two lines of `## Track` of the
    approved proposal. With none, take a merge of `.` back, but keep it on a change request.
+   The locked checks are the `path` and `criterion` of each entry of `checks` of the newest
+   acceptance lock in `<start>`, if there is one.
 4. Do steps 1 to 4 of "A merge" for each checkout with a merge in progress, then steps 5 and
    6 for each that you did not take back, so that no check runs beside a conflict marker.
 5. Do "The end".
@@ -124,6 +126,11 @@ qory commits each merge.
    git -C '<checkout>' ls-tree MERGE_HEAD -- '<path>'
    git -C '<checkout>' -c core.quotePath=false diff -M --name-status --diff-filter=R 'MERGE_HEAD...<merge start>^'
    ```
+
+   A red call of the project's `test` command counts as `<own>` when its output in
+   `.reports/runs/` shows that each failed test is in a locked check or such a test file.
+   When the output leaves that open, such as after a crash or with a shortened list, it does
+   not count.
 
    - Still red, with no line "No longer fits:" on this merge: do "The base's side".
    - After such a line, `<own>` may stay red. Those that fail for it start no developer.

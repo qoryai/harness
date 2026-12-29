@@ -242,6 +242,12 @@ test('no merge is pushed before the tests of its touched files ran', () => {
     '<touched>, and each other file that you change.', '`<own>` are the red calls of a locked ' +
     'check, or of a test file that the base lacks, also under its old name: the first command ' +
     'prints nothing, and the second does not list it.',
+  // Catches: a Fast track whose one call of all tests stops the run for its own locked check,
+  // and one that pushes a merge though the output does not show which tests failed.
+  'A red call of the project\'s `test` command counts as `<own>` when its output in ' +
+    '`.reports/runs/` shows that each failed test is in a locked check or such a test file. ' +
+    'When the output leaves that open, such as after a crash or with a shortened list, it ' +
+    'does not count.',
   // Catches: a work item whose red test of the base asks a member in place of going back.
   'Still red, with no line "No longer fits:" on this merge: do "The base\'s side".',
   // Catches: an own check that broke for another cause, and that nobody repairs.
@@ -250,6 +256,9 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   'Another call still red after such a line, the change is not the cause, or it could not run: ' +
     'take back each merge, and stop the run with a line, as "Failures" lists: "The run stopped ' +
     'at the tests after the merge, because <cause>."', '"<what> still fails"');
+  // Catches: a session that does not know which files are locked, or of which criterion.
+  inOrder(section('The order of the run'), 'The locked checks are the `path` and `criterion` ' +
+    'of each entry of `checks` of the newest acceptance lock in `<start>`, if there is one.');
   // Catches: a check beside a folder whose conflict markers are still there.
   inOrder(section('The order of the run'), 'Do steps 1 to 4 of "A merge" for each checkout ' +
     'with a merge in progress, then steps 5 and 6 for each that you did not take back');
