@@ -42,7 +42,7 @@ work yourself.
 ## Files and commands
 
 - Write only where the workflow says, below `.qory/`, and in the member's own files only when
-  the workflow changes them.
+  the workflow changes them. Remove only a file that this run made. Show the member any other.
 - Give a command 5 minutes, and `destination clone` the most that your program allows.
 - Start "done" through qory, then call `get_result` until it has the result.
 - When a needed program is missing, tell the member which one, before the work that needs it.

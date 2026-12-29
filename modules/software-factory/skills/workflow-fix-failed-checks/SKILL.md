@@ -149,7 +149,8 @@ as the last command, and end with "The run fixed <check>.", with the checks' nam
 "The end" joins types. Otherwise end as "Points" lists, with the points that you kept, each
 `run_again` with no `fix`, never with `passed`.
 
-Commit a fix with these two commands:
+Before the `git add`, remove an untracked Result file of a check. Commit a fix with these two
+commands:
 
 ```
 git add -A -- ':/' ':!/[.]qory' ':!/[.]qory/*'
