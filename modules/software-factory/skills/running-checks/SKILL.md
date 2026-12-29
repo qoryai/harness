@@ -326,6 +326,11 @@ it, and they add a package or generate a file only with this verb.
 3. The command runs in the top folder of the checkout, or of the folder of
    `--folder <name>`.
 
+To move a package, run `update-<manager> <package>`, such as `update-cargo serde`. To add or
+remove one, or to change its range, edit the manifest, then run `lock-<manager>`, such as
+`lock-npm`. npm and yarn 1 have only `lock-<manager>`. For Go, run `lock-go` after `update-go`.
+The call then installs the packages, with the project's install command.
+
 The call is red when the command exits other than 0, makes a commit, or changes a path that
 the module does not list for it. Undo the change to the path in the first line, or end the
 step as failed. When the second line says that the folder of that path may hold only
@@ -382,8 +387,8 @@ pull-request`, the end check and the push step prove the commits against that ki
 of the Files of a build plan. Neither `scope` nor `freeze` commits on the fast track: commit
 your change first. Run `prove --inputs <path>` after your last commit.
 
-It passes only when each path of the commits is of the kind and in no sensitive area. A
-change that only adds or removes white space fails.
+It passes only when each path of the commits is of the kind and in no sensitive area that the
+kind may not touch. A change that only adds or removes white space fails.
 
 - "a document": a Markdown, reStructuredText or AsciiDoc file, or a file such as `README`.
   A file that steers an agent, such as `CLAUDE.md`, is no document.
@@ -396,6 +401,8 @@ change that only adds or removes white space fails.
   masked, in a display position that `kind_data` of `short-path.json` lists.
 - "a look-only change": the tree is the same once each value of colour, typography,
   spacing, border, corner radius and shadow is masked. Layout never counts.
+- "a version update": each changed file is a document, or a file of `dependencies` or
+  `infrastructure and pipelines` that `## Track` lists, and one line changes only its version.
 
 A file that no parser reads has the finding "Propose the standard track". Each finding
 starts with the fix, such as "Take "<path>" out of the commits since the base": take the

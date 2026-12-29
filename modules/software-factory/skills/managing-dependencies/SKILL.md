@@ -33,7 +33,8 @@ package back, follow that word, and never ask again about a point that a person 
 
 Read the release notes and the requirements of the main package's new version for a blocker.
 Check no other package one by one. The proposal lists each main package and each pair that
-moves, and no other package.
+moves, and no other package. On the fast track, `## Track` also lists each coupled package:
+no Shape finds them later.
 
 ## Shape
 

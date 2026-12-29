@@ -18,5 +18,6 @@ exports:
     - {name: redis, path: software-factory/plugins/redis}
     - {name: docker-compose, path: software-factory/plugins/docker-compose}
     - {name: images, path: software-factory/plugins/images}
+    - {name: package-managers, path: software-factory/plugins/package-managers}
 harness:
   extends: {path: ., stack: core}

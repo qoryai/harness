@@ -1,9 +1,10 @@
 // The lists of the fast track: the id of the track, the kinds and the sensitive areas of
 // short-path.json in this skill's folder, each area with its name and the file patterns of
 // its files, the changes that a repository makes to them, and the match of a file against the
-// patterns. kind_data of short-path.json has the data of the proofs of four kinds: the file
+// patterns. kind_data of short-path.json has the data of the proofs of five kinds: the file
 // patterns of a document, the file patterns and placeholders of a text that the product shows,
-// the display positions of a text value in a code file, and the tables of a look-only change.
+// the display positions of a text value in a code file, the tables of a look-only change, and
+// may_touch of a version update, the sensitive areas that the kind may touch.
 // trackLine reads the first line of ## Track of a proposal.
 'use strict';
 
@@ -147,6 +148,60 @@ module.exports = (lib) => {
     return null;
   }
 
+  // FOLDER is the end of a pattern of the files of a folder, such as `**/api/**`. Any other
+  // pattern ends in the name of a file.
+  const FOLDER = /(^|\/)\*\*$/;
+  const named = (areas) => areas.map((area) => ({ ...area,
+    patterns: area.patterns.filter((pattern) => !FOLDER.test(pattern)) }));
+
+  // mayTouch returns the names of the areas that kind may touch: may_touch of its kind_data.
+  const mayTouch = (lists, kind) => (lists.kindData[kind] || {}).may_touch || [];
+
+  // openArea returns the area that kind may touch and that file is in, as areaOf returns it, a
+  // pattern of a file name before one of a folder, or null.
+  function openArea(file, lists, kind) {
+    const areas = lists.areas.filter((area) => mayTouch(lists, kind).includes(area.name));
+    return areaOf(file, [...named(areas), ...areas]);
+  }
+
+  // openByName reports whether a pattern of a file name, such as `**/package.json`, puts file in
+  // an area that kind may touch: such a ref is a file, also with no extension, as Dockerfile.
+  function openByName(file, lists, kind) {
+    const open = openArea(file, lists, kind);
+    return Boolean(open) && !FOLDER.test(open.pattern);
+  }
+
+  // closedArea returns the area that file is in and that kind may not touch, as areaOf returns
+  // it, or null. With openByName, a pattern of a folder, such as `**/api/**`, closes nothing.
+  function closedArea(file, lists, kind) {
+    const areas = lists.areas.filter((area) => !mayTouch(lists, kind).includes(area.name));
+    return areaOf(file, openByName(file, lists, kind) ? named(areas) : areas);
+  }
+
+  // documentTests returns { documents, instruction }, which report whether a file is a document,
+  // by the file patterns of the kind "a document", and whether it is one of the files that the
+  // kind excludes, the files that steer an agent.
+  function documentTests(lists) {
+    const data = lists.kindData['a document'];
+    const patterns = data.files.map((pattern) => globRegExp(pattern));
+    const excluded = data.exclude.map((pattern) => globRegExp(pattern));
+    const instruction = (file) => excluded.some((pattern) => pattern.test(file));
+    return { instruction, documents: (file) => patterns.some((pattern) => pattern.test(file)) &&
+      !instruction(file) };
+  }
+
+  // outsideAreas reports whether kind has may_touch and file is no document and in no area that
+  // the kind may touch.
+  const outsideAreas = (file, lists, kind) => mayTouch(lists, kind).length > 0 &&
+    !openArea(file, lists, kind) && !documentTests(lists).documents(plainRef(file));
+
+  // trackPaths returns each path of the folder name, '.' or the name of a folder of the run,
+  // that change, the exact change of the fast track, lists.
+  // lib/plan.cjs joins lib after this file, so the call reads it from lib.
+  const trackPaths = (change, name = '.') => lib.trackFiles(change)
+    .map((one) => lib.filesCell(one)).filter((one) => !one.problem && one.folder === name)
+    .flatMap((one) => one.paths);
+
   // areaForm returns why value is no area in the form of short-path.json, { name, patterns },
   // with a name and at least one pattern, each a string on one line, or null.
   function areaForm(value) {
@@ -181,12 +236,14 @@ module.exports = (lib) => {
   // the call table javascript.
   const TEXT = 'a text value in a code file';
   const SHOWN = 'a text that the product shows';
+  const VERSION = 'a version update';
   const KIND_DATA = {
     'a document': ['files', 'exclude'],
     [SHOWN]: ['files', 'placeholders'],
     [TEXT]: ['attributes', 'props', 'deny'],
     'a look-only change': ['token_files', 'token_types', 'properties', 'variable_words',
       'tailwind'],
+    [VERSION]: ['may_touch'],
   };
   const LANG = '<lang>';
 
@@ -303,8 +360,9 @@ module.exports = (lib) => {
   // in no form that the proofs read, or null. Each kind of KIND_DATA has an entry with its
   // members and no other; files is a list of file patterns that globRegExp reads, one line
   // each, and for a text that the product shows each has <lang> once; placeholders is a list
-  // of regular expressions that compile and match no empty text.
-  function kindDataForm(value, kinds) {
+  // of regular expressions that compile and match no empty text; each item of may_touch is one
+  // of areas, the names of the sensitive areas.
+  function kindDataForm(value, kinds, areas) {
     if (!isObject(value)) return `kind_data is ${jsonKind(value)}, not an object`;
     for (const key of Object.keys(value)) {
       if (!Object.hasOwn(KIND_DATA, key)) {
@@ -339,6 +397,9 @@ module.exports = (lib) => {
         why = why || listOfTexts(entry.placeholders);
       } else if (kind === TEXT) {
         why = displayForm(entry);
+      } else if (kind === VERSION) {
+        why = listOfTexts(entry.may_touch) || (entry.may_touch.every((name) =>
+          areas.includes(name)) ? null : 'has a may_touch that is no name of a sensitive area');
       } else {
         why = lookForm(entry);
       }
@@ -359,8 +420,8 @@ module.exports = (lib) => {
       : !Array.isArray(data.kinds) || !data.kinds.every((kind) => typeof kind === 'string')
         ? 'kinds is no list of texts'
         : !Array.isArray(data.sensitive_areas) ? 'sensitive_areas is no list'
-          : kindDataForm(data.kind_data, data.kinds) ||
-            data.sensitive_areas.map(areaForm).find(Boolean);
+          : data.sensitive_areas.map(areaForm).find(Boolean) ||
+            kindDataForm(data.kind_data, data.kinds, data.sensitive_areas.map((one) => one.name));
     if (why) throw new Error(`Fix ${FILE}: ${why}.`);
     return {
       track: data.track, kinds: data.kinds, areas: data.sensitive_areas,
@@ -520,7 +581,8 @@ module.exports = (lib) => {
     (id === TRACK_STEP || /^fix:p[1-9][0-9]{0,8}$/.test(String(id)));
 
   return {
-    TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, folderRef, globRegExp, plainRef, trackLists,
-    trackLine, trackHead, trackFix, trackId, trackName, trackStep,
+    TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, closedArea, documentTests, folderRef,
+    globRegExp, mayTouch, openArea, openByName, outsideAreas, plainRef, trackLists,
+    trackLine, trackHead, trackFix, trackId, trackName, trackPaths, trackStep,
   };
 };

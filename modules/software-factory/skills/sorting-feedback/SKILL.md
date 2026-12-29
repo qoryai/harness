@@ -189,7 +189,9 @@ file, and `<N>` the `number` of the version `approved_version` of the `proposal`
 
 1. `question`, for a point that can be read in two or more ways, or cannot be built, as
    "The sort" lists.
-2. `fix`, for a point that is a change of that kind and keeps what the product does.
+2. `fix`, for a point that is a change of that kind and keeps what the product does. In a
+   version update, a point that needs a file that `## Track` does not list and that is no
+   document is `outside`.
 3. `outside`, for any other point: a change of another kind, or a change of what the
    product does. A request that adds, changes or removes a criterion or a demo scenario is
    `outside` too. Draft the file with every source and point, and report the line "Blocked:

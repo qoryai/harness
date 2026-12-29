@@ -6,6 +6,7 @@ modules:
   - name: software-factory
   - name: browser-screens
   - name: images
+  - name: package-managers
 allowed_skills: [artifact-text, changing-code, checking-acceptance,
   checking-acceptance-checks, checking-accessibility, checking-build-plans,
   checking-code, checking-data-changes, checking-decisions, checking-demo-scenarios,

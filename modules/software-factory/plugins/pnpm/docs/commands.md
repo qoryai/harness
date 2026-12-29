@@ -1,7 +1,7 @@
 # pnpm commands
 
 This file covers the pnpm option in the rows of the modules, the store folder, the
-arguments of `add` and `update`, and which programs reach the npm registry.
+arguments of `add`, and which programs reach the npm registry.
 
 Paths are relative to `modules/software-factory/plugins/pnpm/`. Paths of other modules
 start at the repository root. `qory <path>` is a file of qory at commit `b49421da`.
@@ -37,7 +37,7 @@ the checkout is on another disk than the home folder, such as a mount.
 With `wall.setup` set to `outside`, the default (`qory internal/config/forager.go:386-388`),
 the set-up and the session run in separate containers, each with a separate
 `/tmp/pnpm-store`. Do not share the folder between the two containers. The cost is the
-second download through the proxy that `skills/pnpm-packages/SKILL.md:13` describes.
+second download through the proxy that `skills/pnpm-packages/SKILL.md:16` describes.
 
 A step container gets no variable of a module. The step shell sets only `HOME`, to
 `/home/qory-step` (`qory cmd/steprun.go:394-399` and `:425-431`). So give the store folder in
@@ -50,11 +50,10 @@ The store is outside the clone of the step, which qory removes after the step
 npm and npx read `npm_config_store_dir` too, and print a warning about an unknown setting
 `store-dir`. The warning is harmless.
 
-## Arguments of add and update
+## Arguments of add
 
-An argument of `add` or `update` matches the pattern of its row in
-`change-commands.json:2-3` whole, and a call takes at most 5 arguments (`"max": 5`). Code,
-lines 143-156:
+An argument of `add` matches the pattern of its row in `change-commands.json:2` whole, and a
+call takes at most 5 arguments (`"max": 5`). Code, lines 143-156:
 `modules/software-factory/skills/running-a-software-workflow/lib/change-commands.cjs`.
 
 An argument is the name of a package of the registry, with an optional `@` and a version, a
@@ -72,11 +71,10 @@ range with no space, or a tag: `react`, `next@16.5.0`, `@types/node@^22`, `zod@>
   of the verb `command` stops it first. Code, lines 134-135:
   `modules/software-factory/skills/running-a-software-workflow/lib/change-commands.cjs`.
 
-`add` and `update` run at the top of the checkout. In a workspace whose
-`pnpm-workspace.yaml` lists two or more package globs, `command add` stops with
-`ERR_PNPM_ADDING_TO_ROOT`, so a dependency of one package of the workspace cannot be added
-through the command. `skills/pnpm-packages/SKILL.md` tells the developer and the debugger to
-report such a step as blocked.
+`add` runs at the top of the checkout. In a workspace whose `pnpm-workspace.yaml` lists two
+or more package globs, `command add` stops with `ERR_PNPM_ADDING_TO_ROOT`.
+`skills/pnpm-packages/SKILL.md` tells the developer and the debugger to add a dependency of
+one package of the workspace with an edit of its `package.json`, then `lock-pnpm`.
 
 ## The registry
 

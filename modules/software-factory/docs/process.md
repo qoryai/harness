@@ -751,7 +751,7 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:127-134`). `film pages --way
+(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:149-156`). `film pages --way
 start` reads the build ledger, the points, the findings and the pictures, and prints the way
 of the session. With the change built and no open point, finding or missing picture, such as
 after a note that sorts into no point, the session starts no agent. It pushes nothing,
@@ -759,7 +759,7 @@ unless the newest feedback has a request outside the fast track that the newest 
 lacks: then it pushes the build report with that request under `## Left out` (`:53-59`).
 When only the picture of a criterion is missing, the session takes it in a new pass of
 `small-change`, and starts a developer only to correct the file of a page (`:56-57`,
-`:136-145`). When the criterion is an open finding and an earlier run ended its last step on
+`:158-167`). When the criterion is an open finding and an earlier run ended its last step on
 this commit with no picture, a developer runs first: only a developer can correct the
 address of a page. After the steps, `film pages --way end` prints whether a session whose
 steps all replayed takes a picture that is due (`:62-65`;
@@ -796,6 +796,14 @@ is `{track: fast-track}`.
   change." (`skills/workflow-implement-fast-track/SKILL.md:39-43`).
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
+- A version update can take the fast track when only the versions, the lockfile and the lines
+  that go with them change. Its kind may touch the sensitive areas `dependencies` and
+  `infrastructure and pipelines`, in the files that `## Track` lists. `implement-fast-track`
+  runs lint, types, build and the `test` command before the commit, and a red one takes the
+  update back, so qory pushes nothing of it (`skills/workflow-implement-fast-track/SKILL.md`,
+  "The checks of a version update"). An update that cannot be installed, needs a change of
+  code or gets another version than `## Track` states ends the same way, and the member can
+  switch to Standard.
 - The loop of `plan-implementation` has `unless` (`process.yaml:106-110`): a fast-track Build
   has no build plan, also after Request changes at Verify's gate. `write-acceptance-checks`
   runs on both tracks (`process.yaml:111-116`). On the fast track it locks a check of each
@@ -803,7 +811,7 @@ is `{track: fast-track}`.
   checks. `implement-fast-track` keeps them: its proof leaves out each locked check that the
   change adds with the bytes of the lock
   (`skills/running-a-software-workflow/lib/proof.cjs`, `lockedAdds`), and it runs them with
-  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:100-106`).
+  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:102-109`).
   `analyze-feedback` has no track condition: on the fast track, it sorts a person's
   feedback into points before `implement-fast-track` reads them.
 - When no run stored a required output of Build, Qory Apiary runs another round of the last
@@ -898,8 +906,8 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:97-106`, `:152-164`,
-  `skills/running-a-software-workflow/lib/proof.cjs:554-583`). The developer and the
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:99-109`, `:174-186`,
+  `skills/running-a-software-workflow/lib/proof.cjs:613-644`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),

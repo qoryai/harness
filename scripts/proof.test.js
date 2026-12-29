@@ -45,6 +45,7 @@ const RUN_PLUGIN = composed.runHome(path.join(tmp, 'run-home'));
 const DOCUMENT = 'a document';
 const TEXT = 'a text that the product shows';
 const COMMENT = 'a comment';
+const VERSION = 'a version update';
 
 let count = 0;
 
@@ -1864,11 +1865,145 @@ test('scope --plan: a forged tree of a commit that the merge of the base reads f
   }
 });
 
+// ---- a version update ------------------------------------------------------------------------
+
+const SHA = { old: 'a1'.repeat(20), now: 'b2'.repeat(20) };
+const WORKFLOW = (checkout, node, minutes = 10) => `jobs:\n  test:\n    timeout-minutes: ${minutes}\n` +
+  `    steps:\n      - uses: actions/checkout@${checkout}\n      - uses: acme/setup@v2\n` +
+  `        with:\n          node-version: ${node}\n`;
+const UPDATES = {
+  'package.json': (one) => `{\n  "dependencies": {\n    "example": "^${one ? '4.2.0' : '4.1.3'}"\n  }\n}\n`,
+  'package-lock.json': (one) => `{\n  "example": {\n    "version": "${one ? '4.2.0' : '4.1.3'}",\n` +
+    `    "integrity": "sha512-${one ? 'Zm9v' : 'YmFy'}=="\n  }\n}\n`,
+  'go.mod': (one) => `module example.com/shop\n\ngo 1.22\n\nrequire example.com/acme ${one ? 'v1.3.0' : 'v1.2.3'}\n`,
+  'go.sum': (one) => `example.com/acme ${one ? 'v1.3.0 h1:Zm9v=' : 'v1.2.3 h1:YmFy='}\n`,
+  'Dockerfile': (one) => `FROM python:${one ? '3.13-slim' : '3.12-slim'}\nCOPY . /shop\n`,
+  '.github/workflows/ci.yml': (one) => (one ? WORKFLOW('v5', 24) : WORKFLOW('v4', 22)),
+};
+
+// updated makes a scene of a version update that moves files from their base to their next
+// text, with more in the base and in the change, and ## Track listing the files listed.
+function updated(files, { base = {}, change = {}, listed = [...files, ...Object.keys(change)] } = {}) {
+  const run = scene({ ...BASE, ...Object.fromEntries(files.map((file) => [file, UPDATES[file](0)])),
+    ...base }, VERSION, proposal(`Fast track: ${VERSION}. acme moves to the next version in ` +
+    `${listed.map((file) => `\`${file}\``).join(', ')}.\n\nReason: The change keeps what the ` +
+    'product does.'));
+  commit(run.dir, { ...Object.fromEntries(files.map((file) => [file, UPDATES[file](1)])),
+    ...change });
+  return run;
+}
+
+test('prove: a version update passes in the files of several languages and tools', () => {
+  for (const files of [['package.json', 'package-lock.json'], ['go.mod', 'go.sum'],
+    ['Dockerfile'], ['.github/workflows/ci.yml'], Object.keys(UPDATES)]) {
+    const run = updated(files);
+    const got = prove(run);
+    passes(got);
+    assert.equal(got.lines.at(-1), `Passed: ${files.length} changed ` +
+      `path${files.length === 1 ? '' : 's'} prove "${VERSION}".`);
+    passes(scope(run));
+  }
+  // A document may change with it, and ## Track need not list it.
+  passes(prove(updated(['go.mod'], { change: { 'docs/hours.md': 'Needs acme 1.3.0.\n' },
+    listed: ['go.mod'] })));
+});
+
+test('prove: a version is a number with or without dots, a tag, a commit or an image', () => {
+  for (const [file, before, after] of [
+    ['.nvmrc', '22\n', '24\n'],
+    ['.tool-versions', 'python 3.12.1\n', 'python 3.13.0rc1\n'],
+    ['Cargo.toml', 'acme = "1.2"\n', 'acme = "1.3.0-beta.1"\n'],
+    ['requirements.txt', 'acme>=3.1,<4\n', 'acme>=4.0,<5\n'],
+    ['Dockerfile', `FROM node@sha256:${'a1'.repeat(32)}\n`, `FROM node@sha256:${'b2'.repeat(32)}\n`],
+    ['.github/workflows/ci.yml', `uses: acme/setup@${SHA.old} # v4.1.1\n`, `uses: acme/setup@${SHA.now} # v5\n`],
+    ['pnpm-workspace.yaml', 'catalog:\n  acme: ^1.0.0\n', 'catalog:\n  acme: ^2.0.0\n'],
+    ['compose.yaml', 'image: example/db:16\n', 'image: example/db:17\n']]) {
+    passes(prove(updated([], { base: { [file]: before }, change: { [file]: after } })));
+  }
+});
+
+test('prove: a version update fails for a file that ## Track does not list, another area and code', () => {
+  const unlisted = fails(prove(updated(['go.mod', 'go.sum'], { listed: ['go.mod'] })),
+    /^Take "go\.sum" out of the commits since the base: it is in a sensitive area\. "go\.sum" is in the sensitive area "dependencies" \("\*\*\/go\.sum"\)\. ## Track of the approved proposal does not list it\.$/);
+  assert.equal(unlisted.length, 1);
+  // A third area stays closed, also for a file that ## Track lists.
+  fails(prove(updated(['go.mod'], { change: { 'src/billing/total.js': 'exports.rate = 2;\n' } })),
+    /^Take "src\/billing\/total\.js" out .* "billing" .* The fast track covers no such file\.$/);
+  const auth = fails(prove(updated([], { base: { '.github/workflows/auth.yml': WORKFLOW('v4', 22) },
+    change: { '.github/workflows/auth.yml': WORKFLOW('v5', 22) } })),
+  /"sign-in and permissions" \("\*\*\/\*auth\*\.\*"\)/);
+  assert.equal(auth.length, 1);
+  const code = fails(prove(updated(['package.json'], { change: { 'src/app.js': 'exports.a = 2;\n' } })),
+    /^Take "src\/app\.js" out of the commits since the base: it is not a file of versions\. The kind "a version update" changes documents and files of these sensitive areas only: dependencies, infrastructure and pipelines\.$/);
+  assert.equal(code.length, 1);
+  // The folder of a manifest does not count.
+  passes(prove(updated([], { base: { 'packages/api/go.mod': UPDATES['go.mod'](0) },
+    change: { 'packages/api/go.mod': UPDATES['go.mod'](1) } })));
+});
+
+test('prove: a manifest, a workflow file and an image file stay closed to every other kind', () => {
+  for (const file of ['package.json', '.github/workflows/ci.yml', 'Dockerfile']) {
+    const run = scene({ ...BASE, [file]: UPDATES[file](0) }, DOCUMENT, proposal(`Fast track: ` +
+      `${DOCUMENT}. It changes \`${file}\`.\n\nReason: The change keeps what the product does.`));
+    commit(run.dir, { [file]: UPDATES[file](1) });
+    fails(prove(run), /it is in a sensitive area\. .* The fast track covers no such file\./);
+  }
+});
+
+// sinceBranch runs prove with the start commit at and branch_base cut, as a run has both.
+function sinceBranch(run, at, cut = run.base) {
+  const inputs = run.inputs(at);
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  data.qory.branch_base = { commit: cut, tree: sh(run.dir, 'rev-parse', `${cut}^{tree}`) };
+  fs.writeFileSync(inputs, JSON.stringify(data));
+  return call(run.dir, ['prove', '--inputs', inputs]);
+}
+
+test('prove: a version update needs one line that differs in its version alone', () => {
+  const without = updated([], { base: { '.github/workflows/ci.yml': WORKFLOW('v4', 22) },
+    change: { '.github/workflows/ci.yml': `${WORKFLOW('v4', 22)}      - run: make shop\n` } });
+  const found = fails(sinceBranch(without, without.base),
+    /^Propose the standard track: no changed line differs in its version alone\./);
+  assert.equal(found.length, 1);
+  // Another package at another version is no newer version.
+  const other = updated([], { base: { 'go.mod': 'require example.com/acme v1.2.3\n' },
+    change: { 'go.mod': 'require example.com/shop v1.3.0\n' } });
+  fails(sinceBranch(other, other.base), /no changed line differs in its version alone/);
+});
+
+test('prove: the fix of a later round needs no version line, as the branch has one', () => {
+  const run = updated(['.github/workflows/ci.yml'], { listed: ['.github/workflows/ci.yml'] });
+  const first = sh(run.dir, 'rev-parse', 'HEAD');
+  commit(run.dir, { '.github/workflows/ci.yml': WORKFLOW('v5', 24).replace('jobs:\n', 'name: Shop\njobs:\n') });
+  passes(sinceBranch(run, first));
+});
+
+test('prove: a version update takes no link, no other file mode and no white space alone', () => {
+  const mode = updated(['go.mod'], { base: { 'go.sum': 'a\n' }, listed: ['go.mod', 'go.sum'] });
+  sh(mode.dir, 'update-index', '--chmod=+x', 'go.sum');
+  sh(mode.dir, 'commit', '-q', '-m', 'mode');
+  fails(prove(mode), /^Take "go\.sum" out .* it changes the file mode\./);
+  fails(prove(updated(['go.mod'], { base: { 'package.json': '{"a": 1}\n' },
+    change: { 'package.json': '{ "a": 1 }\n' } })),
+  /^Take "package\.json" out .* it only adds or removes white space\./);
+});
+
+test('scope --plan: after a merge of the base, a version update proves its resolved lockfile', () => {
+  const lock = (acme, shop) => `acme ${acme}\nshop ${shop}\n`;
+  const m = merged({ ...BASE, 'yarn.lock': lock('1.0.0', '1.0.0') },
+    { 'yarn.lock': lock('2.0.0', '1.0.0') }, { 'yarn.lock': lock('1.0.0', '3.0.0') }, VERSION);
+  fs.writeFileSync(path.join(m.artifacts, 'proposal/main/v1/proposal.md'), proposal('Fast track: ' +
+    `${VERSION}. acme moves from 1.0.0 to 2.0.0 in \`yarn.lock\`.\n\nReason: The change keeps ` +
+    'what the product does.'));
+  m.on([m.draft, m.tip], { 'yarn.lock': lock('2.0.0', '3.0.0') });
+  passes(m.scope(m.draft));
+});
+
 // ---- the data of short-path.json -------------------------------------------------------------
 
 test('short-path.json: the kind data has the form that the proofs read', () => {
   const data = require(path.join(SKILL, 'short-path.json'));
-  assert.deepEqual(Object.keys(data.kind_data), [DOCUMENT, TEXT, 'a text value in a code file', 'a look-only change']);
+  assert.deepEqual(Object.keys(data.kind_data), [DOCUMENT, TEXT, 'a text value in a code file', 'a look-only change', VERSION]);
   const table = data.kind_data['a look-only change'].tailwind;
   for (const row of table.utilities) {
     const values = row.values === 'colors' ? table.colors : Array.isArray(row.values) ? row.values

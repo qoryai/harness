@@ -1,0 +1,7 @@
+apiVersion: qory.dev/v1alpha1
+name: package-managers
+description: >-
+  The plugin of the software factory for package managers: the change commands that move the
+  packages of a project and write its lockfile, for pnpm, npm, yarn, bun, uv, Poetry, Go,
+  Cargo, Bundler, Composer and Mix.
+egress: []
