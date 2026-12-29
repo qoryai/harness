@@ -8633,6 +8633,39 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     /^Set the question of point 1 to the id of an open question/);
 });
 
+// The words that a person reads in a question about a criterion that a newer change on the
+// base contradicts.
+test('blocked-criterion: the question about a contradicted criterion has its texts', () => {
+  for (const text of ['For a line `criterion <ac-N> contradicts <base>`, only these differ.',
+    '"Main shows 10 orders on a page since "Show 10 orders on a page" (28 December)."',
+    // A shallow checkout shows its oldest commit as the one of every older line.
+    'With no such commit, or one that `git blame` marks with `^`, name none, and end the cause ' +
+      'after what `<base>` does now.', 'and the check that fails, if one does.',
+    '`Keep AC-3 and change <base> back`', '"Main shows 20 orders on a page again."',
+    '"<Base> stays as it is. AC-3 is marked withdrawn by you."',
+    '"AC-3, "<first sentence>", contradicts a newer change on <base>: <base> <does ' +
+      'what> now.", such as "main shows 10 orders now".']) {
+    assert.ok(BLOCKED_SKILL.includes(text), text);
+  }
+  // A line on one criterion each: the end check names both, and the branch.
+  const root = blockedRun({ report: null, points: null });
+  started(root, {});
+  passes(reportIn(root, 'build-planner', 'build-planner-1.md', ['ac-2', 'ac-3'].map((id) =>
+    `Blocked: criterion ${id} contradicts release/1.2: The page shows 10 orders.\n`).join('') +
+    'blocked\n'));
+  const result = endFrom(root, harnessHome());
+  assert.equal(result.status, 1, result.out);
+  for (const id of ['ac-2', 'ac-3']) {
+    assert.ok(result.lines.includes(`Add an answer point for ${id}.`), result.out);
+  }
+  endFrom(root, harnessHome());
+  endFrom(root, harnessHome());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'))
+    .filter((one) => one.text.includes('contradicts')), [{ text: 'A criterion contradicts a ' +
+    'newer change on release/1.2, but the run ended before it asked you what to do. Start it ' +
+    'again.', action: 'run_again' }]);
+});
+
 const flatSkill = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills',
   skill, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
 // template returns the text of skill between start and end, both quoted, with each of fill,
@@ -8708,6 +8741,12 @@ test('blocked-criterion: the end check stops a session with the line and no poin
       assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
         'session has no points.json.'), result.out);
     }
+    // The third check writes the point, in the words that a member reads.
+    endFrom(root, harnessHome());
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'))
+      .filter((one) => one.text.includes('criterion')), [{ text: 'A criterion can\'t be met as ' +
+      'approved, but the run ended before it asked you what to do. Start it again.',
+    action: 'run_again' }]);
   }
   const other = blockedRun({ report: null, points: null });
   started(other, {});

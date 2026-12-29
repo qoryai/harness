@@ -90,7 +90,7 @@ qory commits each merge.
    When a package that the change moves is then not at its version, run
    `command update-<manager> <package>`, with the version only for uv. When it gets another
    version, this work item no longer fits the base there.
-   An answer in the newest questions settles its choice.
+   An answer in the newest questions settles its choice, but not for a later change of the base.
    Where this work item no longer fits the base, or both fit only after a choice about the
    product, a changed criterion or a changed answer, keep the base's side, and report
    "No longer fits: <path>: <what the work item does, and what the base does there now, in

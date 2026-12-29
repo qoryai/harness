@@ -179,7 +179,10 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
 test('what no longer fits the base goes back to Build, and the run asks no question', () => {
   // Catches: a run that takes the merge back and asks a member, though the work item must be
   // built again on what the base has now.
-  inOrder(section('A merge'), 'Where this work item no longer fits the base, or both fit only ' +
+  // Nor an old answer that undoes a later change of the base with no question.
+  inOrder(section('A merge'), 'An answer in the newest questions settles its choice, but not ' +
+    'for a later change of the base.',
+  'Where this work item no longer fits the base, or both fit only ' +
     'after a choice about the product, a changed criterion or a changed answer, keep the ' +
     'base\'s side, and report "No longer fits: <path>: <what the work item does, and what the ' +
     'base does there now, in words that a member knows>".',

@@ -81,6 +81,21 @@ options. One that no wording and no other way can meet has `none:` in that line,
 question is "Withdraw AC-3?" with two options: the withdrawal, then "Make it met another
 way" (`skills/running-a-software-workflow/lib/ac-question.cjs`).
 
+After Resolve conflicts sent the work item back, the planner first compares the approved
+criteria with what the base does now. A criterion that contradicts a newer change there gets
+the question with the three options too, with "Keep AC-2 and change main back" in place of
+"Make it met another way":
+
+- **Change**: the criterion gets the new wording, and its part and its check are made again.
+- **Keep**: a `fix`. The criterion and its check stay, and Build makes the part again. A
+  change of the criterion needs the member's note beside the option.
+- **Withdraw**: the criterion is removed. The merge already has the base's side, so the run
+  asks no second question about the part that was built.
+
+The points of the return stay until Build's gate passes, so the answer settles the
+contradiction for each later start of the planner. If the base then changes the same thing
+once more, that is a new question.
+
 A person's comment or reply on the change can ask for other words of a criterion. Such a
 note has no id that a criteria version can link to, so `analyze-feedback` asks no member and
 writes no version: the triager sorts it as a `fix` point with the output
@@ -157,5 +172,5 @@ tick, note or answer still opens it.
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:281-286`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:285-290`), so the plan does not change for
 the new answer.

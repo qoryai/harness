@@ -34,8 +34,8 @@
 //
 // An answer. An answered question opens the criterion of its about, when its pick changes,
 // withdraws or keeps the criterion, as criteriaAnswered of lib/build.cjs reads it: "Make it met
-// another way" opens nothing. With no such point, the answer must be later than the newest
-// approval of the criteria.
+// another way" opens nothing, nor "Keep AC-N and change <base> back" with no note. With no
+// such point, the answer must be later than the newest approval of the criteria.
 //
 // An added criterion. It opens by a point of the newest feedback that adds a criterion,
 // which the run sorted from a member's note or answer, as addedBy counts them, one criterion

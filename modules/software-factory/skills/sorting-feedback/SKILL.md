@@ -96,8 +96,10 @@ An answer that picks an option of a question of Build gets one point, with the t
 - "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria` and the `item`
   of the question's criterion.
 - "Make it met another way": a `fix`, with the note. Ask no question for it.
+- "Keep AC-N and change <base> back": a `fix`, also with no note. Ask no question for it.
 - "Withdraw AC-N": a `criterion-change` that removes the criterion, with the same `output`
-  and `item`, and a `question` as "The sort" lists for a removed criterion.
+  and `item`, and a `question` as "The sort" lists for a removed criterion. Write no such
+  `question` when the answered question has the option "Keep AC-N and change <base> back".
 - "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`.
   Write no point that adds a scenario, a point on `demo-scenarios` with no `item`.
 - "Undo the screen change": a `fix` that undoes the change of the screen.

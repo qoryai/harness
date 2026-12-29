@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
+const { KEEP } = require('../lib/ac-question.cjs');
 const { sizeLimit } = require('../lib/template.cjs');
 
 module.exports = (lib) => {
@@ -39,6 +40,7 @@ module.exports = (lib) => {
   const PICKS = [
     { title: /^Change AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Make it met another way$/, sort: 'fix' },
+    { title: KEEP, sort: 'fix' },
     { title: /^Withdraw AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Add AC-[1-9][0-9]*(?=:)/, sort: 'criterion-change', add: true },
     { title: /^Undo the screen change$/, sort: 'fix', add: true },
@@ -384,10 +386,11 @@ module.exports = (lib) => {
   // with no point of the sort that the pick needs: for a criterion-change, on the criterion of
   // the question, or, for a pick of add, one of the acceptance criteria with no item, which
   // adds the criterion. A pick of add counts only on a question with no item, and any other
-  // pick only on one with an item. A pick of "Make it met another way" keeps that criterion as
-  // approved, so a criterion-change of the source on it needs a quote from the note beside
-  // the option, in which the member asks for the change. So does a criterion-change with no
-  // item after a pick of "Undo the screen change", which adds no criterion. On the fast track,
+  // pick only on one with an item. A pick of "Make it met another way" or "Keep AC-N and
+  // change <base> back" keeps that criterion as approved, so a criterion-change of the source
+  // on it needs a quote from the note beside the option, in which the member asks for the
+  // change. So does a criterion-change with no item after a pick of "Undo the
+  // screen change", which adds no criterion. On the fast track,
   // a criterion-change pick, in an answer to a question that Standard asked before a switch
   // back, needs an OUTSIDE_SORT point of the source in its place: the fast track changes no
   // criteria, as members finds. The second option of a record of a change whose answer
