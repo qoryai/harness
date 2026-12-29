@@ -12477,8 +12477,11 @@ const OFF_TARGETED = 'Write each check with "not_run": "branch-commits", and run
 const OFF_LOCKED = 'Run no check on this checkout: Verify runs the locked checks first.';
 // The last line of such a stop in a workflow that branch-commits.json lists, which expects it.
 const RAN_NOTHING = 'Ran no check, so nothing passed or failed.';
-const offCause = (start, base) => `  The start commit is ${start}, and the commit where the ` +
-  `work branch was cut is ${base}: the checkout can have Build's commits.`;
+const offCause = (start, base) => (start === 'unknown'
+  ? '  inputs.json lists no start commit for the folder of this call, so the checkout can have ' +
+    'Build\'s commits.'
+  : `  The start commit is ${start}, and the commit where the work branch was cut is ${base}: the ` +
+    'checkout can have Build\'s commits.');
 
 test('run targeted and run locked: off the base, the workflows of branch-commits.json run ' +
   'no check', () => {

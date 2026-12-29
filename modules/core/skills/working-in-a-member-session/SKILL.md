@@ -28,7 +28,9 @@ as the workflow says.
   in the folder `agents` beside it. In a report path or a command, an agent is `<name>`.
 - Where a text runs `checks.cjs` with `run`, `preflight`, `probe`, `demo run`, `film`, `hooks`
   or `command`, call qory's `run_checks` with the words after `checks.cjs`, without `--inputs`
-  and its path. Then call `get_result` until it has the result.
+  and its path. Then call `get_result` until it has the result. Never run these with
+  `checks.cjs` itself: an agent without `run_checks` writes the call in its report, and the
+  main session makes it.
 
 ## Agents
 
