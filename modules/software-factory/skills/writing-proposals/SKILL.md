@@ -107,6 +107,12 @@ The kinds:
 - `a look-only change`: a change to how the product looks and nothing else.
 - `a version update`: newer versions, the lockfile and the lines that go with them. It may
   touch `dependencies` and `infrastructure and pipelines`.
+- `a small bug fix`: the product does other than what the ticket, a document or a test says is
+  right, and a test can show it.
+- `an undo of a merged change`: the exact reverse of a change that is merged.
+- `a tests-only change`: tests, their helpers and their fixtures, and no code that ships.
+- `a removal of unused code`: code, files or packages that nothing uses. It may touch
+  `dependencies`.
 
 The sensitive areas:
 
@@ -122,7 +128,9 @@ The sensitive areas:
 The section "The track" of `checking-proposals` lists what each kind covers, and how
 `Extensions:` changes the lists. Read each changed file that the code explorer's report does
 not name. Propose the standard track when the work fits no kind or more than one, or leaves
-you unsure, and for a change of one line of code other than a comment or a version.
+you unsure. Standard stays for anything new for people, for restructuring, and for sign-in
+and permissions, stored data, billing, secrets, public interfaces and production settings,
+also when the change is small.
 
 Write `## Track` in one of two forms:
 
@@ -132,24 +140,37 @@ Write `## Track` in one of two forms:
   and the exact change: which text, from what to what, and in which places.
   Write each changed file in a code span, as `## Sources` lists it, and nothing else: each
   changed text or value goes in double quotes, such as "#2563eb" becomes "#1d4ed8". Then
-  "Reason: " and why the change keeps what the product does, judged against each changed
-  file, in one short sentence of about 12 words, in at most 300 characters after "Reason: ".
-  For example:
+  "Reason: " and why the change fits its kind, judged against each changed file, in one short
+  sentence of about 12 words, in at most 300 characters after "Reason: ". For the first six
+  kinds, it is why the change keeps what the product does. For example:
 
   ```text
   Fast track: a text that the product shows. The label "Go" becomes "OK" in `i18n/en.json`.
   Reason: only the shown words change, and no code reads them.
   ```
 
-  For a version update: each package or tool that moves, from and to, also each coupled
-  package, and each changed file, the lockfile too. In a CI or image file, also each other
-  changed line, in double quotes.
+  The exact change of some kinds has more:
+
+  - For a version update: each package or tool that moves, from and to, also each coupled
+    package, and each changed file, the lockfile too. In a CI or image file, also each other
+    changed line, in double quotes.
+  - For a small bug fix: what happens today and what is right. The reason names what says so:
+    the ticket, a document or a test. Without one, or with an open question on what is
+    right, write "Standard track.".
+  - For an undo of a merged change: each full commit id, in double quotes, and each file that
+    the lines under "Undo:" list. With no such lines, or when they say that the change was
+    not found or does not apply, write "Standard track.".
+  - For a tests-only change: each test that goes or checks less than before, and why.
+  - For a removal of unused code: what goes, with the manifest and the lockfile of a package.
+    Search for each use, also by name in texts, settings and routes, and list the files that
+    you read for it under `## Sources`. With a use, or when you cannot tell, write "Standard
+    track.".
 
 List each changed file as a `file` entry of `sources.json` and under `## Sources`, by its
 exact path, never a folder or a pattern. A change to a file with no extension takes the
-standard track, except in a version update. Write nothing else under `## Track`, and judge
-the track again in each round. When a finding on the track stays open, write "Standard
-track.", with no `## Commands`.
+standard track, except one of an area that its kind may touch. Write nothing else under
+`## Track`, and judge the track again in each round. When a finding on the track stays open,
+write "Standard track.", with no `## Commands`.
 
 ## The commands
 
@@ -196,8 +217,9 @@ report. A member approves them with the proposal. Each criterion rests on the ex
 of `## Track`, as the fast track has no spec. The check is `Demo: <title>` for a change that
 a person sees on a page, with the page as the title, when the `serve` row has a command and
 the line `App address:`; `Tests` for a change that a test of the repository's test tool can
-show, with a `targeted` row; else `Person`. On the standard track, write no criteria: Shape
-writes them.
+show, with a `targeted` row; else `Person`. A small bug fix has at least one criterion with
+`Tests`, else write "Standard track.". A tests-only change has none with `Tests`. On the
+standard track, write no criteria: Shape writes them.
 
 ## The sources
 

@@ -38,7 +38,8 @@ Load each skill when its step comes, and no other:
   finding also breaks a criterion.
 
 The prompt contains the path of the input file. On the fast track, it also has a line "Cannot
-be built: <step>" for each part that `judging-findings` counts as no finding.
+be built: <step>" for each part that `judging-findings` counts as no finding, and for an undo
+the lines of `undo <commit>... --compare` under "Undo:".
 
 When `track` of the input file is `fast-track`, the change is a small change on the fast
 track. In `<start>/index.json`, where `<start>` is
@@ -60,7 +61,18 @@ number, counts. Then:
   uses it.
 - Report a change that can alter what the product does as a `blocking` finding whose `point`
   starts with `Not a fast-track change:`, such as "Not a fast-track change: the check of an
-  order compares the label that the change rewords."
+  order compares the label that the change rewords." In the four kinds below, report in its
+  place a change that does more than `## Track` states, and but for an undo also restructuring
+  and anything new for people:
+  - `a small bug fix`: each changed line that the fix does not need, and a behaviour that
+    `## Track` does not state.
+  - `an undo of a merged change`: each line that is no part of the reverse of the commits in
+    `## Track`. The lines under "Undo:" of your prompt say that the change is the reverse, or
+    list the files that differ: judge each of these files.
+  - `a tests-only change`: a test that is gone or checks less than before, with no reason in
+    `## Track`.
+  - `a removal of unused code`: search for each use again, also by name in texts, settings and
+    routes. Report code that is still used, and each added line that the removal does not need.
 - In `a version update`, judge each changed line outside the lockfiles. The new versions
   themselves are no such finding, also when they alter what the product does. A line in a CI or
   image file that is no version and that `## Track` does not state, and a line in a manifest

@@ -90,12 +90,22 @@ The kinds:
 - `a look-only change`: a change to how the product looks and nothing else.
 - `a version update`: newer versions, the lockfile and the lines that go with them. It may
   touch `dependencies` and `infrastructure and pipelines`.
+- `a small bug fix`: the product does other than what the ticket, a document or a test says is
+  right, and a test can show it.
+- `an undo of a merged change`: the exact reverse of a change that is merged.
+- `a tests-only change`: tests, their helpers and their fixtures, and no code that ships.
+- `a removal of unused code`: code, files or packages that nothing uses. It may touch
+  `dependencies`.
 
 A look-only change changes only colour, typography, spacing, borders, corner radius and
 shadows, never layout (`display`, `position`, `grid`, `flex`, width and height), a font file
 or `@font-face`. A text value counts only where the code shows it, such as JSX text, an
 `alt` attribute or the message of an error call, and never in a constant, an object or a
 message that code compares or parses. The code around it stays the same.
+
+Standard stays for anything new for people, for restructuring, and for sign-in and
+permissions, stored data, billing, secrets, public interfaces and production settings, also
+when the change is small.
 
 The sensitive areas:
 
@@ -120,9 +130,15 @@ marked `writer`, `direction` and `no break`, with the fix "Standard track.":
 - The change is of no kind of the list, or of more than one kind.
 - A changed file is in a sensitive area that its kind may not touch.
 - You got no report of the code explorer.
-- The change does not state which text changes, from what to what, and in which places.
+- The change does not state what changes, from what to what, and in which places.
 - The change or the reason does not hold against a changed file, such as a text that code
   reads.
+- A small bug fix whose reason names no ticket, document or test that says what is right, that
+  leaves a question on it open, or that has no criterion with `Tests`.
+- An undo whose commits or files differ from the lines under "Undo:", or with no such lines.
+- A tests-only change that leaves out a test that goes or checks less, or its reason.
+- A removal of something that is still used, also by its name in a text, a setting or a route:
+  search again.
 
 On the fast track, each command of `## Commands` and the line `App address:` come from the
 code explorer's report, a file or a module line: read each `found:` Source. A command that

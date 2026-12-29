@@ -50,10 +50,14 @@ exits with 1, start no reviewer.
 Start it in the foreground. Pass it the path of the input file, `<inputs>`, and the path
 `<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of the run" when it
 has a point of feedback, and each line "Cannot be built: <step>" that `resume` printed,
-with the lines under it. Pass nothing else. The reviewer checks that the change meets each
-point. It reads the commit, the diff, the other folders of the change in `repositories`,
-the earlier findings, and `reports` and `suite_result` of `qory.review_session`. Read no
-report, start it once, and fix no report.
+with the lines under it. For the kind `an undo of a merged change` in `## Track` of the
+approved proposal, first run `<skill folder>/checks.cjs undo <commit>... --compare --inputs
+<inputs>` with the commits of `## Track`, with the longest tool timeout, and in a folder of
+the change with `--folder <name>`. Pass its lines under "Undo:" with 0 or 1. With 2 or 3, end
+as "Failures" lists for the checks script. Pass nothing else. The reviewer checks that the
+change meets each point. It reads the commit, the diff, the other folders of the change in
+`repositories`, the earlier findings, and `reports` and `suite_result` of
+`qory.review_session`. Read no report, start it once, and fix no report.
 
 ## The round
 
