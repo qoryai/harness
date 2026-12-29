@@ -105,8 +105,9 @@ The kinds:
 - `a comment`: a comment in code, so that the code without its comments stays the same.
 - `a text value in a code file`: a text that people read, in a place where the code shows it.
 - `a look-only change`: a change to how the product looks and nothing else.
-- `a version update`: newer versions, the lockfile and the lines that go with them. It may
-  touch `dependencies` and `infrastructure and pipelines`.
+- `a version update`: newer versions, the lockfile, and the small changes of tests, code and
+  settings that they need, so that the product still does the same. It may touch each
+  sensitive area.
 - `a small bug fix`: the product does other than what the ticket, a document or a test says is
   right, and a test can show it.
 - `an undo of a merged change`: the exact reverse of a change that is merged.
@@ -130,7 +131,8 @@ The section "The track" of `checking-proposals` lists what each kind covers, and
 not name. Propose the standard track when the work fits no kind or more than one, or leaves
 you unsure. Standard stays for anything new for people, for restructuring, and for sign-in
 and permissions, stored data, billing, secrets, public interfaces and production settings,
-also when the change is small.
+also when the change is small. For a version update, follow "A move to newer versions" in
+place of these two rules.
 
 Write `## Track` in one of two forms:
 
@@ -153,7 +155,8 @@ Write `## Track` in one of two forms:
 
   - For a version update: each package or tool that moves, from and to, also each coupled
     package, and each changed file, the lockfile too. In a CI or image file, also each other
-    changed line, in double quotes.
+    changed line, in double quotes. List the changes of tests, code and settings that you
+    know, with their files, and no possible ones: the run finds those.
   - For a small bug fix: what happens today and what is right. The reason names what says so:
     the ticket, a document or a test. Without one, or with an open question on what is
     right, write "Standard track.".
@@ -312,10 +315,14 @@ blocker. Each package that a person asks to move is a main package.
   main package with no pair that moves is a single change.
 - Add one point on a blocker: "No blocker found in the 4.2.0 release notes and
   requirements.", or the blocker you found.
-- Write no other point on a package, and no change of behaviour.
-- Propose the fast track when the release notes ask for no change of code, else the standard
-  track. Also propose the standard track when the `test` command does not reach the subfolder
-  of the update, and in a project that commits its vendored packages, such as `vendor/`.
+- Write no other point on a package, and no change of behaviour except the reason for the
+  standard track.
+- Propose the fast track, also when tests, code or settings need, or may need, small changes so
+  that the product still does the same, and when you cannot tell: the tests in Build decide.
+  Propose the standard track only for a reason that you state in the recommendation: what the
+  product would do differently, or which part needs a redesign. Also propose it when the
+  `test` command does not reach the subfolder of the update, and in a project that commits its
+  vendored packages, such as `vendor/`.
 
 ## A run with no number
 

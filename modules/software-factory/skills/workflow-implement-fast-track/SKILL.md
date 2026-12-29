@@ -260,7 +260,7 @@ End as "Points" of `running-a-workflow` lists, with the line, for:
   "type check", "build" or "tests" in place of "lint check";
 - a report of the developer whose `Blocked:` line starts with `Blocked: the change needs the
   Standard track:`: the words after it, without their full stop, in `a version update` "the
-  update needs a change of code";
+  update changes what the product does, or needs a redesign";
 - a report of the developer whose `Blocked:` line starts with `Blocked: the update gets
   another version:`: "the update gets another version than the proposal states";
 - a failed install in `a version update`: "the new versions could not be installed";

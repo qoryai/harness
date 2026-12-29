@@ -50,18 +50,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `code-reviewer` reports a change that does more than the proposal states.
 
   Standard stays for anything new for people, for restructuring, and for the sensitive areas,
-  also when the change is small. Before, each of these changes took the Standard track.
-- A version update can take the Fast track, in any language, when only the versions, the
-  lockfile and the lines that go with them change. The proposal has the new kind `a version
-  update` and lists each changed file, such as `package.json`, `go.sum`, a `Dockerfile` or a
-  workflow file. Build runs lint, the type check, the build and the tests before the commit.
-  When the update cannot be installed, fails one of these, needs a change of code or gets
-  another version than the proposal states, Build pushes nothing of the update, and a member
-  can switch the work item to Standard. `code-reviewer` reports each other changed line that
-  the new versions do not need. The sensitive areas list more files, such as `composer.lock`,
+  also when the change is small, except in a version update. Before, each of these changes took
+  the Standard track.
+- A version update can take the Fast track, in any language, with the small changes of tests,
+  code and settings that the new versions need so that the product still does the same. The
+  proposal has the new kind `a version update` and lists each file that it knows, such as
+  `package.json`, `go.sum` or a `Dockerfile`. Build may also change files that the proposal
+  does not list, also in a sensitive area. It runs lint, the type check, the build and the
+  tests before the commit. When the update cannot be installed, fails one of these, changes
+  what the product does, needs a redesign or gets another version than the proposal states,
+  Build pushes nothing of the update, and a member can switch the work item to Standard.
+  `code-reviewer` reports each changed line that the new versions do not need, and each test
+  that checks less than before. The sensitive areas list more files, such as `composer.lock`,
   `pubspec.yaml`, `.ruby-version` and a `compose.yaml` in the top folder, for every kind of
-  change. `command add` of pnpm may change `pnpm-workspace.yaml`. Before, every version
-  update took the Standard track.
+  change. `command add` of pnpm may change `pnpm-workspace.yaml`. Before, every version update
+  took the Standard track.
 - Resolve conflicts runs the tests of the touched files, one test file per call, before qory
   pushes a merge: the files with a conflict, those that both sides changed and those that the
   developer changed. The locked checks of their criteria run too, and with no test from these,

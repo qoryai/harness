@@ -425,8 +425,8 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:137-169`,
-  `:523-525`). An object that a session swaps between the two reads is not caught.
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:136-168`,
+  `:515-517`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
   fails the proof. A comment in `$( )` can change
@@ -439,6 +439,9 @@ and `run targeted` its `test` command, which covers any path
 - "a version update" needs one changed line that differs in its version alone, in the commits or
   in the change of the branch. Any number counts as a version, so the reviewer judges each other
   line (`skills/running-a-software-workflow/lib/proof.cjs`, `versionProof`).
+- `any_file` in the `kind_data` of a kind: a changed file of any sort passes, also in a sensitive
+  area, and `## Track` need not list it. `may_touch` then only says which files with no
+  extension, such as `Dockerfile` or `.npmrc`, a proposal may list (`openByName`).
 - The kinds "a small bug fix", "an undo of a merged change", "a tests-only change" and "a
   removal of unused code" have one proof, which reads their entry in `kind_data` and never the
   name of the kind (`skills/running-a-software-workflow/lib/proof.cjs`, `filesProof`). It judges
@@ -464,7 +467,7 @@ and `run targeted` its `test` command, which covers any path
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:544-595`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:548-599`).
 
 ## Secrets typed in demo scripts
 

@@ -399,8 +399,8 @@ of the Files of a build plan. Neither `scope` nor `freeze` commits on the fast t
 your change first. Run `prove --inputs <path>` after your last commit.
 
 It passes only when each path of the commits is of the kind and in no sensitive area that the
-kind may not touch. A change that only adds or removes white space fails, but in the last
-four kinds.
+kind may not touch. A change that only adds or removes white space fails, but in a version
+update and the last four kinds.
 
 - "a document": a Markdown, reStructuredText or AsciiDoc file, or a file such as `README`.
   A file that steers an agent, such as `CLAUDE.md`, is no document.
@@ -413,8 +413,8 @@ four kinds.
   masked, in a display position that `kind_data` of `short-path.json` lists.
 - "a look-only change": the tree is the same once each value of colour, typography,
   spacing, border, corner radius and shadow is masked. Layout never counts.
-- "a version update": each changed file is a document, or a file of `dependencies` or
-  `infrastructure and pipelines` that `## Track` lists, and one line changes only its version.
+- "a version update": any file, also in a sensitive area, and one line that changes only its
+  version.
 - "a small bug fix": each changed file is one that `## Track` lists, a test or a document.
 - "an undo of a merged change" and "a removal of unused code": each changed file is one that
   `## Track` lists or a document. A removal may touch `dependencies`.

@@ -927,13 +927,12 @@ test('proposal: the lists of short-path.json apply with no harness report or no 
   passes(inFolder(fastWith('src/search-index/weights.md'), factory({})));
 });
 
-test('proposal: a version update may change a file of its two areas, also one with no extension', () => {
-  const update = (file, changes = {}) => inFolder(fastWith(file, 'a version update'),
-    factory(changes));
+test('proposal: a version update may change any file, also one of its two areas with no extension', () => {
+  const update = (file) => inFolder(fastWith(file, 'a version update'), {});
   for (const file of ['package.json', 'go.mod', 'requirements.txt', '.github/workflows/ci.yml',
     'Dockerfile', '.nvmrc', 'Gemfile', 'docs/opening-hours.md', 'requirements/dev.txt',
     'web.Dockerfile', '.mise.toml', 'settings.gradle', '.travis.yml', '.drone.yml',
-    '.terraform-version', 'global.json', 'compose.override.yaml', 'docker/compose.yml',
+    '.terraform-version', '.npmrc', 'global.json', 'compose.override.yaml', 'docker/compose.yml',
     // The folder of a file that its name puts in an area does not count.
     'packages/api/package.json', 'apps/auth/Dockerfile', 'services/billing/go.sum']) {
     passes(update(file));
@@ -943,28 +942,37 @@ test('proposal: a version update may change a file of its two areas, also one wi
     fails(inFolder(fastWith(file, text), {}), /a changed file is in a sensitive area\./);
   }
   fails(inFolder(fastWith('Dockerfile', text), {}), /"Dockerfile" has no extension/);
-  // A pattern that names files still closes the file, and so does a folder when a folder
-  // puts the file in the area.
-  for (const [file, area] of [['.github/workflows/auth.yml', 'sign-in and permissions'],
-    ['deploy/api/values.yaml', 'public interfaces'], ['requirements-secrets.txt', 'secrets'],
+  // Code and tests, also in another sensitive area, which stays closed to a removal.
+  for (const file of ['src/app.js', 'config/versions.json', 'src/billing/total.js',
+    'src/auth/login.test.ts', '.github/workflows/auth.yml', 'deploy/api/values.yaml']) {
+    passes(update(file));
+  }
+  const removal = 'a removal of unused code';
+  for (const [file, area] of [['requirements-secrets.txt', 'secrets'],
     ['src/billing/total.js', 'billing']]) {
-    fails(update(file), new RegExp(`a changed file is in a sensitive area\\..*"${area}"`));
+    fails(inFolder(fastWith(file, removal), {}),
+      new RegExp(`a changed file is in a sensitive area\\..*"${area}"`));
   }
   // A ref with no extension that no name of a file matches may be a folder.
   for (const file of ['src', '.github/workflows', 'deploy/web']) {
     fails(update(file), /has no extension, so it may be a folder/);
-  }
-  // A file that is no document and in none of the areas would fail after the whole build.
-  for (const file of ['src/app.js', 'config/versions.json', 'AGENTS.md']) {
-    fails(update(file), /^Write "Standard track\." in proposal\.md: a version update cannot change a listed file\. "[^"]+" is no document, and in none of the sensitive areas dependencies, infrastructure and pipelines\.$/);
   }
   // A translation with the name of such a file stays open to the kind for texts.
   for (const file of ['i18n/en/global.json', 'locales/en/compose.yml']) {
     passes(inFolder(fastWith(file, text), {}));
   }
   // An area that a repository adds by the names of files closes them too.
-  fails(update('package.json', { add_sensitive_areas: [{ name: 'root manifest',
-    patterns: ['package.json'] }] }), /"root manifest"/);
+  fails(inFolder(fastWith('package.json', removal), factory({ add_sensitive_areas: [
+    { name: 'root manifest', patterns: ['package.json'] }] })), /"root manifest"/);
+});
+
+test('short-path.json: any_file opens the sensitive areas, by the data and not by the kind', () => {
+  const { closedArea, TRACK_LISTS } = TRACK_LIB;
+  const kind = 'a version update';
+  const off = { ...TRACK_LISTS, kindData: { ...TRACK_LISTS.kindData,
+    [kind]: { ...TRACK_LISTS.kindData[kind], any_file: false } } };
+  assert.equal(closedArea('src/billing/total.js', TRACK_LISTS, kind), null);
+  assert.equal(closedArea('src/billing/total.js', off, kind).name, 'billing');
 });
 
 test('proposal: the kinds that ## Track lists files for take product files, and tests-only none', () => {
@@ -3826,9 +3834,11 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       '## A move to newer versions When the work moves packages to newer versions',
       'Add one point on a blocker: "No blocker found in the 4.2.0 release notes and ' +
         'requirements.", or the blocker you found.',
-      'Write no other point on a package, and no change of behaviour.',
-      'Propose the fast track when the release notes ask for no change of code, else the ' +
-        'standard track.',
+      'Write no other point on a package, and no change of behaviour except the reason for ' +
+        'the standard track.',
+      'Propose the fast track, also when tests, code or settings need, or may need, small ' +
+        'changes so that the product still does the same, and when you cannot tell',
+      'For a version update, follow "A move to newer versions" in place of these two rules.',
       'For a version update: each package or tool that moves, from and to, also each coupled ' +
         'package, and each changed file, the lockfile too.',
     ],
@@ -3836,7 +3846,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'A package that a person asks to move is a main package, as `managing-dependencies` ' +
         'lists.',
       'a point on another package than the main packages and their pairs, besides the ' +
-        'point on a blocker, or a list of changes of behaviour, is a finding marked `writer`, ' +
+        'point on a blocker, or a list of changes of behaviour other than the reason for the ' +
+        'standard track, is a finding marked `writer`, ' +
         '`no direction` and `no break`',
     ],
     'agents/proposal-reviewer.md': [
