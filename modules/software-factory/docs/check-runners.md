@@ -620,7 +620,8 @@ is the `base` of the attempt's first row in the build ledger on the fast track
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work
 branch before the merge, also with a build ledger (`mergeOf`). HEAD descends from it. The
 copy has each entry that git ignores in the checkout, such as installed packages, but
-none under `.qory`, and no other untracked file. The verb takes `--folder <name>` as `run` does. The last line reads `Ran build on the start commit <commit>: red.`, or green.
+none under `.qory`, and no other untracked file. The verb takes `--folder <name>` as `run`
+does. The last line reads `Ran build on the start commit <commit>: red.`, or green.
 
 A session runs it once for a check whose output says that a variable is not set. When the check
 is red there too for the same variables, `report-build --variables <names>`, with or without

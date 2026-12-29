@@ -13,7 +13,8 @@ ${qory:skills/running-checks}, then ${qory:skills/running-a-software-workflow}, 
 no loop, so an end through "Points" records `escalate`. Without a skill, take each merge back,
 and end the session with "The run could not load the rules it needs, so it changed no code.",
 after you write it as `{"reason": "<the line>", "module": "<qory.workflow.module of the input
-file>"}` to `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
+file>"}` to `fault.json` in the folder `qory.outbox` of the input file when that is an
+absolute path.
 
 `<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.
@@ -44,7 +45,8 @@ qory commits each merge.
 3. Read with `run-artifacts` the `## Deliverables` and each table of commands of the newest
    build plan in `<start>`, or on the Fast track the first two lines of `## Track` of the
    approved proposal. With none, take a merge of `.` back, but keep it on a change request.
-4. Do "A merge" for each checkout with a merge in progress.
+4. Do steps 1 to 4 of "A merge" for each checkout with a merge in progress, then steps 5 and
+   6 for each that you did not take back, so that no check runs beside a conflict marker.
 5. Do "The end".
 
 ## A merge
@@ -69,7 +71,8 @@ qory commits each merge.
    `<inputs>`, `<folder>`, the run's number, the notes file, the line "Further
    repositories", `<checkout>`, `<files>`, and the build plan, or on the Fast track the
    proposal and the two lines of `## Track`. In another checkout than `.`, add the line
-   "Folder: <name> at <checkout>". Add these lines:
+   "Folder: <name> at <checkout>". While another checkout has conflict markers, add the line
+   "Run no check yet, and report the test files." Add these lines:
 
    ```
    qory merged the base into <checkout>, and these files conflict.
@@ -95,11 +98,12 @@ qory commits each merge.
 5. Make the calls of "The tests of the touched files" of `running-checks`, with `--inputs
    <inputs>`. After each new start of the developer, do steps 3 and 4 first. This session
    writes no report, so the line "Name these files in your report" asks nothing of it.
-   - Still red, and not in the same way before the change: take the merge back.
-   - Red before the change too, or it could not run: take back each merge, and stop the run
+   - Still red: take the merge back.
+   - The change is not the cause, or it could not run: take back each merge, and stop the run
      with a line, as "Failures" lists: "The run stopped at the tests after the merge, because
-     <cause>." `<cause>` is "<test file> also fails without the merge", with "the build" for
-     `run build`, "<test file> could not run: <why, in one clause>", or "no test could run".
+     <cause>." `<cause>` is "<what> also fails without the merge", "<what> could not run:
+     <why, in one clause>", or "no test could run". `<what>` is the test file, or "the build"
+     for `run build`.
 6. With no red call, run in `.`, off the Fast track, `scope --plan --inputs <inputs>`, then
    `lock --verify`, and in a named change request's folder `scope --plan --inputs <inputs>
    --folder <name>`: it allows that change request's files and the conflicts of its base.

@@ -11,16 +11,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Resolve conflicts runs the tests of the touched files, one test file per call, before qory
   pushes a merge: the files with a conflict, those that both sides changed and those that the
   developer changed. The locked checks of their criteria run too, and with no test from these,
-  every check of the build plan. The developer repairs a red build or test, twice at most, also
-  in other files of the build plan. A test that also fails without the merge, or that cannot
-  run, stops the run with "The run stopped at the tests after the merge, because <cause>." This
-  also counts for a merge in the folder of another change request. Before, the run started every
+  every check of the build plan. A build or test that also fails without the merge, or that
+  cannot run, stops the run with "The run stopped at the tests after the merge, because
+  <cause>." The developer repairs any other red one, twice at most, also in other files of the
+  build plan. This also counts for a merge in the folder of another change request. With
+  several merges, no check runs before each conflict is resolved. Before, the run started every
   test of the project, one red test took the merge back, and a merge in another folder, or with
   no build plan, was pushed with no test.
 - `checks.cjs paths touched <checkout> <merge start>` prints the files that conflict and those
   that both sides changed. During a merge of the base, `run --start` runs a check on the commit
   before the merge, and `run targeted` with no path runs the project's `test` command in a
-  folder with no `targeted` command.
+  folder with no `targeted` command. `run --folder` then also works for a change request with
+  no section of commands in the build plan.
 - Acceptance checks can run at the same time. Each check makes a temporary folder with a new
   name in each run, and shares no folder or file that it writes, and no port that it listens
   on, with another test file. A check that breaks this rule is a blocking finding of

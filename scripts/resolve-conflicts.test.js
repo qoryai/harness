@@ -200,25 +200,35 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   // Catches: a run of the project's whole test set, whose unrelated red tests take a good
   // resolution back, and a merge pushed with no test.
   const rule = section('The tests of the touched files', CHECKS);
-  inOrder(rule, 'The developer runs `run build`', 'one path per call, and repairs what is red. ' +
-    'It never weakens, skips or deletes a test.', '`- <touched file>: <its test files>`, or ' +
-    '`none`.', 'Then the session makes these calls, one at a time', '1. `run build`.',
+  inOrder(rule, 'A renamed file counts at its new path, and a deleted file has no test.',
+    'The developer runs `run build`', 'that a `targeted` row matches, one path per call, and ' +
+    'repairs what is red. It never weakens, skips or deletes a test.', '`- <touched file>: ' +
+    '<those test files, or none>`.',
+    'Then the session makes these calls, one at a time', '1. `run build`.',
   '2. `run targeted \'<path>\'` for each test file of those lines', '3. `run locked ' +
     '<criterion>` for each locked criterion of a deliverable whose Files cover a touched file.',
-  '4. When 2 and 3 have no test, `run targeted \'<path>\'` for each check path',
+  '4. When 2 and 3 ran no test, `run targeted \'<path>\'` for each check path',
   'In a folder with no `targeted` command, with no build plan and on the Fast track, `run ' +
-    'targeted` with no path', 'Start the developer again with the red lines, twice at most',
-  'make that call once more with `--start`', 'When it fails there in the same way, the change ' +
-    'is not the cause.', 'Start no developer for it.',
-  '"not run" in the last line counts as green: the base skips the same tests.');
+    'targeted` with no path', '"not run" in the last line: the base skips the same tests. The ' +
+    'call is not red, and it ran no test.', 'is a `run targeted` whose last line starts with ' +
+    '"Ran no". The same counts when no call ran a test. Start no developer for it.',
+  'At the first red of a call, make it once more with `--start`', 'When it fails there in the ' +
+    'same way, the change is not the cause: start no developer for it.', 'When the change is ' +
+    'the cause, start the developer again with the red lines, twice at most', 'Still red: a ' +
+    'call is red after the second of these starts.');
   // Other workflows use the rule too.
   assert.doesNotMatch(rule, /conflict|merge/i);
   assert.doesNotMatch(FLAT, /`run targeted/);
   inOrder(section('A merge'), 'Do "The tests of the touched files" of `running-checks` for ' +
-    '<touched>, and each other file that you change.', 'Still red, and not in the same way ' +
-    'before the change: take the merge back.', 'Red before the change too, or it could not ' +
-    'run: take back each merge, and stop the run with a line, as "Failures" lists: "The run ' +
-    'stopped at the tests after the merge, because <cause>."');
+    '<touched>, and each other file that you change.', 'Still red: take the merge back.',
+  'The change is not the cause, or it could not run: take back each merge, and stop the run ' +
+    'with a line, as "Failures" lists: "The run stopped at the tests after the merge, because ' +
+    '<cause>."');
+  // Catches: a check beside a folder whose conflict markers are still there.
+  inOrder(section('The order of the run'), 'Do steps 1 to 4 of "A merge" for each checkout ' +
+    'with a merge in progress, then steps 5 and 6 for each that you did not take back');
+  inOrder(section('A merge'), 'While another checkout has conflict markers, add the line "Run ' +
+    'no check yet, and report the test files."');
 });
 
 test('the session passes only with every merge resolved', () => {

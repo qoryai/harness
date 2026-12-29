@@ -4395,9 +4395,10 @@ test('a check shares no folder, file or port with a test file that runs at the s
   says(oneLine(section(skill('writing-acceptance-checks'), 'Where each check goes')), 'A check ' +
     'makes its temporary folder with a new name in each run, and shares no folder or file ' +
     'that it writes, and no port that it listens on, with another test file.');
+  // The finding blocks: it stands before the finding marked `no break`.
   says(oneLine(section(CHECKING, 'Review of the checks')), 'a check whose temporary folder has ' +
     'a fixed name, or that shares a folder or file that it writes, or a port that it ' +
-    'listens on, with another test file, is such a finding.');
+    'listens on, with another test file, is such a finding too. A check that compares');
 });
 
 test('no rule of check-reviewer or of the writer asks to list a helper in the lock', () => {
