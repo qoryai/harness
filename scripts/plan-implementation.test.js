@@ -2342,8 +2342,8 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   assert.ok(back.includes('For "This work item no longer fits", also tell it that the branch ' +
     'lost that part of the work and its tests. It changes each deliverable of the part, so ' +
     'that Build makes both again, but not for a criterion that its "Stop conditions" report as ' +
-    'a contradiction, or that an answer changed or withdrew. After "Keep <AC-N> and change ' +
-    '<base> back", Build makes the part again.'), back);
+    'a contradiction, or that an answer about this contradiction changed or withdrew. After ' +
+    '"Keep <AC-N> and change <base> back", Build makes the part again.'), back);
   assert.ok(back.includes('In step 4, tell the planner that each of those lines states what ' +
     'the plan must change'), back);
   assert.ok(none.includes('Run no `step begin`, start no agent, and push nothing.'), none);

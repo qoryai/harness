@@ -263,8 +263,8 @@ verdict at `<path>`.
   For "This work item no longer fits", also tell it that the branch lost that part of the
   work and its tests. It changes each deliverable of the part, so that Build makes both
   again, but not for a criterion that its "Stop conditions" report as a contradiction, or
-  that an answer changed or withdrew. After "Keep <AC-N> and change <base> back", Build makes
-  the part again.
+  that an answer about this contradiction changed or withdrew. After "Keep <AC-N> and change
+  <base> back", Build makes the part again.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.
 
