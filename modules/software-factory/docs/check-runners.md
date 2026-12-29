@@ -344,6 +344,9 @@ the commit where the work branch was cut."
   changes no file. A file that the change has beside the reverse, such as a document, is a
   difference too.
 
+With `--inputs`, the checkout must be one that `qory.start_commits` lists for a change, so a
+clone of a destination takes no undo, also when the call starts inside it.
+
 `--folder` takes the name of a folder of the run. `--find` and `--check` also take the
 folder that `qory destination clone` printed.
 
@@ -351,6 +354,7 @@ folder that `qory destination clone` printed.
 |---|---|
 | 0 | a path, or a commit of `--find` |
 | 0 | `The change is the reverse of <short ids>.`, of `--compare` |
+| 0 | `The change since <short id> is the reverse of <short ids>.`, of `--compare` from the start commit of the session |
 | 1 | `Not found in <n> commits: <what>.`, `Does not apply cleanly: <why>.` with the files after it, or `Nothing to undo: ...` when HEAD has no change left to undo, or `Differs from the reverse:` with each file after it |
 | 3 | the fix, such as for a history that cannot be fetched, or a file with a change |
 
@@ -360,8 +364,9 @@ With any exit but 0, no file of the working folder changed. After a commit of th
 `--compare` starts from the `qory.branch_base` of the folder, or from the head of a base that
 was merged into the branch later (`baseCommit` of `lib/git.cjs`), so what that merge brought
 is no difference. With no `branch_base`, and in the folder of the change request that the work
-item comes from, it starts from the start commit of the session. Two cases need a person's
-eye:
+item comes from, it starts from the start commit of the session. The line then names that
+commit, because the branch can have earlier changes that the call does not compare. Two more
+cases need a person's eye:
 
 - a merged base that changed the same lines: the reverse on that base "Does not apply
   cleanly", or differs in the files whose conflict the branch resolved;
@@ -388,6 +393,9 @@ with `working-tree-encoding` or with `eol=crlf`. A file with another `merge` att
 as `binary` or the name of a driver, does not apply when the undo merges its lines.
 `text`, `text=auto` and `eol=lf` have no effect. The undo of a submodule, of a file under
 `.qory`, of a file that became a folder, and of the first commit does not apply either.
+Paths compare as a disk that ignores case and Unicode forms reads them, on every machine:
+`.QORY/x` is under `.qory`, and an undo with both `Lib` and `lib/x`, or with `one.txt` and
+`One.txt`, does not apply.
 
 ## The scope of a change request
 

@@ -9,7 +9,8 @@
 // It exits with 0 when it found, checked or wrote something, or HEAD is the reverse, and with 1
 // when a commit is not in the history, the reverse does not apply cleanly, there is nothing to
 // undo or HEAD differs from the reverse. It then changed no file. A history that cannot be
-// fetched and a file with a change exit with 3.
+// fetched, a file with a change, and --inputs in a checkout that qory.start_commits does not list
+// for a change exit with 3.
 'use strict';
 
 const git = require('../lib/git.cjs');
@@ -77,7 +78,9 @@ module.exports = (lib) => {
         }), `Found ${plural(rows.length, 'commit')} in ${searched}.`]);
         return 0;
       }
-      const from = compare ? undo.startOf(io, space, start) : () => space.head;
+      // With --inputs, only in a checkout that the run changes.
+      const began = start && undo.startOf(io, space, start);
+      const from = compare ? began.from : () => space.head;
       const lost = undo.missing(space, ids, from);
       if (lost) return notFound(lost.searched, lost.ids.join(', '));
       const { changes, why, files } = compare ? undo.compare(space, ids, from())
@@ -94,7 +97,8 @@ module.exports = (lib) => {
       if (compare) {
         const short = [...new Set(ids)].map((id) => id.slice(0, 12)).join(', ');
         say(files.length ? ['Differs from the reverse:', ...files.map(shown)]
-          : [`The change is the reverse of ${short}.`]);
+          : [`The change ${began.since ? `since ${began.since.slice(0, 12)} ` : ''}is the ` +
+            `reverse of ${short}.`]);
         return files.length ? 1 : 0;
       }
       if (inputs !== undefined) undo.write(space, changes, shown);

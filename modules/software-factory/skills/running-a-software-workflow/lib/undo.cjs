@@ -44,6 +44,25 @@ const ATTRIBUTES = ['filter', 'ident', 'eol', 'working-tree-encoding', 'merge'];
 const above = (file) => file.split('/').slice(0, -1)
   .map((_, at, parts) => parts.slice(0, at + 1).join('/'));
 
+// foldCase returns text as a disk that ignores case compares names: a copy of foldCase of core's
+// hooks/reports-guard.cjs, because a skill loads no file of another module. A test compares both.
+const ONCE = (one) => one.toUpperCase().toLowerCase();
+const foldCase = (text) => (/^[\x00-\x7f]*$/.test(text) ? text.toLowerCase()
+  : Array.from(text.normalize('NFD'), (one) => (one === '\u0131' ? one : ONCE(ONCE(one))))
+    .join('').normalize('NFD'));
+
+// folded returns the path file as the loosest disk reads it: in one case, in one Unicode form and
+// without the characters that show nothing, which HFS+ skips in a name. Two paths of git with one
+// folded form can be one file or one folder on a disk.
+const folded = (file) => foldCase(file.replace(/\p{Default_Ignorable_Code_Point}/gu, ''));
+
+// realAbove reports whether each folder above file in top that exists is a real folder, not a link
+// or a file.
+const realAbove = (top, file) => above(file).every((one) => {
+  const stat = fs.lstatSync(path.join(top, one), { throwIfNoEntry: false });
+  return !stat || stat.isDirectory();
+});
+
 module.exports = (lib) => {
   const { Missing } = lib;
   const starts = require('./start.cjs')(lib);
@@ -195,23 +214,25 @@ module.exports = (lib) => {
     return searched === null ? null : { ids: lacks(), searched };
   }
 
-  // startOf returns a function that returns the commit where the change of the branch starts in
-  // the checkout of space, for start, what readStart of lib/start.cjs returns for its folder. As
+  // startOf returns { from, since } for the change of the branch in the checkout of space, for
+  // start, what readStart of lib/start.cjs returns for its folder. It throws Missing when
+  // qory.start_commits does not list the checkout as one that the run changes, such as in a clone
+  // of a destination (baseOf of lib/start.cjs). from returns the commit where the change starts,
+  // and since is that commit when it is the start commit of the session, else null. As
   // the proof of the fast track, it takes branch_base, but the start commit for the folder of the
   // work item's source change request and with no branch_base. After a merge of the base, that is
   // the head of the merged base (baseCommit of lib/git.cjs), so what the merge brought is no
   // difference.
   function startOf(io, space, start) {
-    if (start.branchBase && !start.source) {
-      return () => git.baseCommit(space.dir, space.env, start);
-    }
-    const commit = starts.baseOf(io, 'undo', { top: space.top, commit: space.head }, undefined,
+    const since = starts.baseOf(io, 'undo', { top: space.top, commit: space.head }, undefined,
       start);
-    if (!commit) {
-      throw new Missing('Report to a member: the run does not have the commit where the change ' +
-        'starts.', ['inputs.json has no qory.branch_base and no start commit.']);
+    if (!since) {
+      throw new Missing('Run undo with --inputs in a checkout that the run changes.',
+        ['qory.start_commits in inputs.json lists no checkout.']);
     }
-    return () => commit;
+    return start.branchBase && !start.source
+      ? { from: () => git.baseCommit(space.dir, space.env, start), since: null }
+      : { from: () => since, since };
   }
 
   // compare returns the files, .qory left out, that differ between HEAD and the reverse of ids
@@ -277,17 +298,26 @@ module.exports = (lib) => {
 
   // blocked returns the files of changes that keep the undo from being written as git would
   // write it: a submodule, a path under .qory, a path that leaves the checkout or is in a git
-  // folder, a file that becomes a folder or the other way round, a file with a filter such as
+  // folder, a file that becomes a folder or the other way round, two paths that are one on a disk
+  // that ignores case, each compared as folded reads them, a file with a filter such as
   // Git LFS, ident, another encoding or CRLF line ends, whose file differs from its blob, and a
   // file whose lines were merged although an attribute names another way to merge it.
   function blocked(space, from, commit, changes) {
-    const all = new Set(changes.map((one) => one.file));
-    const files = new Set(changes.filter(({ file, old, now }) => old === MODULE ||
-      now === MODULE || git.isQory(file) || above(file).some((one) => all.has(one)) ||
-      file.split('/').some((one) => /^(?:\.{0,2}|\.git)$/i.test(one)))
+    const all = changes.map((one) => one.file);
+    const files = new Set(changes.filter(({ old, now }) => old === MODULE || now === MODULE)
       .map((one) => one.file));
-    for (const file of all) {
-      if (changes.some((one) => one.file.startsWith(`${file}/`))) files.add(file);
+    // taken has the paths of each folded path.
+    const names = new Map(all.map((file) => [file, folded(file)]));
+    const taken = new Map();
+    for (const [file, name] of names) taken.set(name, [...(taken.get(name) || []), file]);
+    for (const [file, name] of names) {
+      if (git.isQory(name) || name.split('/').some((one) => /^(?:\.{0,2}|\.git)$/.test(one))) {
+        files.add(file);
+      }
+      if (taken.get(name).length > 1) files.add(file);
+      for (const one of above(name).flatMap((folder) => taken.get(folder) || [])) {
+        files.add(file).add(one);
+      }
     }
     // merge-tree writes a blob to the space only when no commit has it: the lines of both sides.
     const merged = new Set(changes.filter(({ newId }) => fs.existsSync(path.join(space.dir,
@@ -299,9 +329,9 @@ module.exports = (lib) => {
       eol: (value) => value === 'crlf',
       merge: (value, file) => !['unspecified', 'set', 'text'].includes(value) && merged.has(file) };
     // The attributes before and after, as the undo can change .gitattributes too.
-    for (const tree of all.size ? [from, commit] : []) {
+    for (const tree of all.length ? [from, commit] : []) {
       const out = space.ok(['check-attr', `--source=${tree}`, '-z', '--stdin', ...ATTRIBUTES],
-        { input: [...all].join('\0') }).split('\0');
+        { input: all.join('\0') }).split('\0');
       for (let at = 0; at + 2 < out.length; at += 3) {
         if (wrong[out[at + 1]](out[at + 2], out[at])) files.add(out[at]);
       }
@@ -311,7 +341,9 @@ module.exports = (lib) => {
 
   // write writes changes into the files of the checkout, and stages and commits nothing. It
   // throws Missing, and changes nothing, when a file or its index entry differs from HEAD or a
-  // new path is taken.
+  // new path is taken. blocked refuses paths that are one on some disk; as a second guard, each
+  // path is used only below real folders, looked up right before, so that no link that this undo
+  // wrote leads out of the checkout.
   function write(space, changes, shown) {
     const blob = (mode, id) => (mode === NONE ? null
       : space.ok(['cat-file', 'blob', id], { raw: true }));
@@ -325,8 +357,15 @@ module.exports = (lib) => {
       throw new Missing('Commit or undo each change of these files, then run undo again.',
         changed.slice(0, 10).map((one) => shown(one.file)));
     }
+    const inside = (file) => {
+      if (!realAbove(space.top, file)) {
+        throw new Missing('Restore the files that git status lists: undo stopped halfway.',
+          [`A folder above ${shown(file)} is a link or a file.`]);
+      }
+    };
     for (const { file, at, before } of files) {
       if (before === null) continue;
+      inside(file);
       fs.rmSync(at);
       // git removes a folder with its last file.
       for (const folder of above(file).reverse()) {
@@ -337,8 +376,9 @@ module.exports = (lib) => {
         }
       }
     }
-    for (const { at, now, after } of files) {
+    for (const { file, at, now, after } of files) {
       if (after === null) continue;
+      inside(file);
       fs.mkdirSync(path.dirname(at), { recursive: true });
       if (now === LINK) fs.symlinkSync(after, at);
       else fs.writeFileSync(at, after, { flag: 'wx', mode: now === '100755' ? 0o777 : 0o666 });
@@ -349,13 +389,8 @@ module.exports = (lib) => {
   // HEAD lacks, else the same kind, bytes and executable bit, below real folders only, so that
   // no link leads a write out of the checkout.
   function untouched(top, { file, at, old, before }) {
-    const look = (one) => fs.lstatSync(one, { throwIfNoEntry: false });
-    for (const folder of above(file)) {
-      const stat = look(path.join(top, folder));
-      if (!stat) return before === null;
-      if (!stat.isDirectory()) return false;
-    }
-    const stat = look(at);
+    if (!realAbove(top, file)) return false;
+    const stat = fs.lstatSync(at, { throwIfNoEntry: false });
     if (!stat || before === null) return !stat && before === null;
     if (old === LINK) {
       return stat.isSymbolicLink() && fs.readlinkSync(at, { encoding: 'buffer' }).equals(before);
@@ -366,3 +401,5 @@ module.exports = (lib) => {
 
   return { within, find, missing, startOf, compare, reverse, write };
 };
+
+module.exports.foldCase = foldCase;

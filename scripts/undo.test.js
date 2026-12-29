@@ -383,6 +383,118 @@ test('undo: a submodule, a file that becomes a folder and the first commit do no
     'Does not apply cleanly: the commit is the first of the repository.');
 });
 
+// tree writes a tree of dir with files, a map of a path to [mode, text], on top of the tree of
+// HEAD, and returns its id. It writes no file and no index, so the tree can have names that this
+// disk or git add refuses, such as Lib beside lib/.
+function tree(dir, files) {
+  const make = (entries, base) => childProcess.execFileSync('git', ['-C', dir, 'mktree', '-z'],
+    { input: [...base, ...entries.map(([mode, type, id, name]) => `${mode} ${type} ${id}\t${name}`)]
+      .map((one) => `${one}\0`).join(''), encoding: 'utf8' }).trim();
+  const folders = new Map([['', []]]);
+  for (const [file, [mode, text]] of Object.entries(files)) {
+    const id = childProcess.execFileSync('git', ['-C', dir, 'hash-object', '-w', '--stdin'],
+      { input: text, encoding: 'utf8' }).trim();
+    const [folder, name] = file.includes('/') ? file.split('/') : ['', file];
+    folders.set(folder, [...(folders.get(folder) || []), [mode, 'blob', id, name]]);
+  }
+  const top = folders.get('');
+  for (const [folder, entries] of folders) {
+    if (folder) top.push(['040000', 'tree', make(entries, []), folder]);
+  }
+  return make(top, sh(dir, 'ls-tree', '-z', 'HEAD').split('\0').filter(Boolean));
+}
+
+test('undo: names that a disk without case or Unicode forms reads as one do not apply', () => {
+  const outside = path.join(tmp, 'folded');
+  fs.mkdirSync(outside, { recursive: true });
+  const file = ['100644', 'x\n'];
+  const link = ['120000', outside];
+  const cases = {
+    'a link and a folder in another case': { Lib: link, 'lib/pwn.sh': file },
+    'a link and a folder in another Unicode form': { 'caf\u00e9': link, 'cafe\u0301/pwn.sh': file },
+    'a link and a folder with the long s': { '\u017frc': link, 'Src/pwn.sh': file },
+    'two files in another case': { 'one.txt': file, 'One.txt': file },
+    'a folder .QORY': { '.QORY/x.json': file },
+    'a folder .git in another case': { '.Git/config': file },
+    'a folder .git with a hidden character': { '.g\u200cit/config': file },
+  };
+  for (const [name, files] of Object.entries(cases)) {
+    const dir = repository();
+    const start = sh(dir, 'rev-parse', 'HEAD');
+    const without = sh(dir, 'rev-parse', 'HEAD^{tree}');
+    const added = sh(dir, 'commit-tree', tree(dir, files), '-p', start, '-m', 'Add');
+    const removed = sh(dir, 'commit-tree', without, '-p', added, '-m', 'Remove');
+    sh(dir, 'update-ref', 'HEAD', removed);
+    const refused = ['Does not apply cleanly: undo cannot write these files.',
+      ...Object.keys(files).sort()];
+    // The undo of the removal would write the files, and the undo of the commit before it would
+    // remove them.
+    for (const [head, id, argv] of [[removed, removed, ['--inputs', 'INPUTS']],
+      [removed, removed, ['--check']], [added, added, ['--check']]]) {
+      sh(dir, 'update-ref', 'HEAD', head);
+      const got = undo(dir, [id, ...argv], { at: home(dir) });
+      assert.equal(got.status, 1, `${name}: ${got.out}${got.err}`);
+      assert.deepEqual(got.lines.map((one) => one.replace('\\u200c', '\u200c').replace(/^"|"$/g, '')),
+        refused, name);
+    }
+    sh(dir, 'update-ref', 'HEAD', removed);
+    assert.equal(sh(dir, 'status', '--porcelain'), '', name);
+    assert.deepEqual(fs.readdirSync(outside), [], name);
+  }
+});
+
+test('undo: a write stops at a folder that is a link by then', () => {
+  const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+  class Missing extends Error {}
+  const { write: writeFiles } = require(path.join(SKILL, 'lib/undo.cjs'))({ Missing });
+  const outside = path.join(tmp, 'linked');
+  fs.mkdirSync(outside);
+  const none = '000000';
+  const run = (changes, blobs) => {
+    made += 1;
+    const top = path.join(tmp, `write-${made}`);
+    fs.mkdirSync(top);
+    const space = { top, head: 'HEAD', index: 'index', ok: ([name, , id]) => (name === 'cat-file'
+      ? Buffer.from(blobs[id]) : '') };
+    assert.throws(() => writeFiles(space, changes, (one) => one), Missing);
+    return top;
+  };
+  run([{ file: 'lib', old: none, now: '120000', newId: 'link' },
+    { file: 'lib/pwn.sh', old: none, now: '100644', newId: 'text' }], { link: outside, text: 'x' });
+  assert.deepEqual(fs.readdirSync(outside), []);
+});
+
+test('undo: foldCase is that of the hooks of core', () => {
+  const { foldCase } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/undo.cjs'));
+  const hooks = require(path.join(MODULES, 'core/hooks/reports-guard.cjs'));
+  assert.equal(String(foldCase), String(hooks.foldCase));
+});
+
+test('undo: --inputs works only in a checkout that the run starts from', () => {
+  const dir = repository();
+  const id = change(dir, 'One (#12)', { 'src/a.txt': lines({ 5: 'one' }) });
+  const clones = path.join(tmp, 'clones');
+  const clone = serve(dir, 'example/inside', path.join(clones, HOST, 'example/inside'));
+  sh(clone, 'fetch', '-q', '--unshallow', `file://${path.join(SERVED, 'example/inside.git')}`);
+  const work = repository();
+  const listed = { start_commits: [{ path: work, commit: sh(work, 'rev-parse', 'HEAD') }] };
+  const start = sh(clone, 'rev-parse', 'HEAD');
+  const members = { destinations: [{ id: 'tg_1', target: target('example/inside') }] };
+  for (const qory of [listed, { start_commits: [] }, { ...listed, start_commits: [
+    ...listed.start_commits, { path: clone, commit: start, read_only: true }] },
+  { ...listed, branch_base: based(clone, start) }]) {
+    const at = home(work, members, qory);
+    for (const argv of [[id, '--inputs', 'INPUTS'], [id, '--compare', '--inputs', 'INPUTS']]) {
+      const got = undo(clone, argv, { at, clones });
+      assert.equal(got.status, 3, got.out);
+      assert.equal(sh(clone, 'status', '--porcelain'), '');
+    }
+    // Without --inputs, nothing is written, so a clone passes.
+    assert.equal(undo(clone, [id, '--check'], { at, clones }).status, 0);
+  }
+});
+
 // based returns the member branch_base of the commit id of dir.
 const based = (dir, id) => ({ commit: id, tree: sh(dir, 'rev-parse', `${id}^{tree}`) });
 
@@ -407,7 +519,9 @@ test('undo --compare: the committed reverse is one, and each other file is a dif
     `${two.slice(0, 12)}.`]);
   assert.equal(sh(dir, 'status', '--porcelain') + sh(dir, 'rev-parse', 'HEAD'), head);
   // With no branch_base, the start commit of the session counts.
-  assert.equal(compare(home(dir, {}, { start_commits: [{ path: dir, commit: start }] })).status, 0);
+  assert.deepEqual(compare(home(dir, {}, { start_commits: [{ path: dir, commit: start }] })).lines,
+    [`The change since ${start.slice(0, 12)} is the reverse of ${one.slice(0, 12)}, ` +
+      `${two.slice(0, 12)}.`]);
   // A session that starts on the undone commit has nothing to compare with, so it is no pass.
   assert.equal(compare(home(dir)).status, 1);
   assert.equal(compare(home(dir, {}, { start_commits: [] })).status, 3);
@@ -542,7 +656,8 @@ test('undo: a clone of a destination and a folder of a change request take the a
   const folder = `.qory/change-requests/${name}`;
   const request = serve(dir, 'example/request', path.join(empty, folder));
   const run = home(empty, { destinations: [{ id: 'tg_1', target: target('example/request') }] },
-    { change_requests: [{ name, folder, collection: 'example/request', why: 'named' }] });
+    { start_commits: [{ path: request, commit: sh(request, 'rev-parse', 'HEAD') }],
+      change_requests: [{ name, folder, collection: 'example/request', why: 'named' }] });
   const done = undo(empty, [id, '--inputs', 'INPUTS', '--folder', name], { at: run });
   assert.equal(done.status, 0, done.out + done.err);
   assert.equal(read(request, 'src/a.txt'), lines());
