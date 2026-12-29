@@ -125,8 +125,9 @@ const claude = (tool, args, agent) => ({ session_id: 's-1', transcript_path: '/t
   tool_input: args, tool_use_id: 'toolu_1',
   ...(agent ? { agent_id: 'a4d2c8f1e0b3a297', agent_type: agent } : {}) });
 
-// The tools that start an agent on Codex, by model, and a tool of an MCP server that is none.
-const CODEX_STARTS = ['spawn_agent', 'collaborationspawn_agent', 'multi_agent_v1spawn_agent'];
+// The tools that start an agent on Codex, by model, the last with an invented namespace, and a
+// tool of an MCP server that is none.
+const CODEX_STARTS = ['spawn_agent', 'collaborationspawn_agent', 'examplespawn_agent'];
 const MCP_SPAWN = 'mcp__other__spawn_agent';
 // codex returns the input of Codex for a call of tool with args, as the probe recorded it,
 // from the main session, or from an agent when agent is set.

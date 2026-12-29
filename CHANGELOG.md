@@ -5281,8 +5281,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - On Codex, the tool guard also reads the start of an agent when the tool's namespace stands
-  before its name: `collaborationspawn_agent`, and `multi_agent_v1spawn_agent` with older
-  models. Before, an agent with a `writes` key could start another agent.
+  before its name, such as `collaborationspawn_agent` with newer models. Before, an agent with a
+  `writes` key could start another agent there.
 - Every agent starts without the history of the main session when the runtime offers that, and
   sessions and agents wait for the end of a command that still runs when its call returns.
   Before, on Codex, a reviewer could read what the session had concluded, and a session or an
