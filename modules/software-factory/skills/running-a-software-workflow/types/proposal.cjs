@@ -13,8 +13,8 @@ module.exports = (lib) => {
     DESTINATION_ID,
     factoryExtensions, filesCell, folderLines, lastingFolders, oneFolder, trackFiles,
     trackFolders,
-    folderRef, isObject, jsonKind,
-    lexists, lines, markdownText, mayTouch, openByName, outsideAreas, parseJson, paths,
+    fileRules, folderRef, isObject, jsonKind, kindIs, liveIn,
+    lexists, lines, markdownText, mayTouch, openByName, outsideKind, parseJson, paths,
     personRun, quote,
     same, sections, short,
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
@@ -58,6 +58,9 @@ module.exports = (lib) => {
   // --track-reason: qory run verdict counts its Unicode characters and refuses more than 300
   // (qory 19e738e7, cmd/artifact.go:982 and :996-1004, verdictformat.MaxReason).
   const TRACK_REASON = 300;
+
+  // The kind and the exact change after the name of the fast track in the first line of ## Track.
+  const KIND_FORM = /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/;
 
 
   // serveAddress finds, in ## Commands with a serve command, an App address that does not
@@ -127,7 +130,7 @@ module.exports = (lib) => {
   }
 
   // trackForm checks the form of ## Track that
-  // writing-proposals (SKILL.md:131: "a full stop right after it") lists, and returns
+  // writing-proposals (SKILL.md:139: "a full stop right after it") lists, and returns
   // the fast track as { kind, change, lines, lists }, or null for another track, a missing
   // section or a form it refuses. lists is what trackLists returns for the check: the track
   // id, the kinds of the fast track and the sensitive areas of short-path.json in this
@@ -188,7 +191,7 @@ module.exports = (lib) => {
     }
     const lists = trackLists(run.context);
     const kinds = lists.kinds.map((kind) => `"${kind}"`).join(', ') || 'none';
-    const form = /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/.exec(rest);
+    const form = KIND_FORM.exec(rest);
     if (!/^: \S/.test(rest) || /^: [^.]*$/.test(rest)) {
       run.find(`Write ## Track as "${fast}: <kind>. <exact change>" in proposal.md.\n` +
         `The line has no kind and change after "${fast}:". The kinds: ${kinds}.`);
@@ -247,7 +250,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:257: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:279: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -305,7 +308,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:259: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:281: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -356,7 +359,10 @@ module.exports = (lib) => {
         fileEntries.set(item, { ref });
       }
     });
-    if (fast) fastTrack(run, fast, fileEntries);
+    if (fast) {
+      fastTrack(run, fast, fileEntries);
+      if (kindIs(fast.lists, fast.kind, 'fails_first')) failsFirst(run, fast.kind, md);
+    }
     targetsCheck(run, files);
   }
 
@@ -496,7 +502,7 @@ module.exports = (lib) => {
   // changed file has a character of a glob, that no changed file is or may be a folder, as
   // folderRef reads its ref, except a file that the kind may touch by its name (openByName), and
   // that no changed file is in a sensitive area that the kind may not touch (closedArea), or
-  // outside the areas of a kind that has some (outsideAreas).
+  // outside the files of its kind (outsideKind).
   // fileEntries maps each file of sources.json, as ## Sources lists it, to its ref, the path
   // from the root of its repository, which the patterns match.
   function fastTrack(run, fast, fileEntries) {
@@ -541,13 +547,40 @@ module.exports = (lib) => {
         run.find('Write "Standard track." in proposal.md: a changed file is in a sensitive ' +
           `area.\n${quote(file)} is in the sensitive area ${quote(area.name)} ` +
           `(${quote(area.pattern)}).`);
-      } else if (outsideAreas(ref, fast.lists, fast.kind)) {
+      } else if (outsideKind(ref, fast.lists, fast.kind, true)) {
+        const rules = fileRules(fast.lists, fast.kind);
         run.find(`Write "Standard track." in proposal.md: ${fast.kind} cannot change a listed ` +
-          `file.\n${quote(file)} is no document, and in none of the sensitive areas ` +
-          `${mayTouch(fast.lists, fast.kind).join(', ')}.`);
+          `file.\n${quote(file)} is no document, and ${rules ? `none of the ${rules.files}`
+            : `in none of the sensitive areas ${mayTouch(fast.lists, fast.kind).join(', ')}`}.`);
       }
     }
   }
+
+  // failsFirst finds what kind, a kind with fails_first, lacks: a targeted row with a command in
+  // ## Commands of md, and in a check, a criterion with the check Tests in the draft of the
+  // criteria at the top of the artifact folder. Without a draft there, verdictTrack finds it.
+  function failsFirst(run, kind, md) {
+    if (!targetedCommand(md)) {
+      run.find('Add a targeted row with a command to ## Commands of proposal.md, or write ' +
+        `"Standard track.".\nFor ${kind}, a test fails before the change.`);
+    }
+    const { mode, root } = run.context;
+    const file = mode === 'check' && root ? path.join(root, 'acceptance-criteria.json') : null;
+    if (!file || !fs.existsSync(file)) return;
+    let live;
+    try {
+      live = liveIn(fs.readFileSync(file, 'utf8'));
+    } catch {
+      // The check of the criteria finds a draft that cannot be read.
+      return;
+    }
+    if (!live.some((one) => one.check === 'Tests')) run.find(noTests(kind));
+  }
+
+  // noTests returns the finding for criteria with no check Tests in a kind with fails_first.
+  const noTests = (kind) => 'Give a criterion the check Tests, or write "Standard track." in ' +
+    `proposal.md.\nFor ${kind}, a test fails before the change, and no criterion has the ` +
+    'check Tests.';
 
   // verdictTrack returns the fixes for the track of verdict, the body of the verdict that the
   // run recorded, against ## Track of text, the proposal.md at the top of the artifact folder:
@@ -559,7 +592,7 @@ module.exports = (lib) => {
   // stored version of acceptance-criteria: it carries its criteria (1333), and no condition of
   // process.yaml can require them on the first stage. When the newest version has a live
   // criterion with the check Tests, ## Commands needs a targeted row with a command: Build
-  // locks that criterion's check with it.
+  // locks that criterion's check with it. A kind with fails_first needs such a criterion.
   function verdictTrack(text, verdict, workflow = null, store = null) {
     const found = trackLine(text);
     if (!found || (workflow !== null && workflow !== PROPOSES_TRACK)) return [];
@@ -571,6 +604,8 @@ module.exports = (lib) => {
         'criteria.\nThe artifact folder has no version of acceptance-criteria.'];
     }
     const tested = criteria.find((one) => one.check === 'Tests' && one.removed === undefined);
+    const [, kind] = KIND_FORM.exec(found.rest) || [];
+    if (!tested && kindIs(TRACK_LISTS, kind, 'fails_first')) return [...fixes, noTests(kind)];
     if (!tested || targetedCommand(text)) return fixes;
     return [...fixes, 'Add a targeted row with a command to ## Commands of proposal.md.\n' +
       `${brief(String(tested.id), 20)} has the check Tests, and Build runs its check with ` +

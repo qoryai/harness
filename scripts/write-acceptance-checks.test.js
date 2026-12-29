@@ -611,7 +611,8 @@ Reason: only the words that a person reads change.
 | targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | none | repository: \`check-runner.cjs\` |
 `;
 
-function work({ criteria = criteriaJson(), plan: given = PLAN, fast = false } = {}) {
+function work({ criteria = criteriaJson(), plan: given = PLAN, fast = false,
+  proposal = FAST } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
   // A plan can be a function of w, for a path in the checkout.
@@ -632,7 +633,7 @@ function work({ criteria = criteriaJson(), plan: given = PLAN, fast = false } = 
   for (const root of [w.artifacts, w.store]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', criteria);
-    if (fast) version(root, 'proposal', 1, 'proposal.md', FAST);
+    if (fast) version(root, 'proposal', 1, 'proposal.md', proposal);
     else version(root, 'build-plan', 1, 'build-plan.md', plan);
   }
   w.log = path.join(w.bin, 'log');
@@ -1288,6 +1289,47 @@ test('a fast-track session locks its checks by the commands of the approved prop
   fs.writeFileSync(written, FAST.replace('reports/junit.xml', 'reports/other.xml'));
   const kept = call('lock', '--verify');
   assert.equal(kept.status, 0, kept.out + kept.err);
+});
+
+test('a small bug fix with no check that fails before the change locks nothing', () => {
+  const STOP = 'Stop the run: no test shows the bug.';
+  // locked writes checks for both criteria, those of green as already met, and locks them for a
+  // proposal of kind.
+  const locked = (kind, green) => {
+    const w = work({ fast: true, proposal: FAST.replace('a text that the product shows', kind) });
+    const call = session(w);
+    fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+    begin(w, call, 1, { fast: true });
+    const red = [['ac-1', 'tests/lines.check.cjs', CHECK_1], ['ac-2', 'tests/header.check.cjs', CHECK_2]]
+      .filter(([criterion]) => !green.includes(criterion));
+    writeChecks(w, call, { checks: red });
+    listBoth(w);
+    const file = path.join(w.artifacts, 'acceptance-lock.json');
+    const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const [criterion, name] of [['ac-1', 'lines'], ['ac-2', 'header']]) {
+      if (!green.includes(criterion)) continue;
+      writeFile(w, `tests/${name}.check.cjs`, GREEN_CHECK(1)
+        .replace('AC-2', criterion.toUpperCase()));
+      draft.checks.push({ criterion, path: `tests/${name}.check.cjs`, already_met: true,
+        command: `node check-runner.cjs tests/${name}.check.cjs`,
+        observed: 'The reply shows the new hours.' });
+    }
+    fs.writeFileSync(file, JSON.stringify(draft));
+    return { ...lockChecks(w, call), stored: fs.existsSync(path.join(w.store, 'acceptance-lock')) };
+  };
+  const none = locked('a small bug fix', ['ac-1', 'ac-2']);
+  assert.equal(none.stored, false);
+  assert.ok(none.locked.lines.includes(STOP), none.locked.out + none.locked.err);
+  // One check that fails shows the bug, and another kind needs none.
+  for (const [kind, green] of [['a small bug fix', ['ac-2']],
+    ['an undo of a merged change', ['ac-1', 'ac-2']]]) {
+    const got = locked(kind, green);
+    assert.equal(got.stored, true, got.locked.out + got.locked.err);
+  }
+  // The skill ends the run with the line for the member.
+  const text = section(WORKFLOW, 'No test shows the bug');
+  says(text, 'with one `run_again` point: "The change did not finish: no test shows the bug."');
+  says(WORKFLOW, `The line "${STOP}": start no writer, and do "No test shows the bug".`);
 });
 
 // The commits of a fast track's checks become the run's start, which implement-fast-track's

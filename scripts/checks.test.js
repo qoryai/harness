@@ -616,13 +616,17 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
 test('proposal: the skills list the kinds and the sensitive areas of short-path.json', () => {
   const lists = JSON.parse(fs.readFileSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow/short-path.json'), 'utf8'));
   assert.deepEqual(lists.kinds, ['a document', 'a text that the product shows', 'a comment',
-    'a text value in a code file', 'a look-only change', 'a version update']);
+    'a text value in a code file', 'a look-only change', 'a version update', 'a small bug fix',
+    'an undo of a merged change', 'a tests-only change', 'a removal of unused code']);
   assert.equal(lists.sensitive_areas.length, 8);
   const names = lists.sensitive_areas.map((area) => area.name);
   for (const name of ['writing-proposals', 'checking-proposals']) {
     const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills', name, 'SKILL.md'), 'utf8');
     const section = text.split(/^## /m).find((part) => part.startsWith('The track\n'));
     assert.ok(section, name);
+    assert.ok(section.replace(/\s+/g, ' ').includes('Standard stays for anything new for people, ' +
+      'for restructuring, and for sign-in and permissions, stored data, billing, secrets, public ' +
+      'interfaces and production settings, also when the change is small.'), name);
     const read = (heading) => {
       const after = section.split(`${heading}\n\n`)[1];
       assert.ok(after, `${name}: ${heading}`);
@@ -960,6 +964,51 @@ test('proposal: a version update may change a file of its two areas, also one wi
     patterns: ['package.json'] }] }), /"root manifest"/);
 });
 
+test('proposal: the kinds that ## Track lists files for take product files, and tests-only none', () => {
+  for (const kind of ['an undo of a merged change', 'a removal of unused code']) {
+    passes(push(fastWith('src/cart.js', kind), 'proposal'));
+    fails(push(fastWith('src/billing/total.js', kind), 'proposal'), /sensitive area "billing"/);
+    fails(push(fastWith('Makefile', kind), 'proposal'), /"Makefile" has no extension/);
+  }
+  for (const file of ['package.json', 'Gemfile']) {
+    passes(push(fastWith(file, 'a removal of unused code'), 'proposal'));
+  }
+  fails(push(fastWith('package.json', 'an undo of a merged change'), 'proposal'),
+    /sensitive area "dependencies"/);
+  for (const file of ['src/cart.test.ts', 'tests/helpers/cart.js', 'docs/hours.md']) {
+    passes(push(fastWith(file, 'a tests-only change'), 'proposal'));
+  }
+  fails(push(fastWith('src/cart.js', 'a tests-only change'), 'proposal'),
+    /^Write "Standard track\." in proposal\.md: a tests-only change cannot change a listed file\. "src\/cart\.js" is no document, and none of the tests\.$/);
+});
+
+test('proposal: a small bug fix needs a targeted row, and a criterion with the check Tests', () => {
+  // bug returns the folder of a proposal of the kind, with a targeted row, and the draft of the
+  // criteria whose checks are given.
+  const bug = (row, ...checks) => {
+    const root = fastWith('src/cart.js', 'a small bug fix');
+    const file = path.join(root, 'proposal.md');
+    if (row) {
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(COMMANDS, `${COMMANDS}\n` +
+        '| targeted | `node --test {path}` | `**/*.test.js` | none | none | none | repository: `package.json` |'));
+    }
+    if (checks.length) {
+      write(root, 'acceptance-criteria.json', { criteria: checks.map((check, at) =>
+        ({ id: `ac-${at + 1}`, text: 'An empty cart shows "0".', check })) });
+    }
+    return root;
+  };
+  passes(push(bug(true), 'proposal'));
+  passes(checkFiles(bug(true)));
+  passes(checkFiles(bug(true, 'Person', 'Tests')));
+  fails(push(bug(false), 'proposal'),
+    /^Add a targeted row with a command to ## Commands of proposal\.md, or write "Standard track\."\. For a small bug fix, a test fails before the change\.$/);
+  fails(checkFiles(bug(true, 'Person')),
+    /^Give a criterion the check Tests, or write "Standard track\." in proposal\.md\. For a small bug fix, a test fails before the change, and no criterion has the check Tests\.$/);
+  // Another kind needs neither.
+  passes(push(fastWith('src/cart.js', 'an undo of a merged change'), 'proposal'));
+});
+
 test('proposal: a repository adds a sensitive area that refuses a fast track', () => {
   const changes = factory({ add_sensitive_areas: [SEARCH] });
   passes(inFolder(fastWith('docs/opening-hours.md'), changes));
@@ -1008,7 +1057,7 @@ test('proposal: a harness report with changes in another form is refused', () =>
     [{ remove_kinds: null }, /^Write remove_kinds in qory\.yaml as a list\. It is null\.$/],
     [{ remove_sensitive_areas: null }, /^Write remove_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
     [{ add_sensitive_areas: null }, /^Write add_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
-    [{ remove_kinds: ['a picture'] }, /: remove the name not in short-path\.json\. remove_kinds has "a picture", which is not a kind in short-path\.json\. Write each name exactly as one of: a document, a text that the product shows, a comment, a text value in a code file, a look-only change, a version update\.$/],
+    [{ remove_kinds: ['a picture'] }, /: remove the name not in short-path\.json\. remove_kinds has "a picture", which is not a kind in short-path\.json\. Write each name exactly as one of: a document, a text that the product shows, a comment, a text value in a code file, a look-only change, a version update, a small bug fix, an undo of a merged change, a tests-only change, a removal of unused code\.$/],
     [{ remove_kinds: [3] }, /^Write item 1 of remove_kinds in qory\.yaml as text\. It is a whole number\.$/],
     [{ remove_sensitive_areas: ['search ranking'] }, /\. remove_sensitive_areas has "search ranking", which is not a sensitive area in short-path\.json\./],
     [{ remove_sensitive_areas: ['Billing'] }, /\. remove_sensitive_areas has "Billing", which is not a sensitive area/],
@@ -12701,6 +12750,18 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   assert.deepEqual(rows(end(lacking, trackStub({ verdict: 'passed', track: FAST_TRACK }))),
     [`Add a targeted row with a command to ## Commands of proposal.md. ${data.criteria[0].id} ` +
       'has the check Tests, and Build runs its check with that command.']);
+  // A small bug fix needs a stored criterion with that check.
+  const bug = (check) => {
+    const root = fastWith('src/cart.js', 'a small bug fix');
+    started(root, {});
+    data.criteria[0].check = check;
+    fs.writeFileSync(path.join(root, 'acceptance-criteria', 'main', 'v1',
+      'acceptance-criteria.json'), JSON.stringify(data));
+    return end(root, trackStub({ verdict: 'passed', track: FAST_TRACK })).findings
+      .filter((line) => /^Give a criterion the check Tests/.test(line));
+  };
+  assert.equal(bug('Person').length, 1);
+  assert.deepEqual(bug('Tests'), []);
 });
 
 // Shape writes the proposal of a work item from a change request, and its gate has no tracks.
@@ -17494,7 +17555,7 @@ test('proposal: every bad name and every bad area of the extensions is reported'
   assert.equal(result.status, 3, result.out);
   const found = result.findings.slice(0, -1);
   assert.equal(found.length, 4, result.out);
-  assert.match(found[0], /^Fix harness\.extensions\.software-factory in qory\.yaml: remove the name not in short-path\.json\. remove_kinds has "a picture", which is not a kind in short-path\.json\. Write each name exactly as one of: a document, a text that the product shows, a comment, a text value in a code file, a look-only change, a version update\.$/);
+  assert.match(found[0], /^Fix harness\.extensions\.software-factory in qory\.yaml: remove the name not in short-path\.json\. remove_kinds has "a picture", which is not a kind in short-path\.json\. Write each name exactly as one of: a document, a text that the product shows, a comment, a text value in a code file, a look-only change, a version update, a small bug fix, an undo of a merged change, a tests-only change, a removal of unused code\.$/);
   assert.match(found[1], /^Fix .*: remove the name not in short-path\.json\. remove_kinds has "a video", /);
   assert.match(found[2], /^Fix .*: fix area 1 of add_sensitive_areas\. In area 1 of add_sensitive_areas, it has no name/);
   assert.match(found[3], /^Fix .*: rename area 2 of add_sensitive_areas\. Area 2 of add_sensitive_areas has the name "Billing", which is already the name of an area in short-path\.json\./);

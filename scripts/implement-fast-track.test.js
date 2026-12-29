@@ -162,8 +162,8 @@ test('the session reads the approved proposal, starts the developer once and com
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
     if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
-  // The step runs lint and build, and run locked only with locked checks. Only a version update
-  // has run types and run targeted, in a section of its own.
+  // The step runs lint and build, and run locked only with locked checks. Only a kind with tests
+  // has run types and run targeted, in a separate section.
   assert.doesNotMatch(step, /run types|run targeted/);
   contains(step, '`run build --inputs <inputs>`, with locked checks `run locked --inputs ' +
     '<inputs>`, and `freeze <step> --inputs <inputs>`');
@@ -172,25 +172,32 @@ test('the session reads the approved proposal, starts the developer once and com
   contains(section(WORKFLOW, 'A step that fails'), 'Start no agent again');
 });
 
-test('a version update passes lint, types, build and tests before its commit, else it is taken back', () => {
+test('a kind with tests passes lint, types, build and tests before its commit, else it is taken back', () => {
+  // The kinds of the skill are those that the data gives the member needs_tests.
+  const { kind_data: kinds } = require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/short-path.json'));
+  const listed = /The \*\*kinds with tests\*\* are ([^.]+)\./.exec(oneLine(WORKFLOW))[1];
+  assert.deepEqual([...listed.matchAll(/`([^`]+)`/g)].map((one) => one[1]),
+    Object.keys(kinds).filter((kind) => kinds[kind].needs_tests));
   const step = section(WORKFLOW, 'The step');
   // The checks come before the pictures, as a push of a picture cannot be taken back.
-  inOrder(step, 'For a `blocked` report in `a version update`, first do "Take the update back".',
-    'Any other `blocked` report in `a version update` ends the step as "A step that fails" ' +
-    'lists, also one that "A failed install" of `running-a-software-workflow` lists.',
-    'For the kind `a version update`, do "The checks of a version update". Do "Pictures".',
+  inOrder(step, 'For a `blocked` report in a kind with tests, first do "Take the change back".',
+    'Any other `blocked` report in a kind with tests ends the step as "A step that fails" ' +
+    'lists, in `a version update` also one that "A failed install" of ' +
+    '`running-a-software-workflow` lists.',
+    'For a kind with tests, do "The checks before the commit". Do "Pictures".',
     'Commit the change as "The end" lists', '`<skill folder>/checks.cjs prove --inputs <inputs>`',
-    'For the kind `a version update`, run no lint and no build here');
-  const text = section(WORKFLOW, 'The checks of a version update');
-  inOrder(text, 'Before the commit', '`run lint --inputs <inputs>`', '`run types --inputs <inputs>`',
+    'For a kind with tests, run no lint and no build here');
+  const text = section(WORKFLOW, 'The checks before the commit');
+  inOrder(text, '`run lint --inputs <inputs>`', '`run types --inputs <inputs>`',
     '`run build --inputs <inputs>`', '`run targeted --inputs <inputs>`, with no path',
-    'run no later call, and do "Take the update back"', 'end as "Failures"',
-    'do "A step that fails", for a failed install in place of "A failed install" of ' +
+    'or starts with "Ran no test command", run no later call, and do "Take the change back"',
+    'end as "Failures"', 'do "A step that fails", in `a version update` for a failed install in place of "A failed install" of ' +
     '`running-a-software-workflow`');
   contains(read(SOFTWARE, 'skills/running-a-software-workflow/SKILL.md'), 'before every line ' +
     'of your workflow for that call or report that does not name this section');
   // "A step that fails" reads the start of these lines.
-  for (const start of ['`Blocked: the update needs a change of code:',
+  for (const start of ['`Blocked: the change needs the Standard track:',
     '`Blocked: the update gets another version:']) {
     contains(agent('software-developer'), start);
     contains(section(WORKFLOW, 'A step that fails'), start);
@@ -362,8 +369,9 @@ test('the developer takes ## Track with the points of feedback as the approved p
   contains(section(text, 'Guardrails'), 'On the fast track, which has no build plan, the ' +
     'approved plan is `## Track` of the approved proposal with the points of ' +
     'feedback that you get: change only the files that the first line of `## Track` lists in ' +
-    'code spans, and the files of the same kind that a point needs, in `a version update` only ' +
-    'documents.');
+    'code spans, and the files of the same kind that a point needs: in `a version update`, `an ' +
+    'undo of a merged change` and `a removal of unused code` only documents, in `a small bug ' +
+    'fix` and `a tests-only change` tests and documents.');
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
     'states, and change nothing that it does not state.');
   assert.doesNotMatch(oneLine(text), /the exact change in `## Track`/);
@@ -380,8 +388,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
   // skill reads.
   const stop = section(text, 'Stop conditions');
   contains(stop, 'In implement-fast-track, if a point of feedback asks for more than the kind ' +
-    'of the first line of `## Track`, or in `a version update` for another file that is no ' +
-    'document, change no file, and report `Blocked: the note asks for more than the Fast track: <what the note asks for>`.');
+    'of the first line of `## Track`, or for a file that you may not change, change no file, ' +
+    'and report `Blocked: the note asks for more than the Fast track: <what the note asks for>`.');
   contains(stop, 'In implement-fast-track, if the change cannot be made as `## Track` and the ' +
     'points of feedback state it, change no file');
   assert.doesNotMatch(oneLine(stop), /neither the line nor a note lists/);
@@ -389,6 +397,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
     contains(one, '`Blocked: the note asks for more than the Fast track:`');
   }
   contains(text, 'Run only `run lint --inputs <path>` and `run build --inputs <path>`');
+  contains(text, 'and for these kinds also `run types`, `run targeted` with no path and, with ' +
+    'locked checks, `run locked`. Repair your change until each is green before you report:');
   assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
 });
 
@@ -910,7 +920,7 @@ function updateWork() {
   return w;
 }
 
-// updateChecks runs the calls of "The checks of a version update", and stops at a red one. It
+// updateChecks runs the calls of "The checks before the commit", and stops at a red one. It
 // returns the last line of each.
 function updateChecks(w, call) {
   const ran = [];
@@ -923,10 +933,10 @@ function updateChecks(w, call) {
   return ran;
 }
 
-// takeBack runs the two commands of "Take the update back" in the checkout of w, and asserts
-// that nothing of the update is left to push.
+// takeBack runs the two commands of "Take the change back" in the checkout of w, and asserts
+// that nothing of the change is left to push.
 function takeBack(w) {
-  const block = section(WORKFLOW, 'Take the update back').split('```')[1];
+  const block = section(WORKFLOW, 'Take the change back').split('```')[1];
   const ran = childProcess.spawnSync('/bin/sh', ['-ec', block.replaceAll('<checkout>', w.repo)],
     { env: { PATH: process.env.PATH, HOME: fresh('home'), GIT_CONFIG_NOSYSTEM: '1' },
       encoding: 'utf8' });
@@ -971,8 +981,8 @@ test('a version update whose tests fail is taken back before any commit, and goe
   assert.equal(ran.length, 4);
   assert.match(ran[3], /: red[,.]/);
   takeBack(w);
-  contains(section(WORKFLOW, 'A step that fails'), '"the project\'s lint check failed with the ' +
-    'new versions", or "type check", "build" or "tests" in place of "lint check"');
+  contains(section(WORKFLOW, 'A step that fails'), '"the project\'s lint check failed with the new ' +
+    'versions", or "type check", "build" or "tests" in place of "lint check"');
   failedEnd(w, call, written, 'the project\'s tests failed with the new versions', { listed: false });
 });
 
@@ -994,7 +1004,7 @@ test('a version update that cannot be installed is taken back, and goes to a mem
 });
 
 for (const [blocked, cause] of [
-  ['the update needs a change of code: src/orders.js calls a function that acme v9.0.0 lacks.',
+  ['the change needs the Standard track: the orders page calls a removed function',
     'the update needs a change of code'],
   ['the update gets another version: acme v9.0.0, the lockfile has v9.0.1',
     'the update gets another version than the proposal states'],
@@ -1011,6 +1021,145 @@ for (const [blocked, cause] of [
   assert.equal(reported.status, 0, reported.out + reported.err);
   takeBack(w);
   failedEnd(w, call, written, cause);
+});
+
+// FILE_KINDS has, for each kind whose proof reads the paths of the changed files, the files that
+// ## Track lists, the change, its ending and the text of the check in the report.
+const FILE_KINDS = [
+  { kind: 'a small bug fix', track: ['src/orders.js'], row: 'Only listed files, tests and documents ' +
+    'changed', files: [['src/orders.js', "exports.label = 'OK';\n"],
+    ['tests/orders.test.js', 'exports.check = 1;\n']] },
+  { kind: 'an undo of a merged change', track: ['src/orders.js'], row: 'Only listed files and ' +
+    'documents changed', files: [['src/orders.js', "exports.label = 'OK';\n"]] },
+  { kind: 'a tests-only change', track: ['tests/orders.test.js'], row: 'Only tests and documents ' +
+    'changed', files: [['tests/orders.test.js', 'exports.check = 1;\n']] },
+  { kind: 'a removal of unused code', track: ['src/orders.js', 'go.mod'], area: true, row: 'Only ' +
+    'listed files and documents changed', files: [['src/orders.js', "exports.label = 'OK';\n"],
+    ['go.mod', 'module example.com/shop\n']] },
+];
+
+// kindWork is a work item of one of FILE_KINDS. Its tests fail while src/orders.js has the word
+// BAD, and with test set to null, qory.yaml sets no test command.
+function kindWork({ kind, track }, test = 'node tool/test.cjs') {
+  const w = work({ kind, change: `The orders have the right label in ${track.map((file) =>
+    `\`${file}\``).join(', ')}.`, build: true });
+  writeFile(w, 'go.mod', GO_MOD('v1.2.3'));
+  writeFile(w, 'tool/test.cjs', "process.exit(require('node:fs').readFileSync('src/orders.js', " +
+    "'utf8').includes('BAD') ? 1 : 0);\n");
+  w.startCommit = commitChange(w, 'Add the tests');
+  const data = JSON.parse(read(w.inputs));
+  if (test) data.qory.commands.test = test;
+  data.qory.start_commits[0].commit = w.startCommit;
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  return w;
+}
+
+for (const one of FILE_KINDS) {
+  test(`${one.kind} passes with its checks before the commit, and a report of the changed files`, () => {
+    const w = kindWork(one);
+    const call = session(w);
+    assert.equal(begin(w, call).status, 0);
+    const written = changed(w, call, one.files);
+    assert.equal(updateChecks(w, call).length, 4);
+    const commit = commitChange(w, 'Give the orders the right label');
+    for (const argv of [['prove'], ['freeze', 'small-change']]) {
+      const got = call(...argv, ...I(w));
+      assert.equal(got.status, 0, got.out + got.err);
+      assert.doesNotMatch(got.lines.at(-1), /^(Froze nothing|Checked)/);
+    }
+    assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+      DEVELOPER).status, 0);
+    const text = read(submit(w, call).report);
+    const area = one.area ? 'Each changed file in a sensitive area is one that you approved'
+      : 'No changed file is in a sensitive area';
+    assert.ok(text.startsWith(`# Build report: Fast track\n\nThe change is ${one.kind}, made on ` +
+      `commit ${commit.slice(0, 12)}.\n\n## Checks of the changed files\n\n| Check | Result |\n` +
+      `|---|---|\n| ${one.row} | passed |\n| ${area} | passed |\n`), text);
+    assert.ok(text.includes('\n- Shape: a member picked the Fast track in Explore, for ' +
+      `${one.kind}.\n`), text);
+    const pushed = call('scope', '--plan', ...I(w), '--base', w.startCommit, '--artifacts', w.start);
+    assert.equal(pushed.status, 0, pushed.out + pushed.err);
+  });
+
+  test(`${one.kind} goes to a member when a file changes that the kind does not allow`, () => {
+    const tests = one.kind === 'a tests-only change';
+    for (const [others, point] of [
+      [['src/other.js'], tests ? 'The change touches 1 file that is not a test.'
+        : 'The change touches 1 file that the proposal does not list.'],
+      [['src/other.js', 'src/third.js'], tests ? 'The change touches 2 files that are not tests.'
+        : 'The change touches 2 files that the proposal does not list.'],
+      [['src/other.js', 'src/billing/total.js'], AREA_TEXT('billing')]]) {
+      const w = kindWork(one);
+      const call = session(w);
+      assert.equal(begin(w, call).status, 0);
+      const written = changed(w, call, [...one.files, ...others.map((file) =>
+        [file, 'exports.a = 1;\n'])]);
+      commitChange(w, 'Give the orders the right label');
+      assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+      assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+        DEVELOPER).status, 0);
+      const text = escalated(w, call, { text: point });
+      assert.ok(text.includes(`| ${one.row} | failed |\n`), text);
+    }
+  });
+
+  test(`${one.kind} with a red test or no test command is taken back, and goes to a member`, () => {
+    for (const [test, last, cause] of [
+      ['node tool/fails.cjs', /: red[,.]/, 'the project\'s checks failed with the change'],
+      [null, /^Ran no test command on .* so the check is red\.$/, 'the project has no test command'],
+    ]) {
+      const w = kindWork(one, test);
+      const call = session(w);
+      assert.equal(begin(w, call).status, 0);
+      const written = changed(w, call, one.files);
+      const ran = updateChecks(w, call);
+      assert.equal(ran.length, 4);
+      assert.match(ran[3], last);
+      takeBack(w);
+      failedEnd(w, call, written, cause, { listed: false });
+      contains(section(WORKFLOW, 'A step that fails'), `"${cause}"`);
+    }
+  });
+
+  test(`a review that finds more than the proposal states in ${one.kind} goes to a member`, () => {
+    const w = kindWork(one);
+    const call = session(w);
+    assert.equal(begin(w, call).status, 0);
+    const written = changed(w, call, one.files);
+    commitChange(w, 'Give the orders the right label');
+    assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+      DEVELOPER).status, 0);
+    submit(w, call);
+    toMember(w, prefixFinding(w, 1, 'Not a fast-track change: the orders page has a new button.'),
+      { text: 'The change does more than the proposal states: the orders page has a new button.' });
+  });
+}
+
+test('a removal that changes a manifest that ## Track does not list says that, not a sensitive area', () => {
+  const w = kindWork({ ...FILE_KINDS[3], track: ['src/orders.js'] });
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, FILE_KINDS[3].files);
+  commitChange(w, 'Remove the old label');
+  assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  escalated(w, call, { text: 'The change touches 1 file that the proposal does not list.' });
+});
+
+test('a small bug fix whose developer needs more ends with its words, and nothing to push', () => {
+  const w = kindWork(FILE_KINDS[0]);
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  writeFile(w, 'src/orders.js', "exports.label = 'BAD';\n");
+  const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: the ' +
+    'change needs the Standard track: the export page still uses this code\nblocked\n');
+  const reported = call('report', 'software-developer', written);
+  assert.equal(reported.status, 0, reported.out + reported.err);
+  takeBack(w);
+  failedEnd(w, call, written, 'the export page still uses this code', { listed: false });
+  contains(section(WORKFLOW, 'A step that fails'), '`Blocked: the change needs the Standard ' +
+    'track:`: the words after it, without their full stop');
 });
 
 // inFolder adds to w the folder of a change request with name, a checkout below its working
@@ -1311,8 +1460,8 @@ function escalated(w, call, point, running = false) {
   // The member reads the pushed report: the newest version in the store.
   assert.equal(read(w.store, 'build-report/main', `v${versions(w, 'build-report')}`,
     'build-report.md'), text);
-  assert.ok(text.startsWith(`# Build report: not a ${FAST} change\n\n## Checks that the ` +
-    'change is '), text);
+  assert.match(text, new RegExp(`^# Build report: not a ${FAST} change\n\n## Checks (?:that the ` +
+    'change is|of the changed files\n)'));
   assert.ok(text.includes(`\n## Escalation\n\n${point.text}\nThe run sent no ` +
     'change to the destination for review.'), text);
   assert.ok(text.includes(`\n### Why the change is not for the ${FAST}\n\n- `), text);
@@ -3520,7 +3669,11 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and the path ' +
     '`<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of the run" when it ' +
     'has a point of feedback, and each line "Cannot be built: <step>" that `resume` printed, ' +
-    'with the lines under it. Pass nothing else. The reviewer checks that the change meets ' +
+    'with the lines under it. For the kind `an undo of a merged change` in `## Track` of the ' +
+    'approved proposal, first run `<skill folder>/checks.cjs undo <commit>... --compare ' +
+    '--inputs <inputs>` with the commits of `## Track`, with the longest tool timeout, and in a ' +
+    'folder of the change with `--folder <name>`. Pass its lines under "Undo:" with 0 or 1. With ' +
+    '2 or 3, end as "Failures" lists for the checks script. Pass nothing else. The reviewer checks that the change meets ' +
     'each point.');
   assert.doesNotMatch(oneLine(REVIEW), /"the notes" of `running-a-workflow`/);
   // feedback points lists only the points that no step built, so the review reads the file.

@@ -111,7 +111,7 @@ module.exports = (lib) => {
       one.folder !== '.');
 
   // trackFiles returns the text of each code span of change, the exact change of the fast
-  // track, where writing-proposals (SKILL.md:133: "Write each changed file in a code span")
+  // track, where writing-proposals (SKILL.md:141: "Write each changed file in a code span")
   // puts each changed file.
   function trackFiles(change) {
     return lib.codeSpans(change)
@@ -614,15 +614,15 @@ module.exports = (lib) => {
 
   // fastPlan returns the approved proposal of context on the fast track, as approvedTrack finds
   // it with track, as the plan that the checks follow: { version: null, number: null, address:
-  // null, deliverables: [], commands, text, change, fast: true }, with the commands of its
-  // ## Commands, or of ## Commands in <folder> as commandsOf reads it with bare, and change, the
-  // exact change of ## Track. It returns null on another track.
+  // null, deliverables: [], commands, text, kind, change, fast: true }, with the commands of its
+  // ## Commands, or of ## Commands in <folder> as commandsOf reads it with bare, and kind and
+  // change, those of ## Track. It returns null on another track.
   function fastPlan(context, track, folder = '.', bare = false) {
     const proposal = approvedTrack(context, track);
     if (!proposal || !proposal.fast) return null;
     return { version: null, number: null, address: null, deliverables: [],
       commands: commandsOf(proposal.text, PROPOSAL_LACK, folder, bare),
-      text: proposal.text, change: proposal.change, fast: true };
+      text: proposal.text, kind: proposal.kind, change: proposal.change, fast: true };
   }
 
   // readPlan returns { version, address, badHost, deliverables, commands } of the newest
