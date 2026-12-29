@@ -88,6 +88,8 @@ The kinds:
 - `a comment`: a comment in code, so that the code without its comments stays the same.
 - `a text value in a code file`: a text that people read, in a place where the code shows it.
 - `a look-only change`: a change to how the product looks and nothing else.
+- `a version update`: newer versions, the lockfile and the lines that go with them. It may
+  touch `dependencies` and `infrastructure and pipelines`.
 
 A look-only change changes only colour, typography, spacing, borders, corner radius and
 shadows, never layout (`display`, `position`, `grid`, `flex`, width and height), a font file
@@ -116,11 +118,13 @@ Read each changed file from the working folder. Each of these is a finding on th
 marked `writer`, `direction` and `no break`, with the fix "Standard track.":
 
 - The change is of no kind of the list, or of more than one kind.
-- A changed file is in a sensitive area.
+- A changed file is in a sensitive area that its kind may not touch.
 - You got no report of the code explorer.
 - The change does not state which text changes, from what to what, and in which places.
 - The change or the reason does not hold against a changed file, such as a text that code
   reads.
+- The `test` command does not cover the folder of a version update, or the project commits its
+  vendored packages.
 
 On the fast track, each command of `## Commands` and the line `App address:` come from the
 code explorer's report, a file or a module line: read each `found:` Source. A command that

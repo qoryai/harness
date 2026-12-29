@@ -8,6 +8,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A version update can take the Fast track, in any language, when only the versions, the
+  lockfile and the lines that go with them change. The proposal has the new kind `a version
+  update` and lists each changed file, such as `package.json`, `go.sum`, a `Dockerfile` or a
+  workflow file. Build runs lint, the type check, the build and the tests before the commit.
+  When the update cannot be installed, fails one of these, needs a change of code or gets
+  another version than the proposal states, Build pushes nothing of the update, and a member
+  can switch the work item to Standard. `code-reviewer` reports each other changed line that
+  the new versions do not need. The sensitive areas list more files, such as `composer.lock`,
+  `pubspec.yaml`, `.ruby-version` and a `compose.yaml` in the top folder, for every kind of
+  change. `command add` of pnpm may change `pnpm-workspace.yaml`. Before, every version
+  update took the Standard track.
 - Resolve conflicts runs the tests of the touched files, one test file per call, before qory
   pushes a merge: the files with a conflict, those that both sides changed and those that the
   developer changed. The locked checks of their criteria run too, and with no test from these,
@@ -33,6 +44,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the film, such as "Watch at 1:12" and "1:30". `demo-reviewer` names each step that shows a
   part, and `film record` and `matrix` keep them all. A step that shows the criterion whole is
   still the only link. Before, such a criterion had one link, to one part.
+- Agents can move the packages of a project with eleven package managers: pnpm, npm, yarn, bun,
+  uv, Poetry, Go, Cargo, Bundler, Composer and Mix. The new module `package-managers` of the
+  `software` stack has the commands, and a project sets nothing for them.
+  `update-<manager> <package>` moves a package, such as `update-cargo serde`, and
+  `lock-<manager>` writes the lockfile after an edit of the manifest, such as `lock-npm` after
+  a package that the edit adds. A project with two lockfiles in its top folder, such as
+  `Gemfile.lock` and `yarn.lock`, gets the commands of both. The policy of the run must allow
+  the hosts of the manager. Before, only a project that listed the module `pnpm` had such
+  commands.
+- `checks.cjs command <name> --in <path>` runs a change command in a subfolder of the checkout,
+  such as `command lock-npm --in tools/web` for the lockfile there. The install command of
+  `qory.yaml` still runs in the top folder. In a Go project that commits `vendor/`, `lock-go`
+  also runs `go mod vendor`. A version update takes the Standard track in a subfolder that the
+  `test` command does not reach, and in a project that commits its vendored packages. Before, a
+  change command ran only in the top folder.
 - A `met` row of the verification names the outside systems that a stand-in replaced in the
   demo steps that show its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
   writes it, and `check verification` and the push refuse a row whose list differs. Before,
@@ -3125,6 +3151,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   only when the words leave a real choice open or contradict each other. A comment on the
   pull request changes no locked criterion this way. Before, a note without ticks ended in a
   question to the member for each criterion.
+- The command `update` of the module `pnpm` is now `update-pnpm` of the module
+  `package-managers`. It also moves a package that only one package of a workspace has, and
+  it writes the lockfile and the manifests alone. If your `qory.yaml` sets `change_commands.update`
+  to `pnpm`, remove that line. If it lists the module `pnpm`, keep it for `add` and the notes.
+  With the `software` stack, a session can no longer run a command of `package-managers`
+  directly, such as `npm install` or `go mod tidy`: the guard names the command to use.
+- After a change command that changed a lockfile, `checks.cjs command` runs `commands.install`
+  of your `qory.yaml`, then the commands that fetch the binaries of a tool. Before, it only
+  fetched, so later checks of the session could test the packages of the old lockfile.
 - When a limit would keep the asked feature from the people it is for after the merge, such as
   "not before the summer sale" in the ticket or a switch that stays off, Explore and Shape ask
   the member, and recommend that people get it at once. Only a member's answer, review comment,
@@ -5251,6 +5286,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   sessions and agents wait for the end of a command that still runs when its call returns.
   Before, on Codex, a reviewer could read what the session had concluded, and a session or an
   agent could go on or start a check again while it still ran.
+||||||| 07d065d5e
+- Resolve conflicts takes each merge back when the project's install command fails. Before,
+  qory pushed the merge with no test run.
 - When a criterion that a demo shows changes, or is removed, the other demo scenarios follow:
   the scenario writer also changes each intro, starting state, step and result that the change
   makes wrong, and nothing else there. This happens for a person's feedback, and in

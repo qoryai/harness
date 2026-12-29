@@ -659,7 +659,9 @@ module.exports = (lib) => {
       `## Checks that the change is ${kind}`, '',
       ...table(['Check', 'Result'], [
         [`The change is ${kind}`, escalated ? escalated.kind : 'passed'],
-        ['No changed file is in a sensitive area', escalated ? escalated.area : 'passed']]), '',
+        [lib.mayTouch(lib.TRACK_LISTS, kind).length
+          ? 'Each changed file in a sensitive area is one that you approved'
+          : 'No changed file is in a sensitive area', escalated ? escalated.area : 'passed']]), '',
       ...(shots.length ? [...shots, ''] : []),
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,

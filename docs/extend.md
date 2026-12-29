@@ -104,13 +104,14 @@ If a tool of your module uses a credential, list its variable in the module, as 
 
 ## Use a plugin of the software factory
 
-This repository exports eleven plugins of the software factory: `typescript`, `react`,
-`nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql`, `redis`, `docker-compose`
-and `images`. Each plugin is a module for a tool of software work, so the eleven sit below
-the factory, in `modules/software-factory/plugins/`. The `software` stack lists `images` and
-none of the other plugins, because the command `image` of `images` applies to every
-checkout. A repository that extends the `software` stack lists the modules of its other
-tools under `modules`, by name:
+This repository exports twelve plugins of the software factory: `typescript`, `react`,
+`nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql`, `redis`,
+`docker-compose`, `images` and `package-managers`. Each plugin is a module for a tool of
+software work, so the twelve sit below the factory, in `modules/software-factory/plugins/`.
+The `software` stack lists `images` and `package-managers` and none of the other plugins:
+`image` of `images` applies to every checkout, and `package-managers` has a command for each
+lockfile that it finds. A repository that extends the `software` stack lists the modules of
+its other tools under `modules`, by name:
 
 ```yaml
 apiVersion: qory.dev/v1alpha1
@@ -122,8 +123,8 @@ harness:
     - source: {git: https://github.com/qoryai/harness, ref: <commit>, module: typescript}
 ```
 
-If it also lists `images`, the compose stops with "Remove one of the two sources of module
-images."
+If it also lists `images` or `package-managers`, the compose stops with "Remove one of the two
+sources of module images."
 
 Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
 before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
@@ -395,8 +396,8 @@ a module that films demos, such as browser-screens, to the harness."
 ## Change the lists of the fast track
 
 The `software` stack adds Explore, whose proposal states a track: the standard track or the
-fast track. The fast track is allowed only for a change of one of five kinds, and never for
-a change to a file of a sensitive area.
+fast track. The fast track is allowed only for a change of one of six kinds, and never for
+a change to a file of a sensitive area that its kind may not touch.
 `modules/software-factory/skills/running-a-software-workflow/short-path.json` lists the id
 of the fast track, `fast-track`, the kinds, and the eight sensitive areas, each with a name
 and file patterns. These lists apply to a repository that changes nothing.

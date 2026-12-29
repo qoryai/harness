@@ -31,11 +31,11 @@ const SOFTWARE_SCHEMAS = path.join(SOFTWARE, 'schemas');
 const { watch } = require('./first-line.js');
 const { moduleDirs } = require('./module-dirs.cjs');
 
-// The ten plugins of the compose of the tests: the nine of APPENDED, in the order that the
-// checkout's qory.yaml lists them, then images, which the software stack has.
+// The eleven plugins of the compose of the tests: the nine of APPENDED, in the order that the
+// checkout's qory.yaml lists them, then the two that the software stack has.
 const NAMES = ['drizzle', 'postgresql', 'redis', 'playwright', 'vitest', 'pnpm', 'nextjs',
-  'react', 'typescript', 'images'];
-const APPENDED = NAMES.filter((name) => name !== 'images');
+  'react', 'typescript', 'images', 'package-managers'];
+const APPENDED = NAMES.slice(0, -2);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plugins-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -51,7 +51,7 @@ test(
   for (const name of NAMES) {
     const manifest = fs.readFileSync(path.join(PLUGINS, name, 'qory-module.yaml'), 'utf8');
     assert.match(manifest, new RegExp(`^name: ${name}$`, 'm'), name);
-    // pnpm declares the npm registry, for its change commands add and update and its install
+    // pnpm declares the npm registry, for its change command add and its install
     // command, and playwright the hosts of its fetch of Chromium. A declared host opens
     // nothing: the policy of the run sets the hosts.
     const egress = { pnpm: 'registry\\.npmjs\\.org',
@@ -94,7 +94,7 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
     }
   }
   assert.deepEqual(found.commands.sort(), ['nextjs', 'playwright', 'vitest']);
-  assert.deepEqual(found.changes.sort(), ['drizzle', 'images', 'pnpm']);
+  assert.deepEqual(found.changes.sort(), ['drizzle', 'images', 'package-managers', 'pnpm']);
   assert.deepEqual(found.rules, ['browser-screens', 'nextjs']);
   assert.deepEqual(readJson(path.join(PLUGINS, 'nextjs/surface-rules.json')).screens,
     ['browser-screens']);
@@ -211,9 +211,11 @@ function composed() {
 
 const home = () => path.join(composed(), '.qory/harness');
 
-test('a compose with the ten modules has 9 reviewers and 12 role notes', () => {
+test('a compose with the eleven modules has 9 reviewers and 12 role notes', () => {
   assert.ok(fs.existsSync(path.join(home(), 'modules/images/change-commands.json')),
     'the software stack composes images');
+  assert.ok(fs.existsSync(path.join(home(), 'modules/package-managers/change-commands.json')),
+    'the software stack composes package-managers');
   const rows = readJson(path.join(home(), 'roles.json')).roles;
   const reviewers = rows.filter((row) => row.role === 'agents/reviewers');
   assert.deepEqual(reviewers.map((row) => row.agent), ['code-reviewer', 'test-reviewer',
@@ -393,16 +395,24 @@ const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRI
 // expectedLines returns the lines of the verb for the package manager whose commands start
 // with run. The targeted lines come in the order of the modules in qory.yaml: playwright, then
 // vitest. The change command image of images follows, which applies to every checkout, and
-// with pnpm, the change commands of pnpm.
+// the change commands of the package manager.
 const IMAGE_LINE = 'change | image | sh {module}/resize-image.sh | module: images';
-const expectedLines = (run) => [
+// The lines of package-managers for the package managers of MANAGERS.
+const managerLines = (run) => ({
+  [PNPM]: ['update-pnpm | pnpm update --recursive --lockfile-only --store-dir /tmp/pnpm-store',
+    'lock-pnpm | pnpm install --lockfile-only --ignore-scripts --store-dir /tmp/pnpm-store'],
+  npx: ['lock-npm | npm install --package-lock-only --ignore-scripts'],
+  yarn: ['lock-yarn | yarn install'],
+}[run].map((line) => `change | ${line} | module: package-managers`));
+// run is the package manager of the check rows, and managers those of the lockfiles.
+const expectedLines = (run, managers = [run]) => [
   `targeted | ${playwrightLine(run)} | ${SPECS} | module: playwright`,
   `targeted | ${vitestLine(run)} | ${TESTS} | ${JUNIT} | module: vitest`,
   `serve | ${run} next dev | none | none | none | none | module: nextjs`,
   'App address: http://localhost:3000',
   IMAGE_LINE,
-  ...(run === PNPM ? ['change | add | pnpm add | module: pnpm',
-    'change | update | pnpm update | module: pnpm'] : []),
+  ...managers.flatMap(managerLines),
+  ...(run === PNPM ? ['change | add | pnpm add | module: pnpm'] : []),
 ];
 
 test('the verb commands prints the rows of the package manager of the checkout', () => {
@@ -411,10 +421,11 @@ test('the verb commands prints the rows of the package manager of the checkout',
   assert.deepEqual(commandLines('package-lock.json', '.eslintrc.json'), expectedLines('npx'));
   assert.deepEqual(commandLines('yarn.lock', 'eslint.config.js'), expectedLines('yarn'));
   // With two lockfiles, the first row of each kind whose when applies counts: pnpm, then npm.
+  // The change commands of each lockfile are there.
   assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', 'pnpm-lock.yaml',
-    '.eslintrc.cjs'), expectedLines(PNPM));
+    '.eslintrc.cjs'), expectedLines(PNPM, [PNPM, 'npx', 'yarn']));
   assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', '.eslintrc.cjs'),
-    expectedLines('npx'));
+    expectedLines('npx', ['npx', 'yarn']));
   // With no lockfile, no module offers a check command.
   assert.deepEqual(commandLines('package.json'), [IMAGE_LINE, 'No module offers check commands.']);
 });
@@ -465,22 +476,110 @@ test('the surface rules of nextjs map routes, pages and screens', () => {
   ]);
 });
 
-test('pnpm offers add and update, and drizzle offers generate, with pnpm only', () => {
-  const [add, update, ...more] = readJson(path.join(PLUGINS, 'pnpm/change-commands.json'));
-  const row = (name, spellings) => ({ name, when: ['pnpm-lock.yaml'],
-    command: `pnpm ${name}`, spellings,
-    arguments: { pattern: undefined, max: 5 },
-    writes: ['package.json', '**/package.json', 'pnpm-lock.yaml'] });
-  const shown = (one) => ({ ...one, arguments: { ...one.arguments, pattern: undefined } });
-  assert.deepEqual(shown(add), row('add', ['add', 'install', 'i']));
-  assert.deepEqual(shown(update), row('update', ['update', 'up', 'upgrade']));
-  assert.equal(update.arguments.pattern, add.arguments.pattern);
+test('pnpm offers add, and drizzle offers generate, with pnpm only', () => {
+  const [add, ...more] = readJson(path.join(PLUGINS, 'pnpm/change-commands.json'));
+  assert.deepEqual({ ...add, arguments: { ...add.arguments, pattern: undefined } }, {
+    name: 'add', when: ['pnpm-lock.yaml'], command: 'pnpm add',
+    spellings: ['add', 'install', 'i'], arguments: { pattern: undefined, max: 5 },
+    writes: ['package.json', '**/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'] });
   assert.deepEqual(more, []);
   assert.deepEqual(readJson(path.join(PLUGINS, 'drizzle/change-commands.json')), [{
     name: 'generate', when: ['pnpm-lock.yaml', 'drizzle.config.*'],
     command: `${PNPM} drizzle-kit generate`,
     spellings: ['exec drizzle-kit generate', 'drizzle-kit generate'],
     writes: ['drizzle/**'] }]);
+});
+
+// Each package manager of package-managers: the files of a checkout, the names that it offers,
+// arguments that its update takes and refuses, and direct calls that the guard denies, each
+// with the name to use.
+const PACKAGE_MANAGERS = [
+  { files: ['pnpm-lock.yaml'], names: ['update-pnpm', 'lock-pnpm'],
+    takes: ['react', '@types/node@^22'], refuses: ['./a', 'user/repo', 'a@npm:b'],
+    denies: [['pnpm up react', 'update-pnpm'], ['pnpm --filter web update', 'update-pnpm']] },
+  { files: ['package-lock.json'], names: ['lock-npm'],
+    denies: [['npm install', 'lock-npm'], ['npm i react', 'lock-npm'],
+      ['npm update', 'lock-npm']] },
+  { files: ['yarn.lock', '.yarnrc.yml'], names: ['update-yarn', 'lock-yarn'],
+    takes: ['react@19.1.0'], refuses: ['react@file:../a'],
+    denies: [['yarn up react', 'update-yarn'], ['yarn install', 'lock-yarn']] },
+  { files: ['yarn.lock'], names: ['lock-yarn'], denies: [['yarn upgrade', 'lock-yarn']] },
+  { files: ['bun.lock'], names: ['update-bun', 'lock-bun'], takes: ['zod@4'],
+    refuses: ['https://registry.example/a.tgz'],
+    denies: [['bun update zod', 'update-bun'], ['bun i', 'lock-bun']] },
+  { files: ['bun.lockb'], names: ['update-bun', 'lock-bun'] },
+  { files: ['uv.lock'], names: ['update-uv', 'lock-uv'], max: 1,
+    takes: ['httpx==0.28.1', 'ruamel.yaml', 'Django'],
+    refuses: ['httpx>=1', './a', 'git+https://example.com/a'],
+    denies: [['uv lock --upgrade-package httpx', 'update-uv'], ['uv lock', 'lock-uv']] },
+  { files: ['poetry.lock'], names: ['update-poetry', 'lock-poetry'], takes: ['zope.interface'],
+    refuses: ['httpx==1', './a'],
+    denies: [['poetry update', 'update-poetry'], ['poetry lock', 'lock-poetry']] },
+  { files: ['go.mod'], names: ['update-go', 'lock-go'],
+    takes: ['github.com/BurntSushi/toml@v1.4.0', 'golang.org/x/text', 'go@1.25.0',
+      'toolchain@go1.25.0'],
+    refuses: ['golang.org/x/text@none', './a', 'https://example.com/a'],
+    denies: [['go get example.com/a', 'update-go'], ['go mod tidy', 'lock-go'],
+      ['go mod vendor', 'lock-go']] },
+  { files: ['Cargo.lock'], names: ['update-cargo', 'lock-cargo'], takes: ['serde', 'rand@0.8.5'],
+    refuses: ['https://example.com/a#b'], denies: [['cargo update', 'update-cargo']] },
+  { files: ['Gemfile.lock'], names: ['update-bundler', 'lock-bundler'],
+    takes: ['rails', 'net-http'], refuses: ['./a'],
+    denies: [['bundle update rails', 'update-bundler'], ['bundle lock', 'lock-bundler']] },
+  { files: ['composer.lock'], names: ['update-composer', 'lock-composer'],
+    takes: ['monolog/monolog', 'symfony/console:7.1.2', 'a/b:^3.0'],
+    refuses: ['monolog', 'a/b:dev-main'], denies: [['composer update', 'update-composer']] },
+  { files: ['mix.lock'], names: ['update-mix', 'lock-mix'], takes: ['phoenix_live_view'],
+    refuses: ['../a'],
+    denies: [['mix deps.update jason', 'update-mix'], ['mix deps.get', 'lock-mix'],
+      ['mix deps.unlock --unused', 'lock-mix']] },
+];
+
+test('package-managers offers the commands of each lockfile, with the packages they take', () => {
+  // Catches: a manager with no command, a source outside the registry as an argument, and a
+  // direct call that the guard misses, as when the command of a row starts with an option.
+  const rows = readJson(path.join(PLUGINS, 'package-managers/change-commands.json'));
+  const { rowFor, offeredLines, argumentProblem, changeRefused } = changes(['package-managers']);
+  const offered = (files) => offeredLines('x', files).map((line) => line.split(' | ')[1]);
+  const listed = new Set();
+  for (const { files, names, takes = [], refuses = [], max = 5, denies = [] } of
+    PACKAGE_MANAGERS) {
+    assert.deepEqual(offered(files), names, files.join(' '));
+    for (const name of names) {
+      listed.add(name);
+      const { found } = rowFor([{ name: 'package-managers', folder: 'x', rows }], files, name);
+      // A lock row takes no argument, and each row writes a file that its when matches.
+      assert.equal(Boolean(found.row.arguments), name.startsWith('update-'), name);
+      assert.ok(found.row.when.some((one) => found.row.writes.includes(one)), name);
+      if (!found.row.arguments) continue;
+      assert.equal(found.row.arguments.max, max, name);
+      for (const one of takes) assert.equal(argumentProblem(found, [one], []), null, one);
+      for (const one of refuses) assert.notEqual(argumentProblem(found, [one], []), null, one);
+    }
+    for (const [text, name] of denies) {
+      assert.match(changeRefused({ command: text, main: true, agent: null,
+        io: () => ({ plugin: 'x' }), words: () => [text.split(' ')] }) || '',
+      new RegExp(`^Run checks\\.cjs command ${name} in place of `), text);
+    }
+  }
+  assert.deepEqual([...listed].sort(), [...new Set(rows.map((row) => row.name))].sort());
+  // A lock row of Go writes vendor/ only when the project commits it.
+  const lockGo = (...files) => rowFor([{ name: 'x', folder: 'x', rows }], files, 'lock-go')
+    .found.row;
+  assert.equal(lockGo('go.mod').command, 'go mod tidy');
+  const vendored = lockGo('go.mod', 'vendor/modules.txt');
+  assert.deepEqual([vendored.command, vendored.writes], ['go mod tidy && go mod vendor',
+    ['go.mod', 'go.sum', 'vendor/**']]);
+  // Two lockfiles get the commands of both, and one below the top folder gets none.
+  assert.deepEqual(offered(['Gemfile.lock', 'yarn.lock']),
+    ['lock-yarn', 'update-bundler', 'lock-bundler']);
+  assert.deepEqual(offered(['web/package-lock.json']), []);
+  // The commands of a project's install and build stay open.
+  for (const text of ['npm ci', 'npm run build', 'bundle install', 'composer install', 'uv sync',
+    'poetry install', 'go build ./...', 'cargo build']) {
+    assert.equal(changeRefused({ command: text, main: true, agent: null,
+      io: () => ({ plugin: 'x' }), words: () => [text.split(' ')] }), null, text);
+  }
 });
 
 // changes returns lib/change-commands.cjs with the rows of names, pnpm and drizzle by default,
@@ -500,9 +599,10 @@ function changes(names = ['pnpm', 'drizzle']) {
 // reads each of them as another source.
 test('the pattern of add takes a registry name with a version and refuses other sources', () => {
   const { argumentProblem } = changes();
-  const [addRow, updateRow] = readJson(path.join(PLUGINS, 'pnpm/change-commands.json'));
+  const [addRow] = readJson(path.join(PLUGINS, 'pnpm/change-commands.json'));
+  const [updateRow] = readJson(path.join(PLUGINS, 'package-managers/change-commands.json'));
   const add = { module: 'pnpm', row: addRow };
-  const update = { module: 'pnpm', row: updateRow };
+  const update = { module: 'package-managers', row: updateRow };
   for (const one of ['zod', 'zod@3.23.8', 'next@16.5.0', '@scope/pkg@^1.2.0', 'react@latest',
     'react@^19.1.0',
     '@types/node', '@types/node@~22.5', 'next@15.0.0-canary.3', 'lodash.merge', 'x@1.x',
@@ -523,37 +623,33 @@ test('the pattern of add takes a registry name with a version and refuses other 
   }
   assert.match(argumentProblem(add, ['a', 'b', 'c', 'd', 'e', 'f'], []) || '',
     /^Give command add at most 5 arguments\.\n/);
-  // update takes no argument, which updates every package within the ranges of package.json,
-  // or packages as add takes them, and refuses what add refuses.
+  // update-pnpm takes no argument, which moves every package within the ranges of
+  // package.json, or packages as add takes them, and refuses what add refuses.
   for (const list of [[], ['next'], ['next@^16'], ['next@16.5.0', '@types/node']]) {
     assert.equal(argumentProblem(update, list, []), null, list.join(' '));
   }
   for (const one of ['https://registry.example/a.tgz', 'github:user/repo', 'user/repo',
     'file:../a', 'link:../a', 'workspace:*', 'next@npm:react', './pkg', '/abs/pkg']) {
     assert.match(argumentProblem(update, [one], []) || '',
-      /^Give command update arguments that match the pattern of its row\.\n/, one);
+      /^Give command update-pnpm arguments that match the pattern of its row\.\n/, one);
   }
   assert.match(argumentProblem(update, ['a', 'b', 'c', 'd', 'e', 'f'], []) || '',
-    /^Give command update at most 5 arguments\.\n/);
+    /^Give command update-pnpm at most 5 arguments\.\n/);
 });
 
-test('the guard denies pnpm add, install, update and drizzle-kit generate, and no check row',
+test('the guard denies pnpm add, install and drizzle-kit generate, and no check row',
   () => {
   const { changeRefused } = changes();
   const ask = (words, main = true, agent = null) => changeRefused({ command: words.join(' '),
     main, agent, io: () => ({ plugin: 'x' }), words: () => [words] });
   // The command of a row is the plain pnpm call, so the developer who runs it directly is
   // denied too, and the deny names that command.
-  for (const [words, name] of [[['pnpm', 'add', 'x'], 'add'], [['pnpm', 'update'], 'update']]) {
-    assert.equal((ask(words, false, 'software-developer') || '').split('\n')[0],
-      `Run checks.cjs command ${name} in place of pnpm ${name}.`, words.join(' '));
-  }
+  assert.equal((ask(['pnpm', 'add', 'x'], false, 'software-developer') || '').split('\n')[0],
+    'Run checks.cjs command add in place of pnpm add.');
   for (const [words, name] of [
     [['pnpm', 'add', 'react'], 'add'], [['pnpm', 'install', 'react'], 'add'],
     [['pnpm', 'i'], 'add'], [['pnpm', 'install', '--frozen-lockfile'], 'add'],
     [['pnpm', '-w', 'add', 'react'], 'add'], [['/usr/local/bin/pnpm', 'add', 'react'], 'add'],
-    [['pnpm', 'update'], 'update'], [['pnpm', 'up', '--latest'], 'update'],
-    [['pnpm', 'upgrade', 'next'], 'update'],
     [['pnpm', 'exec', 'drizzle-kit', 'generate'], 'generate'],
     [['pnpm', 'drizzle-kit', 'generate', '--config', 'drizzle.config.ts'], 'generate'],
     [[...PNPM.split(' '), 'drizzle-kit', 'generate'], 'generate'],
@@ -577,7 +673,7 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
   assert.equal(program(['A=1', 'B=2', 'pnpm', 'list'])[0], 'pnpm');
   // An option with its value in the next word comes before the words of a row.
   for (const [words, name] of [[['pnpm', '--filter', 'web', 'add', 'x'], 'add'],
-    [['pnpm', '-C', 'dir', 'install'], 'add'], [['pnpm', '--filter', 'web', 'up'], 'update']]) {
+    [['pnpm', '-C', 'dir', 'install'], 'add']]) {
     assert.match(ask(words) || '', new RegExp(`^Run checks\\.cjs command ${name} in place of `),
       words.join(' '));
   }
@@ -593,8 +689,8 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
   }
 });
 
-// A stand-in for pnpm that writes its arguments to FAKE_PNPM_LOG, and the files of add, update
-// or drizzle-kit generate.
+// A stand-in for pnpm that writes its arguments to FAKE_PNPM_LOG, and the files of add, update,
+// install or drizzle-kit generate.
 function fakePnpm() {
   const bin = path.join(tmp, `bin-${++runs}`);
   fs.mkdirSync(bin);
@@ -605,8 +701,8 @@ function fakePnpm() {
     "if (args[0] === 'add') {",
     "  fs.writeFileSync('package.json', JSON.stringify({ dependencies: args.slice(1) }));",
     "  fs.writeFileSync('pnpm-lock.yaml', args.slice(1).join('\\n'));",
-    "} else if (args[0] === 'update') {",
-    "  fs.writeFileSync('pnpm-lock.yaml', `updated ${args.slice(1).join(' ')}`);",
+    "} else if (args[0] === 'update' || args[0] === 'install') {",
+    "  fs.writeFileSync('pnpm-lock.yaml', args.join(' '));",
     "} else if (args.includes('generate')) {",
     "  fs.mkdirSync('drizzle/meta', { recursive: true });",
     "  fs.writeFileSync('drizzle/0000_orders.sql', 'create table orders ();');",
@@ -615,7 +711,7 @@ function fakePnpm() {
   return bin;
 }
 
-test('the verb command runs add, update and generate of the rows, with their words first', () => {
+test('the verb command runs add, update-pnpm, lock-pnpm and generate, their words first', () => {
   const bin = fakePnpm();
   const log = path.join(tmp, `pnpm-args-${++runs}.json`);
   const inputs = path.join(tmp, `inputs-${++runs}.json`);
@@ -629,11 +725,18 @@ test('the verb command runs add, update and generate of the rows, with their wor
   assert.equal(add.status, 0, add.out + add.err);
   assert.equal(add.lines.at(-1), 'Ran command add of pnpm: green, 2 paths changed.');
   assert.deepEqual(readJson(log), ['add', 'react@^19', '@types/node']);
-  // update with no argument updates every package within the ranges of package.json.
-  const update = run('update');
+  const update = run('update-pnpm', 'react@19.1.0');
   assert.equal(update.status, 0, update.out + update.err);
-  assert.equal(update.lines.at(-1), 'Ran command update of pnpm: green, 1 path changed.');
-  assert.deepEqual(readJson(log), ['update']);
+  assert.equal(update.lines.at(-1),
+    'Ran command update-pnpm of package-managers: green, 1 path changed.');
+  assert.deepEqual(readJson(log), ['update', '--recursive', '--lockfile-only', '--store-dir',
+    '/tmp/pnpm-store', 'react@19.1.0']);
+  const lock = run('lock-pnpm');
+  assert.equal(lock.status, 0, lock.out + lock.err);
+  assert.equal(lock.lines.at(-1),
+    'Ran command lock-pnpm of package-managers: green, 1 path changed.');
+  assert.deepEqual(readJson(log), ['install', '--lockfile-only', '--ignore-scripts',
+    '--store-dir', '/tmp/pnpm-store']);
   const generate = run('generate');
   assert.equal(generate.status, 0, generate.out + generate.err);
   assert.equal(generate.lines.at(-1), 'Ran command generate of drizzle: green, 2 paths changed.');
@@ -655,21 +758,22 @@ test('the verb command runs add, update and generate of the rows, with their wor
   const other = run('migrate');
   assert.equal(other.status, 3, other.out + other.err);
   assert.ok(`${other.out}${other.err}`.includes(
-    'Give command a name that a module offers: add, generate, image, update.'),
+    'Give command a name that a module offers: add, generate, image, lock-pnpm, update-pn'),
   other.out + other.err);
-  // With pnpm-lock.yaml alone, pnpm offers add and update, and drizzle offers no generate,
+  // With pnpm-lock.yaml alone, pnpm offers add, and drizzle offers no generate,
   // as its when needs drizzle.config.* too. images offers image in every checkout.
   const plain = call(['command', 'migrate', '--inputs', inputs],
     { cwd: checkoutWith('pnpm-lock.yaml', 'package.json'), walled: true });
   assert.equal(plain.status, 3, plain.out + plain.err);
   assert.ok(`${plain.out}${plain.err}`.includes(
-    'Give command a name that a module offers: add, image, update.'), plain.out + plain.err);
+    'Give command a name that a module offers: add, image, lock-pnpm, update-pnpm.'),
+  plain.out + plain.err);
   // With npm, no module offers add.
   const npm = call(['command', 'add', 'react', '--inputs', inputs],
     { cwd: checkoutWith('package-lock.json', 'package.json'), walled: true });
   assert.equal(npm.status, 3, npm.out + npm.err);
   assert.ok(`${npm.out}${npm.err}`.includes(
-    'Give command a name that a module offers: image.'), npm.out + npm.err);
+    'Give command a name that a module offers: image, lock-npm.'), npm.out + npm.err);
 });
 
 // The ffmpeg on the PATH, for the command image of images.

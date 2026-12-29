@@ -15,19 +15,24 @@ run, as the tests of the project do, so that code gets no access that the agent 
 wall and its proxy limit the network, and the `writes` globs of the row and the verb
 `scope` limit the files.
 The verb adds no flag that turns such scripts off: it runs the `command` of the row with
-the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:136-138`). A
+the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:165-168`). A
 module that wants such a flag writes it into the `command` of its row in
 `change-commands.json`.
 
 With `--folder <name>`, the verb runs the row in the checkout of that folder of the run,
 with its files, the settings of its entry in `qory.change_requests` and its limits
-(`skills/running-a-software-workflow/verbs/command.cjs:97-106`, `:129-130`), so that a
+(`skills/running-a-software-workflow/verbs/command.cjs:112-128`, `:152-153`), so that a
 writer of a step there adds a package to that folder. The folder is inside the working
 folder, where the wall lets the writer write, so qory needs no new form for it.
 
+With `--in <path>`, the verb runs the row in that folder of the checkout, and matches `when` and
+`writes` from there, so each row of each module works in a subfolder unchanged. A change outside
+the folder is red. The agent gives the folder, since a checkout can have a lockfile of one tool
+in several folders. The install and fetch commands run in the top folder.
+
 The guard of change commands points the agent to the verb, and the wall is the limit. The
 guard matches a shell call only when its command word has the base name of the program of
-a row (`skills/running-a-software-workflow/lib/change-commands.cjs:240-259`). The guard
+a row (`skills/running-a-software-workflow/lib/change-commands.cjs:287-300`). The guard
 does not match these calls:
 
 - a program under another name, such as a copy of it or a link to it;
@@ -149,7 +154,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:509`, `:556-557`, `:591-592`, `:761-771`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:509`, `:557-558`, `:592-593`, `:762-772`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:19`). `probe` prints it as its last
@@ -348,16 +353,24 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:126-158`,
-  `:464-466`). An object that a session swaps between the two reads is not caught.
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:134-166`,
+  `:523-525`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
   fails the proof. A comment in `$( )` can change
   (`scripts/proof-comments.test.js:151-156`).
+- `may_touch` in the `kind_data` of a kind lists the sensitive areas that the kind may touch, a
+  file there only when `## Track` lists it. A file that a pattern finds by its name, such as
+  `**/package.json`, stays open in a folder of another area, such as `api/`, and a pattern of
+  another area that names files still closes it (`closedArea`). To add a tool to "a version
+  update", add the names of its files to `dependencies` or `infrastructure and pipelines`.
+- "a version update" needs one changed line that differs in its version alone, in the commits or
+  in the change of the branch. Any number counts as a version, so the reviewer judges each other
+  line (`skills/running-a-software-workflow/lib/proof.cjs`, `versionProof`).
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:402-452`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:463-513`).
 
 ## Secrets typed in demo scripts
 
@@ -709,7 +722,7 @@ judge that folder's changes and commits by the Files of its rows of the build pl
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:545-553`). In a run of
+(`skills/running-a-software-workflow/verbs/scope.cjs:545-554`). In a run of
 `write-acceptance-checks` on the fast track, they take only each new regular file outside
 the sensitive areas that a `targeted` row of the proposal matches: its commits become the
 run's start, which that proof never reads

@@ -35,8 +35,7 @@ module.exports = (lib) => {
         row.state === 'running');
       if (!step || !lib.STEP.test(step.id)) return [];
       if (plan.fast && step.id === 'small-change') {
-        return lib.trackFiles(plan.change).map((one) => lib.filesCell(one))
-          .filter((one) => !one.problem && one.folder === folder).flatMap((one) => one.paths);
+        return lib.trackPaths(plan.change, folder);
       }
       return plan.none ? null : lib.writeScope(plan, step.id, false, 'run', folder).paths;
     } catch (error) {

@@ -4,9 +4,9 @@ The `software-factory` module runs the work of a software-factory workspace: a Q
 workspace set up for work on code. Agents take each ticket through the stages Explore,
 Shape, Build, Verify and Release. Each stage runs workflows: sessions that start agents to
 write or review a document or a code change, check the result and push it. The `software`
-stack has this module, with `core`, `browser-screens` and `images`: write `stack: software`
-in the `extends` block of your `qory.yaml`, as [Extend the core stack](../../docs/extend.md)
-shows.
+stack has this module, with `core`, `browser-screens`, `images` and `package-managers`: write
+`stack: software` in the `extends` block of your `qory.yaml`, as [Extend the core
+stack](../../docs/extend.md) shows.
 
 ## Workflows
 
@@ -42,13 +42,13 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
 | [Checks][checks] | Checks of 17 kinds of documents, and of the paths of a change. |
 | [`settings.json`][] | Claude Code permissions; no `.env` reads, no background tasks. |
 | [`credential-variables.json`][] | Secret names, such as `ANTHROPIC_*`, for the checks. |
-| [Plugins][plugins] | 11 modules; the software stack has `images`. |
+| [Plugins][plugins] | 12 modules; the software stack has `images` and `package-managers`. |
 
 The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`][],
 [`pnpm`][], [`vitest`][], [`playwright`][], [`drizzle`][], [`postgresql`][], [`redis`][],
-[`docker-compose`][] and [`images`][]. Each is a separate module. The `software` stack has
-`images`. Select each of the others under `harness.modules` in your `qory.yaml`, as [Use a
-plugin of the software factory][use] shows.
+[`docker-compose`][], [`images`][] and [`package-managers`][]. Each is a separate module. The
+`software` stack has `images` and `package-managers`. Select each of the others under
+`harness.modules` in your `qory.yaml`, as [Use a plugin of the software factory][use] shows.
 
 ## Notes for maintainers, in docs/
 
@@ -100,6 +100,7 @@ plugin of the software factory][use] shows.
 [`redis`]: plugins/redis/README.md
 [`docker-compose`]: plugins/docker-compose/README.md
 [`images`]: plugins/images/README.md
+[`package-managers`]: plugins/package-managers/README.md
 [`process.md`]: docs/process.md
 [`check-runners.md`]: docs/check-runners.md
 [`run-locked.md`]: docs/run-locked.md

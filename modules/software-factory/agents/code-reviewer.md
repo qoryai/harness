@@ -61,6 +61,10 @@ number, counts. Then:
 - Report a change that can alter what the product does as a `blocking` finding whose `point`
   starts with `Not a fast-track change:`, such as "Not a fast-track change: the check of an
   order compares the label that the change rewords."
+- In `a version update`, judge each changed line outside the lockfiles. The new versions
+  themselves are no such finding, also when they alter what the product does. A line in a CI or
+  image file that is no version and that `## Track` does not state, and a line in a manifest
+  that the new versions do not need, is a finding `Not a fast-track change:`.
 
 Its proof is a `failing input`: the file and line.
 

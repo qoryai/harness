@@ -76,6 +76,10 @@ qory commits each merge.
    ```
    qory merged the base into <checkout>, and these files conflict.
    Keep what both sides changed, and leave no marker.
+   In a lockfile, keep the base's side, then run `command lock-<manager>` of `running-checks`.
+   When a package that the change moves is then not at its version, run
+   `command update-<manager> <package>`, with the version only for uv. Report `Blocked:` when
+   it gets another version.
    An answer in the newest questions settles its choice.
    When a conflict hides a choice about the product, change no file, and report
    "Blocked: a choice for a member: <path>: <the choice, as one question>".
@@ -134,4 +138,6 @@ Keep one point, and go on with the next checkout:
 When every merge is resolved, run `<qory> run verdict passed` as the last command, and end
 with "The run resolved the conflict." Otherwise end as "Points" lists, with the points that
 you kept, never with `passed`. A failure takes back each merge before it ends as "Failures"
-lists, with "The conflicts could not be resolved." for "Any other case".
+lists, with "The conflicts could not be resolved." for "Any other case". Before an end by "A
+failed install" of `running-a-software-workflow`, take back each merge too, and keep only
+the point of that section.

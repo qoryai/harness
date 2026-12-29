@@ -9,13 +9,13 @@ const { readQory } = require('../lib/repository-settings.cjs');
 
 module.exports = (lib) => {
   const {
-    address, appAddress, areaOf, blank, brief, characters, commandsTable,
+    address, appAddress, blank, brief, characters, closedArea, commandsTable,
     DESTINATION_ID,
     factoryExtensions, filesCell, folderLines, lastingFolders, oneFolder, trackFiles,
     trackFolders,
     folderRef, isObject, jsonKind,
-    lexists, lines, markdownText, parseJson, paths, personRun,
-    quote,
+    lexists, lines, markdownText, mayTouch, openByName, outsideAreas, parseJson, paths,
+    personRun, quote,
     same, sections, short,
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
   } = lib;
@@ -140,8 +140,9 @@ module.exports = (lib) => {
   // for each space, such as fast-track for "Fast track". Only that track uses the lists;
   // proposal reads and checks the extensions for every track. As for the line "No public
   // page and no file." under ## Sources, a line may have spaces around it and blank lines
-  // around it. Whether the change fits its kind, touches no sensitive area and keeps what
-  // the product does, as the reason states, is for the reviewer to judge.
+  // around it. Whether the change fits its kind, touches only the sensitive areas that
+  // its kind may touch and keeps what the product does, as the reason states, is for the
+  // reviewer to judge.
   function trackForm(run, list) {
     run.did('## Track');
     const part = sections(list, 2).slice(1).find((one) => one.title === 'Track');
@@ -246,7 +247,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:253: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:257: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -304,7 +305,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:255: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:259: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -493,7 +494,9 @@ module.exports = (lib) => {
   // span, that a file of another folder, `<name>: <path>`, names a folder of the run
   // (runFolders), that sources.json lists each such file as a `file` entry, that no ref of a
   // changed file has a character of a glob, that no changed file is or may be a folder, as
-  // folderRef reads its ref, and that no changed file matches a pattern of a sensitive area.
+  // folderRef reads its ref, except a file that the kind may touch by its name (openByName), and
+  // that no changed file is in a sensitive area that the kind may not touch (closedArea), or
+  // outside the areas of a kind that has some (outsideAreas).
   // fileEntries maps each file of sources.json, as ## Sources lists it, to its ref, the path
   // from the root of its repository, which the patterns match.
   function fastTrack(run, fast, fileEntries) {
@@ -529,15 +532,19 @@ module.exports = (lib) => {
       if (/[*?{}[\]]/.test(ref)) {
         run.find('List each changed file by its exact path under ## Track of proposal.md.\n' +
           `${quote(ref)} has *, ?, {, }, [ or ].`);
-      } else if (folderRef(ref)) {
+      } else if (folderRef(ref) && !openByName(ref, fast.lists, fast.kind)) {
         run.find('List each changed file under ## Track of proposal.md, not a folder.\n' +
           `${quote(ref)} has no extension, so it may be a folder.`);
       }
-      const area = areaOf(ref, fast.lists.areas);
+      const area = closedArea(ref, fast.lists, fast.kind);
       if (area) {
         run.find('Write "Standard track." in proposal.md: a changed file is in a sensitive ' +
           `area.\n${quote(file)} is in the sensitive area ${quote(area.name)} ` +
           `(${quote(area.pattern)}).`);
+      } else if (outsideAreas(ref, fast.lists, fast.kind)) {
+        run.find(`Write "Standard track." in proposal.md: ${fast.kind} cannot change a listed ` +
+          `file.\n${quote(file)} is no document, and in none of the sensitive areas ` +
+          `${mayTouch(fast.lists, fast.kind).join(', ')}.`);
       }
     }
   }
