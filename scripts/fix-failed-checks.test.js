@@ -268,6 +268,9 @@ test('no fix is committed before the tests of its touched files ran', () => {
 });
 
 test('the session passes only with a fix and no check left failing', () => {
+  // "A check" runs the same git add before its diff, so one sentence covers both.
+  assert.ok(section('The end').includes('Before the `git add`, remove an untracked Result file ' +
+    'of a check.'));
   inOrder(section('The end'), 'When this session made a commit and left no check failing, run ' +
     '`<qory> run verdict passed` as the last command', 'Otherwise end as "Points" lists, with ' +
     'the points that you kept, each `run_again` with no `fix`, never with `passed`.');

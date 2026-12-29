@@ -23,7 +23,8 @@ module.exports = (lib) => {
   // The point of the escalation.
   const UNCOMMITTED = 'The run left changes uncommitted.';
 
-  const FIX = 'Commit these changes, then end the session: qory pushes only committed work.';
+  const FIX = 'Commit these changes, or remove a result file that a check left, then end the ' +
+    'session:\nqory pushes only committed work.';
 
   // writes reports whether the session makes commits: its qory has none of READERS, and its
   // workflow is one of anyStage, the workflows that the registry lists under
