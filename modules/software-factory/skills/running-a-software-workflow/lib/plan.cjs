@@ -520,7 +520,7 @@ module.exports = (lib) => {
   // with the command null.
   function rowsFor(plan, entries, probe = false) {
     const rows = plan.commands.targeted || [];
-    const matching = matcher(rows);
+    const matching = matcher(plan);
     const paths = rows.map(() => []);
     for (const entry of entries) {
       const at = matching(entry.path);
@@ -543,12 +543,31 @@ module.exports = (lib) => {
       ? [{ row, values: valuesOf(row.command, paths[place]) }] : []));
   }
 
-  // matcher returns the function that returns the places in rows, targeted rows, whose Test
-  // files match a path, in the order of the table.
-  function matcher(rows) {
+  // matcher returns the function that returns the places in the targeted rows of plan, as
+  // readPlan returns it, that match a path, in the order of the table: the rows whose Test
+  // files match it. On the fast track, whose approved proposal may list only files that exist,
+  // a path that none of them matches has the rows that list a file beside it (beside).
+  function matcher(plan) {
+    const rows = plan.commands.targeted || [];
     const compiled = rows.map((row) => globs.compileGlobs(row.tests || []));
-    return (file) => rows.flatMap((row, place) => (globs.matchesAny(compiled[place], file)
-      ? [place] : []));
+    const places = (fits) => rows.flatMap((row, place) => (fits(row, place) ? [place] : []));
+    return (file) => {
+      const at = places((row, place) => globs.matchesAny(compiled[place], file));
+      return at.length || !plan.fast ? at : places((row) => (row.tests || []).some((one) =>
+        beside(one, file)));
+    };
+  }
+
+  // beside reports whether file is in the folder of named, an entry of Test files, and has its
+  // ending: the part of the name from its first dot, such as .test.ts. A pattern, an entry with
+  // * or ? or a / at its end, has no file beside it.
+  function beside(named, file) {
+    if (/[*?]|\/$/.test(named)) return false;
+    const placeOf = (one) => {
+      const { dir, base } = path.posix.parse(one);
+      return `${dir}/${/\..*$/.exec(base) || ''}`;
+    };
+    return placeOf(named.replace(/^\//, '')) === placeOf(file);
   }
 
   // planName names plan, as readPlan or fastPlan returns it, in a finding.
@@ -556,8 +575,8 @@ module.exports = (lib) => {
     : `build-plan version ${plan.version}`);
 
   // checkRow returns { row, command } of check, a check of the acceptance lock with criterion
-  // and path, from plan, { version, commands } as readPlan returns it: the targeted row whose
-  // Test files match the path, which is relative to the check's repository, and the row's
+  // and path, from plan, { version, commands, fast } as readPlan returns it: the targeted row
+  // that matches the path (matcher), which is relative to the check's repository, and the row's
   // command filled with that path, as run targeted fills it, or null when the row has no
   // command. A path that isTestPath refuses, or that no row or two rows match, gives
   // { problem }, the fix and the cause.
@@ -572,7 +591,7 @@ module.exports = (lib) => {
         ? `The test tool reads ${shown} as an option.` : `${shown} is no such path.`] };
     }
     const rows = plan.commands.targeted || [];
-    const at = matcher(rows)(file);
+    const at = matcher(plan)(file);
     if (!at.length) {
       return { problem: [plan.fast ? `Move ${named} to a path that a targeted row of the ` +
         'proposal matches, then lock again.' : `Add a targeted row whose Test files match ` +

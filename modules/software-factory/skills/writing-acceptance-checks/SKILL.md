@@ -20,7 +20,10 @@ Check is a check path has one check there, for the criteria of its Criteria cell
 `Person` criterion there gets none, and neither does a row with `none` in Criteria. With
 "Fast track: the plan is the approved proposal.", read the `## Commands` of the approved
 `proposal.md` as the build plan's: each Tests check is at a new path that one targeted row
-matches. Where the spec and a newer criterion differ, the criterion applies.
+matches. In that proposal, a row that lists a file, such as `tests/export.test.ts`, also
+matches a new path in the same folder whose name is the same from its first dot, such as
+`tests/export-header.test.ts`. Where the spec and a newer criterion differ, the criterion
+applies.
 
 The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 
@@ -86,13 +89,13 @@ for the files of this check. With no `QORY_STEP_OUTPUT`, as in Build, write none
 
 ## The command
 
-The command of a check is the command of the targeted row whose Test files match the Check
-path, filled with the path as `running-checks` lists.
-Give each check a path that matches the Test files of exactly one targeted row of the build
-plan, with no `-` first: `run targeted`, `probe` and `lock` stop on another path. Add no
-flag, no variable and no other path. A row with two criteria has two entries under
-`checks`, each with the same path and command. Put checks of two criteria that share a
-folder under a `{folder}` row in one test file, or in separate folders.
+The command of a check is the command of the targeted row that matches the Check path, filled
+with the path as `running-checks` lists.
+Give each check a path that exactly one targeted row matches, with no `-` first: `run
+targeted`, `probe` and `lock` stop on another path. Add no flag, no variable and no other
+path. A row with two criteria has two entries under `checks`, each with the same path and
+command. Put checks of two criteria that share a folder under a `{folder}` row in one test
+file, or in separate folders.
 
 ## The time of a check
 

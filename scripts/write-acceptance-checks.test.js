@@ -614,7 +614,7 @@ Reason: only the words that a person reads change.
 `;
 
 function work({ criteria = criteriaJson(), plan: given = PLAN, fast = false,
-  proposal = FAST } = {}) {
+  proposal = FAST, more = {} } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
   // A plan can be a function of w, for a path in the checkout.
@@ -719,7 +719,8 @@ exit 9
   // The helper is outside tests/fixtures/, the folder cell of d-1, and no Files cell names it,
   // so the lock holds it.
   const files = { 'README.md': 'The shop.\n', '.gitignore': 'reports/\n',
-    'check-runner.cjs': RUNNER, 'src/orders.cjs': ORDERS, 'tests/helpers/orders.cjs': HELPER };
+    'check-runner.cjs': RUNNER, 'src/orders.cjs': ORDERS, 'tests/helpers/orders.cjs': HELPER,
+    ...more };
   for (const [name, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(w.repo, name)), { recursive: true });
     fs.writeFileSync(path.join(w.repo, name), text);
@@ -1291,6 +1292,65 @@ test('a fast-track session locks its checks by the commands of the approved prop
   fs.writeFileSync(written, FAST.replace('reports/junit.xml', 'reports/other.xml'));
   const kept = call('lock', '--verify');
   assert.equal(kept.status, 0, kept.out + kept.err);
+});
+
+// An approved proposal whose targeted row lists only a file that exists: a new check stands
+// beside that file, in its folder and with its ending, and runs with the row's command.
+const listsFile = (text) => text.replace('| `**` |', '| `tests/orders.check.cjs` |');
+const OLD_CHECKS = { 'tests/orders.check.cjs': 'one\n', 'tests/old.check.cjs': 'one\n' };
+
+test('on the fast track, a new check beside a file that the targeted row lists runs and locks',
+  () => {
+    const w = work({ fast: true, proposal: listsFile(FAST), more: OLD_CHECKS });
+    const call = session(w);
+    fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+    begin(w, call, 1, { fast: true });
+    // Another folder and another ending match no row, as with any row.
+    for (const other of ['tests/more/lines.check.cjs', 'lines.check.cjs', 'tests/lines.cjs',
+      'tests/lines.test.cjs']) {
+      const refused = call('run', 'targeted', other, '--inputs', w.inputs);
+      assert.equal(refused.status, 3, refused.out + refused.err);
+      assert.ok((refused.out + refused.err).includes(`${other} matches no targeted row of the ` +
+        'approved proposal.'), refused.out + refused.err);
+    }
+    listBoth(w, writeChecks(w, call));
+    // lockChecks runs scope checks and freeze first, and each must pass.
+    const { locked } = lockChecks(w, call);
+    assert.equal(locked.lines.at(-1), 'Locked 2 files in acceptance-lock: Pushed acceptance-lock ' +
+      'version 1.', locked.out + locked.err);
+    assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
+      .map((one) => one.command), ['node check-runner.cjs tests/lines.check.cjs',
+      'node check-runner.cjs tests/header.check.cjs']);
+    const ran = call('run', 'locked', '--inputs', w.inputs);
+    assert.equal(ran.status, 0, ran.out + ran.err);
+    assert.match(ran.lines.at(-1), /^Ran 2 locked checks of acceptance-lock version 1 on /);
+  });
+
+test('on the fast track, scope checks refuses a changed file beside a file that the row lists',
+  () => {
+    const w = work({ fast: true, proposal: listsFile(FAST), more: OLD_CHECKS });
+    const call = session(w);
+    begin(w, call, 1, { fast: true });
+    writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+    writeFile(w, 'tests/old.check.cjs', 'two\n');
+    writeFile(w, 'tests/more/lines.check.cjs', CHECK_1);
+    const scoped = call('scope', 'checks', '--inputs', w.inputs);
+    assert.equal(scoped.lines.at(-1), 'Checked 3 changed paths against the paths that a ' +
+      'targeted row of the proposal matches: 2 outside.', scoped.out + scoped.err);
+    assert.ok(scoped.out.includes('"tests/old.check.cjs" is at the base: each check of the ' +
+      'fast track is a new file.'), scoped.out);
+    assert.ok(scoped.out.includes('"tests/more/lines.check.cjs"'), scoped.out);
+    assert.ok(!scoped.out.includes('"tests/lines.check.cjs"'), scoped.out);
+  });
+
+test('with a build plan, a targeted row that lists a file matches only that file', () => {
+  const w = work({ plan: listsFile(PLAN), more: OLD_CHECKS });
+  const call = session(w);
+  begin(w, call);
+  const refused = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
+  assert.equal(refused.status, 3, refused.out + refused.err);
+  assert.ok((refused.out + refused.err).includes('tests/lines.check.cjs matches no targeted ' +
+    'row of build-plan version 1.'), refused.out + refused.err);
 });
 
 test('a small bug fix with no check that fails before the change locks nothing', () => {
@@ -4509,14 +4569,22 @@ test('a helper is no locked file: lock --verify and run locked pass a changed on
     /or a last line that starts with "Ran no locked check", end as "Failures" lists\./);
 });
 
-test('the writer gives each check a path that matches the Test files of a targeted row', () => {
+test('the writer and the reviewer take a new check beside a file that a row lists', () => {
+  says(section(skill('writing-acceptance-checks'), 'Where each check goes'), 'In that ' +
+    'proposal, a row that lists a file, such as `tests/export.test.ts`, also matches a new ' +
+    'path in the same folder whose name is the same from its first dot, such as ' +
+    '`tests/export-header.test.ts`.');
+  says(section(CHECKING, 'Review of the checks'), 'a row that lists a file also matches a new ' +
+    'path in the same folder whose name is the same from its first dot.');
+});
+
+test('the writer gives each check a path that a targeted row matches', () => {
   // run targeted, probe and lock stop on a check path that no targeted row matches, that two
   // rows match, or with a first -; checks of two criteria share no folder of a
   // {folder} row.
   const command = section(skill('writing-acceptance-checks'), 'The command');
-  says(command, 'Give each check a path that matches the Test files of exactly one targeted ' +
-    'row of the build plan, with no `-` first: `run targeted`, `probe` and `lock` stop on ' +
-    'another path.');
+  says(command, 'Give each check a path that exactly one targeted row matches, with no `-` ' +
+    'first: `run targeted`, `probe` and `lock` stop on another path.');
   says(command, 'Put checks of two criteria that share a folder under a `{folder}` row in one ' +
     'test file, or in separate folders.');
 });
