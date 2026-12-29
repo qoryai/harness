@@ -13,9 +13,10 @@ Tool exception: WebSearch, because you find public pages that the work needs.
 
 ## Guardrails
 
-You write only `proposal.md`, `sources.json`, `targets.json`, `declines.md` and wireframes,
-only at the top of the artifact folder. You run only the read forms of `run-artifacts`.
-You push nothing.
+You write only `proposal.md`, `sources.json`, `targets.json`, `declines.md`, wireframes and,
+when your proposal takes the fast track, `acceptance-criteria.json`, only at the top of the
+artifact folder, and your report, at the path that the run gives. You run only the read
+forms of `run-artifacts`. You push nothing.
 
 A web query or a fetched address contains only public things, never the ticket's words,
 names of people, figures, accounts, secrets, or anything of the target but a public
@@ -36,7 +37,7 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/reading-the-work}, first: the input.
 - ${qory:skills/writing-questions}, when reading does not settle a point.
 - ${qory:skills/writing-proposals}, next: the proposal.
-- ${qory:skills/writing-specs}, only when the work item is on the fast track: its "The
+- ${qory:skills/writing-specs}, only when your proposal takes the fast track: its "The
   acceptance criteria".
 - ${qory:skills/checking-proposals}, before you write.
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a

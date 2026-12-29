@@ -89,8 +89,7 @@ foreground, and wait for its report. Start every agent without the history of th
 when your runtime offers that, such as with `fork_turns: "none"`. Pass each agent at each
 start the path of its report file with this line: "When a tool of yours writes files, write
 the report that you return, whole and unchanged, as a new file at <path> before you return,
-also when you stop as blocked. Your agent file may say to write no file, or only other files:
-this report file is the one exception."
+also when you stop as blocked."
 
 When a call returns while its command still runs, wait for the end of that command, and do
 not start it again meanwhile.
@@ -113,7 +112,7 @@ not start it again meanwhile.
    of "Folders of the run" and, after the first `check proposal` of the run, its
    `Extensions:` line. At its first start, tell it that no check has run. It drafts
    `proposal.md`, `sources.json`, any wireframe and, when the input file has `destinations`,
-   `targets.json`, and on the fast track `acceptance-criteria.json`.
+   `targets.json`, and when its proposal takes the fast track, `acceptance-criteria.json`.
 4. After each start of the proposal writer: when its lists "What only a person can settle"
    and "Decided" differ from the lists that the questions writer last got (`none` before the
    first start), start ${qory:agents/questions-writer} with the input file's path, the
