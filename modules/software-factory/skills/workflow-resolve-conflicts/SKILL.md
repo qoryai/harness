@@ -101,8 +101,8 @@ qory commits each merge.
    - The change is not the cause, or it could not run: take back each merge, and stop the run
      with a line, as "Failures" lists: "The run stopped at the tests after the merge, because
      <cause>." `<cause>` is "<what> also fails without the merge", "<what> could not run:
-     <why, in one clause>", or "no test could run". `<what>` is the test file, or "the build"
-     for `run build`.
+     <why, in one clause>", or "no test could run". `<what>` is the test file, "the build",
+     or for the project's `test` command, "the test command".
 6. With no red call, run in `.`, off the Fast track, `scope --plan --inputs <inputs>`, then
    `lock --verify`, and in a named change request's folder `scope --plan --inputs <inputs>
    --folder <name>`: it allows that change request's files and the conflicts of its base.
