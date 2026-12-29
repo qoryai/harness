@@ -160,9 +160,9 @@ its code, and the file itself when it is a test file. A renamed file counts at i
 and a deleted file has no test.
 
 The developer runs `run build`, then `run targeted '<path>'` for each of these test files
-that a `targeted` row matches, one path per call, repairs what its change made red, and
-reports each other red test with its last line. It never weakens, skips or deletes a test.
-Under `Checks:` it reports one line per touched file:
+that a `targeted` row matches, one path per call, repairs what its change, or the
+merge that it resolves, made red, and reports each other red test with its last line. It
+never weakens, skips or deletes a test. Under `Checks:` it reports one line per touched file:
 `- <touched file>: <those test files, or none>`.
 
 ## Preflight
