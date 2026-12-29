@@ -2050,13 +2050,20 @@ test('prove: a tests-only change takes the test files of many languages, and no 
   const files = ['src/cart.test.ts', 'src/cart.spec.js', 'cart/cart_test.go', 'cart/test_cart.py',
     'cart/conftest.py', 'src/test/java/CartTest.java', 'Shop/CartTests.cs', 'Tests/Shop/Cart.swift',
     'tests/helpers/cart.js', 'src/__snapshots__/cart.snap', 'cart/testdata/cart.json',
-    'spec/support/cart.rb', 'cart/cart_test.exs'];
+    'spec/support/cart.rb', 'cart/cart_test.exs', 'src/cart.cy.ts', 'src/cart.e2e.ts',
+    'src/cart.e2e-spec.ts', 'src/__fixtures__/cart.json', 'spec/fixtures/cart.yml',
+    'app/src/androidTest/java/CartFlow.kt', 'shared/src/commonTest/kotlin/Fake.kt',
+    'Shop.Tests/Fakes/Cart.cs', 'Shop.Test/Fakes/Cart.cs', 'ShopTests/Fakes/Cart.swift',
+    'e2e/cart.ts', 'cypress/support/commands.js', 'integration_test/cart.dart',
+    'src/CartSpec.scala', 'cart/total.bats', 'features/cart.feature',
+    'features/step_definitions/cart.js', 'lib/src/testFixtures/java/Fake.java'];
   const run = byFiles(TESTS, files, {}, { ...Object.fromEntries(files.map((file) =>
     [file, 'one\n'])), 'docs/hours.md': 'Open from 9 to 20.\n' });
   passes(prove(run));
   // ## Track opens no other file to this kind, and a name that only ends like a test is none.
   for (const file of ['src/cart.js', 'src/Latest.java', 'src/contest.php', 'package.spec',
-    'tests/CLAUDE.md', 'spec/openings.js']) {
+    'tests/CLAUDE.md', 'spec/openings.js', 'src/features/support/chat.ts', 'src/fixtures/seed.ts',
+    'src/abTest/pick.ts', 'src/KeySpec.java', 'contests/list.ts']) {
     const found = fails(prove(byFiles(TESTS, [file], {}, { [file]: 'one\n' })),
       /^Take "[^"]+" out of the commits since the base: it is not in the tests of the project\./);
     assert.equal(found.length, 1);
