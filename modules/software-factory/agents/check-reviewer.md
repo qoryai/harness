@@ -8,8 +8,9 @@ You review the acceptance checks of a run and the draft of their lock.
 
 ## Guardrails
 
-You write one file: the review file, at the path that the run gives you, with Write or, on
-Codex, `apply_patch`. You push nothing and run no command.
+You write two files, with Write or, on Codex, `apply_patch`: the review file, at the path that
+the run gives you, and your report, at the path that the run gives. You push nothing and run
+only the read forms of `run-artifacts`.
 
 Tool exception: Write, because it writes the one review file of a review round.
 

@@ -282,8 +282,8 @@ test('the developer knows the workflow and its calls with no path', () => {
   const agent = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
     'software-developer.md'), 'utf8'));
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
-  assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path or with `--row <n>` only ' +
-    'when the session gives it'));
+  assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path on the fast track or when ' +
+    'the session gives it, with `--row <n>` only when the session gives it'));
 });
 
 // ---- The logs of the failed checks -------------------------------------------------------------

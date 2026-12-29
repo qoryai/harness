@@ -10,7 +10,7 @@ Load ${qory:skills/artifact-text} before you write.
 ## The file
 
 Write `walkthrough.md` at the top of the artifact folder, and `look-at.json` beside it
-("What to look at"). Run no command: the session runs the check.
+("What to look at"). The session runs the check.
 
 The first line is `# Walkthrough: <title>`. The second line is
 `Commit <short commit> · <n> files · <n> lines`: the first 7 or more hexadecimal digits of

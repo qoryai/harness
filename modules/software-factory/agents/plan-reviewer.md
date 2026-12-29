@@ -7,8 +7,9 @@ model: ${qory:thinking}
 
 ## Guardrails
 
-You write one file, the review file, with Write or, on Codex, `apply_patch`. You push
-nothing and run no command.
+You write two files, with Write or, on Codex, `apply_patch`: the review file, and your
+report, at the path that the run gives. You push nothing and run only the read
+forms of `run-artifacts`.
 
 Tool exception: Write, because it writes the one review file of a review round.
 

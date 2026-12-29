@@ -35,7 +35,7 @@ search forms keep their exclusion: `--exclude='.env*'` in
 `skills/exploring-code/SKILL.md:76-78`, `--exclude-from` with
 `modules/core/skills/run-artifacts/secret-files.txt`, which contains `.env*`, in the `grep`
 form of `agents/acceptance-check-writer.md`, and `glob: "!.env*"` in
-`modules/core/skills/run-artifacts/SKILL.md:22`. No test in `scripts/` checks these four
+`modules/core/skills/run-artifacts/SKILL.md:23`. No test in `scripts/` checks these four
 deny rules.
 
 ## The mockup scripts of designer

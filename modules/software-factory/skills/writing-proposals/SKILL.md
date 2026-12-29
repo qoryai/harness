@@ -216,15 +216,15 @@ pattern matches; with `none`, no line.
 
 ## The acceptance criteria
 
-On the fast track, write `acceptance-criteria.json` at the top of the artifact folder, as
-"The acceptance criteria" of `writing-specs` lists, and list it under `Files:` in your
-report. A member approves them with the proposal. Each criterion rests on the exact change
-of `## Track`, as the fast track has no spec. The check is `Demo: <title>` for a change that
-a person sees on a page, with the page as the title, when the `serve` row has a command and
-the line `App address:`; `Tests` for a change that a test of the repository's test tool can
-show, with a `targeted` row; else `Person`. A small bug fix has at least one criterion with
-`Tests`, else write "Standard track.". A tests-only change has none with `Tests`. On the
-standard track, write no criteria: Shape writes them.
+When your proposal takes the fast track, write `acceptance-criteria.json` at the top of the
+artifact folder, as "The acceptance criteria" of `writing-specs` lists, and list it under
+`Files:` in your report. A member approves them with the proposal. Each criterion rests on
+the exact change of `## Track`, as the fast track has no spec. The check is `Demo: <title>`
+for a change that a person sees on a page, with the page as the title, when the `serve` row
+has a command and the line `App address:`; `Tests` for a change that a test of the
+repository's test tool can show, with a `targeted` row; else `Person`. A small bug fix has
+at least one criterion with `Tests`, else write "Standard track.". A tests-only change has
+none with `Tests`. On the standard track, write no criteria: Shape writes them.
 
 ## The sources
 

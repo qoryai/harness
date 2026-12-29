@@ -10,7 +10,7 @@ description: Load before you write demo scenarios.
 Write `demo-scenarios.md` at the top of the artifact folder from the newest
 `acceptance-criteria`, `spec` and `mockup`, whose `screens.json` has the screen ids. A
 criterion wins over a mockup page. Edit the run's copy of the newest `demo-scenarios` when
-one exists. With no version and no criterion planned as `Demo`, write no file, and report
+one exists. With no version and no criterion planned as `Demo`, write no draft, and report
 its `- none:` line under "Files:".
 
 ## The format
@@ -80,7 +80,7 @@ No scenario contradicts a point of the spec's `## Not in this work item`.
 
 When the newest version has scenarios and none is left, write `demo-scenarios.md` with 0
 bytes: no summary, no heading and no blank line. When the newest version is empty too, write
-no file, and report its `- none:` line under "Files:".
+no draft, and report its `- none:` line under "Files:".
 
 With an empty file, report the note under "Version note:", one item per line, each ending
 with a full stop:

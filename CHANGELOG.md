@@ -5352,6 +5352,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The section `## Guardrails` of each agent lists every file that a run asks of it: its report,
+  and for the proposal writer `acceptance-criteria.json` when its proposal takes the fast track.
+  No agent's guardrails forbid the shell commands that read files, the one way to read a file
+  on Codex. Before, an agent that followed its guardrails to the letter stopped as blocked,
+  and the run ended.
 - Resolve conflicts no longer stops when no touched file has a test and the run has no
   acceptance lock, as with no acceptance criteria. It runs only the checks of the build plan.
   Before, it also ran the locked checks, found no lock, and stopped although the tests were

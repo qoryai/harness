@@ -252,19 +252,21 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   assert.match(agent('check-reviewer'), /\ntools: Read, Grep, Glob, Skill, Write\n/);
   const writer = agent('acceptance-check-writer');
   // Claude Code removes Glob and Grep from an agent that also lists Bash, so the writer lists
-  // no Glob or Grep. It reads with Read and lists and searches with three shell forms, which
+  // no Glob or Grep. It reads with Read, or on Codex, which has no Read, with the forms of
+  // run-artifacts that read one file. It lists and searches with three shell forms, which
   // the allow list of qory for the check-writer session matches byte for byte.
   assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
   const forms = ["ls -a '<folder>'", "find '<folder>' -name '<pattern>'",
     'grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/' +
       "secret-files.txt -- '<word>' '<folder>'"];
   assert.deepEqual(fenced(section(writer, 'Guardrails')).split('\n'), forms);
-  says(section(writer, 'Guardrails'), 'and these three forms, which list a folder, find files ' +
+  says(section(writer, 'Guardrails'), 'when you lack Read, the forms of `run-artifacts` that ' +
+    'read one file; and these three forms, which list a folder, find files ' +
     'by name and search files for a word. Run one plain command in each call, with a folder of ' +
     'the target as `<folder>`:');
   says(section(writer, 'Guardrails'), 'These three forms replace each shell form that a skill ' +
-    'you load lists to list, search or read files, such as the forms of `run-artifacts` and ' +
-    '`exploring-code`. You read files with Read, and list no links.');
+    'you load lists to list or search files, such as the forms of `run-artifacts` and ' +
+    '`exploring-code`. With Read, read files only with it. List no links.');
   assert.doesNotMatch(writer, /\bGlob\b|\bGrep\b|You run no `ls`/);
   // The file that the grep form reads keeps files with secrets out of a search.
   assert.equal(read(ROOT, 'modules/core/skills/run-artifacts/secret-files.txt'), '.env*\n');
@@ -5054,7 +5056,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   const reviewer = agent('check-reviewer');
   assert.match(reviewer, /\ntools: Read, Grep, Glob, Skill, Write\n/);
   assert.ok(!reviewer.includes('Writer reports:'));
-  says(reviewer, 'You write one file: the review file, at the path that the run gives you');
+  says(reviewer, 'the review file, at the path that the run gives you, and your report, at the ' +
+    'path that the run gives.');
   says(reviewer, 'Write it as the section "The review file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the review file');
   says(order, 'also when no file changed.');

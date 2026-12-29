@@ -53,8 +53,9 @@ folder.
 
 ## Tests
 
-Add or change a test for each branch or calculation that you add. Add no skip, xfail or only
-mark. Keep green every test that passed at the start.
+Add or change a test for each branch or calculation that you add, on the fast track only in a
+file that you may change. Add no skip, xfail or only mark. Keep green every test that passed
+at the start.
 
 Also write a test for each part of a `Demo` criterion of your row that its scenario does not
 show, such as the page title. Read both in the newest `acceptance-criteria` and

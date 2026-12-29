@@ -12212,22 +12212,37 @@ test('report: on a report file that does not exist, the session writes the retur
     assert.equal(result.status, 3);
   });
 
-test('report: the guardrails of each read-only agent allow its report file', () => {
-  const allowed = 'You read only, and write only one file: your report, at the path that the ' +
-    'run gives.';
+test('report: the guardrails of each agent allow its report or review file, and reading', () => {
+  // Catches: an agent that follows its guardrails to the letter, and writes no report, or on
+  // Codex, where the shell is the one way to read a file, reads none.
+  const report = 'your report, at the path that the run gives';
+  // The agents of a review session write the review file alone, and get no path of a report.
+  const review = /You write one file: the report, at (?:the path `report`|`<reports>\/)/;
   const agents = fs.readdirSync(MODULES, { recursive: true })
     .filter((file) => /(^|\/)agents\/[^/]+\.md$/.test(file));
-  let readOnly = 0;
+  let reports = 0;
   for (const file of agents) {
     const agent = fs.readFileSync(path.join(MODULES, file), 'utf8');
-    if (!/^tools:.*\bWrite\b/m.test(agent)) continue;
     const guardrails = agent.split('\n## Guardrails\n')[1].split('\n## ')[0].replace(/\s+/g, ' ');
-    assert.doesNotMatch(guardrails, /you write no file|you write, /i, file);
+    assert.doesNotMatch(guardrails, /run no command(?:\.|,(?! except)| and)/, file);
+    if (review.test(guardrails)) continue;
+    reports += 1;
+    assert.ok(guardrails.includes(report), file);
     if (!/^writes: \[\]$/m.test(agent)) continue;
-    readOnly += 1;
-    assert.ok(guardrails.includes(allowed), file);
+    assert.ok(guardrails.includes(`You read only, and write only one file: ${report}.`), file);
   }
-  assert.ok(readOnly > 0);
+  assert.ok(reports > 0 && reports < agents.length);
+});
+
+test('the guardrails of the proposal writer list each file that it writes', () => {
+  // Catches: a proposal writer that stops as blocked, as the fast track asks it for a file
+  // that its guardrails do not list.
+  const writer = fs.readFileSync(path.join(MODULES, 'software-factory/agents/proposal-writer.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(writer.includes('You write only `proposal.md`, `sources.json`, `targets.json`, ' +
+    '`declines.md`, wireframes and, when your proposal takes the fast track, ' +
+    '`acceptance-criteria.json`, only at the top of the artifact folder, and your report, at ' +
+    'the path that the run gives.'));
 });
 
 test('report: the agent writes its report file, or the session copies the report it returned',
@@ -12235,8 +12250,7 @@ test('report: the agent writes its report file, or the session copies the report
     const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
     const line = '"When a tool of yours writes files, write the report that you return, whole ' +
       'and unchanged, as a new file at <path> before you return, also when you stop as ' +
-      'blocked. Your agent file may say to write no file, or only other files: this report ' +
-      'file is the one exception."';
+      'blocked."';
     for (const file of ['core/skills/running-a-workflow/SKILL.md',
       'software-factory/skills/workflow-analyze-request/SKILL.md']) {
       const skill = text(file);

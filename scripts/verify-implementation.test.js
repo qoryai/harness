@@ -2842,17 +2842,19 @@ test('with no lock, Verify runs matrix --no-lock; the fast track writes its crit
   inOrder(read('skills', 'workflow-implement-fast-track', 'SKILL.md'),
     '`--pushed screenshot/<name>/<N>`, with the name and the version that the push printed');
   inOrder(read('skills', 'workflow-analyze-request', 'SKILL.md'),
-    'and on the fast track `acceptance-criteria.json`', 'start ${qory:agents/spec-review}',
+    'and when its proposal takes the fast track, `acceptance-criteria.json`',
+    'start ${qory:agents/spec-review}',
     'the line "Fast track: no spec"',
     '<qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json');
   inOrder(read('skills', 'writing-proposals', 'SKILL.md'), 'App address: ',
-    '## The acceptance criteria', 'On the fast track, write `acceptance-criteria.json`',
+    '## The acceptance criteria', 'When your proposal takes the fast track, write ' +
+    '`acceptance-criteria.json`',
     'The check is `Demo: <title>`', 'when the `serve` row has a command and the line ' +
     '`App address:`; `Tests` for a change that a test of the repository\'s test tool can ' +
     'show, with a `targeted` row; else `Person`.');
   // Each agent loads the skill of the other's half only on the fast track.
-  inOrder(read('agents', 'proposal-writer.md'), '${qory:skills/writing-specs}, only when the ' +
-    'work item is on the fast track');
+  inOrder(read('agents', 'proposal-writer.md'), '${qory:skills/writing-specs}, only when ' +
+    'your proposal takes the fast track');
   inOrder(read('agents', 'spec-reviewer.md'), '${qory:skills/writing-proposals}, only when ' +
     'the input has the line "Fast track: no spec"',
     'There no rule of `checking-specs` on a spec applies');
