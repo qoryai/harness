@@ -4901,7 +4901,9 @@ test('run, then diff and probe: an untracked result file is no change', () => {
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   assert.equal(call(dir, ['freeze', 'deliverable:d-1']).status, 0);
   assert.equal(call(dir, ['run', 'targeted']).status, 0);
-  assert.ok(fs.existsSync(path.join(dir, 'out/junit.xml')));
+  // The run removed the file that it made, and a tool that runs outside the verb leaves one.
+  assert.ok(!fs.existsSync(path.join(dir, 'out/junit.xml')));
+  write(dir, 'out/junit.xml', '<testsuites/>\n');
   assert.equal(call(dir, ['diff', '--from', start]).status, 0);
   write(dir, '.qory/artifacts/p.patch', PATCH('exports.add = (a, b) => b + a;', 'exports.add = (a, b) => a - b;'));
   assert.equal(call(dir, ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js']).status, 0);
@@ -8401,10 +8403,9 @@ const FRESH = (name) =>
   `if (require('fs').existsSync('out/${name}.xml')) throw new Error('old');\n`;
 
 test('run locked --second-run: two targeted rows run in a copy with no Result file of the ' +
-  'first run', () => {
+  'checkout', () => {
   // Catches: the copy of a further repository made with the Result files of the top folder,
-  // which copies the Result file of the row of its check from the first run, so that check
-  // turns red.
+  // which copies the Result file of the row of its check, so that check turns red.
   const row = (name, tests, tool) => `| targeted | \`node ${tool} ${name}\` | \`${tests}\` | ` +
     `\`out/${name}.xml\` | junit | none | found: \`package.json:7\` |`;
   const dir = checkout(PLAN({ targeted: [row('unit', 'tests/**', 'tool/named.js'),
@@ -8425,14 +8426,20 @@ test('run locked --second-run: two targeted rows run in a copy with no Result fi
   commitFiles(web, 'notes', { 'checks/notes.txt': 'x\n' });
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
     { path: dir, commit }, { path: web, commit: start }] } })];
-  const got = twice(dir, { inputs });
+  const first = call(dir, ['run', 'locked', ...inputs]);
+  assert.equal(first.status, 0, first.out);
+  // The first run removed the Result files that it made. A tool that runs outside the verb
+  // leaves one in each repository.
+  const left = [path.join(dir, 'out/unit.xml'), path.join(web, 'out/web.xml')];
+  assert.deepEqual(left.map((file) => fs.existsSync(file)), [false, false]);
+  write(dir, 'out/unit.xml', '<testsuites/>\n');
+  write(web, 'out/web.xml', '<testsuites/>\n');
+  const got = call(dir, ['run', 'locked', '--second-run', ...inputs]);
   assert.equal(got.status, 0, got.out);
   assert.match(got.lines.at(-1), /^Ran 2 locked checks again on .*: 2 same, 0 different\.$/);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.state]),
     [['ac-1', 'green'], ['ac-2', 'green']]);
-  // The first run left the Result file of each row in its repository.
-  assert.ok(fs.existsSync(path.join(dir, 'out/unit.xml')));
-  assert.ok(fs.existsSync(path.join(web, 'out/web.xml')));
+  assert.deepEqual(left.map((file) => fs.existsSync(file)), [true, true]);
   assert.deepEqual(copies(), []);
 });
 

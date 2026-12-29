@@ -131,9 +131,11 @@ module.exports = (lib) => {
   // changed returns the path of each file of the checkout that differs from its head, an
   // untracked file that git does not ignore included. The paths of porcelain v1 start at the
   // top of the checkout, also from a subfolder, and a rename has its source in the next part.
-  // qory keeps .qory out of every commit, so its files count as none.
-  function changed(io) {
-    const ran = git(io, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
+  // qory keeps .qory out of every commit, so its files count as none, and neither does an
+  // untracked Result file, as resultFiles of lib/plan.cjs finds it. at is the io of the checkout
+  // of the folder name, and io that of the call.
+  function changed(io, at, name) {
+    const ran = git(at, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
       '--ignore-submodules=none']);
     if (ran.status !== 0) {
       throw new Missing('Run checks.cjs step in the checkout of the work.\ngit status failed in ' +
@@ -141,14 +143,19 @@ module.exports = (lib) => {
     }
     const parts = ran.stdout.split('\0');
     const files = [];
-    for (let at = 0; at < parts.length; at += 1) {
-      const entry = parts[at];
+    const untracked = new Set();
+    for (let place = 0; place < parts.length; place += 1) {
+      const entry = parts[place];
       if (entry.length < 4) continue;
-      if (/^[RC]/.test(entry)) at += 1;
+      if (/^[RC]/.test(entry)) place += 1;
       const file = entry.slice(3);
+      if (entry.startsWith('??')) untracked.add(file);
       if (file !== '.qory' && !file.startsWith('.qory/')) files.push(file);
     }
-    return files;
+    if (!untracked.size) return files;
+    const top = git(at, ['rev-parse', '--show-toplevel']).stdout.trim();
+    return lib.changesOf({ top, changed: files, untracked }, null,
+      [...lib.resultFiles(io, top, name)]);
   }
 
   // listedFiles returns the paths of the list "Files:" of text, a report: the lines directly
@@ -193,7 +200,7 @@ module.exports = (lib) => {
   // roles.json binds it, and each start of the writer lists only the files of that start, so
   // every report counts. A listed path is from the working folder of io, or absolute, and git's
   // paths are from the top of each checkout, so each listed path and each Result file counts by
-  // its path from that top, as changesOf of lib/plan.cjs reads a Result file: a file of another
+  // its path from that top, as resultFiles of lib/plan.cjs has a Result file: a file of another
   // folder is listed by its path below the working folder. A path under .qory/, which the
   // harness writes, and a Result file of the build plan, of ## Commands for the working folder
   // and of ## Commands in <name> for another, the output of a check, count as none. A path of
@@ -226,18 +233,12 @@ module.exports = (lib) => {
       const top = realOf(shown.stdout.trim());
       // fromTop returns file, absolute or from the folder from, as a path from the top.
       const fromTop = (file, from) => path.relative(top, realOf(path.resolve(from, file)));
-      let results = [];
-      try {
-        results = Object.values(lib.readPlan(io, { none: true, folder: place.name }).commands)
-          .flat().map((row) => row.resultFile).filter(Boolean).map((file) => fromTop(file, top));
-      } catch (error) {
-        if (!(error instanceof Missing)) throw error;
-      }
+      const results = lib.resultFiles(io, top, place.name);
       const listed = new Set(given.map((file) => fromTop(file, cwd)));
-      missing.push(...[...new Set([...changed(place.io),
+      missing.push(...[...new Set([...changed(io, place.io, place.name),
         ...diff.stdout.split('\0').filter(Boolean)])]
         .filter((file) => file !== '.qory' && !file.startsWith('.qory/') &&
-          !results.includes(path.normalize(file)) && !listed.has(path.normalize(file)))
+          !results.has(path.normalize(file)) && !listed.has(path.normalize(file)))
         .map((file) => (place.name === '.' ? file : `${place.name}: ${file}`)));
     }
     if (!missing.length) return null;
@@ -453,7 +454,7 @@ module.exports = (lib) => {
     const before = ledger.steps.filter((row) => !all.includes(row) && here(row)).at(-1);
     const stopped = before && crashed.includes(before) && typeof before.base === 'string' &&
       follows(at, before.base, first) ? before : null;
-    const files = changed(at);
+    const files = changed(io, at, folder);
     // elsewhere returns the lines of command, a command of git that the session runs in another
     // folder, then step begin again, and cause: the path of the folder makes the first line too
     // long, so the command, with git -C and that path, is the second line. In the working
@@ -768,7 +769,7 @@ module.exports = (lib) => {
     // after their review, as
     // workflow-write-acceptance-checks (SKILL.md:130-134: "After each review") lists, so an
     // edit that no step committed is no finding of it: the call with --report checks the edits.
-    const files = row.kind === 'checks' && !reported ? [] : changed(at);
+    const files = row.kind === 'checks' && !reported ? [] : changed(io, at, began);
     if (files.length) {
       const differ = files.length === 1 ? 'file of the checkout differs'
         : 'files of the checkout differ';

@@ -7,7 +7,9 @@
 // - A file that was changed before, or that is in the Files of the running step, stays. Its
 //   line names it.
 // - A new file that git does not track stays, with no line.
-// When HEAD moved during the check, every file stays. The state of the check does not change.
+// - A new Result file that git does not track goes, with no line: the check has read it, and a
+//   later commit of every file would take it in. One from before the check stays, with no line.
+// When HEAD moved during the check, every other file stays. The state of the check does not change.
 'use strict';
 
 const fs = require('node:fs');
@@ -78,10 +80,15 @@ module.exports = (lib) => {
       return ['Look at git status: the files that this check changed could not be read.'];
     }
     const sign = (one) => (one ? `${one.kind} ${one.id} ${one.mode}` : 'clean');
+    const results = lib.resultFiles(io, top, name);
     const back = [];
     const stay = [];
     for (const file of [...new Set([...was.files.keys(), ...now.files.keys()])].sort()) {
       const [old, one] = [was.files.get(file), now.files.get(file)];
+      if (one && one.code === '??' && results.has(file)) {
+        if (!old) fs.rmSync(path.join(top, file), { force: true });
+        continue;
+      }
       if (sign(old) === sign(one) || (!old && one.code === '??') ||
         [old, one].some((side) => side && side.kind === 'folder')) continue;
       const free = !old && was.head === now.head && files !== null && !lib.covers(files, file);
