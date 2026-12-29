@@ -30,10 +30,10 @@
 // (startCopy). The start commit is the base of the attempt's first row in the build ledger on
 // the fast track, and the base of the folder's first row on another track (startOf). While
 // qory's merge of the base is in progress (mergeOf), it is the head of the work branch before
-// the merge, and run targeted with no path runs the test command of qory.yaml in a folder
-// whose commands have no targeted command, as with no build plan. The copy has the entries of
-// the checkout that git ignores, such as installed dependencies, but none under .qory. The last
-// line says red or green as for the checkout.
+// the merge, and in a folder with no targeted command, or with no section of commands in the
+// build plan, run targeted with no path runs the test command of qory.yaml. The copy has the
+// entries of the checkout that git ignores, such as installed dependencies, but none under
+// .qory. The last line says red or green as for the checkout.
 //
 // run targeted compares each skipped test with the start commit, or in a session with no step
 // and after a merge of the base with the base of the branch (skipBase): a test that is skipped
@@ -395,9 +395,9 @@ module.exports = (lib) => {
     const section = `## ${lib.commandsTitle(place.name)}`;
     // fit returns a finding whose first line names section, cut as folderLines cuts it.
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
-    const plan = lib.readPlan(pinned, { none: true, folder: place.name });
     const here = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
     const merge = mergeOf(io, given, here, place);
+    const plan = lib.readPlan(pinned, { none: true, folder: place.name, bare: Boolean(merge) });
     const work = toStart ? git.checkout(Missing, { ...io,
       cwd: toStart(here, read, place.name, merge) }, lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
