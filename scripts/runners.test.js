@@ -13105,6 +13105,38 @@ test('run: while a merge of the base is in progress, --start runs on the commit 
   }
 });
 
+test('run targeted: in fix-failed-checks, a folder with no targeted command runs the test command', () => {
+  // Catches: a fix that stops the run because no test could run, although the project has a test
+  // command, for a build plan with no targeted command, or with no section for a named change
+  // request.
+  const commands = { build: 'true', test: 'test "$(cat src/b.js)" = fixed' };
+  for (const [plan, name] of [[PLAN({ targeted: NO_FILE }), null], [PLAN(), 'r-2'],
+    [FOLDER_PLAN([NO_FILE]), 'r-2']]) {
+    const run = name ? inFolder(checkout(null), plan) : { dir: checkout(plan) };
+    const top = name ? run.folder : run.dir;
+    commitFiles(top, 'red', { 'src/b.js': 'red\n' });
+    const entry = { name: 'r-2', folder: '.qory/change-requests/r-2', why: 'named', commands,
+      harness_extensions: {} };
+    const ranIn = (workflow, ...argv) => {
+      const { env, home } = inRun(JSON.stringify({ qory: { run_id: 'run_1', harness_extensions: {},
+        workflow: { name: workflow }, start_artifacts: run.snapshot || snapshot(run.dir), commands,
+        start_commits: [run.dir, top].map((one) => ({ path: one, commit: sh(one, 'rev-parse', 'HEAD') })),
+        change_requests: name ? [{ name: 'r-1', folder: '.', why: 'source' }, entry] : [] } }));
+      return call(run.dir, ['run', ...argv, '--inputs', path.join(home, 'inputs.json'),
+        ...(name ? ['--folder', name] : [])], { env });
+    };
+    write(top, 'src/b.js', 'fixed\n');
+    const green = ranIn('fix-failed-checks', 'targeted');
+    assert.match(green.lines.at(-1), /^Ran targeted on [0-9a-f]{12} with uncommitted changes: green\.$/,
+      green.out + green.err);
+    assert.match(ranIn('fix-failed-checks', 'targeted', '--start').lines.at(-1),
+      /^Ran targeted on the start commit [0-9a-f]{12}: red\.$/);
+    assert.match(ranIn('fix-failed-checks', 'build').lines.at(-1), /: green\.$/);
+    // In Build, the build plan still needs a targeted command.
+    assert.notEqual(ranIn('implement-plan', 'targeted').status, 0);
+  }
+});
+
 test('merge_start: each folder of a run has the members of its entry of qory.change_requests', () => {
   const git = require(path.join(SKILL, 'lib/git.cjs'));
   const { readStart } = require(path.join(SKILL, 'lib/start.cjs'))({ ...CORE,

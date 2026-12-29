@@ -1901,8 +1901,9 @@ test('a build that needs a variable that is not set ends the step with a point, 
     'take none from `.env.example`, and guess none.');
   contains(oneLine(skill('changing-code')), 'run that check no more: quote those lines of its ' +
     'output under `Checks:` of your report');
-  contains(oneLine(skill('running-checks')), 'A red check whose output says that a variable is ' +
-    'not set runs once more, by the session, with `--start`');
+  contains(oneLine(skill('running-checks')), 'The session runs a red check once more with ' +
+    '`--start`, on the start commit, when its output says that a variable is not set, or when ' +
+    'it is a test of a touched file.');
   const call = session(w);
   lockFirst(w, call);
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
@@ -1924,7 +1925,7 @@ test('a build that needs a variable that is not set ends the step with a point, 
   assert.equal(quoted.status, 0, quoted.out + quoted.err);
   // The session runs the calls before run build, and does the section in place of run build.
   contains(oneLine(WORKFLOW), 'When the report of the agent quotes such lines of such a `run`, ' +
-    'do that section in place of that `run`.');
+    'do that section in place of that `run`, but not for a test of a touched file.');
   for (const argv of [['scope', 'deliverable:d-2'], ['run', 'lint'], ['run', 'types']]) {
     assert.equal(call(...argv, '--inputs', w.inputs).status, 0, argv.join(' '));
   }

@@ -82,8 +82,8 @@ with "A new check must fail a test before the build."
    files that cover the change, not all.
 3. After each agent of a step, the session runs `scope <step>`, then `run lint`,
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
-4. A red check whose output says that a variable is not set runs once more, by the session,
-   with `--start`, on the start commit.
+4. The session runs a red check once more with `--start`, on the start commit, when its
+   output says that a variable is not set, or when it is a test of a touched file.
 5. A reviewer runs `diff --from <commit>`, with the commit that the session passes, and
    reads the file whose path the line prints.
 6. `probe <patch> targeted <path>` proves a planted fault, with the patch in a file in the
@@ -160,8 +160,9 @@ its code, and the file itself when it is a test file. A renamed file counts at i
 and a deleted file has no test.
 
 The developer runs `run build`, then `run targeted '<path>'` for each of these test files
-that a `targeted` row matches, one path per call, and repairs what is red. It never weakens,
-skips or deletes a test. Under `Checks:` it reports one line per touched file:
+that a `targeted` row matches, one path per call, repairs what its change made red, and
+reports each other red test with its last line. It never weakens, skips or deletes a test.
+Under `Checks:` it reports one line per touched file:
 `- <touched file>: <those test files, or none>`.
 
 ## Preflight

@@ -294,7 +294,8 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       types`, `run build` or `run targeted` whose output in `.reports/runs/` says that a
       variable is not set, such as `Missing required env var: SITE_URL`, goes to "A variable
       that is not set" before any later call. When the report of the agent quotes such lines
-      of such a `run`, do that section in place of that `run`.
+      of such a `run`, do that section in place of that `run`, but not for a test
+      of a touched file.
    6. A `run targeted` counts as not red when each finding is that skipped tests could not
       be compared with the start commit, also beside a line "Name these files in your
       report", and the newest report of the agent has each file that they list, with the

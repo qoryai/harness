@@ -289,9 +289,10 @@ With no build plan, `run lint`, `run types` and `run build` run the commands of 
 and `run targeted` its `test` command, as on the fast track
 (`skills/running-a-software-workflow/verbs/run.cjs`). So `fix-failed-checks` and
 `resolve-conflicts` can fix a work item that started at Verify. While qory's merge of the
-base is in progress, `run targeted` with no path also runs that command in a folder with no
-`targeted` command in the build plan. A named change request has no `## Commands in <name>`:
-during that merge, each kind of `run` reads this as no commands, else it exits 3.
+base is in progress, and in `fix-failed-checks`, `run targeted` with no path also runs that
+command in a folder with no `targeted` command in the build plan. A named change request has no
+`## Commands in <name>`: in both cases, each kind of `run` reads this as no commands, else it
+exits 3.
 
 ### Feedback
 

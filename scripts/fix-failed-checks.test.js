@@ -255,7 +255,8 @@ test('no fix is committed before the tests of its touched files ran', () => {
     'touched files" of `running-checks` for each file that you change. ```', '7. When each is ' +
     'green, make the calls of "The tests of the touched files" of ' +
     '`running-a-software-workflow`, with `--inputs <inputs>`, but start no developer again. ' +
-    'The calls of step 5 count: make none of them twice.', 'Red, and the fix is the cause: do ' +
+    'The calls of step 5 count: run no test file again that they ran.',
+    'Red, and the fix is the cause: do ' +
     '"A check that stays failing".', 'Could not run: stop the run with a line, as "Failures" ' +
     'lists: "The run stopped at the tests of the fix, because <cause>." `<cause>` is "<what> ' +
     'could not run: <why, in one clause>" or "no test could run".', '8. Otherwise, also when a ' +

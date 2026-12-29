@@ -30,9 +30,9 @@
 // (startCopy). The start commit is the base of the attempt's first row in the build ledger on
 // the fast track, and the base of the folder's first row on another track (startOf). While
 // qory's merge of the base is in progress (mergeOf), it is the head of the work branch before
-// the merge, and in a folder with no targeted command, or with no section of commands in the
-// build plan, run targeted with no path runs the test command of qory.yaml. In fix-failed-checks
-// it is HEAD (fixing). The copy has the entries of the checkout that git ignores, such as
+// the merge, and in fix-failed-checks it is HEAD (fixing). In both, in a folder with no targeted
+// command, or with no section of commands in the build plan, run targeted with no path runs the
+// test command of qory.yaml. The copy has the entries of the checkout that git ignores, such as
 // installed dependencies, but none under .qory. The last line says red or green as for the
 // checkout.
 //
@@ -347,7 +347,7 @@ module.exports = (lib) => {
       return runIn(io, kind, paths, given, artifacts, again, folder, number,
         (here, read, name, merge) => {
           copy = startCopy(io, here.top, merge ? merge.draft
-            : fixing(io) ? here.commit : startOf(io, read, here, name));
+            : fixing(io, `run ${kind}`) ? here.commit : startOf(io, read, here, name));
           return copy;
         });
     } finally {
@@ -399,19 +399,21 @@ module.exports = (lib) => {
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
     const here = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
     const merge = mergeOf(io, given, here, place);
-    const plan = lib.readPlan(pinned, { none: true, folder: place.name, bare: Boolean(merge) });
+    // While a merge of the base is in progress, and in fix-failed-checks, no push may lack a test.
+    const tested = Boolean(merge) || fixing(io, `run ${kind}`);
+    const plan = lib.readPlan(pinned, { none: true, folder: place.name, bare: tested });
     const work = toStart ? git.checkout(Missing, { ...io,
       cwd: toStart(here, read, place.name, merge) }, lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
     // targeted takes the test command of qory.yaml, which covers each path; on the fast track
     // the paths of the checks of its criteria, and --row, run with the targeted rows of the
-    // approved proposal's ## Commands. While a merge of the base is in progress, no push may
-    // lack a test, so with no path a folder with no targeted command takes the test command too.
+    // approved proposal's ## Commands. With tested set and no path, a folder with no targeted
+    // command takes the test command too.
     const targeted = plan.commands.targeted || [];
     const full = kind === 'targeted' && (plan.none
       ? !(plan.fast && (paths.length || number) && targeted.length)
-      : Boolean(merge) && !paths.length && !number && !targeted.some((one) => one.command));
+      : tested && !paths.length && !number && !targeted.some((one) => one.command));
     if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
         [`${section} of the approved proposal has no targeted row.`]);
@@ -652,10 +654,10 @@ module.exports = (lib) => {
     return git.inProgress(here.top, io.env, found) ? found : null;
   }
 
-  // fixing reports whether the session of io is one of fix-failed-checks. It starts no step, and
-  // commits a fix only after its tests, so HEAD is the commit before the fix.
-  function fixing(io) {
-    const qory = starts.homeQory(io, 'run --start');
+  // fixing reports whether the session of io, which calls verb, is one of fix-failed-checks. It
+  // starts no step, and commits a fix only after its tests, so HEAD is the commit before the fix.
+  function fixing(io, verb) {
+    const qory = starts.homeQory(io, verb);
     return Boolean(qory) && isObject(qory.workflow) && qory.workflow.name === 'fix-failed-checks';
   }
 
