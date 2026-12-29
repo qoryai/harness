@@ -687,10 +687,11 @@ module.exports = (lib) => {
   // startOf returns the start commit of here, the checkout of the folder name of the run, for
   // run --start, with read the read of --inputs: on the fast track the base of the attempt's
   // first row in the build ledger (attemptBase of lib/feedback.cjs), on another track the base
-  // of the folder's first row. HEAD descends from it. With none, it exits 3.
+  // of the folder's first row, each as startIn of lib/start.cjs takes it: HEAD descends from it.
+  // With none, it exits 3.
   function startOf(io, read, here, name) {
-    const ok = (commit) => typeof commit === 'string' &&
-      git.descends(here.top, io.env, commit, here.commit);
+    const from = (commit) => (typeof commit === 'string'
+      ? starts.startIn(io, here.top, commit, here.commit) : null);
     const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
     let steps = [];
     try {
@@ -700,9 +701,9 @@ module.exports = (lib) => {
       if (!(error instanceof Missing)) throw error;
     }
     const first = read && read.track === lib.TRACK_LISTS.track
-      ? lib.attemptBase(steps, name, here.commit, lib.TRACK_STEP)
-      : (steps.find((row) => folderOf(row) === name && ok(row.base)) || {}).base;
-    if (ok(first)) return first;
+      ? from(lib.attemptBase(steps, name, here.commit, lib.TRACK_STEP))
+      : steps.filter((row) => folderOf(row) === name).map((row) => from(row.base)).find(Boolean);
+    if (first) return first;
     throw new Missing('Run --start only after step begin, from the checkout of the work.',
       ['The build ledger has no start commit of this checkout that HEAD descends from.']);
   }

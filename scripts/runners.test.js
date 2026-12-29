@@ -1522,6 +1522,35 @@ test('run --start: the start commit is the base of the first row in the build le
   assert.deepEqual(startCopies(), []);
 });
 
+test('run --start: after a member\'s session rewrote its commits, it is a commit before the change',
+  () => {
+    // Catches: the base of a later step, which has the change of the first one, so that a check
+    // that this change made red is red there too and counts as not its fault.
+    const dir = checkout(null);
+    const before = commitFiles(dir, 'tools', { 'tool/build.js': STARTED,
+      '.gitignore': '.qory/\ndeps/\n' });
+    write(dir, 'deps/lib.js', 'exports.x = 1;\n');
+    const start = commitFiles(dir, 'left', { 'notes/left.txt': 'left\n' });
+    sh(dir, 'reset', '-q', '--soft', 'HEAD~1');
+    const kept = commitFiles(dir, 'kept', { 'src/a.js': '// BROKEN\n' });
+    ledgerAt(dir, start);
+    const file = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+    const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
+    ledger.steps.push({ ...ledger.steps[0], id: 'deliverable:d-2', base: kept });
+    fs.writeFileSync(file, JSON.stringify(ledger));
+    commitFiles(dir, 'more', { 'src/b.js': 'exports.b = 1;\n' });
+    const inputs = inputsFile({ qory: { harness_extensions: {}, commands: {
+      build: 'node tool/build.js' } } });
+    const last = (deps) => call(dir, ['run', 'build', '--start', '--inputs', inputs],
+      { ...deps, env: { SITE_URL: 'http://localhost:3000' } }).lines.at(-1);
+    assert.equal(last(memberDeps()),
+      `Ran build on the start commit ${before.slice(0, 12)}: green.`);
+    // On a machine, it is the first base that HEAD descends from, as before.
+    assert.equal(last(memberDeps({}, true)),
+      `Ran build on the start commit ${kept.slice(0, 12)}: red.`);
+    assert.deepEqual(startCopies(), []);
+  });
+
 test('run --start: in fix-failed-checks, it is the commit before the fix', () => {
   // Catches: a fix that is held back for a failure of the commit it repairs, because the start
   // commit is that of a build ledger, or because --start finds none.
