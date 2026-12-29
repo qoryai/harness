@@ -125,8 +125,9 @@ const claude = (tool, args, agent) => ({ session_id: 's-1', transcript_path: '/t
   tool_input: args, tool_use_id: 'toolu_1',
   ...(agent ? { agent_id: 'a4d2c8f1e0b3a297', agent_type: agent } : {}) });
 
-// The tools that start an agent on Codex: the second is that of newer models.
-const CODEX_STARTS = ['spawn_agent', 'collaborationspawn_agent'];
+// The tools that start an agent on Codex, by model, and a tool of an MCP server that is none.
+const CODEX_STARTS = ['spawn_agent', 'collaborationspawn_agent', 'multi_agent_v1spawn_agent'];
+const MCP_SPAWN = 'mcp__other__spawn_agent';
 // codex returns the input of Codex for a call of tool with args, as the probe recorded it,
 // from the main session, or from an agent when agent is set.
 const codex = (tool, args, agent) => ({ session_id: '01a1df95-ebfe-71e0-8775-8259849b8df7',
@@ -1824,7 +1825,7 @@ test('an agent in the background is denied on Claude Code; an agent starts on Co
     assert.equal(guard(claude(tool, agent)), null);
   }
   // The calls that Codex sends, by model: it has no agent in the foreground, so each runs.
-  for (const tool of CODEX_STARTS) {
+  for (const tool of [...CODEX_STARTS, MCP_SPAWN]) {
     assert.equal(guard(codex(tool, { message: 'say done' })), null, tool);
   }
 });
@@ -1833,7 +1834,7 @@ test('agents and the main session start agents, and the background rule comes fi
   // Agents and the main session start agents.
   for (const type of ['harness:spec-writer', 'implementer', 'harness:reviewer-helper']) {
     assert.equal(guard(claude('Agent', { prompt: 'x' }, type)), null, type);
-    for (const tool of CODEX_STARTS) {
+    for (const tool of [...CODEX_STARTS, MCP_SPAWN]) {
       assert.equal(guard(codex(tool, { message: 'x' }, type)), null, `${tool} ${type}`);
     }
   }
@@ -6113,6 +6114,7 @@ test('an agent whose file has a writes key writes those files of the artifact fo
   for (const tool of CODEX_STARTS) {
     firstLine(call(codex(tool, { message: 'x' }, 'walkthrough-writer')), 'Start no agent');
   }
+  assert.equal(call(codex(MCP_SPAWN, { message: 'x' }, 'walkthrough-writer')), null);
   // A link at the name, or a second hard link of the file, writes another file.
   const elsewhere = next('scoped-target');
   fs.writeFileSync(elsewhere, 'x');
