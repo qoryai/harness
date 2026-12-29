@@ -53,7 +53,10 @@ its `event.key` is the head commit of `.` at the start of the session. When that
 `event.failed_checks`, `checks.cjs logs` writes the end of each failed job's log to
 `.reports/failed-checks/<n>.log` of the artifact folder. A test that a log names as failed and
 that passes in the run can depend on timing or order: the developer makes it fail on purpose
-before the repair. After a repair, the test files of the log must pass ten times.
+before the repair. After a repair, the test files of the log must pass ten times. Before the
+commit of each fix, the run runs the tests of its touched files, as Resolve conflicts does for
+a merge. When the fix breaks a test, the run commits no such fix. A test that also fails without
+the fix does not hold it back. When a test cannot run, or none can, the run stops.
 
 ### The start of a change request
 
@@ -199,6 +202,11 @@ The sequence (`process.yaml:103-130`):
    notes: the first escalation of the stage that a member resolved after the step ended must
    be the accept (`accepted`).
 3. A loop of at most 2 rounds of `implement-plan` and `review-implementation`.
+
+In each step, `implement-plan` runs the check of the step, then the tests of the files that the
+step changed, one test file per call (`skills/workflow-implement-plan/SKILL.md`, "A step"). A
+red one makes the attempt red, unless it fails in the same way on the commit before the build. A
+locked check is none of these tests: it fails until its deliverable is built.
 
 When a file of the change matches the `paths` of a reviewer of the screens, `implement-plan`
 takes pictures of the changed pages after its last step and pushes each page as a `screenshot`

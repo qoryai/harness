@@ -1134,6 +1134,67 @@ test('the session builds two deliverables as two frozen commits with two ledger 
   assert.match(again.lines.at(-1), /^Replay deliverable:d-1 from pass 1: /);
 });
 
+test('a step runs the tests of its touched files, and only one that failed before the build ' +
+  'too is not red', () => {
+  // Catches: a test of a changed file that nobody ran, a step that fails for a test that was red
+  // before the build, and a test that an earlier step broke taken as such a one.
+  const step = section(WORKFLOW, 'A step');
+  inOrder(step, 'Add the line "Do \'The tests of the touched files\' of `running-checks` for ' +
+    'each file that this step changes, also in an earlier attempt. No locked check is one of ' +
+    'these tests."', 'The targeted checks of a step:', 'Then, in each step, make the calls of ' +
+    'item 2 alone of "The tests of the touched files" of `running-a-software-workflow`, for ' +
+    'the lines of the newest report', 'none for a locked check, or for a path that a call of ' +
+    'the list ran.', 'make it once more with `--start`, on the commit before the build, in ' +
+    'place of "A variable that is not set". When it fails there in the same way, it is not red.');
+  contains(section(skill('running-a-software-workflow'), 'The tests of the touched files'),
+    '2. `run targeted \'<path>\'` for each test file of those lines, one path per call.');
+
+  const w = work();
+  const checks = { 'tests/old.check.cjs': "module.exports = [['old', () => { throw new " +
+    "Error('It was red before.'); }]];\n", 'tests/empty.check.cjs': HEADER_TEST
+    .replace("[{ id: 1 }]).split('\\n')[0], 'id'", "[]), ''") };
+  for (const [file, text] of Object.entries(checks)) writeFile(w, file, text);
+  assert.equal(commitChanges(w, 'Add tests').status, 0);
+  w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  const data = JSON.parse(read(w.inputs));
+  data.qory.start_commits[0].commit = w.start;
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const call = session(w);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  const begin = (id) => assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs',
+    w.inputs, ...stepFiles(w)).status, 0);
+  const extra = (name, ...more) => call('run', 'targeted', `tests/${name}.check.cjs`, '--inputs',
+    w.inputs, ...more);
+  const state = (got) => [got.status, /: (green|red),/.exec(got.lines.at(-1))[1]];
+
+  begin('deliverable:d-1');
+  writeFile(w, 'src/orders.cjs', LINES);
+  assert.ok(checksOf(w, call, 'deliverable:d-1', LOCKED_1));
+  assert.deepEqual(state(extra('empty')), [0, 'green']);
+  const [here, before] = [extra('old'), extra('old', '--start')];
+  assert.deepEqual([state(here), state(before)], [[0, 'red'], [0, 'red']]);
+  assert.ok(before.lines.at(-1).startsWith('Ran targeted on the start commit '));
+  // The red calls do not stop the freeze and the end of the step.
+  const frozen = call('freeze', 'deliverable:d-1', '--inputs', w.inputs);
+  assert.match(frozen.lines.at(-1), /^Froze deliverable:d-1 as commit /, frozen.out);
+  const written = report(w, 'software-developer', writerReport(['src/orders.cjs'],
+    'The export has one line per order.'));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  assert.equal(call('step', 'end', 'deliverable:d-1', 'done', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+
+  // The header breaks the test of the empty export, which --start runs before all steps.
+  begin('deliverable:d-2');
+  writeFile(w, 'src/orders.cjs', HEADER);
+  assert.deepEqual(state(extra('empty')), [0, 'red']);
+  const start = extra('empty', '--start');
+  assert.deepEqual(state(start), [0, 'green']);
+  const { steps } = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
+  assert.notEqual(steps[0].base, steps.at(-1).base);
+  assert.ok(start.lines.at(-1).includes(steps[0].base.slice(0, 12)), start.out);
+});
+
 // scriptStep runs the step id of the demo script of scenario-1 with text, the draft that
 // check-reviewer passed, and stores it as version number, as the skill of the demo surface does.
 // more is further arguments of step end.

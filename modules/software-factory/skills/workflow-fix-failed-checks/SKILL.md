@@ -38,9 +38,9 @@ on. The `note` names the failed checks.
    point "The change has a conflict with its base.", and with no open note with "No check
    failed on the change." Run the `find` of "Further repositories" of
    `running-a-software-workflow`, and no `checks.cjs fixes`.
-2. Read with `run-artifacts` the Files cells and `## Commands` of the newest build plan in
-   `<start>`, or on the Fast track `## Commands` and the first two lines of `## Track` of the
-   approved proposal. With no build plan, the calls of step 4 run the commands of qory.yaml.
+2. Read with `run-artifacts` the `## Deliverables` and `## Commands` of the newest build plan
+   in `<start>`, or on the Fast track `## Commands` and the first two lines of `## Track` of
+   the approved proposal. With no build plan, the calls of step 4 run the commands of qory.yaml.
 3. Run `notes <agent> --tree`, and start the explorer with `<inputs>`, `<folder>`, the line
    "Further repositories", the line of the open note, quoted, and the question: "Which
    commands does the job of each failed check of these lines run, also inside a script, by
@@ -95,10 +95,11 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    track the proposal and the two lines of `## Track`, the run's number, the notes file, the
    line "Further repositories", the check's name as the finding to fix, its calls, and
    quoted, each line that its red calls printed and each fact of the explorer's report on a
-   failed test of its log. With a log, add "Repair the cause: never delete or weaken a test,
-   or give it more retries, a longer wait or a longer timeout.", and with a green log call
-   the line "Failed elsewhere:" with its paths. In `.` on a change request, "The files of a
-   change request" adds its files.
+   failed test of its log. Add the line "Do 'The tests of the touched files' of
+   `running-checks` for each file that you change." With a log, add "Repair the cause: never
+   delete or weaken a test, or give it more retries, a longer wait or a longer timeout.", and
+   with a green log call the line "Failed elsewhere:" with its paths. In `.` on a change
+   request, "The files of a change request" adds its files.
 4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A
    change an agent made".
 5. Run the calls of the check, of each check that passed in step 5 of "The order of the run",
@@ -107,19 +108,28 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
 6. With a log, run the `git add` of "The end", then read `git diff HEAD`. With a delay made
    for the proof, or anything that the line "Repair the cause:" forbids, do "A check that
    stays failing".
-7. When each is green, commit with the two commands of "The end", then run `checks.cjs scope
-   --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. For a fix
-   in a named change request's folder, add `--folder <name>` to `scope`: it allows that
-   change request's files and the conflicts of its base. With 0 from each, the check is
-   fixed. When one exits with 1, run `git reset -q <head>`, never with `--hard`.
+7. When each is green, make the calls of "The tests of the touched files" of
+   `running-a-software-workflow`, with `--inputs <inputs>`, but start no developer again. The
+   calls of step 5 count: make none of them twice.
+   - Red, and the fix is the cause: do "A check that stays failing".
+   - Could not run: stop the run with a line, as "Failures" lists: "The run stopped at the
+     tests of the fix, because <cause>." `<cause>` is "<what> could not run: <why, in one
+     clause>" or "no test could run". `<what>` is the test file, "the build", or for the
+     project's `test` command, "the test command".
+8. Otherwise, also when a call of step 7 is red without the fix too, commit with the two
+   commands of "The end", then run `checks.cjs scope --plan --inputs <inputs>` and, off the
+   Fast track, `checks.cjs lock --verify`. For a fix in a named change request's folder, add
+   `--folder <name>` to `scope`: it allows that change request's files and the conflicts of
+   its base. With 0 from each, the check is fixed. When one exits with 1, run
+   `git reset -q <head>`, never with `--hard`.
 
-With `blocked`, a red call, a call whose last line says "not run", no change to commit, or a
-report on "Failed elsewhere:" that lacks one of the three runs of a path, red with the delay,
-green with it and green without it, do "A check that stays failing". With 2 or 3 from a call,
-end as "Failures" lists. A call is red when it exits with 1, when its last line says red, or
-for a log call when that line has "green only alone". A `run targeted` that says "not run" is
-not red and not green: each of its tests was skipped before the change too, and the
-developer's report names their files.
+With `blocked`, a call of step 5 that is red or whose last line says "not run", no change to
+commit, or a report on "Failed elsewhere:" that lacks one of the three runs of a path, red
+with the delay, green with it and green without it, do "A check that stays failing". With 2
+or 3 from a call outside step 7, end as "Failures" lists. A call is red when it exits with 1,
+when its last line says red, or for a log call when that line has "green only alone". A `run
+targeted` that says "not run" is not red and not green: each of its tests was skipped before
+the change too, and the developer's report names their files.
 
 ## A check that stays failing
 

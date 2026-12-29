@@ -49,7 +49,7 @@ workflows:
   analyze-feedback: {name: Analyze feedback, tier: thinking, access: write,
     plan: build-plan}
   fix-failed-checks: {name: Fix failed checks, tier: balanced, access: write,
-    plan: build-plan}
+    plan: build-plan, docker: true}
   plan-implementation: {name: Plan implementation, tier: thinking, access: write,
     plan: build-plan,
     hook_points: {after-code-map: {at: inside, kinds: [check, enrich]},

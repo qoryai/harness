@@ -30,6 +30,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   tests that open the app, so its run needs an image that allows Docker. Before, the run started
   every test of the project, one red test took the merge back, and a merge in another folder, or
   with no build plan, was pushed with no test.
+- Build runs the tests of the files that a step changed, one test file per call, before it
+  commits the step. A red one goes back to the developer, unless it fails in the same way on the
+  commit before the build. Before, a step ran only the check that the build plan lists for it.
+- Fix failed checks runs the tests of the files that a fix changed before it commits the fix, as
+  Resolve conflicts does for a merge, also when the failed check is lint, types or the build. A
+  fix that breaks a test is not pushed, and a test that also fails without the fix does not hold
+  it back. When a test cannot run, or none can, the run stops with "The run stopped at the tests
+  of the fix, because <cause>." The session gets a Docker daemon for tests that open the app, so
+  its run needs an image that allows Docker. In its sessions, `run --start` runs a check on the
+  commit before the fix. Before, such a fix was pushed once the failed check passed, with no
+  test.
 - `checks.cjs paths touched <checkout> <merge start>` prints the files that conflict and those
   that both sides changed. During a merge of the base, `run --start` runs a check on the commit
   before the merge, and `run targeted` with no path runs the project's `test` command in a

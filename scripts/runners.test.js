@@ -1481,6 +1481,28 @@ test('run --start: the start commit is the base of the first row in the build le
   assert.deepEqual(startCopies(), []);
 });
 
+test('run --start: in fix-failed-checks, it is the commit before the fix', () => {
+  // Catches: a fix that is held back for a failure of the commit it repairs, because the start
+  // commit is that of a build ledger, or because --start finds none.
+  const { dir, start, head } = startRepo();
+  fs.rmSync(path.join(dir, 'src/new.js'));
+  write(dir, 'src/a.js', 'exports.a = 1;\n');
+  const home = fs.mkdtempSync(path.join(tmp, 'fix-start-'));
+  const plugin = composed.runHome(home, { workflow: { name: 'fix-failed-checks' },
+    commands: { build: 'node tool/build.js' }, start_artifacts: home });
+  fs.writeFileSync(path.join(home, 'index.json'), JSON.stringify({ artifacts: [] }));
+  const inputs = path.join(home, 'inputs.json');
+  const env = { QORY_RUN_ID: 'run_1', SITE_URL: 'http://localhost:3000' };
+  const build = (...more) => call(dir, ['run', 'build', '--inputs', inputs, ...more],
+    { plugin, env }).lines.at(-1);
+  assert.match(build(), /: green\.$/);
+  const red = `Ran build on the start commit ${head.slice(0, 12)}: red.`;
+  assert.equal(build('--start'), red);
+  ledgerAt(dir, start);
+  assert.equal(build('--start'), red);
+  assert.deepEqual(startCopies(), []);
+});
+
 // MARKS is a test tool that reads the tests of each path from its lines "pass <name>", "skip
 // <name>" and "fail <name>", writes out/junit.xml and adds its folder and its paths to the file
 // FAKE_RAN. With FAKE_NOFILE the result file names no file. A line "stop" skips every test of the

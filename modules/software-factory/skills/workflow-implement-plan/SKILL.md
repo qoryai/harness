@@ -257,10 +257,12 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       "Further repositories: yes" or "no", the step's id, and the row of the deliverable, or
       the finding quoted: its `Fix first:` or `Left unfixed:` line with its `Problem:` and
       `Proof:` lines, or its text, the `replies` and `disputed` of an open finding, the
-      path of its file, and the line of "The files of a change request". Pass the notes
-      unchanged: never tell the agent to follow a criterion or the build plan over a note.
-      From the second attempt on, also pass the lines of each red call before, quoted, and
-      the last report of each earlier attempt.
+      path of its file, and the line of "The files of a change request". Add the line "Do
+      'The tests of the touched files' of `running-checks` for each file that this step
+      changes, also in an earlier attempt. No locked check is one of these tests." Pass the
+      notes unchanged: never tell the agent to follow a criterion or the build plan over a
+      note. From the second attempt on, also pass the lines of each red call before, quoted,
+      and the last report of each earlier attempt.
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a
       change to the build plan:` ends the step as "A change to the build plan" lists,
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
@@ -315,6 +317,12 @@ The targeted checks of a step:
   <inputs>`, when such checks exist.
 - A fix of a finding from `criterion <ac-N>`, as `findings open` prints its source: first
   `run locked <ac-N> --inputs <inputs>`, with that criterion, to see what fails.
+
+Then, in each step, make the calls of item 2 alone of "The tests of the touched files" of
+`running-a-software-workflow`, for the lines of the newest report, with `--inputs <inputs>`:
+none for a locked check, or for a path that a call of the list ran. At the first red of such
+a call in the step, make it once more with `--start`, on the commit before the build, in
+place of "A variable that is not set". When it fails there in the same way, it is not red.
 
 ## A step that fails
 

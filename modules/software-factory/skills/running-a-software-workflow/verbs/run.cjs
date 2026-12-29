@@ -31,9 +31,10 @@
 // the fast track, and the base of the folder's first row on another track (startOf). While
 // qory's merge of the base is in progress (mergeOf), it is the head of the work branch before
 // the merge, and in a folder with no targeted command, or with no section of commands in the
-// build plan, run targeted with no path runs the test command of qory.yaml. The copy has the
-// entries of the checkout that git ignores, such as installed dependencies, but none under
-// .qory. The last line says red or green as for the checkout.
+// build plan, run targeted with no path runs the test command of qory.yaml. In fix-failed-checks
+// it is HEAD (fixing). The copy has the entries of the checkout that git ignores, such as
+// installed dependencies, but none under .qory. The last line says red or green as for the
+// checkout.
 //
 // run targeted compares each skipped test with the start commit, or in a session with no step
 // and after a merge of the base with the base of the branch (skipBase): a test that is skipped
@@ -345,7 +346,8 @@ module.exports = (lib) => {
     try {
       return runIn(io, kind, paths, given, artifacts, again, folder, number,
         (here, read, name, merge) => {
-          copy = startCopy(io, here.top, merge ? merge.draft : startOf(io, read, here, name));
+          copy = startCopy(io, here.top, merge ? merge.draft
+            : fixing(io) ? here.commit : startOf(io, read, here, name));
           return copy;
         });
     } finally {
@@ -641,6 +643,13 @@ module.exports = (lib) => {
     const { merge } = starts.readStart(io.cwd, given, io.env, undefined, undefined, place.folder);
     const found = git.baseMerge(here.top, io.env, merge);
     return git.inProgress(here.top, io.env, found) ? found : null;
+  }
+
+  // fixing reports whether the session of io is one of fix-failed-checks. It starts no step, and
+  // commits a fix only after its tests, so HEAD is the commit before the fix.
+  function fixing(io) {
+    const qory = starts.homeQory(io, 'run --start');
+    return Boolean(qory) && isObject(qory.workflow) && qory.workflow.name === 'fix-failed-checks';
   }
 
   // startOf returns the start commit of here, the checkout of the folder name of the run, for

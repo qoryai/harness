@@ -1,11 +1,11 @@
 # Implement plan
 
-The sessions of Implement plan and Resolve conflicts get a Docker daemon (`docker: true` in
-the stack), so `serve` may start the app with Docker. Review sessions and Verify get none.
-`run targeted` and `run locked` start the app for the checks only when the session's Docker
-socket takes a connection (`hasDaemon` of
-`skills/running-a-software-workflow/verbs/run.cjs`), so a later workflow with
-`docker: true` needs no change of the harness.
+The sessions of Implement plan, Resolve conflicts and Fix failed checks get a Docker daemon
+(`docker: true` in the stack), so `serve` may start the app with Docker. Review sessions and
+Verify get none. `run targeted` and `run locked` start the app for the checks only when the
+session's Docker socket takes a connection (`hasDaemon` of
+`skills/running-a-software-workflow/verbs/run.cjs`), so a later workflow with `docker: true`
+needs no change of the harness.
 
 This file covers why `implement-plan` loads the skill of the demo surface by its name.
 
