@@ -11,7 +11,8 @@
 // - files: the name of a list of file_lists of short-path.json, such as tests;
 // - needs_tests: the project's checks run before the commit, and a project with no test command
 //   does not pass them;
-// - fails_first: at least one acceptance check fails before the change.
+// - fails_first: at least one acceptance check fails before the change;
+// - reverse: the change is the reverse of the commits that ## Track has in double quotes.
 // trackLine reads the first line of ## Track of a proposal.
 'use strict';
 
@@ -197,7 +198,7 @@ module.exports = (lib) => {
       !instruction(file) };
   }
 
-  // kindIs reports whether member, needs_tests or fails_first, is true for kind.
+  // kindIs reports whether member, needs_tests, fails_first or reverse, is true for kind.
   const kindIs = (lists, kind, member) => (lists.kindData[kind] || {})[member] === true;
 
   // fileRules returns { listed, files } of a kind whose proof reads the paths of the changed files
@@ -269,7 +270,7 @@ module.exports = (lib) => {
   const TEXT = 'a text value in a code file';
   const SHOWN = 'a text that the product shows';
   const VERSION = 'a version update';
-  const LISTED = ['may_touch', 'files', 'listed', 'needs_tests', 'fails_first'];
+  const LISTED = ['may_touch', 'files', 'listed', 'needs_tests', 'fails_first', 'reverse'];
   const KIND_DATA = {
     'a document': ['files', 'exclude'],
     [SHOWN]: ['files', 'placeholders'],
@@ -395,8 +396,8 @@ module.exports = (lib) => {
   function listedForm(entry, areas, lists) {
     const other = Object.keys(entry).find((key) => !LISTED.includes(key));
     if (other !== undefined) return `has the key ${quote(other)}`;
-    const flag = ['listed', 'needs_tests', 'fails_first'].find((key) => entry[key] !== undefined &&
-      typeof entry[key] !== 'boolean');
+    const flag = ['listed', 'needs_tests', 'fails_first', 'reverse'].find((key) =>
+      entry[key] !== undefined && typeof entry[key] !== 'boolean');
     if (flag) return `has a ${flag} that is not true or false`;
     if (entry.files !== undefined && !lists.includes(entry.files)) {
       return 'has files that name no list of file_lists';

@@ -115,6 +115,11 @@ change`, `a tests-only change` and `a removal of unused code`.
    - In a step `fix:p<N>`, or with an open finding, when the first line of `prove` is "The
      branch already has the change.", do "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
+   - When a green `prove` prints a line "Compare: undo <commit>... --compare", run that call of
+     the checks script next with `--inputs <inputs>`, then also with `--folder <name>` for each
+     folder of the change, each with the longest tool timeout. When it exits with 1, its first
+     line is "Differs from the reverse:", and a file that it lists is no document and no locked
+     check, do "A step that fails", and run no later call. With 0 or any other 1, go on.
    - A red `run` of lint or build whose output in `.reports/runs/` says that a variable is
      not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set",
      and run no later call. When the report of the developer quotes such lines of lint or
@@ -238,6 +243,7 @@ End as "Points" of `running-a-workflow` lists, with the line, for:
 - a red `prove` or `freeze` for which step 2 of "Escalation" prints the first line "No
   case.", and a red `report-build --fast` of "The submission": "the change did not pass the
   check of the Fast track";
+- a change that differs from the reverse: "the change is more than the undo";
 - a red `run locked`: "its acceptance checks failed";
 - a last line that starts with "Ran no test command": "the project has no test command";
 - any other red check of "The checks before the commit": "the project's checks failed with the

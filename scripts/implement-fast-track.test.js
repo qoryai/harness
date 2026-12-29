@@ -1162,6 +1162,106 @@ test('a small bug fix whose developer needs more ends with its words, and nothin
     'track:`: the words after it, without their full stop');
 });
 
+// undoWork is a work item that undoes a merged change of src/orders.js, whose label it set to "OK"
+// and to which it added src/extra.js, with the full id of its commit in ## Track.
+function undoWork() {
+  const kind = 'an undo of a merged change';
+  const w = kindWork({ kind, track: ['src/orders.js', 'src/extra.js'] });
+  writeFile(w, 'src/orders.js', "exports.label = 'OK';\n");
+  writeFile(w, 'src/extra.js', 'exports.extra = 1;\n');
+  w.merged = commitChange(w, 'Change the label of the orders (#42)');
+  writeFile(w, 'README.md', 'The shop has orders.\n');
+  w.startCommit = commitChange(w, 'Describe the shop');
+  fs.writeFileSync(w.proposal, proposal(kind, `The change "${w.merged}" is undone in ` +
+    '`src/orders.js` and `src/extra.js`.'));
+  const data = JSON.parse(read(w.inputs));
+  data.qory.start_commits[0].commit = w.startCommit;
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  return w;
+}
+
+// undone starts a session of w in which the developer runs undo, then writes more, and the session
+// commits. It returns the report of the developer and the call that the green prove prints.
+function undone(w, call, more = []) {
+  assert.equal(begin(w, call).status, 0);
+  const ran = call('undo', w.merged, ...I(w));
+  assert.equal(ran.status, 0, ran.out + ran.err);
+  assert.deepEqual(ran.lines.slice(0, -1).sort(), ['src/extra.js', 'src/orders.js']);
+  const written = changed(w, call, more);
+  commitChange(w, 'Undo the change of the label');
+  const proved = call('prove', ...I(w));
+  assert.equal(proved.status, 0, proved.out + proved.err);
+  assert.equal(proved.lines[0], `Compare: undo ${w.merged} --compare`);
+  return { written, compare: proved.lines[0].slice('Compare: '.length).split(' ') };
+}
+
+test('an undo is found, checked, written and compared, and passes when it is the reverse', () => {
+  const w = undoWork();
+  const call = session(w);
+  // Explore finds the commit by its number, and lists the files for the writer.
+  const found = call('undo', '--find', '#42');
+  assert.equal(found.status, 0, found.out + found.err);
+  assert.ok(found.lines[0].startsWith(`${w.merged} `), found.out);
+  const checked = call('undo', w.merged, '--check');
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.deepEqual(checked.lines.slice(0, -1).sort(), ['src/extra.js', 'src/orders.js']);
+  const { written, compare } = undone(w, call);
+  assert.equal(read(w.repo, 'src/orders.js'), "exports.label = 'Go';\n");
+  assert.equal(fs.existsSync(path.join(w.repo, 'src/extra.js')), false);
+  const same = call(...compare, ...I(w));
+  assert.equal(same.status, 0, same.out + same.err);
+  assert.equal(call('freeze', 'small-change', ...I(w)).status, 0);
+  assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  submit(w, call);
+});
+
+test('an undo with another line goes to a member, and one with a document goes on', () => {
+  const w = undoWork();
+  const call = session(w);
+  const { written, compare } = undone(w, call, [['src/orders.js', "exports.label = 'Run';\n"]]);
+  const other = call(...compare, ...I(w));
+  assert.equal(other.status, 1, other.out + other.err);
+  assert.deepEqual(other.lines.slice(0, 2), ['Differs from the reverse:', 'src/orders.js']);
+  failedEnd(w, call, written, 'the change is more than the undo');
+  const documented = undoWork();
+  const next = session(documented);
+  const got = next(...undone(documented, next, [['README.md', 'The shop.\n']]).compare,
+    ...I(documented));
+  assert.equal(got.status, 1, got.out + got.err);
+  assert.deepEqual(got.lines.slice(0, 2), ['Differs from the reverse:', 'README.md']);
+  const step = section(WORKFLOW, 'The step');
+  contains(step, 'When a green `prove` prints a line "Compare: undo <commit>... --compare", run ' +
+    'that call of the checks script next with `--inputs <inputs>`');
+  contains(step, 'When it exits with 1, its first line is "Differs from the reverse:", and a file ' +
+    'that it lists is no document and no locked check, do "A step that fails", and run no later ' +
+    'call. With 0 or any other 1, go on.');
+  // The session of Explore runs the calls, as the writer and the reviewer have no shell.
+  const explore = section(skill('workflow-analyze-request'), 'An undo');
+  inOrder(explore, "`<script folder>/checks.cjs undo --find '<text>'`",
+    '`<script folder>/checks.cjs undo <commit>... --check`',
+    'Give the proposal writer and the proposal reviewer, at each start, the line "Undo:"');
+});
+
+test('an undo that does not apply writes nothing, and goes to a member with the words of the developer', () => {
+  const w = undoWork();
+  writeFile(w, 'src/orders.js', "exports.label = 'New';\n");
+  w.startCommit = commitChange(w, 'Change the label again');
+  const data = JSON.parse(read(w.inputs));
+  data.qory.start_commits[0].commit = w.startCommit;
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const got = call('undo', w.merged, ...I(w));
+  assert.equal(got.status, 1, got.out + got.err);
+  assert.match(got.lines[0], /^Does not apply cleanly: /);
+  const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: the ' +
+    'change needs the Standard track: newer changes touch the same lines\nblocked\n');
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  takeBack(w);
+  failedEnd(w, call, written, 'newer changes touch the same lines', { listed: false });
+});
+
 // inFolder adds to w the folder of a change request with name, a checkout below its working
 // folder with the translation file of w and a lint tool of its own, as qory makes it, and lists
 // it in the inputs of w as a folder that every run of the work item has, whose qory.yaml sets
@@ -3669,11 +3769,7 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and the path ' +
     '`<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of the run" when it ' +
     'has a point of feedback, and each line "Cannot be built: <step>" that `resume` printed, ' +
-    'with the lines under it. For the kind `an undo of a merged change` in `## Track` of the ' +
-    'approved proposal, first run `<skill folder>/checks.cjs undo <commit>... --compare ' +
-    '--inputs <inputs>` with the commits of `## Track`, with the longest tool timeout, and in a ' +
-    'folder of the change with `--folder <name>`. Pass its lines under "Undo:" with 0 or 1. With ' +
-    '2 or 3, end as "Failures" lists for the checks script. Pass nothing else. The reviewer checks that the change meets ' +
+    'with the lines under it. Pass nothing else. The reviewer checks that the change meets ' +
     'each point.');
   assert.doesNotMatch(oneLine(REVIEW), /"the notes" of `running-a-workflow`/);
   // feedback points lists only the points that no step built, so the review reads the file.

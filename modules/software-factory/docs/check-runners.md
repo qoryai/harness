@@ -139,7 +139,7 @@ only on such a row, and lets step end only drop entries
 Each git call of the checks script that lists changed paths has `--ignore-submodules=none`, so
 the `ignore` setting of a submodule, in `.gitmodules` or in the git config of the checkout,
 hides no change
-(`skills/running-a-software-workflow/lib/git.cjs:187-190`).
+(`skills/running-a-software-workflow/lib/git.cjs:232-235`).
 
 ## Information lines among the findings
 
@@ -173,7 +173,7 @@ build plan probes it before qory pulls it. With `--inputs`, `probe` reads the fo
 
 In a checkout of another user, git exits with "dubious ownership", and each verb exits 3
 with the fix `OWNER`: run the check as the user of the checkout
-(`skills/running-a-software-workflow/lib/git.cjs:120-135`). This is a duty of qory's push
+(`skills/running-a-software-workflow/lib/git.cjs:121-141`). This is a duty of qory's push
 step: it must run the check as the user that made the clean clone. qory runs it as the uid
 and gid of the qory process, which made the clone
 (`qory internal/pushcheck/scope.go:108-113`).
@@ -182,9 +182,9 @@ and gid of the qory process, which made the clone
 
 Outside a run, the verbs pass each line of `.git/info/exclude` that `exclude_lines` of
 `.qory/harness-report.json` lists, such as `/.claude/agents` for a link
-(`skills/running-a-software-workflow/lib/git.cjs:297-303`). In a run, they read no such
+(`skills/running-a-software-workflow/lib/git.cjs:342-348`). In a run, they read no such
 list, because the agent can write the report
-(`skills/running-a-software-workflow/lib/git.cjs:559-566`). A walled run and a run from a
+(`skills/running-a-software-workflow/lib/git.cjs:604-611`). A walled run and a run from a
 run code write no link line, so only a person's unwalled `qory run` in a linked checkout
 stops on them.
 
@@ -252,7 +252,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:250-253`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:252-255`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
@@ -264,7 +264,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:271-285`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:273-287`).
 
 The changes that count:
 
@@ -274,9 +274,9 @@ The changes that count:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:45-54`, `:100-111`).
 - A change is a path that `git status` lists, outside `.qory/`: a tracked, staged or
   untracked file that git does not ignore, or a submodule whose commit or files changed,
-  whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:176-206`).
+  whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:221-251`).
   A file that the index marks skip-worktree or assume-unchanged counts when its content
-  differs (`skills/running-a-software-workflow/lib/git.cjs:243-251`).
+  differs (`skills/running-a-software-workflow/lib/git.cjs:288-296`).
 - A checkout where qory's merge of the base is in progress has no such change: qory commits
   it after the session. The merge is in progress when `MERGE_HEAD` is the second parent of a
   `merge_start` of `qory`, or of an entry of `qory.change_requests`
@@ -305,7 +305,7 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:230-249`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:232-251`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
@@ -439,13 +439,16 @@ and `run targeted` its `test` command, which covers any path
   - `fails_first`: the check of a proposal needs a criterion with `Tests` and a `targeted` row,
     and the check of the acceptance lock needs one check that failed on the start commit
     (`skills/running-a-software-workflow/types/acceptance-lock.cjs`, `unshown`).
+  - `reverse`: a passed `prove` prints the call `undo <commit>... --compare` with the commits
+    that `## Track` has in double quotes, and `implement-fast-track` runs it. A file that
+    differs ends the run, but for a document and a locked check.
 - `file_lists.tests` in `short-path.json` has the file patterns of tests, with their helpers and
   fixtures. Upper and lower case count, so that `Latest.java` is no test. To add a language, add
   its patterns. A test inside a product file, as in Rust, takes the standard track.
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:527-578`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:528-579`).
 
 ## Secrets typed in demo scripts
 

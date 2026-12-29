@@ -414,8 +414,10 @@ four kinds.
   `## Track` lists or a document. A removal may touch `dependencies`.
 - "a tests-only change": each changed file is a test or a document.
 
-The proof of the last four reads no line of a file. A test is a file that a pattern of
-`file_lists` in `short-path.json` matches, in the same upper and lower case.
+For an undo, a passed `prove` prints a line "Compare: undo <commit>... --compare", with the
+commits of `## Track`. The proof of the last four reads no line of a file. A test is a file
+that a pattern of `file_lists` in `short-path.json` matches, in the same upper and lower
+case.
 
 A file that no parser reads has the finding "Propose the standard track". Each finding
 starts with the fix, such as "Take "<path>" out of the commits since the base": take the
@@ -430,12 +432,13 @@ Each `<commit>` is a full commit id.
 - `undo <commit>... --check` changes no file, and prints each file that the reverse of the
   commits changes.
 - `undo <commit>... --inputs <path>` writes the reverse into the files, and commits nothing.
-- `undo <commit>... --compare --inputs <path>` compares the change with the reverse. With 0, the
-  change is the reverse. With 1, it prints the files that differ.
+- `undo <commit>... --compare --inputs <path>` compares the commits of the change with the
+  reverse, and changes no file. With 0, the change is the reverse. With 1 and the first line
+  "Differs from the reverse:", it prints each file that differs, also a document.
 
-For the first two, `<name or clone>` can be the path that `destination clone` printed. The first
-three exit with 1 when the first line starts with "Not found in", "Does not apply cleanly:" or
-"Nothing to undo": they changed no file. An exit of 3 is a failure of the checks script: its
+For the first two, `<name or clone>` can be the path that `destination clone` printed. Each
+exits with 1 when its first line starts with "Not found in", "Does not apply cleanly:" or
+"Nothing to undo", and then changed no file. An exit of 3 is a failure of the checks script: its
 first line is the fix.
 
 ## The revert of an attempt

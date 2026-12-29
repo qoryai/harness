@@ -38,8 +38,7 @@ Load each skill when its step comes, and no other:
   finding also breaks a criterion.
 
 The prompt contains the path of the input file. On the fast track, it also has a line "Cannot
-be built: <step>" for each part that `judging-findings` counts as no finding, and for an undo
-the lines of `undo <commit>... --compare` under "Undo:".
+be built: <step>" for each part that `judging-findings` counts as no finding.
 
 When `track` of the input file is `fast-track`, the change is a small change on the fast
 track. In `<start>/index.json`, where `<start>` is
@@ -66,9 +65,8 @@ number, counts. Then:
   and anything new for people:
   - `a small bug fix`: each changed line that the fix does not need, and a behaviour that
     `## Track` does not state.
-  - `an undo of a merged change`: each line that is no part of the reverse of the commits in
-    `## Track`. The lines under "Undo:" of your prompt say that the change is the reverse, or
-    list the files that differ: judge each of these files.
+  - `an undo of a merged change`: each changed line that does not take back what the commits in
+    `## Track` changed.
   - `a tests-only change`: a test that is gone or checks less than before, with no reason in
     `## Track`.
   - `a removal of unused code`: search for each use again, also by name in texts, settings and
