@@ -112,8 +112,8 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'which qory makes.'));
   assert.ok(flat.includes('The log of each locked check: the output of its command when qory ' +
     'ran it in a step container before the session, at `<step_results>/first/<id>/log`, and ' +
-    'of its second run at `<step_results>/second/<id>/log`. `<step_results>` is ' +
-    '`qory.step_results` of the input file'));
+    'of its second run at `<step_results>/second/<id>/log`. The file `result` beside a log has ' +
+    'its test results. `<step_results>` is `qory.step_results` of the input file'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The log of ' +
     'each locked check, which qory ran before the session, is below `qory.step_results` of ' +
     'the input file'));
