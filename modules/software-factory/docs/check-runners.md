@@ -537,7 +537,7 @@ and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 
 `screens` reads the surface rules with `readRules`, the code of `surfaces`
 (`modules/core/skills/running-a-workflow/lib/surfaces.cjs:34-39`, `:87-92`,
-`skills/running-a-software-workflow/verbs/screens.cjs:470`). In a session with no harness
+`skills/running-a-software-workflow/verbs/screens.cjs:478`). In a session with no harness
 home, it exits 3 with the line of `surfaces`: "Run surfaces in a session that qory
 launched: this checks.cjs is in no harness home." It exits 2 on wrong arguments, and
 writes no file.
@@ -546,7 +546,7 @@ Every screen file of the change counts when `qory.branch_base.commit` of `inputs
 no full commit id, or when a git call that compares the files with that commit fails. A file
 of another folder is compared with the `branch_base` of its entry in `qory.change_requests`,
 in the checkout of that folder
-(`skills/running-a-software-workflow/verbs/screens.cjs:243-311`).
+(`skills/running-a-software-workflow/verbs/screens.cjs:257-317`).
 
 ## The build report
 
@@ -918,7 +918,7 @@ page known for <files>: the report of <step> has no address." has the screen fil
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
 (`skills/running-a-software-workflow/verbs/film.cjs:1422-1446`,
-`skills/running-a-software-workflow/verbs/screens.cjs:422-431`,
+`skills/running-a-software-workflow/verbs/screens.cjs:430-439`,
 `skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:375-385`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
@@ -972,6 +972,6 @@ takes such a picture as proof only for a work item with a build ledger by
 and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-373`,
 `skills/running-a-software-workflow/verbs/film.cjs:1346-1392`, `:1448-1468`,
-`skills/running-a-software-workflow/verbs/screens.cjs:396-464`,
+`skills/running-a-software-workflow/verbs/screens.cjs:402-472`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).

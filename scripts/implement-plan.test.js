@@ -4619,10 +4619,11 @@ test('film pages --due on the standard track: the commit of the first step that 
   git(w.repo, w.env, 'reflog', 'expire', '--expire=now', '--all');
   git(w.repo, w.env, 'gc', '-q', '--prune=now');
   assert.notEqual(childProcess.spawnSync('git', ['-C', w.repo, 'cat-file', '-e', gone]).status, 0);
-  // The change then counts from the start of this session.
-  assert.deepEqual(duePages(w, later), [NO_SCREEN]);
-  commit([['views/orders.html', '<h1>All orders</h1>\n']]);
+  // The screen changed before this session began, so the change counts from the branch base.
   assert.equal(duePages(w, later)[0], 'Picture due: 1 changed screen file.');
+  // A new screen of this session counts too.
+  commit([['views/items.html', '<h1>Items</h1>\n']]);
+  assert.equal(duePages(w, later)[0], 'Picture due: 2 changed screen files.');
 });
 
 // storeReport stores text as version 1 of the build report of the stage of w.
