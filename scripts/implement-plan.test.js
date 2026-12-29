@@ -1540,8 +1540,8 @@ function endsWithPoint(w, call, step) {
 }
 
 // The first line of the end check on changes that no commit contains.
-const COMMIT_FIX = 'Commit or remove these changes, then end the session: qory pushes only ' +
-  'committed work.';
+const COMMIT_FIX = 'Commit these changes, or remove a result file that a check left, then end ' +
+  'the session: qory pushes only committed work.';
 
 // buildInputs writes inputs of w for a Build write session, with pull-request in outputs.json
 // and the members of extra, where extra.outputs replaces the list. It returns the path.

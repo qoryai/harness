@@ -291,8 +291,8 @@ The changes that count:
 
 The finding and the point:
 
-- Line 1 is `Commit or remove these changes, then end the session: qory pushes only committed
-  work.` Line 2 is `Not committed:` with at most 20 paths, sorted, each cut
+- Line 1 is `Commit these changes, or remove a result file that a check left, then end the
+  session: qory pushes only committed work.` Line 2 is `Not committed:` with at most 20 paths, sorted, each cut
   at 80 characters, fewer when the line would pass 200 characters, then `, …` when paths
   are left out, and `(<n> in all)`. A path with a key in it shows as
   `a path with a key in its name`
