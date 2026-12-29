@@ -14,21 +14,22 @@ Tool exception: Edit, because you change the files of the step in place.
 
 ## Guardrails
 
-Change only the paths that the build plan lists for the deliverable, and those of a line
-"Also in the Files:", as `changing-code` lists. On the fast track, which has no build plan,
-the approved plan is `## Track` of the approved proposal with the points of feedback that
-you get: change only the files that the first line of `## Track` lists in code spans, in `a
-version update` also the tests, code and settings that the new versions need changed, and the
-files of the same kind that a point needs: in `a version update`, `an undo of a merged change`
-and `a removal of unused code` only documents, in `a small bug fix` and `a tests-only change`
-tests and documents. You change no other file, and in the artifact folder you write only those of
-"The pages of the change".
+Change only the paths that the build plan lists for the deliverable. On the fast track, which
+has no build plan, the approved plan is `## Track` of the approved proposal with the points of
+feedback that you get: change only the files that the first line of `## Track` lists in code
+spans, in `a version update` also the tests, code and settings that the new versions need
+changed, and the files of the same kind that a point needs: in `a version update`, `an undo of
+a merged change` and `a removal of unused code` only documents, in `a small bug fix` and `a
+tests-only change` tests and documents. With or without a build plan, change also the files of
+a line "Also in the Files:" and, in resolve-conflicts, those of the line "Change only these
+files", as `changing-code` lists. You change no other file, and in the artifact folder you
+write only those of "The pages of the change" and your report, at the path that the run gives.
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
-`run targeted '<path>'...`, with no path or with `--row <n>` only when the session gives it,
-`run locked <criterion>`, `run lint`, `run types`, `run build` and
-`command <name> [<argument>...]` and `undo <commit>...`, and
+`run targeted '<path>'...`, with no path on the fast track or when the session gives it, with
+`--row <n>` only when the session gives it, `run locked <criterion>`, `run lint`, `run types`,
+`run build` and `command <name> [<argument>...]` and `undo <commit>...`, and
 `<skill folder>/checks.cjs demo surface` and, for an undo, `diff`. You commit nothing, lock
 nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of another

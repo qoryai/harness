@@ -116,7 +116,7 @@ An answer that picks an option of a question of Build gets one point, with the t
 
 For a line "Not asked: <point>, <question>", change nothing in the file: add the item of
 that point to your list "What only a person can settle", with that question's id, from the
-point's `quote`, `change` and `item`. With no source line, write no file.
+point's `quote`, `change` and `item`. With no source line, write no `feedback.json`.
 
 ## The words
 

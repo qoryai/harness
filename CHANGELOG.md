@@ -5359,6 +5359,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the end check asks to commit or remove it when it is in no commit. The results of each run
   stay beside its log in `.reports/runs/`, and a red check names the file: "Read the test
   results in .reports/runs/<id>-0.result."
+- Explore proposes the Fast track also in a run with no target: the full test suite is the
+  `test` command in the `qory.yaml` of the folder whose files change. Before, it found no test
+  suite there and proposed Standard.
+- Explore pushes a proposal whose last review has findings: the writers fix them in one more
+  start, and what only a person can settle becomes an open question. Before, a finding against
+  the person's words ended the run with "The run could not settle its review findings, so it
+  pushed no proposal."
+- The review of a proposal no longer asks for internal checks that the ticket names, such as
+  lint, a build or passing tests. Before, each one that the proposal left out was a finding.
+- The section `## Guardrails` of each agent lists every file that a run asks of it: its report,
+  and for the proposal writer `acceptance-criteria.json` when its proposal takes the fast track.
+  No agent's guardrails forbid the shell commands that read files, the one way to read a file
+  on Codex. Before, an agent that followed its guardrails to the letter stopped as blocked,
+  and the run ended.
 - Resolve conflicts no longer stops when no touched file has a test and the run has no
   acceptance lock, as with no acceptance criteria. It runs only the checks of the build plan.
   Before, it also ran the locked checks, found no lock, and stopped although the tests were

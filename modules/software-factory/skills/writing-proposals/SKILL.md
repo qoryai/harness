@@ -206,7 +206,9 @@ point. List each under "What only a person can settle" as an `Add:` item: ask th
 make the change that its fix states, with the fix quoted as its source. It has no
 recommended option. For that kind, the rules above apply as with no module line.
 
-With no full test suite, write the track Standard.
+The full test suite is the `test` command in the `qory.yaml` of the folder whose files
+change: the working folder, a folder of the run or the folder of a destination. Only without
+that command, write the track Standard. A run with no target is no reason for Standard.
 
 When the `serve` row has a command, write one line under the table: `App address: ` and the
 app's address in backticks, from the code explorer's report, a file, or the line
@@ -216,15 +218,15 @@ pattern matches; with `none`, no line.
 
 ## The acceptance criteria
 
-On the fast track, write `acceptance-criteria.json` at the top of the artifact folder, as
-"The acceptance criteria" of `writing-specs` lists, and list it under `Files:` in your
-report. A member approves them with the proposal. Each criterion rests on the exact change
-of `## Track`, as the fast track has no spec. The check is `Demo: <title>` for a change that
-a person sees on a page, with the page as the title, when the `serve` row has a command and
-the line `App address:`; `Tests` for a change that a test of the repository's test tool can
-show, with a `targeted` row; else `Person`. A small bug fix has at least one criterion with
-`Tests`, else write "Standard track.". A tests-only change has none with `Tests`. On the
-standard track, write no criteria: Shape writes them.
+When your proposal takes the fast track, write `acceptance-criteria.json` at the top of the
+artifact folder, as "The acceptance criteria" of `writing-specs` lists, and list it under
+`Files:` in your report. A member approves them with the proposal. Each criterion rests on
+the exact change of `## Track`, as the fast track has no spec. The check is `Demo: <title>`
+for a change that a person sees on a page, with the page as the title, when the `serve` row
+has a command and the line `App address:`; `Tests` for a change that a test of the
+repository's test tool can show, with a `targeted` row; else `Person`. A small bug fix has
+at least one criterion with `Tests`, else write "Standard track.". A tests-only change has
+none with `Tests`. On the standard track, write no criteria: Shape writes them.
 
 ## The sources
 

@@ -60,9 +60,10 @@ A reviewer does these three steps before the check list:
    draft drops, narrows or widens beyond the person's latest word is a finding. An item that
    an open question covers is not dropped when the question has no recommended option, or
    when the item keeps what the work asks for from the people it is for after it is
-   delivered. A package that a person asks to move is a main package, as
-   `managing-dependencies` lists. A choice inside the limits of an answer that gives the
-   choice back widens nothing.
+   delivered. An item on internal work, such as lint, type checks, a build or passing tests,
+   is not dropped when the proposal leaves it out, and no finding asks for it. A package
+   that a person asks to move is a main package, as `managing-dependencies` lists. A choice
+   inside the limits of an answer that gives the choice back widens nothing.
 2. Check each claim that the direction rests on against its source. A file `<name>: <path>`,
    or a `sources.json` entry with `container` `<name>`, is at `<path>` in the folder of
    `<name>` when it is a destination id under "Destinations:", else at
@@ -107,11 +108,12 @@ message that code compares or parses. The code around it stays the same.
 Standard stays for anything new for people, for restructuring, and for sign-in and
 permissions, stored data, billing, secrets, public interfaces and production settings, also
 when the change is small. A version update takes Standard only when the proposal states what
-the product would do differently, or which part needs a redesign, or for the limits on the
-`test` command and on vendored packages below. While the kind is on the list, "Standard
-track." without one of these is a finding marked `writer`, `direction` and `no break`. That
-tests, code or settings need, or may need, small changes is no reason for Standard, and no
-finding, also when `## Track` lists only the known ones.
+the product would do differently, or which part needs a redesign, when the `qory.yaml` of the
+folder that changes has no `test` command, or for the limits on that command and on vendored
+packages below. While the kind is on the list, "Standard track." without one of these is a
+finding marked `writer`, `direction` and `no break`. That tests, code or settings need, or
+may need, small changes is no reason for Standard, and no finding, also when `## Track` lists
+only the known ones.
 
 The sensitive areas:
 
@@ -130,8 +132,8 @@ each area of `add_sensitive_areas`. With no such line, a fast track is a finding
 the writer's first start, before any `check proposal`. Judge a changed file that no pattern
 matches by the names of the areas.
 
-Read each changed file from the working folder. Each of these is a finding on the track,
-marked `writer`, `direction` and `no break`, with the fix "Standard track.":
+Read each changed file from its folder, as step 2 lists. Each of these is a finding on the
+track, marked `writer`, `direction` and `no break`, with the fix "Standard track.":
 
 - The change is of no kind of the list, or of more than one kind.
 - A changed file is in a sensitive area that its kind may not touch.
@@ -145,8 +147,9 @@ marked `writer`, `direction` and `no break`, with the fix "Standard track.":
 - A tests-only change that leaves out a test that goes or checks less, or its reason.
 - A removal of something that is still used, also by its name in a text, a setting or a route:
   search again.
-- The `test` command does not cover the folder of a version update or of a package that goes, or
-  the project commits its vendored packages.
+- The `test` command in the `qory.yaml` of the working folder, of a folder of the run or of the
+  folder of a destination, whichever changes, does not cover the folder of a version update or
+  of a package that goes, or the project commits its vendored packages.
 
 On the fast track, each command of `## Commands` and the line `App address:` come from the
 code explorer's report, a file or a module line: read each `found:` Source. A command that
@@ -198,8 +201,9 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   that "The sections" of `writing-proposals` replaces; check those by that skill.
 - It has no plan, acceptance criteria, deliverables, questions, or proposed label or stage;
   `## Track` and `## Commands` are none of these.
-- On the fast track, the writer's report lists `acceptance-criteria.json`, as "The
-  acceptance criteria" of `writing-proposals` lists; on the standard track, it lists none.
+- When the proposal takes the fast track, the writer's report lists `acceptance-criteria.json`,
+  as "The acceptance criteria" of `writing-proposals` lists; on the standard track, it lists
+  none.
 - A proposal that starts from a newest proposal keeps its background and sources, unless the
   run shows a part of them wrong.
 - The background has no file name, field name, line number or code, and the summary, the

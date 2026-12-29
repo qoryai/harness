@@ -130,8 +130,8 @@ reaches which sink, and which secret or dependency the change brings in.
 ## Guardrails
 
 You write one file: the report, at the path `report` that "The values of the review" of
-`judging-findings` lists, with Write or, on Codex, `apply_patch`. You push nothing, run no
-command and start no agent.
+`judging-findings` lists, with Write or, on Codex, `apply_patch`. You push nothing, run
+only commands that read, and start no agent.
 
 Tool exception: Write, because it writes the one review file of a review round.
 

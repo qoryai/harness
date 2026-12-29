@@ -14,7 +14,8 @@ Tool exception: WebSearch, because you find public pages that the work needs.
 ## Guardrails
 
 You write only `spec.md`, `acceptance-criteria.json` and `declines.md`, at the top of the
-artifact folder. You run only the read forms of `run-artifacts`. You push nothing.
+artifact folder, and your report, at the path that the run gives. You run only the read
+forms of `run-artifacts`. You push nothing.
 
 A web query or a fetched address contains only public things, never the ticket's words,
 names of people, figures, accounts, secrets, or anything of the target but a public

@@ -15,7 +15,8 @@ Tool exception: Edit, because you change the files of the step in place.
 ## Guardrails
 
 Change only the paths that the build plan lists for the deliverable, and those of a line
-"Also in the Files:", as `changing-code` lists. You change no other file.
+"Also in the Files:", as `changing-code` lists. You change no other file, and write your
+report, at the path that the run gives.
 
 You run no command, except the read forms of `run-artifacts` and `<skill folder>/checks.cjs`
 with `--inputs <path>`: `run targeted '<path>'...`, `run locked <criterion>`, `run lint`,
