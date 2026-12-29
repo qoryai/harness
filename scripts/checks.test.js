@@ -14729,6 +14729,20 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'work item."'));
 });
 
+test('Failures: a blocked questions writer gets one more start before the run ends', () => {
+  // Catches: a run that ends on the first blocked report, with its questions already written.
+  const flat = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const failures = flat('core/skills/running-a-workflow/SKILL.md').split('## Failures')[1]
+    .split('## Points')[0];
+  assert.ok(failures.includes('When the questions writer reports `blocked` and its ' +
+    '"Blocked:" line has no case in your skills, start it once more with that line quoted. ' +
+    'Only when it reports `blocked` again does the run end.'));
+  // The lines with a case keep it, and Explore reads a blocked report as this section does.
+  assert.ok(failures.includes('- A "Blocked:" line that starts with `input file`: stop the run'));
+  assert.ok(flat('software-factory/skills/workflow-analyze-request/SKILL.md').includes('a report ' +
+    'with `blocked`, as "Failures" of `running-a-workflow` defines them, end the run.'));
+});
+
 test('Failures: a push still refused and rules that cannot load stop the run in each workflow',
   () => {
   // Catches: a store that refuses a push three times, or a harness whose rules do not load,

@@ -120,6 +120,10 @@ is `clean` or `changes-needed`, and every other agent's is `done`. A finding has
 `writer`, `direction` or `no direction`, and `break` or `no break`; `sentence` comes only
 with `writer`, `no direction` and `no break`.
 
+When the questions writer reports `blocked` and its "Blocked:" line has no case in your
+skills, start it once more with that line quoted. Only when it reports `blocked` again does
+the run end.
+
 When your runtime cannot start agents, push nothing, and end as "Points" lists, with one
 `run_again` point. Its text is "The <agent> did not start on
 <runtime>, which starts no agents.": `<agent>` is the first agent that the workflow starts,
