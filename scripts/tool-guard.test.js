@@ -7,9 +7,12 @@
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
+const { once } = require('node:events');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { text } = require('node:stream/consumers');
 const test = require('node:test');
 
 const MODULES = path.join(__dirname, '../modules');
@@ -3013,6 +3016,75 @@ test('a guard that throws denies the call and asks the agent to report the error
   const reason = JSON.parse(ran.stdout).hookSpecificOutput.permissionDecisionReason;
   firstLine(reason, 'Report this error in your output: the tool guard crashed.');
   assert.match(reason, /a fault of the guard/);
+});
+
+// refusals returns the path of a new Unix socket whose server has options, the server, and
+// run(runtime, input, address), which runs the entry file of runtime with QORY_RUN_SOCKET set
+// to address, and returns its stdout and exit status. The folder is in /tmp, because the path
+// of a socket has at most about 100 bytes.
+async function refusals(t, options = {}) {
+  const dir = fs.mkdtempSync('/tmp/tool-guard-');
+  const socket = path.join(dir, 's');
+  const listener = net.createServer(options);
+  t.after(() => {
+    listener.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  await new Promise((resolve) => { listener.listen(socket, resolve); });
+  const { root, home, env } = hookRun();
+  const run = (runtime, input, address) => new Promise((resolve) => {
+    const script = path.join(home, 'hooks', `tool-guard-${runtime}.cjs`);
+    const child = childProcess.execFile(process.execPath,
+      hookArgs(script, { ...env, QORY_RUN_ID: 'run-1', QORY_RUN_SOCKET: address }),
+      { cwd: root, timeout: HANG_MS }, (error, stdout) => {
+        resolve({ stdout, status: child.exitCode });
+      });
+    child.stdin.end(JSON.stringify({ ...input, cwd: root }));
+  });
+  return { dir, socket, listener, run };
+}
+
+test('on Codex, a refused call is reported to the run, and no other call', async (t) => {
+  const { socket, listener, run } = await refusals(t);
+  const denied = (ran) => JSON.parse(ran.stdout).hookSpecificOutput.permissionDecisionReason;
+  // The first connection has the refusal, so the two calls before it opened none.
+  const connection = () => once(listener, 'connection', { signal: AbortSignal.timeout(HANG_MS) });
+  let received = connection();
+  assert.deepEqual(await run('codex', codex('Bash', { command: 'ls' }), socket),
+    { stdout: '', status: 0 });
+  firstLine(denied(await run('claude', claude('Write', { file_path: 'a.md', content: 'x' }),
+    socket)), 'Start an agent to change');
+  for (const [agent, address] of [[undefined, socket], ['worker', `unix:${socket}`]]) {
+    received ??= connection();
+    const input = codex('apply_patch', patch('.qory/build/a.json'), agent);
+    const ran = await run('codex', input, address);
+    assert.equal(ran.status, 0);
+    const { session_id, tool_name, tool_use_id } = input;
+    assert.equal(await text((await received)[0]), `${JSON.stringify({ source: 'hooks',
+      record: { hook_event_name: 'ToolDenied', session_id, tool_name, tool_use_id,
+        ...(agent ? { agent_id: input.agent_id, agent_type: agent } : {}),
+        reason: denied(ran) } })}\n`);
+    received = null;
+  }
+});
+
+test('on Codex, a refusal is the same when its report cannot be sent', async (t) => {
+  // The server accepts each connection and reads nothing.
+  const { dir, socket, run } = await refusals(t, { pauseOnConnect: true });
+  const file = path.join(dir, 'file');
+  fs.writeFileSync(file, '');
+  const input = codex('apply_patch', patch('.qory/build/a.json'));
+  const plain = await run('codex', input);
+  assert.equal(plain.status, 0);
+  assert.match(plain.stdout, /"permissionDecision":"deny"/);
+  for (const address of [path.join(dir, 'none'), file, 'tcp:127.0.0.1:9']) {
+    assert.deepEqual(await run('codex', input, address), plain, address);
+  }
+  // A report of 4 MiB is larger than the buffer of the socket.
+  const begun = Date.now();
+  assert.deepEqual(await run('codex', { ...input, tool_use_id: 'x'.repeat(4 << 20) }, socket),
+    plain);
+  assert.ok(Date.now() - begun < 5000, `${Date.now() - begun} ms`);
 });
 
 test('on Codex, the working folder is the folder of the hook, not the cwd of a call', () => {
