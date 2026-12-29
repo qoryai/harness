@@ -24,8 +24,8 @@ during a check.
 
 After the last check, `run locked` puts back each tracked file that changed during the
 checks, except one that was changed before or is in the Files of the running step
-(`skills/running-a-software-workflow/lib/put-back.cjs`). It removes each untracked Result file
-of the build plan that the checks made. A changed locked file still makes the
+(`skills/running-a-software-workflow/lib/put-back.cjs`). Each `run` removes the untracked
+Result files of the build plan that it made. A changed locked file still makes the
 run red. A change that stays on disk counts once a commit takes it in: `checks.cjs scope`
 finds a committed path outside the Files of the build plan
 (`skills/running-a-software-workflow/verbs/scope.cjs:586-614`).

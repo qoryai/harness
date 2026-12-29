@@ -1477,8 +1477,8 @@ function endsWithPoint(w, call, step) {
 }
 
 // The first line of the end check on changes that no commit contains.
-const COMMIT_FIX = 'Commit these changes, then end the session: qory pushes only committed ' +
-  'work.';
+const COMMIT_FIX = 'Commit or remove these changes, then end the session: qory pushes only ' +
+  'committed work.';
 
 // buildInputs writes inputs of w for a Build write session, with pull-request in outputs.json
 // and the members of extra, where extra.outputs replaces the list. It returns the path.
@@ -1635,8 +1635,8 @@ test('a built step whose files are on the branch under another commit ends again
   assert.deepEqual(session(w)('resume').lines.slice(0, -1), ['Built: d-1.']);
 });
 
-test('a result file that git does not ignore stops no step and no end, and goes with its ' +
-  'run', () => {
+test('a result file that git does not ignore stops no step, goes with its run, and stops the ' +
+  'end when it is left', () => {
   const w = work();
   writeFile(w, '.gitignore', '.pytest_cache/\n');
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-a', '-m', 'Ignore less');
@@ -1649,16 +1649,17 @@ test('a result file that git does not ignore stops no step and no end, and goes 
   const status = () => git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all');
   lockFirst(w, call);
   assert.equal(status(), '');
-  // A result file from before the run stays, and stops no step begin, no step end and no end.
+  // A result file from before the run stays, and stops no step begin and no step end. The end
+  // names it, because qory commits what a session leaves, and the skill has it removed.
   writeFile(w, 'reports/junit.xml', '<testsuite/>\n');
   assert.equal(call('resume').status, 0);
   doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES, [], LOCKED_1);
   assert.equal(status(), '?? reports/junit.xml');
-  assert.equal(notCommitted(call('end', w.artifacts, '--inputs', buildInputs(w))), null);
-  // Any other file stops the end, and a run removes the result file that it made.
-  writeFile(w, 'reports/other.xml', '<testsuite/>\n');
   assert.equal(notCommitted(call('end', w.artifacts, '--inputs', buildInputs(w))),
-    '  Not committed: reports/other.xml (1 in all)');
+    '  Not committed: reports/junit.xml (1 in all)');
+  contains(section(WORKFLOW, 'The end'), 'Commit every change before you end, but remove an ' +
+    'untracked Result file of a check.');
+  // A run removes the result file that it made.
   fs.rmSync(path.join(w.repo, 'reports'), { recursive: true });
   const run = () => call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
   assert.match(run().lines.at(-1), /: green, 1 test/);

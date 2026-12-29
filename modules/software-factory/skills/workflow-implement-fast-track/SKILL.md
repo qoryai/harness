@@ -319,8 +319,8 @@ First do "Replies to comments" of `running-a-software-workflow`, with the lines 
 the reports of the steps `fix:p<N>` as the reasons. Do "The end" of `running-a-workflow`,
 and run no verdict command. Write no `points.json` for an end of this section.
 
-Commit every change before you end. In each checkout with a change, run these two commands,
-with what changed as the message:
+Commit every change before you end, but remove an untracked Result file of a check. In each
+checkout with a change, run these two commands, with what changed as the message:
 
 ```
 git add -A -- ':/' ':!/[.]qory' ':!/[.]qory/*'

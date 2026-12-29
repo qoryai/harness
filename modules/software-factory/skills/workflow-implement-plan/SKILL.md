@@ -584,9 +584,9 @@ one. With no step of the other kinds, that sentence follows the line of the corr
 scripts, or with none "The change is ready for review: each planned change was built before
 this run." For each part that cannot be built, add its text at the end of that line.
 
-Commit every change before you end. When a merge or a cherry-pick is in progress,
-run `git reset -q` first. In each checkout with a change, run these two commands, with what
-changed as the message:
+Commit every change before you end, but remove an untracked Result file of a check. When a
+merge or a cherry-pick is in progress, run `git reset -q` first. In each checkout with a
+change, run these two commands, with what changed as the message:
 
 ```
 git add -A -- ':/' ':!/[.]qory' ':!/[.]qory/*'

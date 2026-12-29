@@ -259,7 +259,7 @@ The sessions it checks:
   (`skills/running-a-software-workflow/workflow-checks.cjs:268-271`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:14-16`, `:29-36`, `:92-101`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:29-36`, `:89-98`).
 - The second case is the Build sessions of `analyze-feedback`, `plan-implementation`,
   `write-acceptance-checks` and `implement-plan` on the standard track
   (`process.yaml:104-124`). The stage of Analyze feedback has no `pull-request`. Not
@@ -275,29 +275,27 @@ The changes that count:
 - It reads each entry of `qory.start_commits` with an absolute path, except a read target
   (`read_only: true`) and a folder that the session cannot write, such as the read-only
   checkout of a review. Two entries in one checkout count as one
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:46-55`, `:104-115`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:46-55`, `:101-112`).
 - A change is a path that `git status` lists, outside `.qory/`: a tracked, staged or
   untracked file that git does not ignore, or a submodule whose commit or files changed,
   whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:176-206`).
   A file that the index marks skip-worktree or assume-unchanged counts when its content
   differs (`skills/running-a-software-workflow/lib/git.cjs:243-251`).
-- An untracked Result file of the build plan is no change, as for `step` and `scope`
-  (`skills/running-a-software-workflow/lib/plan.cjs:760-777`).
 - A checkout where qory's merge of the base is in progress has no such change: qory commits
   it after the session. The merge is in progress when `MERGE_HEAD` is the second parent of a
   `merge_start` of `qory`, or of an entry of `qory.change_requests`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:38-44`).
 - When a git call fails, the check finds no change in that checkout
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:57-71`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:57-68`).
 
 The finding and the point:
 
-- Line 1 is `Commit these changes, then end the session: qory pushes only committed
+- Line 1 is `Commit or remove these changes, then end the session: qory pushes only committed
   work.` Line 2 is `Not committed:` with at most 20 paths, sorted, each cut
   at 80 characters, fewer when the line would pass 200 characters, then `, …` when paths
   are left out, and `(<n> in all)`. A path with a key in it shows as
   `a path with a key in its name`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:73-87`,
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:70-84`,
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
 - Its point is `The run left changes uncommitted.` At the third failed end check,
   `analyze-request` before the last round of its loop ends with no verdict first, as the

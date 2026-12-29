@@ -2883,8 +2883,7 @@ const workflow = require(path.join(SKILL, 'workflow-checks.cjs'))(CORE);
 // endIo returns io with what the end check of the module needs to read the stored lock and
 // ledger, as the verb end gives it: the registry of the types, and a spawn that answers each
 // pull with io.root, where index.json lists no artifact.
-const endIo = (io) => ({ artifacts: ['.qory/artifacts'], ...io,
-  registry: () => ({ types: workflow.types }),
+const endIo = (io) => ({ ...io, registry: () => ({ types: workflow.types }),
   spawn: (program, args) => {
     assert.deepEqual(args.slice(0, 2), ['artifact', 'pull']);
     fs.writeFileSync(path.join(io.root, 'index.json'), JSON.stringify({ artifacts: [] }));

@@ -195,6 +195,8 @@ test('the session starts only the developer and the submission writer, and recor
   const started = [...new Set(WORKFLOW.match(/\$\{qory:agents\/[a-z-]+\}/g))].sort();
   assert.deepEqual(started, ['${qory:agents/developer}', '${qory:agents/submission-writer}']);
   // The review is the next session of the loop, and qory sends the verdict of the round.
+  contains(section(WORKFLOW, 'The end'), 'Commit every change before you end, but remove an ' +
+    'untracked Result file of a check.');
   contains(section(WORKFLOW, 'The end'), 'Do "The end" of `running-a-workflow`, and run no ' +
     'verdict command.');
   assert.doesNotMatch(WORKFLOW, /run verdict|-reviewer|review-implementation/);

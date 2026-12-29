@@ -33,7 +33,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pushed no mockup." Before, the scripts took only the folder and the browser of a machine.
 - The skill `working-in-a-member-session` of `core` tells the main session how to run a workflow
   on a member's computer: which steps send something from it, how to find a skill or an agent
-  that a text names, how to start each agent, where to write, how long to wait and how to end.
+  that a text names, how to start each agent, the name of an agent in a command, who makes a
+  check for an agent without `run_checks`, where to write, how long to wait and how to end.
   No workflow loads it: qory's answer names it before the workflow. On a machine, nothing
   changes.
 - The checks work in a run on the computer of a member, which has no container and no `QORY_*`
@@ -1784,7 +1785,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `pull-request`, its checkout is writable, and it has no `qory.review`,
   `qory.review_session` or `qory.hook_session`. A change is a tracked, staged or untracked
   file that git does not ignore, or a changed submodule, outside `.qory/`. The finding is
-  `Commit these changes, then end the session: qory pushes only committed work.`, then
+  `Commit or remove these changes, then end the session: qory pushes only
+  committed work.`, then
   `Not committed:` with at most 20 paths and their count. At the third failed check, the
   point is "The run left changes uncommitted." A session of a workflow that the registry
   lists under `writes_in_any_stage` counts in any stage, and a checkout with qory's merge of
@@ -5249,9 +5251,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - A result file of the tests that the project does not ignore, such as `junit.xml`, no longer
-  stops a build. The check that runs the tests removes the file that it made, and a step and the
-  end of a session do not count one that is left. A file that the project tracks, or that was
-  there before, stays.
+  stops a build. The check that runs the tests removes the file that it made, and a step does not
+  count one that is left. A file that the project tracks, or that was there before, stays, and
+  the end check asks to commit or remove it when it is in no commit.
+- The reviewers of Build and Verify get the name of each picture of the changed pages. Before,
+  they got only its folder, which they cannot list.
 - A picture of `film pages` shows an open drawer or menu on a page that fits the window. Before,
   the picture made the page 1 px wide for a moment, and a page that closes such a part on a
   narrow screen could close it first.
