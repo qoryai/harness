@@ -144,7 +144,7 @@ only on such a row, and lets step end only drop entries
 Each git call of the checks script that lists changed paths has `--ignore-submodules=none`, so
 the `ignore` setting of a submodule, in `.gitmodules` or in the git config of the checkout,
 hides no change
-(`skills/running-a-software-workflow/lib/git.cjs:187-190`).
+(`skills/running-a-software-workflow/lib/git.cjs:232-235`).
 
 ## Information lines among the findings
 
@@ -178,7 +178,7 @@ build plan probes it before qory pulls it. With `--inputs`, `probe` reads the fo
 
 In a checkout of another user, git exits with "dubious ownership", and each verb exits 3
 with the fix `OWNER`: run the check as the user of the checkout
-(`skills/running-a-software-workflow/lib/git.cjs:120-135`). This is a duty of qory's push
+(`skills/running-a-software-workflow/lib/git.cjs:121-141`). This is a duty of qory's push
 step: it must run the check as the user that made the clean clone. qory runs it as the uid
 and gid of the qory process, which made the clone
 (`qory internal/pushcheck/scope.go:108-113`).
@@ -187,9 +187,9 @@ and gid of the qory process, which made the clone
 
 Outside a run, the verbs pass each line of `.git/info/exclude` that `exclude_lines` of
 `.qory/harness-report.json` lists, such as `/.claude/agents` for a link
-(`skills/running-a-software-workflow/lib/git.cjs:297-303`). In a run, they read no such
+(`skills/running-a-software-workflow/lib/git.cjs:342-348`). In a run, they read no such
 list, because the agent can write the report
-(`skills/running-a-software-workflow/lib/git.cjs:559-566`). A walled run and a run from a
+(`skills/running-a-software-workflow/lib/git.cjs:604-611`). A walled run and a run from a
 run code write no link line, so only a person's unwalled `qory run` in a linked checkout
 stops on them.
 
@@ -257,7 +257,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:250-253`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:252-255`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
@@ -269,7 +269,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:271-285`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:273-287`).
 
 The changes that count:
 
@@ -279,9 +279,9 @@ The changes that count:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:45-54`, `:100-111`).
 - A change is a path that `git status` lists, outside `.qory/`: a tracked, staged or
   untracked file that git does not ignore, or a submodule whose commit or files changed,
-  whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:176-206`).
+  whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:221-251`).
   A file that the index marks skip-worktree or assume-unchanged counts when its content
-  differs (`skills/running-a-software-workflow/lib/git.cjs:243-251`).
+  differs (`skills/running-a-software-workflow/lib/git.cjs:288-296`).
 - A checkout where qory's merge of the base is in progress has no such change: qory commits
   it after the session. The merge is in progress when `MERGE_HEAD` is the second parent of a
   `merge_start` of `qory`, or of an entry of `qory.change_requests`
@@ -310,7 +310,7 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:230-249`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:232-251`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
@@ -325,10 +325,82 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:190-193`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:91-101`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:95-105`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:251-254`).
+
+## The verb undo
+
+`undo` takes the reverse of merged commits with `git merge-tree`
+(`skills/running-a-software-workflow/verbs/undo.cjs`, `lib/undo.cjs`):
+
+- `undo --find <text>` prints one line for each commit whose message has the text: the full
+  id, the date and the title. A text of 7 or more hexadecimal digits also finds the commit
+  whose id starts with it. In a shallow checkout it fetches the whole history first, up to
+  the limit, so that no older match is missed: up to 20 fetches.
+- `undo <commit>... --check` prints each file that the reverse changes, one path per line,
+  then a line that starts with "Checked:". It changes no file.
+- `undo <commit>... --inputs <path>` writes the reverse into the working folder, and prints
+  the same paths, then a line that starts with "Undid". It stages and commits nothing, and
+  stops when one of these files has a change, staged or not.
+- `undo <commit>... --compare --inputs <path>` makes the reverse on the commit where the
+  change of the branch starts, and compares its files with HEAD, `.qory/` left out. It
+  changes no file. A file that the change has beside the reverse, such as a document, is a
+  difference too.
+
+With `--inputs`, the checkout must be one that `qory.start_commits` lists for a change, so a
+clone of a destination takes no undo, also when the call starts inside it.
+
+`--folder` takes the name of a folder of the run. `--find` and `--check` also take the
+folder that `qory destination clone` printed.
+
+| Exit | First line |
+|---|---|
+| 0 | a path, or a commit of `--find` |
+| 0 | `The change is the reverse of <short ids>.`, of `--compare` |
+| 0 | `The change since <short id> is the reverse of <short ids>.`, of `--compare` from the start commit of the session |
+| 1 | `Not found in <n> commits: <what>.`, `Does not apply cleanly: <why>.` with the files after it, or `Nothing to undo: ...` when HEAD has no change left to undo, or `Differs from the reverse:` with each file after it |
+| 3 | the fix, such as for a history that cannot be fetched, or a file with a change |
+
+With any exit but 0, no file of the working folder changed. After a commit of the reverse,
+`--check` therefore prints "Nothing to undo": use `--compare`.
+
+`--compare` starts from the `qory.branch_base` of the folder, or from the head of a base that
+was merged into the branch later (`baseCommit` of `lib/git.cjs`), so what that merge brought
+is no difference. With no `branch_base`, and in the folder of the change request that the work
+item comes from, it starts from the start commit of the session. The line then names that
+commit, because the branch can have earlier changes that the call does not compare. Two more
+cases need a person's eye:
+
+- a merged base that changed the same lines: the reverse on that base "Does not apply
+  cleanly", or differs in the files whose conflict the branch resolved;
+- a later session of a run with no `branch_base`, or in that change request: its start commit
+  has the undo already, so the call prints "Nothing to undo" or "Does not apply cleanly".
+
+Run `--compare` in the session that commits the change. A review session has no git folder:
+its working folder is empty, and the copy of the commit has no `.git` (qory `docs/run.md`, "A
+review session in a run that writes").
+
+A shallow checkout gets older history in steps of 100 commits, at most 2000 below its
+depth, as qory counts them in `internal/preparation/history.go`. The new objects and
+`.git/shallow` are all that changes in `.git`. `deepen` of `lib/git.cjs` is the one call
+that opens a network, over https alone and through the proxy of the run. The address is
+that of `target` or `destinations` in the `inputs.json` of the harness home. When a folder
+has no address there, `origin` of the checkout counts, if it is plain https to a host of
+those addresses.
+
+No git call that merges, fetches or compares reads the config, the hooks or the
+attributes of the checkout: each runs in a new, empty git folder that reads the objects of
+the checkout. git would write some files in another way than their blob, so the undo of
+such a file does not apply: a file with a `filter`, such as one of Git LFS, with `ident`,
+with `working-tree-encoding` or with `eol=crlf`. A file with another `merge` attribute, such
+as `binary` or the name of a driver, does not apply when the undo merges its lines.
+`text`, `text=auto` and `eol=lf` have no effect. The undo of a submodule, of a file under
+`.qory`, of a file that became a folder, and of the first commit does not apply either.
+Paths compare as a disk that ignores case and Unicode forms reads them, on every machine:
+`.QORY/x` is under `.qory`, and an undo with both `Lib` and `lib/x`, or with `one.txt` and
+`One.txt`, does not apply.
 
 ## The scope of a change request
 
@@ -353,7 +425,7 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:134-166`,
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:137-169`,
   `:523-525`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
@@ -367,10 +439,32 @@ and `run targeted` its `test` command, which covers any path
 - "a version update" needs one changed line that differs in its version alone, in the commits or
   in the change of the branch. Any number counts as a version, so the reviewer judges each other
   line (`skills/running-a-software-workflow/lib/proof.cjs`, `versionProof`).
+- The kinds "a small bug fix", "an undo of a merged change", "a tests-only change" and "a
+  removal of unused code" have one proof, which reads their entry in `kind_data` and never the
+  name of the kind (`skills/running-a-software-workflow/lib/proof.cjs`, `filesProof`). It judges
+  the path of each changed file and no line of it: the reviewer reads the lines. To add another
+  kind of this sort, add an entry with these members:
+  - `listed`: whether a file that `## Track` lists passes. A document passes in each of them.
+  - `files`: the name of a list of `file_lists` whose files pass, such as `tests`.
+  - `may_touch`: the sensitive areas that the kind may touch, in a file that `## Track` lists.
+  - `needs_tests`: `run targeted` with no `test` command in `qory.yaml` is red. Add the kind to
+    the kinds with tests in `workflow-implement-fast-track` too.
+  - `fails_first`: the check of a proposal needs a criterion with `Tests` and a `targeted` row,
+    and the check of the acceptance lock needs one check that failed on the start commit
+    (`skills/running-a-software-workflow/types/acceptance-lock.cjs`, `unshown`).
+  - `reverse`: the check of a proposal needs a full commit id in double quotes in `## Track`,
+    written `"<name>: <commit id>"` for another folder of the run
+    (`skills/running-a-software-workflow/lib/short-path.cjs`, `undoneCommits`). A passed `prove`
+    prints the call `undo <commit>... --compare` for each folder with its commits, and
+    `implement-fast-track` runs it. A file that differs ends the run, but for a document and a
+    locked check, and so does a commit that is not found.
+- `file_lists.tests` in `short-path.json` has the file patterns of tests, with their helpers and
+  fixtures. Upper and lower case count, so that `Latest.java` is no test. To add a language, add
+  its patterns. A test inside a product file, as in Rust, takes the standard track.
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:463-513`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:544-595`).
 
 ## Secrets typed in demo scripts
 
@@ -479,7 +573,7 @@ while it scrolled.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1550-1556`, `:2006-2011`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1562-1568`, `:2018-2023`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -529,7 +623,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1562-1568`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -552,7 +646,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:471-549`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:475-553`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -560,7 +654,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:471-549`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:453-469`, `:485-518`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:457-473`, `:489-522`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:141-168`). qory maps each
@@ -581,7 +675,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:471-549`):
 - Another section with nothing to list has one short line, such as `No reply.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:474-480`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:478-484`).
 
 A step reports what it left out when it ends, and a later step can build that part. So
 `checks.cjs left-out` prints each part of the ledger rows as `- <step>, pass <N>, item <n>:
@@ -591,7 +685,7 @@ submission writer looks for each in the code and writes to `.reports/left-out.md
 one line for each part. Without it, such as when the writer did not start, the section is
 `## Left out when each step ended`, with the list of each step: the report never says that
 nothing is left out when nobody checked
-(`skills/running-a-software-workflow/lib/report-build.cjs:397-451`). In
+(`skills/running-a-software-workflow/lib/report-build.cjs:401-455`). In
 `review-implementation`, the acceptance reviewer gets the lines of `left-out`, so it also
 judges a part that the writer wrongly took as built.
 
@@ -599,7 +693,7 @@ A list `Left out:` in the report of a ledger row ends at the next line that star
 An indented line after an item belongs to that item. Another line after the items makes the
 list unreadable, and the list of each step then has a placeholder line for that row and none of
 the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:226-240`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:230-244`).
 
 When a page that `film pages --due` listed in the session lacks a picture, the report of each
 track ends with `## Changed pages with no picture`, one line for each page, such as
@@ -627,7 +721,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:342-358`, `:830-852`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:342-358`, `:837-859`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work

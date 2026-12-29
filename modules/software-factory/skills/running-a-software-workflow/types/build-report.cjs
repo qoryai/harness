@@ -1,6 +1,7 @@
 // The check of the type build-report: build-report.md, with the sections of the standard
 // track or of the fast track, in order. The fast track has an opening before its first ##
-// heading, and the heading of its first section ends with the kind words of the change. In
+// heading, and the heading of its first section ends with the kind words of the change, or is
+// "Checks of the changed files" for a kind whose proof reads only their paths. In
 // a session of a run, with the build ledger of the artifact folder, it renders the report
 // again from the records (lib/report-build.cjs) and finds each part that differs from the file
 // byte for byte: each section of the standard track, and the opening and the sections of the
@@ -20,9 +21,9 @@
 
 module.exports = (lib) => {
   const {
-    Context, NOT_SENT, UNSEEN, cut, escalationTitle, gatherReport, headings, lines, markdownText,
-    picturedPages, registryOf, renderFast, renderReport, same, sectionTitles,
-    sections, splitReport, whyHeading,
+    CHANGED_FILES, CHECKS, Context, NOT_SENT, UNSEEN, checksTitle, cut, escalationTitle,
+    gatherReport, headings, lines, markdownText, picturedPages, registryOf, renderFast,
+    renderReport, same, sectionTitles, sections, splitReport, whyHeading,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
@@ -33,9 +34,8 @@ module.exports = (lib) => {
   const FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts'];
   const NOT_FINISHED = 'Not finished';
   const LEFT = ['Left out', 'Left out when each step ended'];
-  // The heading of the first section of the fast track ends with the kind words, so a heading
-  // that starts with CHECKS stands for it.
-  const CHECKS = 'Checks that the change is ';
+  // The heading of the first section of the fast track ends with the kind words, or is
+  // CHANGED_FILES, so a heading that starts with either stands for it.
   const SHORT = [CHECKS, 'Not run'];
   // A fast-track session that escalated adds this section at the end.
   const ESCALATION = 'Escalation';
@@ -144,7 +144,7 @@ module.exports = (lib) => {
     run.did('sections of the fast track from the records');
     const verb = `report-build --fast${sent ? ' --escalate' : ''}`;
     const want = renderFast(data, kind, null, picturedPages(context.root));
-    differs(run, verb, want, [...(sent ? [] : [`${CHECKS}${kind}`]), 'Not run',
+    differs(run, verb, want, [...(sent ? [] : [checksTitle(kind)]), 'Not run',
       ...LEFT, UNSEEN], sent);
     const opening = (text) => text.slice(0, text.search(/^## /m));
     if (!sent && opening(run.raw.get(FILE)) !== opening(want)) {
@@ -185,7 +185,7 @@ module.exports = (lib) => {
     // finding of sectionTitles for it.
     const found = sections(lines(md), 2).slice(1).map((part) => part.title);
     const stands = found.map((title, at) =>
-      (at === 0 && title.startsWith(CHECKS) ? CHECKS : title));
+      (at === 0 && (title.startsWith(CHECKS) || title === CHANGED_FILES) ? CHECKS : title));
     const sent = stands.at(-1) === ESCALATION;
     const fast = same(needed(sent ? stands.slice(0, -1) : stands), SHORT);
     const titles = fast ? found : sectionTitles(run, FILE, md).map((part) => part.title);

@@ -62,6 +62,25 @@ Copy at most once more. When a later report of the code explorer lists an id und
 explorer again with all the lines. When the script has findings, go on with the lines you
 have. No copy contains a destination that the code explorer did not name.
 
+## An undo
+
+Give each call the longest tool timeout and, for a destination, `--folder <folder>` with the
+path that `destination clone` printed. Run the calls also for each folder of "Folders of the
+run", with `--folder <name>`.
+
+1. When the ticket has no full commit id of the change, run `<script folder>/checks.cjs undo
+   --find '<text>'` with its number, such as `#42`, its title, with no `'` in it, or its short
+   id. It prints the full id, the date and the title of each commit that has the text.
+2. Run `<script folder>/checks.cjs undo <commit>... --check` in each folder, only with the full
+   ids of the commits of the change that step 1 found there. It prints each file that the
+   reverse changes, or why the reverse does not apply. Check a full id of the ticket alone in
+   each folder first: "Not found in" says that the folder does not have it.
+3. Give the proposal writer and the proposal reviewer, at each start, the line "Undo:" and the
+   lines of these calls, unchanged, with the line "In <name>:" before those of a folder, also
+   with an exit of 1, which is an answer. Leave out the "Not found in" lines of a folder when
+   another folder has the commit. With 2 or 3, end the run as the section "Failures"
+   lists for the checks script.
+
 ## The order of the run
 
 Pass each agent the input file's path from the prompt, and each list of a report unchanged;
@@ -87,7 +106,7 @@ not start it again meanwhile.
    "Module commands" lists. Then start ${qory:agents/explorer} with the input file's path,
    the artifact folder, the lines of "Destinations", the module lines, the lines of
    "Folders of the run", and what to settle: how the work that the ticket asks about goes
-   today.
+   today. When the ticket asks to undo a merged change, do "An undo".
 3. Copy the newest proposal, as "Copy and compare the proposal" lists. Then start
    ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the
    run's number, the code explorer's report, the module lines, any module points, the lines

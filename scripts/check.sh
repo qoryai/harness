@@ -3353,6 +3353,9 @@ expect "the render script's tests pass" 0 "$ROOT" node --test scripts/render-moc
 expect "the versions script's tests pass" 0 "$ROOT" node --test scripts/versions.test.js
 # The tests of the check runners: run, scope, freeze, diff and probe in git checkouts.
 expect "the check runners' tests pass" 0 "$ROOT" node --test scripts/runners.test.js
+# The tests of the undo of a merged change, which need openssl: their fetches go to a local
+# server.
+expect "the undo tests pass" 0 "$ROOT" node --test scripts/undo.test.js
 # The tests of the proof of the fast track: prove, and the proof in check and end, in git
 # checkouts.
 expect "the proof tests pass" 0 "$ROOT" node --test scripts/proof.test.js

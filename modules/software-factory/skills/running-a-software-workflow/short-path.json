@@ -6,7 +6,11 @@
     "a comment",
     "a text value in a code file",
     "a look-only change",
-    "a version update"
+    "a version update",
+    "a small bug fix",
+    "an undo of a merged change",
+    "a tests-only change",
+    "a removal of unused code"
   ],
   "kind_data": {
     "a document": {
@@ -793,8 +797,50 @@
       "may_touch": [
         "dependencies",
         "infrastructure and pipelines"
-      ]
+      ],
+      "needs_tests": true
+    },
+    "a small bug fix": {
+      "files": "tests",
+      "listed": true,
+      "needs_tests": true,
+      "fails_first": true
+    },
+    "an undo of a merged change": {
+      "listed": true,
+      "needs_tests": true,
+      "reverse": true
+    },
+    "a tests-only change": {
+      "files": "tests",
+      "listed": false,
+      "needs_tests": true
+    },
+    "a removal of unused code": {
+      "may_touch": [
+        "dependencies"
+      ],
+      "listed": true,
+      "needs_tests": true
     }
+  },
+  "file_lists": {
+    "tests": [
+      "**/*.{test,spec,cy,e2e,e2e-spec}.*",
+      "**/*_{test,spec}.*",
+      "**/test_*.*",
+      "**/*{Test,Tests}.{java,kt,cs,php,swift,scala,groovy}",
+      "**/*Spec.{scala,groovy}",
+      "**/*.{bats,feature}",
+      "**/conftest.py",
+      "**/{test,tests,Test,Tests,__tests__,__snapshots__,__mocks__,__fixtures__,testdata}/**",
+      "**/{e2e,cypress,integration_test,testFixtures}/**",
+      "**/{androidTest,commonTest,integrationTest,iosTest,jvmTest}/**",
+      "**/*{Tests,.Test}/**",
+      "**/step_definitions/**",
+      "**/spec/**/*.rb",
+      "**/spec/fixtures/**"
+    ]
   },
   "sensitive_areas": [
     {

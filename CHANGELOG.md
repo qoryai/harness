@@ -8,6 +8,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Four more kinds of change can take the Fast track: `a small bug fix`, `an undo of a merged
+  change`, `a tests-only change` and `a removal of unused code`.
+  - A run takes only the files that the proposal lists, documents, and in a bug fix tests. A
+    tests-only change takes only tests and documents. The sensitive areas stay closed, but a
+    removal may take a package out of `dependencies`, with the limits of a version update on
+    subfolders and vendored packages.
+  - A bug fix needs a test that fails before the change. Without one, the run ends with "The
+    change did not finish: no test shows the bug."
+  - The new command `checks.cjs undo` writes the reverse of merged commits. A run compares the
+    change with the reverse, and ends when it is more than the undo.
+  - Lint, the type check, the build and the tests run before the commit. When one is red,
+    nothing of the change is pushed. Then, and when the change needs more than the proposal
+    states, a member can switch the work item to Standard.
+  - The developer repairs its change until these checks are green, before it reports.
+  - `code-reviewer` reports a change that does more than the proposal states.
+
+  Standard stays for anything new for people, for restructuring, and for the sensitive areas,
+  also when the change is small. Before, each of these changes took the Standard track.
 - A version update can take the Fast track, in any language, when only the versions, the
   lockfile and the lines that go with them change. The proposal has the new kind `a version
   update` and lists each changed file, such as `package.json`, `go.sum`, a `Dockerfile` or a
@@ -3155,6 +3173,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The build report of the Fast track says "a member picked the Fast track in Explore, for a
+  document." in place of "for a change that is a document.", for every kind.
+- A version update in a project with no `test` command in `qory.yaml` ends with "The change did
+  not finish: the project has no test command." Before, it went on with no test.
 - A member's note is enough to change an acceptance criterion. Once the criteria are locked, a
   request for changes, a move back, an escalation or a comment with a run that asks to change
   a criterion lets the run change that criterion, and no other, with no tick and no second

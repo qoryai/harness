@@ -489,6 +489,13 @@ module.exports = (lib) => {
         'Without one no test runs, and a run with zero tests is red.']],
       `Ran no targeted command ${where}.`, {}, true);
     }
+    // The project's tests are the proof of a kind with needs_tests, so a run of none is red. While
+    // a merge is in progress, its change is that of the base too.
+    if (full && !row.command && !merge && plan.fast &&
+      lib.kindIs(lib.TRACK_LISTS, plan.kind, 'needs_tests')) {
+      return done('red', [`Set commands.test in qory.yaml: ${plan.kind} needs a test command.`],
+        `Ran no test command ${where}: qory.yaml sets none, so the check is red.`, {}, true);
+    }
     if ((full || kind !== 'targeted') && !row.command) {
       return done('none', [], `Ran no ${kind} command ${where}: qory.yaml sets ` +
         `${full ? 'no test command' : 'none'}.`);

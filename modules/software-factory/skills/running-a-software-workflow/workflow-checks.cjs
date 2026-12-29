@@ -60,7 +60,8 @@
 // the demo evidence and of the pictures of the checks for the verification reviewer
 // (verbs/evidence.cjs). The verb pictures prints the folder with the current pictures of the
 // changed pages, and the pages that have none (verbs/pictures.cjs). The verb left-out prints the
-// parts that the steps of Build left out (verbs/left-out.cjs).
+// parts that the steps of Build left out (verbs/left-out.cjs). The verb undo finds a merged commit,
+// fetches the history that it needs, and checks or writes its reverse (verbs/undo.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
@@ -191,6 +192,7 @@ function workflowChecks(core) {
     ...require('./verbs/paths.cjs')(lib), ...require('./verbs/look-at.cjs')(lib),
     ...require('./verbs/logs.cjs')(lib), ...require('./verbs/evidence.cjs')(lib),
     ...require('./verbs/pictures.cjs')(lib), ...require('./verbs/left-out.cjs')(lib),
+    ...require('./verbs/undo.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
   const trackedFiles = require('./lib/tracked-files.cjs')(lib);

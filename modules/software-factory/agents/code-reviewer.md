@@ -60,7 +60,18 @@ number, counts. Then:
   uses it.
 - Report a change that can alter what the product does as a `blocking` finding whose `point`
   starts with `Not a fast-track change:`, such as "Not a fast-track change: the check of an
-  order compares the label that the change rewords."
+  order compares the label that the change rewords." In the four kinds below, report in its
+  place a change that does more than `## Track` states, and but for an undo also restructuring
+  and anything new for people:
+  - `a small bug fix`: each changed line that the fix does not need, and a behaviour that
+    `## Track` does not state.
+  - `an undo of a merged change`: each changed line that does not take back what the commits in
+    `## Track` changed.
+  - `a tests-only change`: a test that is gone or checks less than before, with no reason in
+    `## Track`, and a changed file that ships with the product, also when its name looks like
+    that of a test, such as `src/tests/ExamPage.tsx`.
+  - `a removal of unused code`: search for each use again, also by name in texts, settings and
+    routes. Report code that is still used, and each added line that the removal does not need.
 - In `a version update`, judge each changed line outside the lockfiles. The new versions
   themselves are no such finding, also when they alter what the product does. A line in a CI or
   image file that is no version and that `## Track` does not state, and a line in a manifest

@@ -396,7 +396,7 @@ a module that films demos, such as browser-screens, to the harness."
 ## Change the lists of the fast track
 
 The `software` stack adds Explore, whose proposal states a track: the standard track or the
-fast track. The fast track is allowed only for a change of one of six kinds, and never for
+fast track. The fast track is allowed only for a change of one of ten kinds, and never for
 a change to a file of a sensitive area that its kind may not touch.
 `modules/software-factory/skills/running-a-software-workflow/short-path.json` lists the id
 of the fast track, `fast-track`, the kinds, and the eight sensitive areas, each with a name
