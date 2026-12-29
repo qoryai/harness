@@ -61,11 +61,11 @@ After "Nothing pulled", the run is alone, with no number.
 
 - After each start of the writer, compare its lists "What only a person can settle" and
   "Decided" with those that the questions writer last got, `none` before its first start.
-  When they differ, start ${qory:agents/questions-writer} with the input file's path, the
-  artifact folder, the run's number and the newest lists; when either list is not `none`,
-  the questions changed. Then start ${qory:agents/questions-reviewer} with the same. When
-  `questions` has a version, also give it at each start the lines that `compare` prints then
-  for `questions.json`.
+  When they differ, copy `questions` as "Copy the newest version" lists, then start
+  ${qory:agents/questions-writer} with the input file's path, the artifact folder, the run's
+  number and the newest lists; when either list is not `none`, the questions changed. Then
+  start ${qory:agents/questions-reviewer} with the same. When `questions` has a version, also
+  give it at each start the lines that `compare` prints then for `questions.json`.
 - After the push of `<output>`, when the questions changed, take the time, as
   `run-artifacts` or "Push only what changed" lists, with `--into <folder>/questions.json`,
   and again after each later start of the questions writer. Then run

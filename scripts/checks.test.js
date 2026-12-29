@@ -9375,6 +9375,15 @@ test('a change an agent made: each agent of Build lists its changes under Change
     assert.ok(text.replace(/\s+/g, ' ').includes('meet its intent another way'), agent);
   }
   assert.ok(BLOCKED_SKILL.includes('## A change an agent made Such an agent lists'));
+  // Catches: a record whose title is too long for the questions, and a questions writer that
+  // finds no questions.json although the work item has a version.
+  assert.ok(BLOCKED_SKILL.includes('The line "Record:" becomes a title of at most 200 ' +
+    'characters: shorten `<words>` in it to fit.'));
+  assert.ok(fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ').includes('When they differ, copy `questions` as "Copy the newest ' +
+      'version" lists, then start ${qory:agents/questions-writer}'));
+  // The other titles of a record are fixed texts: only the title of a change is filled.
+  for (const kind of CHANGE_KINDS) assert.doesNotMatch((kind.second || {}).title || '', /</);
 });
 
 // A report of the check writer that keeps the check of ac-4 with the claim that the start
