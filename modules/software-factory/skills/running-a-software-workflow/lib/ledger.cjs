@@ -483,9 +483,12 @@ module.exports = (lib) => {
     const newest = newestCommit(mine);
     const chained = newest ? newest.row.commit : (stopped ? stopped.base : first);
     // A member's session that rewrote its commits goes on from its head: startIn then returns
-    // another commit than the one of the chain.
+    // another commit than the one of the chain. A step that began after that and failed has the
+    // new base, so its commits on that base are still those of a failed step.
     const kept = starts.startIn(at, at.cwd, chained, top);
-    const base = kept === null || kept === chained ? chained : top;
+    const tried = mine.at(-1);
+    const base = kept === null || kept === chained ? chained
+      : tried && tried.state === 'failed' && follows(at, tried.base, top) ? tried.base : top;
     // The severity of the finding of a fix, which built and the ledger check of
     // review-implementation read for a fix that needs a change to the build plan.
     const severity = FINDING_STEP.test(String(id))

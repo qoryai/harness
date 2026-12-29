@@ -555,6 +555,24 @@ test('ledger: a member\'s session that rewrote its commits between two steps beg
       refused(two, made, 'deliverable:d-1 ended');
     }
   }
+  // A step that began at the new head and failed left its commit, as without a rewrite. A done
+  // step on that head takes the chain up again.
+  const u = work();
+  commit(u, 'left.txt', 'Changes of an earlier run.\n');
+  const again = resumed(u, member);
+  const kept = rewrite(u);
+  assert.equal(begin(again, u, 'deliverable:d-1').status, 0);
+  const half = commit(u, 'half.txt', 'Half of d-1.\n');
+  assert.equal(again('step', 'end', 'deliverable:d-1', 'failed').status, 0);
+  const left = begin(again, u, 'deliverable:d-1');
+  assert.deepEqual(left.lines.slice(0, 2), [`Run git reset --keep ${kept}`,
+    `  Then run step begin again: the failed step deliverable:d-1 left the commit ${
+      half.slice(0, 12)}.`]);
+  git(u, 'reset', '-q', '--keep', kept);
+  deliver(again, u, 'deliverable:d-1');
+  const ended = headOf(u);
+  commit(u, 'extra.txt', 'A commit of no step.\n');
+  refused(begin(again, u, 'deliverable:d-2'), ended, 'deliverable:d-1 ended');
   // A commit after the last step, with nothing rewritten, and a failed step stay as they were.
   const w = work();
   const start = headOf(w);

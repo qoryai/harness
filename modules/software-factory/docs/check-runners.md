@@ -99,12 +99,12 @@ folders (`skills/running-a-software-workflow/types/build-plan.cjs:60-70`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:495`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:294-303`, `:310-325`, `:495`, `:768`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:294-303`, `:310-325`, `:498`, `:771`).
 The fix of a finding from an earlier session replays only when the finding is `answered`
 (`docs/process.md`, "Verify and its returns").
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
-back the rows of its folder only (`:318-351`, `:458`, `:495-496`). Each reader of the rows
+back the rows of its folder only (`:318-351`, `:458`, `:498-499`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
@@ -112,7 +112,7 @@ points`, `feedback build`, `changes`, the build report and the rewrites of a loc
 `skills/running-a-software-workflow/lib/start.cjs:580-615`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:739-746`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:742-749`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
 <folder>`, since the path would make the first line too long (`:469-475`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
@@ -137,7 +137,7 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:498`, `:524-557`, `:760`, `:826`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:501`, `:527-560`, `:763`, `:829`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 Each git call of the checks script that lists changed paths has `--ignore-submodules=none`, so
@@ -648,7 +648,7 @@ Before `report-build`, on both tracks, the session commits the step's change and
 `revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.
 A row of the fast track has no folder and commits in each folder of the change, so its `base`
 is that of the working folder, and the session also reverts each folder of its `folder_bases`
-with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:523-541`). qory
+with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:526-544`). qory
 pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
 next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
 and the change of the stopped pass is in no step.
