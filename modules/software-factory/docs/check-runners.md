@@ -292,9 +292,9 @@ The changes that count:
 The finding and the point:
 
 - Lines 1 and 2 are `Commit these changes, or remove a result file that a check left, then end
-  the session:` and `qory pushes only committed work.` Line 3 is `Not committed:` with
-  at most 20 paths, sorted, each cut at 80 characters, fewer when the line would pass 200 characters, then `, …` when paths
-  are left out, and `(<n> in all)`. A path with a key in it shows as
+  the session:` and `qory pushes only committed work.` Line 3 is `Not committed:` with at most
+  20 paths, sorted, each cut at 80 characters, fewer when the line would pass 200 characters,
+  then `, …` when paths are left out, and `(<n> in all)`. A path with a key in it shows as
   `a path with a key in its name`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:70-84`,
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
