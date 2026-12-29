@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Acceptance checks can run at the same time. Each check makes a temporary folder with a new
+  name in each run, and shares no folder or file that it writes, and no port that it listens
+  on, with another test file. A check that breaks this rule is a blocking finding of
+  `check-reviewer`. Before, checks that used one folder with a fixed name failed when the test
+  tool ran them together.
 - A criterion that several steps of a demo show in parts has a link to each of these moments in
   the film, such as "Watch at 1:12" and "1:30". `demo-reviewer` names each step that shows a
   part, and `film record` and `matrix` keep them all. A step that shows the criterion whole is
