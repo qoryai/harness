@@ -2018,8 +2018,8 @@ module.exports = (lib) => {
     return manifest;
   }
 
-  // startIn returns commit, the start commit in inputs.json of the checkout at top, as startIn of
-  // lib/start.cjs takes it, or commit itself where that has none.
+  // startIn returns commit, a start commit of the checkout at top, as startIn of lib/start.cjs
+  // takes it, or commit itself where that has none.
   const startIn = (io, top, commit) =>
     starts.startIn(io, top, commit, git.head(top, io.env)) || commit;
 
@@ -2043,12 +2043,12 @@ module.exports = (lib) => {
     if (starts.runId(io, 'lock')) {
       ({ start, inputs } = starts.homeStart(io, undefined, undefined, 'lock'));
       store = start.artifacts;
-      // No later session has a start commit that this one rewrote, so the lock never records it.
+      // No later session has a commit that this one took out, so the lock never records it. HEAD
+      // has the checks, which the merge base can lack.
       const top = realOf(io.cwd, '');
-      for (const name of ['start_commit', 'commit']) {
-        if (start.commits.some((one) => realOf(one.path, '') === top &&
-          one.commit === data[name])) data[name] = startIn(io, top, data[name]);
-      }
+      const first = startIn(io, top, data.start_commit);
+      if (first !== data.start_commit) data.start_commit = first;
+      if (startIn(io, top, data.commit) !== data.commit) data.commit = git.head(top, io.env);
     }
     const number = store === null ? null : lib.newestPulled(store, io);
     // On the fast track the checks follow the approved proposal: the lock records no build

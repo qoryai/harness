@@ -514,6 +514,73 @@ test('ledger: a commit between resume and the first row is refused', () => {
   assert.equal(stored(w).ledger.steps[0].base, start);
 });
 
+test('ledger: a member\'s session that rewrote its commits between two steps begins at its head', () => {
+  // Catches: a step that asks for a commit that the agent had to take out, and, for a commit
+  // that only follows the last step, the line that no step made it left out.
+  const member = { qory: { session: 1 }, walled: () => false };
+  const machine = { qory: { session: 1 }, walled: () => true };
+  // rewrite takes the last commit of at back and commits another file in its place.
+  const rewrite = (at) => {
+    git(at, 'reset', '-q', '--hard', 'HEAD~1');
+    return commit(at, 'kept.txt', 'The change without the file outside the plan.\n');
+  };
+  const refused = (result, base, spot) => {
+    assert.equal(result.status, 1, result.out);
+    assert.equal(result.lines[0], `Return the checkout to ${base.slice(0, 12)}, where ${spot}.`);
+  };
+  for (const [options, inMember] of [[member, true], [machine, false]]) {
+    // The commit at which the session started, and then the commit of a step of the session.
+    const w = work();
+    const origin = commit(w, 'left.txt', 'Changes of an earlier run.\n');
+    const call = resumed(w, options);
+    const first = rewrite(w);
+    const one = begin(call, w, 'deliverable:d-1');
+    if (inMember) {
+      assert.equal(one.status, 0, one.out);
+      assert.equal(stored(w).ledger.steps.at(-1).base, first);
+      assert.equal(call('step', 'end', 'deliverable:d-1', 'failed').status, 0);
+    } else {
+      refused(one, origin, 'the session started');
+    }
+    const v = work();
+    const later = resumed(v, options);
+    deliver(later, v, 'deliverable:d-1');
+    const made = headOf(v);
+    const second = rewrite(v);
+    const two = begin(later, v, 'deliverable:d-2');
+    if (inMember) {
+      assert.equal(two.status, 0, two.out);
+      assert.equal(stored(v).ledger.steps.at(-1).base, second);
+    } else {
+      refused(two, made, 'deliverable:d-1 ended');
+    }
+  }
+  // A commit after the last step, with nothing rewritten, and a failed step stay as they were.
+  const w = work();
+  const start = headOf(w);
+  const call = resumed(w, member);
+  commit(w, 'extra.txt', 'A commit of no step.\n');
+  refused(begin(call, w, 'deliverable:d-1'), start, 'the session started');
+  git(w, 'reset', '-q', '--hard', start);
+  assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
+  commit(w, 'half.txt', 'Half of d-1.\n');
+  assert.equal(call('step', 'end', 'deliverable:d-1', 'failed').status, 0);
+  assert.equal(begin(call, w, 'deliverable:d-1').lines[0], `Run git reset --keep ${start}`);
+  // A history with no common commit is refused.
+  git(w, 'checkout', '-q', '--orphan', 'other');
+  commit(w, 'other.txt', 'Another history.\n');
+  refused(begin(call, w, 'deliverable:d-1'), start, 'the session started');
+  // Another folder of the run.
+  const { w: two, f } = folderWork();
+  commit(f, 'left.txt', 'Changes of an earlier run.\n');
+  const both = resumed(two, { ...member, qory: { ...member.qory, ...FOLDERS() } });
+  const head = rewrite(f);
+  const begun = both('step', 'begin', 'deliverable:d-1', 'implement-plan', '--folder', 'r-2',
+    ...two.inputs);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(two).ledger.steps.at(-1).base, head);
+});
+
 // A step of plan-implementation or write-acceptance-checks that did not end done runs as a new pass
 // in the next round, a later session of the same run in the same artifact folder. Its
 // reviewer's starts count by that pass, so the next round can start the reviewer again, while

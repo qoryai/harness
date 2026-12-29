@@ -4,15 +4,17 @@
 // the checks of edits made outside a step, and the check that a step's reviewer passed its
 // file.
 //
-// base, the commit a step started on, holds within one session only, because commits outside
-// a step happen between sessions, and a cancelled run can leave its commits on no branch. A
-// row replays only when its commit is an ancestor of the head, so a lost step runs again. Each
-// row of a session takes the commit of the session's newest row with a commit, else the head
-// at which the session started, which resume records as the origin of the session, and needs
-// the head to be that commit. A failed or running row has no commit, so the session goes on
-// from the commit before a failed step. step begin and step end done need a checkout with no
-// change, an untracked file that git does not ignore included; step end done records the head
-// as its commit. So each change of the checkout after a failed step is that step's change.
+// base, the commit a step started on, holds within one session only, because commits outside a
+// step happen between sessions, and a cancelled run can leave its commits on no branch. A row
+// replays only when its commit is an ancestor of the head, so a lost step runs again. Each row
+// of a session takes the commit of the session's newest row with a commit, else the head at
+// which the session started, which resume records as the origin of the session, and needs the
+// head to be that commit; in a session on the computer of a member, whose agent may rewrite its
+// own commits between two steps, a head that no longer follows it is the base (startIn of
+// lib/start.cjs). A failed or running row has no commit, so the session goes on from the commit
+// before a failed step. step begin and step end done need a checkout with no change, an
+// untracked file that git does not ignore included; step end done records the head as its
+// commit. So each change of the checkout after a failed step is that step's change.
 //
 // A step runs in one folder of the run: the working folder, or with --folder <name> the folder
 // of that name in qory.change_requests, whose row has the member folder. A row with no folder
@@ -479,7 +481,11 @@ module.exports = (lib) => {
       members: {} };
     }
     const newest = newestCommit(mine);
-    const base = newest ? newest.row.commit : (stopped ? stopped.base : first);
+    const chained = newest ? newest.row.commit : (stopped ? stopped.base : first);
+    // A member's session that rewrote its commits goes on from its head: startIn then returns
+    // another commit than the one of the chain.
+    const kept = starts.startIn(at, at.cwd, chained, top);
+    const base = kept === null || kept === chained ? chained : top;
     // The severity of the finding of a fix, which built and the ledger check of
     // review-implementation read for a fix that needs a change to the build plan.
     const severity = FINDING_STEP.test(String(id))
@@ -606,9 +612,9 @@ module.exports = (lib) => {
   }
 
   // lockSha returns { sha, problems, data } of the lock of text: the SHA-256 of its content with
-  // no commit, no build_plan and no step_manifest, which lock sets, no `/criteria/sha256`, and no
-  // `criterion_sha256`, no `command` and no `format` of a check (the members that `lock` fills
-  // from the criteria and the build plan), and with the sha256 of each listed file from the
+  // no start_commit, commit, build_plan or step_manifest, which lock sets, no `/criteria/sha256`,
+  // and no `criterion_sha256`, no `command` and no `format` of a check (the members that `lock`
+  // fills from the criteria and the build plan), and with the sha256 of each listed file from the
   // working folder and each observed line cut (cutObserved), so that it is the same before and
   // after freeze and lock, the findings of a text or a file with no hash, and that content.
   function lockSha(io, text) {
@@ -623,6 +629,7 @@ module.exports = (lib) => {
     cutObserved(data);
     const { problems } = fill(io, lockType(io), data, 'step end', 'end the step again');
     if (isObject(data)) {
+      delete data.start_commit;
       delete data.commit;
       delete data.build_plan;
       delete data.step_manifest;

@@ -618,7 +618,7 @@ test('lock writes the step manifest of checks in two repositories, with the base
   }
 });
 
-test('lock records the merge base for a start commit that a member\'s session rewrote', () => {
+test('lock records no commit that a member\'s session took out', () => {
   // Catches: a lock with a commit that only this checkout had. The next session, or a machine
   // after a hand back, lacks it, so the lock counts as none there.
   const work = working();
@@ -655,8 +655,9 @@ test('lock records the merge base for a start commit that a member\'s session re
     const doc = readJson(result.file);
     return [doc.start_commit, doc.commit, doc.step_manifest.put_back.base];
   };
-  assert.deepEqual(written(false), [own.base, own.base,
-    [{ commit: own.base }, { repository: WEB, commit: web.base }]]);
+  // The commit of the checks is HEAD, which has them.
+  assert.deepEqual(written(false), [own.base, own.head,
+    [{ commit: own.head }, { repository: WEB, commit: web.base }]]);
   // On a machine the lock is as before.
   assert.deepEqual(written(true), [own.gone, own.gone,
     [{ commit: own.gone }, { repository: WEB, commit: web.gone }]]);

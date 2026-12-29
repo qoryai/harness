@@ -99,12 +99,12 @@ folders (`skills/running-a-software-workflow/types/build-plan.cjs:60-70`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:495`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:292-301`, `:308-323`, `:489`, `:761`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:294-303`, `:310-325`, `:495`, `:768`).
 The fix of a finding from an earlier session replays only when the finding is `answered`
 (`docs/process.md`, "Verify and its returns").
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
-back the rows of its folder only (`:316-349`, `:456`, `:489-490`). Each reader of the rows
+back the rows of its folder only (`:318-351`, `:458`, `:495-496`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
@@ -112,13 +112,13 @@ points`, `feedback build`, `changes`, the build report and the rewrites of a loc
 `skills/running-a-software-workflow/lib/start.cjs:580-615`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:732-739`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:739-746`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
-<folder>`, since the path would make the first line too long (`:467-473`). At the end of the
+<folder>`, since the path would make the first line too long (`:469-475`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
-(`skills/running-a-software-workflow/lib/ledger.cjs:204-275`). `built` reads the rows of
+(`skills/running-a-software-workflow/lib/ledger.cjs:206-277`). `built` reads the rows of
 each folder (`skills/running-a-software-workflow/verbs/built.cjs:225-234`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
@@ -137,7 +137,7 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:492`, `:518-551`, `:753`, `:819`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:498`, `:524-557`, `:760`, `:826`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 Each git call of the checks script that lists changed paths has `--ignore-submodules=none`, so
@@ -537,7 +537,7 @@ and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 
 `screens` reads the surface rules with `readRules`, the code of `surfaces`
 (`modules/core/skills/running-a-workflow/lib/surfaces.cjs:34-39`, `:87-92`,
-`skills/running-a-software-workflow/verbs/screens.cjs:466`). In a session with no harness
+`skills/running-a-software-workflow/verbs/screens.cjs:470`). In a session with no harness
 home, it exits 3 with the line of `surfaces`: "Run surfaces in a session that qory
 launched: this checks.cjs is in no harness home." It exits 2 on wrong arguments, and
 writes no file.
@@ -648,7 +648,7 @@ Before `report-build`, on both tracks, the session commits the step's change and
 `revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.
 A row of the fast track has no folder and commits in each folder of the change, so its `base`
 is that of the working folder, and the session also reverts each folder of its `folder_bases`
-with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:517-535`). qory
+with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:523-541`). qory
 pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
 next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
 and the change of the stopped pass is in no step.
@@ -918,7 +918,7 @@ page known for <files>: the report of <step> has no address." has the screen fil
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
 (`skills/running-a-software-workflow/verbs/film.cjs:1422-1446`,
-`skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
+`skills/running-a-software-workflow/verbs/screens.cjs:422-431`,
 `skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:375-385`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
@@ -972,6 +972,6 @@ takes such a picture as proof only for a work item with a build ledger by
 and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-373`,
 `skills/running-a-software-workflow/verbs/film.cjs:1346-1392`, `:1448-1468`,
-`skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
+`skills/running-a-software-workflow/verbs/screens.cjs:396-464`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).

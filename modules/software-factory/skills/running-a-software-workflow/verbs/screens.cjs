@@ -396,8 +396,9 @@ const make = (lib) => {
   // changedEntries returns the changed files of the whole change in each folder of the run, each
   // once as entryOf returns it: those that differ from the base of the folder, and those that no
   // commit has. The base is that of the first row of steps, the rows of the build ledger, that
-  // began in the folder or lists it in folder_bases, else the start commit of its checkout in
-  // commits, as readStart of lib/start.cjs returns them.
+  // began in the folder or lists it in folder_bases, else, also when the checkout lacks that
+  // commit, the start commit of the checkout in commits, as readStart of lib/start.cjs returns
+  // them. Each is as startIn there takes it, for a session of a member that rewrote it.
   function changedEntries(io, steps, commits, verb) {
     const real = (dir) => (fs.existsSync(dir) ? fs.realpathSync(dir) : dir);
     return ['.', ...starts.homeFolders(io, verb).map((one) => one.name)].flatMap((name) => {
@@ -406,7 +407,10 @@ const make = (lib) => {
       const bases = steps.flatMap((row) => ((row.folder || '.') === name ? [row.base]
         : (row.folder_bases || []).filter((one) => one.folder === name).map((one) => one.base)));
       const start = commits.find((one) => real(one.path) === real(work.top));
-      const base = bases.find(Boolean) || (start ? start.commit : null);
+      const first = bases.find(Boolean);
+      const from = first && git.resolve(work.top, io.env, first) ? first
+        : (start ? start.commit : null);
+      const base = from && (starts.startIn(io, work.top, from, work.commit) || from);
       const since = base === null ? [] : git.ok(Missing, work.top, ['diff', '--name-only',
         '--no-renames', '--ignore-submodules=none', '-z', base, '--'], 'Make git diff work in ' +
         `the checkout, then run ${verb} again`, { env: io.env }).split('\0').filter(Boolean);

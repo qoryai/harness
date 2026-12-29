@@ -264,8 +264,8 @@ module.exports = (lib) => {
   }
 
   // startIn returns the commit where the commits of the session start in the checkout at top,
-  // with commit its start commit in inputs.json and head its HEAD: commit when head descends from
-  // it, else null. In a session on the computer of a member (memberRun of core lib/run-id.cjs),
+  // with commit its start commit, such as the one in inputs.json, and head its HEAD: commit when
+  // head descends from it, else null. In a session on the computer of a member (memberRun of core lib/run-id.cjs),
   // the agent may rewrite a commit that is only there, so when head does not descend from
   // commit, it is the merge base of the two, or null with none. That one is older, so a check
   // reads more commits, never fewer; qory refuses the push when the server has commit.

@@ -883,9 +883,11 @@ const listBoth = (w, items = []) => report(w, 'acceptance-check-writer-1',
   writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
 
 // begin starts the step checks, after resume, as the skill lists, as pass 1 unless given.
-function begin(w, call, pass = 1, { fast = false } = {}) {
-  const resumed = call('resume');
-  assert.equal(resumed.status, 0, resumed.out);
+function begin(w, call, pass = 1, { fast = false, resume = true } = {}) {
+  if (resume) {
+    const resumed = call('resume');
+    assert.equal(resumed.status, 0, resumed.out);
+  }
   const files = [path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
     path.join(w.artifacts, fast ? 'proposal/main/v1/proposal.md'
       : 'build-plan/main/v1/build-plan.md')];
@@ -976,6 +978,60 @@ test('an invalid report at the third review stores no lock, and the next session
   const ended = next('step', 'end', 'checks', 'done', '--report', writer, '--pushed',
     'acceptance-lock/main/1');
   assert.equal(ended.status, 0, ended.out);
+});
+
+test('a member\'s session that took a file out of its start commit locks and ends the checks', () => {
+  // Catches: a lock whose start_commit or commit the review or run locked no longer matches, so
+  // that the step never ends, and a lock with a commit that only this checkout had.
+  const checks = { 'tests/lines.check.cjs': CHECK_1, 'tests/header.check.cjs': CHECK_2 };
+  // left is the checks that the commit of the earlier run has: none, or both.
+  for (const left of [{}, checks]) {
+    const w = work();
+    const base = w.start;
+    const commit = (files) => {
+      for (const [name, text] of Object.entries(files)) writeFile(w, name, text);
+      git(w.repo, w.env, 'add', '-A');
+      git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Changes left');
+      return git(w.repo, w.env, 'rev-parse', 'HEAD');
+    };
+    const gone = commit({ ...left, 'notes.txt': 'A file outside the plan.\n' });
+    w.start = gone;
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    Object.assign(inputs.qory, { session: 1, repositories: ['example-org/shop'],
+      start_commits: [{ path: w.repo, commit: gone }] });
+    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+    const call = session(w, { walled: () => false });
+    assert.equal(call('resume').status, 0);
+    git(w.repo, w.env, 'reset', '-q', '--hard', base);
+    if (left === checks) commit(checks);
+    begin(w, call, 1, { resume: false });
+    const items = writeChecks(w, call);
+    const writer = report(w, 'acceptance-check-writer-1',
+      writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
+    const { file: reviewed } = reviewFile(w, call);
+    fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+    fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
+    if (left === checks) {
+      // freeze has nothing to commit, so the draft keeps the start commit, as the skill lists.
+      const frozen = call('freeze', 'checks', '--inputs', w.inputs);
+      assert.match(frozen.lines.at(-1), /^Froze no new commit for checks/, frozen.out);
+      const locked = call('lock', path.join(w.artifacts, 'acceptance-lock.json'), '--inputs',
+        w.inputs);
+      assert.equal(locked.status, 0, locked.out);
+    } else {
+      assert.equal(lockChecks(w, call).locked.status, 0);
+    }
+    const head = git(w.repo, w.env, 'rev-parse', 'HEAD');
+    const lock = newest(w, 'acceptance-lock', 'acceptance-lock.json');
+    assert.deepEqual([lock.start_commit, lock.commit, lock.step_manifest.put_back.base],
+      [base, head, [{ commit: head }]]);
+    call('run', 'locked', '--inputs', w.inputs);
+    const ended = call('step', 'end', 'checks', 'done', '--report', writer, '--pushed',
+      'acceptance-lock/main/1');
+    assert.equal(ended.status, 0, ended.out);
+    assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state, 'done',
+      ended.out);
+  }
 });
 
 test('lock writes the command of the plan after the review, and the review still counts', () => {

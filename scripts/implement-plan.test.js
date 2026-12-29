@@ -4584,6 +4584,47 @@ test('film pages --due on the standard track: a fix in the second session of one
     DUE('/orders')]);
 });
 
+test('film pages --due on the standard track: the commit of the first step that a member\'s ' +
+  'session took out', () => {
+  // Catches: a screen that the commit of an earlier run changed and the rewrite kept, left out
+  // of the change, and a next session on another computer, whose git lacks that commit, stopped.
+  const w = screenWork();
+  const base = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  const commit = (files) => {
+    for (const [name, text] of files) writeFile(w, name, text);
+    git(w.repo, w.env, 'add', '-A');
+    git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Changes');
+    return git(w.repo, w.env, 'rev-parse', 'HEAD');
+  };
+  const gone = commit([...VIEW, ['notes.txt', 'A file outside the plan.\n']]);
+  // next is the inputs of a session that starts at commit, on the computer of a member.
+  const next = (at) => {
+    const data = JSON.parse(read(w.inputs));
+    composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, session: 1,
+      repositories: ['example-org/shop'], start_commits: [{ path: w.repo, commit: at }],
+      branch_base: { commit: base, tree: git(w.repo, w.env, 'rev-parse', `${base}^{tree}`) } } });
+  };
+  next(gone);
+  const call = session(w);
+  screenStep(w, call, [], '/orders');
+  const rows = JSON.parse(read(w.artifacts, 'build-ledger.json')).steps;
+  assert.equal(rows[0].base, gone);
+  git(w.repo, w.env, 'reset', '-q', '--hard', base);
+  const kept = commit([...VIEW, ['src/orders.cjs', HEADER]]);
+  assert.equal(duePages(w, call)[0], 'Picture due: 1 changed screen file.');
+  // The next session finds the row in the stored ledger, and a git without its base.
+  next(kept);
+  const later = session(w);
+  assert.equal(later('resume').status, 0);
+  git(w.repo, w.env, 'reflog', 'expire', '--expire=now', '--all');
+  git(w.repo, w.env, 'gc', '-q', '--prune=now');
+  assert.notEqual(childProcess.spawnSync('git', ['-C', w.repo, 'cat-file', '-e', gone]).status, 0);
+  // The change then counts from the start of this session.
+  assert.deepEqual(duePages(w, later), [NO_SCREEN]);
+  commit([['views/orders.html', '<h1>All orders</h1>\n']]);
+  assert.equal(duePages(w, later)[0], 'Picture due: 1 changed screen file.');
+});
+
 // storeReport stores text as version 1 of the build report of the stage of w.
 function storeReport(w, call, text) {
   version(w.store, 'build-report', 1, 'build-report.md', text);
