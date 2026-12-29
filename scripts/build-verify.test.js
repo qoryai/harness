@@ -1576,9 +1576,10 @@ test('process.yaml runs Build as one shared run: new feedback, then one loop for
     return entry[1];
   });
   assert.deepEqual(levels, ['write', 'write', 'write', 'write', 'read', 'write', 'read']);
-  // Only implement-plan gets a Docker daemon, so serve may start the app with Docker.
+  // Only implement-plan and resolve-conflicts get a Docker daemon, so serve may start the app
+  // with Docker.
   assert.deepEqual([...stack.matchAll(/\n {2}([a-z-]+): \{[^}]*?docker: true/g)]
-    .map((match) => match[1]), ['implement-plan']);
+    .map((match) => match[1]), ['resolve-conflicts', 'implement-plan']);
   // A condition on a track needs an earlier gate that offers the track, and a loop reads a
   // condition only as a key of its entry: the parsed entry has it beside loop.
   const offer = yaml.indexOf(

@@ -14301,8 +14301,8 @@ test('run targeted uses an app that already answers, and stops on an app that do
   });
 
 test('run starts no app in a session with no Docker daemon', async () => {
-  // Catches: a run in Write acceptance checks or Resolve conflicts, whose session has no Docker
-  // daemon, that starts the app of the serve row and stops on an app that cannot start.
+  // Catches: a run in Write acceptance checks, whose session has no Docker daemon, that starts
+  // the app of the serve row and stops on an app that cannot start.
   // A DOCKER_HOST that names a plain file, which takes no connection, is no daemon either.
   const plain = path.join(tmp, 'plain-docker.sock');
   fs.writeFileSync(plain, '');

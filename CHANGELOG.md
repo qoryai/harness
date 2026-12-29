@@ -14,10 +14,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   every check of the build plan. A build or test that also fails without the merge, or that
   cannot run, stops the run with "The run stopped at the tests after the merge, because
   <cause>." The developer repairs any other red one, twice at most, also in other files of the
-  build plan. This also counts for a merge in the folder of another change request. With
-  several merges, no check runs before each conflict is resolved. Before, the run started every
-  test of the project, one red test took the merge back, and a merge in another folder, or with
-  no build plan, was pushed with no test.
+  build plan. This also counts for a merge in the folder of another change request. With several
+  merges, no check runs before each conflict is resolved. The session gets a Docker daemon for
+  tests that open the app, so its run needs an image that allows Docker. Before, the run started
+  every test of the project, one red test took the merge back, and a merge in another folder, or
+  with no build plan, was pushed with no test.
 - `checks.cjs paths touched <checkout> <merge start>` prints the files that conflict and those
   that both sides changed. During a merge of the base, `run --start` runs a check on the commit
   before the merge, and `run targeted` with no path runs the project's `test` command in a

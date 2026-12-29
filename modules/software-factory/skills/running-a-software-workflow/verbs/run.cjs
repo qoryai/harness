@@ -9,7 +9,7 @@
 // empty start_artifacts, a run with no store, reads the artifact folder of the session. The
 // records go to the artifact
 // folder of the session. See running-checks (SKILL.md) for when a session and an agent run
-// each kind. In a session with a Docker daemon (Implement plan), with a serve row and an App
+// each kind. In a session with a Docker daemon (docker: true), with a serve row and an App
 // address in the build plan, run targeted and run locked start the app for the checks, or use
 // the one that answers at the address, and give each check QORY_APP_ADDRESS (withApp); in
 // Verify, qory starts it before the session. Before the first check of a session, every kind

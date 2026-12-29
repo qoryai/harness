@@ -564,7 +564,7 @@ test('the stack declares resolve-conflicts, and the settings allow its skill and
   const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'),
     'utf8');
   assert.ok(stack.includes('\n  resolve-conflicts: {name: Resolve conflicts, tier: thinking, ' +
-    'access: write,\n    plan: build-plan}\n'));
+    'access: write,\n    plan: build-plan, docker: true}\n'));
   const settings = JSON.parse(fs.readFileSync(path.join(MODULES,
     'software-factory/settings/claude/settings.json'), 'utf8'));
   for (const rule of ['Skill(harness:workflow-resolve-conflicts)',
