@@ -30,6 +30,9 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - Write checks only in the working folder, never under `.qory/repositories`.
 - A check keeps its build copies and temporary files in the system's temporary folder: with a
   hard link under `.qory`, qory commits and pushes nothing.
+- Test files run at the same time. A check makes its temporary folder with a new name in each
+  run, and shares no folder or file that it writes, and no port that it listens on, with
+  another test file.
 
 ## What a check tests
 
@@ -114,7 +117,8 @@ states for this skill.
 ```
 
 Give each such Bash call the longest timeout that the tool takes, and run no other command in
-it.
+it. When a call returns while its command still runs, wait for the end of that command, and
+do not start it again meanwhile.
 
 - A check fails right when the last line of the run ends with "The check failed a test, as a
   new check must before the build.", and the log or the test results show that an assertion

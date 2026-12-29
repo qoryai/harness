@@ -55,11 +55,13 @@ A change on the fast track has no build plan: the session passes you the approve
 
 - The title and `## Problem` use the words of `## Summary` of the proposal.
 - `## Change` has one item: the exact change of the first line of `## Track`, "Fast track:
-  <kind>. <exact change>", in plain words, and the files that the line lists. When the
-  session also passes you points of feedback of members, that item states the whole change
-  from the base, with its final values: the exact change of `## Track` as the points changed
-  it. It lists the files of the `report` of every `done` row `small-change` and `fix:p<N>`
-  of the ledger after its newest `done` row `revert` that qory pushed, not only of the
-  newest: a revert takes back the change of each row before it. A `done` row `revert` whose
-  `commit` differs from its `base` while the head of the checkout is still that `base` is
-  one that qory did not push, and it takes back nothing.
+  <kind>. <exact change>", in plain words, and the files that the line lists. In `a version
+  update`, it also states the changes of tests, code and settings, with their files, from
+  the `report` of the `done` rows that count, as this item lists. When the session also
+  passes you points of feedback of members, that item states the whole change from the base,
+  with its final values: the exact change of `## Track` as the points changed it. It lists
+  the files of the `report` of every `done` row `small-change` and `fix:p<N>` of the ledger
+  after its newest `done` row `revert` that qory pushed, not only of the newest: a revert
+  takes back the change of each row before it. A `done` row `revert` whose `commit` differs
+  from its `base` while the head of the checkout is still that `base` is one that qory did
+  not push, and it takes back nothing.

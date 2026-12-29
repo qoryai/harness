@@ -521,6 +521,10 @@ test('each finding of the rule for the question about a criterion has a first li
     { options: [change, change, { title: 'Make it met another way' }, { title: 'Withdraw AC-4' }],
       about: { item: 'ac-3' }, context: 'x' },
     { options: [{ title: 'Other' }], about: {} },
+    { options: [change, { title: 'Keep AC-4 and change main back', proposal: 'x' }],
+      about: { item: 'ac-3' } },
+    { options: [change, { title: 'Keep AC-3 and change main back' }, { title:
+      'Keep AC-3 and change main back' }], about: { item: 'ac-3' }, context: '' },
   ];
   const lines = questions.flatMap((question) => rule.check(question, who,
     { context: { mode: 'check', root: tmp }, earlier: undefined }));
@@ -2838,17 +2842,19 @@ test('with no lock, Verify runs matrix --no-lock; the fast track writes its crit
   inOrder(read('skills', 'workflow-implement-fast-track', 'SKILL.md'),
     '`--pushed screenshot/<name>/<N>`, with the name and the version that the push printed');
   inOrder(read('skills', 'workflow-analyze-request', 'SKILL.md'),
-    'and on the fast track `acceptance-criteria.json`', 'start ${qory:agents/spec-review}',
+    'and when its proposal takes the fast track, `acceptance-criteria.json`',
+    'start ${qory:agents/spec-review}',
     'the line "Fast track: no spec"',
     '<qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json');
   inOrder(read('skills', 'writing-proposals', 'SKILL.md'), 'App address: ',
-    '## The acceptance criteria', 'On the fast track, write `acceptance-criteria.json`',
+    '## The acceptance criteria', 'When your proposal takes the fast track, write ' +
+    '`acceptance-criteria.json`',
     'The check is `Demo: <title>`', 'when the `serve` row has a command and the line ' +
     '`App address:`; `Tests` for a change that a test of the repository\'s test tool can ' +
     'show, with a `targeted` row; else `Person`.');
   // Each agent loads the skill of the other's half only on the fast track.
-  inOrder(read('agents', 'proposal-writer.md'), '${qory:skills/writing-specs}, only when the ' +
-    'work item is on the fast track');
+  inOrder(read('agents', 'proposal-writer.md'), '${qory:skills/writing-specs}, only when ' +
+    'your proposal takes the fast track');
   inOrder(read('agents', 'spec-reviewer.md'), '${qory:skills/writing-proposals}, only when ' +
     'the input has the line "Fast track: no spec"',
     'There no rule of `checking-specs` on a spec applies');
@@ -3981,13 +3987,16 @@ test('matrix writes no line for a stand-in of a demo that failed', () => {
   assert.equal(verification(wk).look_at, undefined);
 });
 
-test('look-at keeps the lines of matrix first, and both have at most 5 sentences', () => {
+test('look-at puts the first sentence before the lines of matrix, and all are at most 5', () => {
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: {
     ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], stand_ins: [PAYMENT([1])] } } });
   assert.equal(matrix(wk).status, 0);
   assert.equal(lookAt(wk, [TAX, HOURS]).lines.at(-1),
     'Checked look-at.json: 2 sentences, 0 findings.');
-  assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT, TAX, HOURS]);
+  assert.deepEqual(verification(wk).look_at, [TAX, REAL_PAYMENT, HOURS]);
+  // A second run on the draft that it wrote gives the same.
+  assert.match(lookAt(wk, [TAX, HOURS]).lines.at(-1), / 0 findings\.$/);
+  assert.deepEqual(verification(wk).look_at, [TAX, REAL_PAYMENT, HOURS]);
   assert.match(lookAt(wk, Array(4).fill(TAX)).lines.at(-1), / 0 findings\.$/);
   assert.equal(verification(wk).look_at.length, 5);
   assert.equal(lookAt(wk, Array(5).fill(TAX)).lines[0],
@@ -3995,6 +4004,25 @@ test('look-at keeps the lines of matrix first, and both have at most 5 sentences
   assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT]);
   assert.match(lookAt(wk, []).lines.at(-1), / 0 findings\.$/);
   assert.deepEqual(verification(wk).look_at, [REAL_PAYMENT]);
+});
+
+test('look-at: with 5 lines of matrix, the last one gives way to a sentence of the writer', () => {
+  const systems = ['payment', 'mail', 'map', 'tax', 'stock'].map((name) => `${name} service`);
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: {
+    ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'],
+      stand_ins: systems.map((system) => ({ system, steps: [1] })) } } });
+  assert.equal(matrix(wk).status, 0);
+  const lines = systems.map((system) => `Not tested with the real ${system}.`);
+  assert.deepEqual(verification(wk).look_at, lines);
+  // The second run takes the lines from the record of matrix, so it loses no further line.
+  for (let run = 0; run < 2; run += 1) {
+    assert.match(lookAt(wk, [TAX]).lines.at(-1), / 0 findings\.$/);
+    assert.deepEqual(verification(wk).look_at, [TAX, ...lines.slice(0, 4)]);
+  }
+  assert.equal(lookAt(wk, [TAX, HOURS]).lines[0], 'Cut look-at.json to at most 1 entry.');
+  assert.deepEqual(verification(wk).look_at, lines);
+  assert.match(lookAt(wk, []).lines.at(-1), / 0 findings\.$/);
+  assert.deepEqual(verification(wk).look_at, lines);
 });
 
 test('look-at: with no draft of the verification it exits 3, and it takes no argument', () => {

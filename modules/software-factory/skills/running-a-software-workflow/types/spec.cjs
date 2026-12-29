@@ -138,7 +138,8 @@ module.exports = (lib) => {
     }
     plainTexts(run, data, all);
     // In a stage whose criteria are locked, a push changes only the criteria that a member
-    // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
+    // ticked, asked to change in a note or answered (lib/criteria-limit.cjs, loaded after
+    // this file).
     lib.criteriaLimit(run, files.get(FILE));
     // The count goes on the last line, and no number of criteria is a finding.
     const kept = all.filter((criterion) => !criterion.removed).length;

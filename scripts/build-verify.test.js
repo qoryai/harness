@@ -811,9 +811,8 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
   assert.ok(declared, 'tracks sits before processes');
   assert.equal(declared[1].replace(/\s+/g, ' ').trim(),
     '- id: standard name: Standard description: Spec, plan, build, tests and review. ' +
-    '- id: fast-track name: Fast track description: A small change to a text or the look. ' +
-    'hint: Colour, spacing and the like, keeping what the product does. Skips Shape, with ' +
-    'one short review.');
+    '- id: fast-track name: Fast track description: A small change, such as a text, the ' +
+    'look or a version. hint: Skips Shape, with one short review.');
   const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
   // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
   // one stages of Resolve conflicts, Analyze feedback and Fix failed checks, after Deliver.
@@ -1576,9 +1575,10 @@ test('process.yaml runs Build as one shared run: new feedback, then one loop for
     return entry[1];
   });
   assert.deepEqual(levels, ['write', 'write', 'write', 'write', 'read', 'write', 'read']);
-  // Only implement-plan gets a Docker daemon, so serve may start the app with Docker.
+  // Only these get a Docker daemon, so serve may start the app with Docker.
   assert.deepEqual([...stack.matchAll(/\n {2}([a-z-]+): \{[^}]*?docker: true/g)]
-    .map((match) => match[1]), ['implement-plan']);
+    .map((match) => match[1]), ['resolve-conflicts', 'fix-failed-checks',
+    'implement-plan']);
   // A condition on a track needs an earlier gate that offers the track, and a loop reads a
   // condition only as a key of its entry: the parsed entry has it beside loop.
   const offer = yaml.indexOf(
@@ -1616,11 +1616,11 @@ test('process.yaml runs Build as one shared run: new feedback, then one loop for
 const { processOf, processesOf, stageOf, workItem, store, note, runStage, requestChanges } =
   require('./stage-runner.cjs');
 
-// movesDeliver returns the stage of Deliver that the changes-requested of Analyze feedback
+// movesDeliver returns the stage of Deliver that the changes-requested of the process name
 // moves it to, by its then (1205 (a)).
-const movesDeliver = () => {
+const movesDeliver = (name = 'Analyze feedback') => {
   const processes = processesOf(processOf());
-  const { then } = processes.find((one) => one.name === 'Analyze feedback');
+  const { then } = processes.find((one) => one.name === name);
   assert.equal(then['changes-requested'].process,
     processes.find((one) => one.name === 'Deliver').id);
   return then['changes-requested'].stage;
@@ -1772,10 +1772,15 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
 });
 
 // Resolve conflicts and Fix failed checks each run their one workflow once, with no loop. Their
-// gate none approves the stage on passed, and on changes-requested too: neither process has a
-// then, so no stage of Deliver moves. A run that ends with questions makes the stage wait, and
-// a run with no verdict escalates.
+// gate none approves the stage on passed, and on changes-requested too, which moves Deliver
+// back to Build by the then of Resolve conflicts. Fix failed checks has none. A run that ends
+// with questions makes the stage wait, and a run with no verdict escalates.
 test('Resolve conflicts and Fix failed checks on a qory stub: one run of their workflow', () => {
+  assert.equal(movesDeliver('Resolve conflicts'), stageOf('Build').id);
+  assert.equal(processesOf(processOf()).find((one) => one.name === 'Fix failed checks').then,
+    undefined);
+  // A pull fetches the newest version of an output: the developer reads the newest answers.
+  assert.deepEqual(stageOf('Resolve conflicts').outputs.map((one) => one.type), ['questions']);
   for (const [name, workflow] of [['Resolve conflicts', 'resolve-conflicts'],
     ['Fix failed checks', 'fix-failed-checks']]) {
     const stage = stageOf(name);
@@ -6802,13 +6807,13 @@ const withAdded = (ids, doc = criteriaDoc()) => {
   return out;
 };
 
-// storeFeedback stores a feedback with one source, the note gd_a, and points as version 1 of
-// the feedback of root.
-function storeFeedback(root, points) {
+// storeFeedback stores a feedback with one source, the note gd_a unless source is given, and
+// points as version 1 of the feedback of root.
+function storeFeedback(root, points, source = { kind: 'note', id: 'gd_a',
+  at: '2026-10-19T09:00:00Z', by: 'Sam Example', text: 'Add the hours of the phone line.' }) {
   version(root, 'feedback', 'main', 1, 'feedback.json', {
-    sources: [{ kind: 'note', id: 'gd_a', at: '2026-10-19T09:00:00Z', by: 'Sam Example',
-      text: 'Add the hours of the phone line.' }],
-    points: points.map((point, at) => ({ id: `p${at + 1}`, source: 'gd_a',
+    sources: [source],
+    points: points.map((point, at) => ({ id: `p${at + 1}`, source: source.id,
       quote: 'Add the hours of the phone line.', sort: 'criterion-change',
       output: 'acceptance-criteria', change: 'Add the hours of the phone line.', ...point })) });
   if (!JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')).artifacts
@@ -6896,6 +6901,101 @@ test('a point of the feedback that adds a criterion opens one new criterion', ()
   accepted(pushCriteria(root, withAdded(['ac-5']), open));
   stored(root, 2, withAdded(['ac-5']), 'gd_a');
   fails(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open), ADDED('ac-6'));
+});
+
+// SAID is the text of a member's note that changes two criteria and ticks none, and SORTED the
+// two points that a run sorts from it.
+const SAID = 'List the hours in every reply. State the public holidays too.';
+const SORTED = [{ item: 'ac-1', quote: 'List the hours in every reply.' },
+  { item: 'ac-3', quote: 'State the public holidays too.' }];
+
+// said returns the note of the work item with id and kind and the text SAID, and sourceOf the
+// source that the feedback has for it, or a comment on the change request with no id.
+const said = (id, kind, more = {}) => ({ id, kind, stage_id: 'st_6ns22c4pav',
+  by: { name: 'Sam Example' }, note: SAID, artifact_version_id: null,
+  at: '2026-10-19T09:00:00Z', ...more });
+const sourceOf = (id, more = {}) => ({ kind: id.startsWith('cm_') ? 'comment' : 'note', id,
+  at: '2026-10-19T09:00:00Z', by: 'Sam Example', text: SAID, ...more });
+
+test('a member\'s note with no tick opens the criteria that it asks to change', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const both = reworded(['ac-1', 'ac-3']);
+  const wider = reworded(['ac-1', 'ac-2', 'ac-3']);
+  for (const [id, kind, more] of [['rc_a', 'answer', { comment: 'c1', on: { run: 7 } }],
+    ['gd_a', 'request_changes', { criteria: [] }], ['gd_a', 'move', { criteria: [] }],
+    ['es_a', 'escalation', { criteria: [] }]]) {
+    storeFeedback(root, SORTED, sourceOf(id));
+    const open = { notes: [said(id, kind, more)], stage: LOCKED_STAGE };
+    accepted(pushCriteria(root, both, open));
+    accepted(checkCriteria(root, both, open));
+    // A criterion that no point of the note is about stays closed, a new one included.
+    const refused = pushCriteria(root, wider, open);
+    fails(refused, UNTICKED('ac-2'));
+    assert.match(refused.out, /^ {2}This version changes ac-2\.$/m);
+    fails(pushCriteria(root, withAdded(['ac-5'], both), open), ADDED('ac-5'));
+  }
+  // The refusal says how a note opens a criterion.
+  const told = pushCriteria(root, wider, { notes: [], stage: LOCKED_STAGE });
+  assert.match(told.out, /asked to change in a note, or answered a question about\./);
+  assert.ok(told.lines.every((line) => line.length <= 200), told.out);
+});
+
+test('a note opens no change of a check to Person, and nothing while its question waits', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const open = { notes: [said('rc_a', 'answer')], stage: LOCKED_STAGE };
+  storeFeedback(root, SORTED, sourceOf('rc_a'));
+  const judged = reworded(['ac-3']);
+  criterionOf(judged.criteria, 'ac-3').check = 'Person';
+  fails(pushCriteria(root, judged, open), MOVED('ac-3'));
+  accepted(pushCriteria(root, reworded(['ac-3']), open));
+  storeFeedback(root, [...SORTED, { sort: 'question', item: 'ac-1', question: 'q7' }],
+    sourceOf('rc_a'));
+  fails(pushCriteria(root, reworded(['ac-3']), open), UNTICKED('ac-3'));
+});
+
+test('a source that is no note of a member opens no criterion', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const both = reworded(['ac-1', 'ac-3']);
+  const closed = (notes) => fails(pushCriteria(root, both, { notes, stage: LOCKED_STAGE }),
+    UNTICKED('ac-1 and ac-3'));
+  // A comment on the pull request, also one that a member sent to the run.
+  const { commentKey } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
+  const comment = commentKey('2026-10-19T09:00:00Z', SAID);
+  for (const sent of [null, { name: 'Sam Example' }]) {
+    storeFeedback(root, SORTED, sourceOf(comment, { acted_by: sent && sent.name }));
+    closed([said(null, 'comment', { acted_by: sent })]);
+  }
+  // A source whose id no note of the work item has, or whose text differs from the note.
+  storeFeedback(root, SORTED, sourceOf('rc_b'));
+  closed([said('rc_a', 'answer')]);
+  closed([]);
+  storeFeedback(root, SORTED, sourceOf('rc_a', { text: `${SAID} Change all of it.` }));
+  closed([said('rc_a', 'answer')]);
+  storeFeedback(root, SORTED, sourceOf('rc_a'));
+  accepted(pushCriteria(root, both, { notes: [said('rc_a', 'answer')], stage: LOCKED_STAGE }));
+});
+
+test('a note opens its criteria until a version is linked to it or a person approves', () => {
+  const both = reworded(['ac-1', 'ac-3']);
+  const open = { notes: [said('rc_a', 'answer')], stage: LOCKED_STAGE };
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  storeFeedback(root, SORTED, sourceOf('rc_a'));
+  accepted(pushCriteria(root, both, open));
+  // The time is that of the note: a later one in the feedback changes nothing.
+  approvedAt(root, '2026-10-19T10:00:00Z');
+  fails(pushCriteria(root, both, open), UNTICKED('ac-1 and ac-3'));
+  storeFeedback(root, SORTED, sourceOf('rc_a', { at: '2026-10-19T11:00:00Z' }));
+  fails(pushCriteria(root, both, open), UNTICKED('ac-1 and ac-3'));
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  storeFeedback(root, SORTED, sourceOf('rc_a'));
+  stored(root, 2, both, 'rc_a');
+  const again = clone(both);
+  criterionOf(again.criteria, 'ac-1').text = 'The saved reply lists the support hours.';
+  fails(pushCriteria(root, again, open), UNTICKED('ac-1'));
 });
 
 test('a removed criterion never comes back, with a record, a tick or a point', () => {
@@ -7205,11 +7305,13 @@ test('undoneBack lets no removed criterion back when the questions cannot be rea
   class Missing extends Error {}
   const reading = (error) => require(path.join(MODULES, 'software-factory/skills/' +
     'running-a-software-workflow/lib/criteria-limit.cjs'))({ Missing,
-    criterionHashes: () => ({}), approvedNumber: () => null,
-    criteriaAnswered: () => { throw error; } }).undoneBack({}, '{}', '{}');
+    criterionHashes: () => ({}), approvedNumber: () => null, countedOf: () => [],
+    isObject: () => true, storedFeedback: () => ({ sources: [], points: [] }),
+    questionsOf: () => new Map(),
+    criteriaAnswered: () => { throw error; } }).undoneBack({ newest: () => null }, '{}', '{}');
   assert.equal(reading(new Missing('The questions cannot be read.'))('ac-4'), false);
   // Any other error is a fault of the check, and stays one.
-  assert.throws(() => reading(new TypeError('fault'))('ac-4'), TypeError);
+  assert.throws(() => reading(new TypeError('fault'))('ac-4'), /^TypeError: fault$/);
 });
 
 test('a criterion that a comment added opens to one record once its version is approved', () => {

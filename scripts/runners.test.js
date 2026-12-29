@@ -1385,6 +1385,17 @@ test('the skill of the plans writes one targeted row per test tool, with {path} 
   }
 });
 
+// approvedProposal adds proposal version 1 to the artifact folder, approved unless approved is
+// null, and with no file when text is null.
+function approvedProposal(folder, text, approved = 'ver_p1') {
+  const index = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8'));
+  index.artifacts.push({ type: 'proposal', name: 'main', approved_version: approved,
+    newest_version: 1, versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' },
+      files: [] }] });
+  fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify(index));
+  if (text !== null) write(folder, 'proposal/main/v1/proposal.md', text);
+}
+
 // proposed returns the path of an inputs.json whose qory.start_artifacts is a copy of the
 // artifact folder of dir with proposal version 1 added, approved unless approved is null, and
 // with its file unless file is false. track is the member track of the inputs, the track of
@@ -1393,12 +1404,7 @@ test('the skill of the plans writes one targeted row per test tool, with {path} 
 function proposed(dir, text, { approved = 'ver_p1', file = true, track = 'fast-track',
   commands = {} } = {}) {
   const folder = snapshot(dir);
-  const index = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8'));
-  index.artifacts.push({ type: 'proposal', name: 'main', approved_version: approved,
-    newest_version: 1, versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' },
-      files: [] }] });
-  fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify(index));
-  if (file) write(folder, 'proposal/main/v1/proposal.md', text);
+  approvedProposal(folder, file ? text : null, approved);
   return inputsFile({ ...(track === null ? {} : { track }),
     qory: { harness_extensions: {}, commands, start_artifacts: folder } });
 }
@@ -1513,6 +1519,28 @@ test('run --start: the start commit is the base of the first row in the build le
   const atBase = call(dir, ['run', 'build', '--start', '--inputs', inputs], { env });
   assert.equal(atBase.lines.at(-1), `Ran build on the start commit ${start.slice(0, 12)}: green.`,
     atBase.out);
+  assert.deepEqual(startCopies(), []);
+});
+
+test('run --start: in fix-failed-checks, it is the commit before the fix', () => {
+  // Catches: a fix that is held back for a failure of the commit it repairs, because the start
+  // commit is that of a build ledger, or because --start finds none.
+  const { dir, start, head } = startRepo();
+  fs.rmSync(path.join(dir, 'src/new.js'));
+  write(dir, 'src/a.js', 'exports.a = 1;\n');
+  const home = fs.mkdtempSync(path.join(tmp, 'fix-start-'));
+  const plugin = composed.runHome(home, { workflow: { name: 'fix-failed-checks' },
+    commands: { build: 'node tool/build.js' }, start_artifacts: home });
+  fs.writeFileSync(path.join(home, 'index.json'), JSON.stringify({ artifacts: [] }));
+  const inputs = path.join(home, 'inputs.json');
+  const env = { QORY_RUN_ID: 'run_1', SITE_URL: 'http://localhost:3000' };
+  const build = (...more) => call(dir, ['run', 'build', '--inputs', inputs, ...more],
+    { plugin, env }).lines.at(-1);
+  assert.match(build(), /: green\.$/);
+  const red = `Ran build on the start commit ${head.slice(0, 12)}: red.`;
+  assert.equal(build('--start'), red);
+  ledgerAt(dir, start);
+  assert.equal(build('--start'), red);
   assert.deepEqual(startCopies(), []);
 });
 
@@ -11548,7 +11576,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
     '| Check | Result |', '|---|---|', '| The change is a document | passed |',
     '| No changed file is in a sensitive area | passed |', '',
     '## Not run', '',
-    '- Shape: a member picked the Fast track in Explore, for a change that is a document.',
+    '- Shape: a member picked the Fast track in Explore, for a document.',
     '- The build plan: the checks of the kind replace it.',
     '',
     '## Left out when each step ended', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
@@ -13437,6 +13465,87 @@ test('merge_start: a bad member exits 3, and a checkout without the commit count
   assert.deepEqual(outsideOf(m.dir, merging({ ...m, start: 'f'.repeat(40) }, m.draft)), ALL_PATHS);
 });
 
+test('run: while a merge of the base is in progress, --start runs on the commit before it, and a folder with no targeted command runs the test command', () => {
+  // Catches: --start on qory's merge-start commit, which has the conflict markers, or on the
+  // base of an earlier step, and a merge with no test in a folder that the build plan has no
+  // targeted command for, or no section, as for a named change request.
+  const commands = { build: 'test "$(cat conflict.txt)" = draft',
+    test: 'test "$(cat conflict.txt)" = draft' };
+  const started = (m) => new RegExp(`^Ran \\w+ on the start commit ${m.draft.slice(0, 12)}: green`);
+  const top = conflicted();
+  write(top.dir, '.git/MERGE_HEAD', `${top.tip}\n`);
+  write(top.dir, 'conflict.txt', 'main\n');
+  write(top.dir, 'src/a.js', 'exports.add = () => 0;\n');
+  ledgerAt(top.dir, top.root);
+  const inputs = merging(top, top.draft, [], { commands });
+  for (const argv of [['build'], ['targeted', 'tests/a.test.js']]) {
+    const at = (...more) => call(top.dir, ['run', ...argv, '--inputs', inputs, ...more]);
+    assert.match(at().lines.at(-1), /: red/, argv[0]);
+    const before = at('--start');
+    assert.equal(before.status, 0, before.out);
+    assert.match(before.lines.at(-1), started(top), argv[0]);
+  }
+  assert.deepEqual(startCopies(), []);
+
+  for (const [plan, why, track] of [[FOLDER_PLAN([]), 'source'], [FOLDER_PLAN([NO_FILE]), 'source'],
+    [PLAN(), 'named'], [PLAN(), 'named', 'fast-track']]) {
+    const m = conflicted();
+    const run = inFolder(m.dir, plan);
+    if (track) approvedProposal(run.snapshot, proposalText(FAST_TRACK, COMMAND_ROWS));
+    const made = run.inputs({ harness_extensions: {}, merge_start: m.start, commands, why });
+    if (track) {
+      const data = JSON.parse(fs.readFileSync(made, 'utf8'));
+      fs.writeFileSync(made, JSON.stringify({ ...data, track }));
+    }
+    const inR2 = (...argv) => call(run.dir, ['run', ...argv, '--inputs', made, '--folder', 'r-2']);
+    const targeted = (...more) => inR2('targeted', ...more);
+    // With no merge in progress, the folder needs a targeted command, as in Build.
+    assert.notEqual(targeted().status, 0);
+    if (why === 'named') assert.equal(inR2('build').status, 3);
+    write(run.folder, '.git/MERGE_HEAD', `${m.tip}\n`);
+    assert.match(inR2('build').lines.at(-1), /^Ran build on [0-9a-f]{12}: green\.$/);
+    const green = targeted();
+    assert.match(green.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green\.$/, green.out);
+    write(run.folder, 'conflict.txt', 'main\n');
+    assert.match(targeted().lines.at(-1), /: red\.$/);
+    assert.match(targeted('--start').lines.at(-1), started(m));
+    assert.match(inR2('build').lines.at(-1), /: red\.$/);
+    assert.match(inR2('build', '--start').lines.at(-1), started(m));
+  }
+});
+
+test('run targeted: in fix-failed-checks, a folder with no targeted command runs the test command', () => {
+  // Catches: a fix that stops the run because no test could run, although the project has a test
+  // command, for a build plan with no targeted command, or with no section for a named change
+  // request.
+  const commands = { build: 'true', test: 'test "$(cat src/b.js)" = fixed' };
+  for (const [plan, name] of [[PLAN({ targeted: NO_FILE }), null], [PLAN(), 'r-2'],
+    [FOLDER_PLAN([NO_FILE]), 'r-2']]) {
+    const run = name ? inFolder(checkout(null), plan) : { dir: checkout(plan) };
+    const top = name ? run.folder : run.dir;
+    commitFiles(top, 'red', { 'src/b.js': 'red\n' });
+    const entry = { name: 'r-2', folder: '.qory/change-requests/r-2', why: 'named', commands,
+      harness_extensions: {} };
+    const ranIn = (workflow, ...argv) => {
+      const { env, home } = inRun(JSON.stringify({ qory: { run_id: 'run_1', harness_extensions: {},
+        workflow: { name: workflow }, start_artifacts: run.snapshot || snapshot(run.dir), commands,
+        start_commits: [run.dir, top].map((one) => ({ path: one, commit: sh(one, 'rev-parse', 'HEAD') })),
+        change_requests: name ? [{ name: 'r-1', folder: '.', why: 'source' }, entry] : [] } }));
+      return call(run.dir, ['run', ...argv, '--inputs', path.join(home, 'inputs.json'),
+        ...(name ? ['--folder', name] : [])], { env });
+    };
+    write(top, 'src/b.js', 'fixed\n');
+    const green = ranIn('fix-failed-checks', 'targeted');
+    assert.match(green.lines.at(-1), /^Ran targeted on [0-9a-f]{12} with uncommitted changes: green\.$/,
+      green.out + green.err);
+    assert.match(ranIn('fix-failed-checks', 'targeted', '--start').lines.at(-1),
+      /^Ran targeted on the start commit [0-9a-f]{12}: red\.$/);
+    assert.match(ranIn('fix-failed-checks', 'build').lines.at(-1), /: green\.$/);
+    // In Build, the build plan still needs a targeted command.
+    assert.notEqual(ranIn('implement-plan', 'targeted').status, 0);
+  }
+});
+
 test('merge_start: each folder of a run has the members of its entry of qory.change_requests', () => {
   const git = require(path.join(SKILL, 'lib/git.cjs'));
   const { readStart } = require(path.join(SKILL, 'lib/start.cjs'))({ ...CORE,
@@ -13970,14 +14079,9 @@ test('run --folder: with a long folder name, a first line says the folder\'s sec
 
 test('run --folder: on the fast track, a path for run targeted names the folder\'s section', () => {
   const run = argsFolder();
-  const index = JSON.parse(fs.readFileSync(path.join(run.snapshot, 'index.json'), 'utf8'));
-  index.artifacts.push({ type: 'proposal', name: 'main', approved_version: 'ver_p1',
-    newest_version: 1, versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' },
-      files: [] }] });
-  fs.writeFileSync(path.join(run.snapshot, 'index.json'), JSON.stringify(index));
   const table = ['| Kind | Command | Test files | Result file | Result format | Rerun | Source |',
     '|---|---|---|---|---|---|---|', ...FOLDER_ROWS.slice(1)].join('\n');
-  write(run.snapshot, 'proposal/main/v1/proposal.md',
+  approvedProposal(run.snapshot,
     `${proposalText(FAST_TRACK, COMMAND_ROWS)}\n## Commands in r-2\n\n${table}\n`);
   const inputs = run.inputs();
   const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
@@ -14660,8 +14764,8 @@ test('run targeted uses an app that already answers, and stops on an app that do
   });
 
 test('run starts no app in a session with no Docker daemon', async () => {
-  // Catches: a run in Write acceptance checks or Resolve conflicts, whose session has no Docker
-  // daemon, that starts the app of the serve row and stops on an app that cannot start.
+  // Catches: a run in Write acceptance checks, whose session has no Docker daemon, that starts
+  // the app of the serve row and stops on an app that cannot start.
   // A DOCKER_HOST that names a plain file, which takes no connection, is no daemon either.
   const plain = path.join(tmp, 'plain-docker.sock');
   fs.writeFileSync(plain, '');

@@ -51,6 +51,10 @@ and no `![` or `<img`. Judge the rest:
   versions changes.
 - A part that follows the recommended option of an open question has one point on what
   changes with another answer.
+- A limit in the draft that keeps what the work asks for from the people it is for after it
+  is delivered, such as "not before the summer sale", with no open question on it and no
+  member's word that asks for it, is a finding marked `person`, `no direction` and
+  `no break`, also when the ticket or the approved proposal states it.
 - Each exclusion that a person recorded is one point of `## Not in this work item`, which
   no part repeats and no rule contradicts.
 - Each criterion is one checkable statement, none stated as met.
@@ -64,7 +68,8 @@ With the line "A change from a person's feedback:" and one JSON group, do these 
 place of "Review of a spec", then the check list for the criteria of the group's points:
 
 1. Read each point's `quote`, and the group's `wording` when it has one. A condition or a
-   number that a changed or added criterion drops, narrows or widens is a finding.
+   number that a changed or added criterion drops, narrows or widens is a finding. So is a
+   change that the words do not ask for.
 2. A point on the writer's list "Already so:" that the newest version does not meet is a
    finding.
 3. Judge no other criterion, nor `spec.md` or the `summary`.

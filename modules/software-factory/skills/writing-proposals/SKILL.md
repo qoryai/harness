@@ -95,7 +95,8 @@ number or code in it, except in the sentence that states where a secret is.
 ## The track
 
 Propose the fast track only when the whole change is of one of the kinds, and touches no
-sensitive area. Write each kind and each area exactly as these lists write it.
+sensitive area, except those that its kind may touch. Write each kind and each area exactly
+as these lists write it.
 
 The kinds:
 
@@ -104,6 +105,15 @@ The kinds:
 - `a comment`: a comment in code, so that the code without its comments stays the same.
 - `a text value in a code file`: a text that people read, in a place where the code shows it.
 - `a look-only change`: a change to how the product looks and nothing else.
+- `a version update`: newer versions, the lockfile, and the small changes of tests, code and
+  settings that they need, so that the product still does the same. It may touch each
+  sensitive area.
+- `a small bug fix`: the product does other than what the ticket, a document or a test says is
+  right, and a test can show it.
+- `an undo of a merged change`: the exact reverse of a change that is merged.
+- `a tests-only change`: tests, their helpers and their fixtures, and no code that ships.
+- `a removal of unused code`: code, files or packages that nothing uses. It may touch
+  `dependencies`.
 
 The sensitive areas:
 
@@ -117,12 +127,12 @@ The sensitive areas:
 - `public interfaces`
 
 The section "The track" of `checking-proposals` lists what each kind covers, and how
-`Extensions:` changes the lists.
-
-The checks script refuses the fast track with a changed file in a sensitive area. Read each
-changed file that the code explorer's report does not name. Propose the standard track when
-the work fits no kind or more than one, touches a sensitive area, or leaves you unsure, and
-for a change of one line of code other than a comment.
+`Extensions:` changes the lists. Read each changed file that the code explorer's report does
+not name. Propose the standard track when the work fits no kind or more than one, or leaves
+you unsure. Standard stays for anything new for people, for restructuring, and for sign-in
+and permissions, stored data, billing, secrets, public interfaces and production settings,
+also when the change is small. For a version update, follow "A move to newer versions" in
+place of these two rules.
 
 Write `## Track` in one of two forms:
 
@@ -132,20 +142,40 @@ Write `## Track` in one of two forms:
   and the exact change: which text, from what to what, and in which places.
   Write each changed file in a code span, as `## Sources` lists it, and nothing else: each
   changed text or value goes in double quotes, such as "#2563eb" becomes "#1d4ed8". Then
-  "Reason: " and why the change keeps what the product does, judged against each changed
-  file, in one short sentence of about 12 words, in at most 300 characters after "Reason: ".
-  For example:
+  "Reason: " and why the change fits its kind, judged against each changed file, in one short
+  sentence of about 12 words, in at most 300 characters after "Reason: ". For the first six
+  kinds, it is why the change keeps what the product does. For example:
 
   ```text
   Fast track: a text that the product shows. The label "Go" becomes "OK" in `i18n/en.json`.
   Reason: only the shown words change, and no code reads them.
   ```
 
+  The exact change of some kinds has more:
+
+  - For a version update: each package or tool that moves, from and to, also each coupled
+    package, and each changed file, the lockfile too. In a CI or image file, also each other
+    changed line, in double quotes. List the changes of tests, code and settings that you
+    know, with their files, and no possible ones: the run finds those.
+  - For a small bug fix: what happens today and what is right. The reason names what says so:
+    the ticket, a document or a test. Without one, or with an open question on what is
+    right, write "Standard track.".
+  - For an undo of a merged change: each full commit id, in double quotes, and each file that the
+    lines under "Undo:" list. A commit of a folder on the line "Folders:" is "<name>: <commit
+    id>", in the same quotes. With no such lines, or when they say that the change was not
+    found in any folder, or does not apply in one, write "Standard track.".
+  - For a tests-only change: each test that goes or checks less than before, and why.
+  - For a removal of unused code: what goes, with the manifest and the lockfile of a package.
+    Search for each use, also by name in texts, settings and routes, and list the files that
+    you read for it under `## Sources`. With a use, or when you cannot tell, write "Standard
+    track.". Write it also for a package in a subfolder that the `test` command does not
+    reach, and in a project that commits its vendored packages, such as `vendor/`.
+
 List each changed file as a `file` entry of `sources.json` and under `## Sources`, by its
 exact path, never a folder or a pattern. A change to a file with no extension takes the
-standard track. Write nothing else under `## Track`, and judge the track again in each
-round. When a finding on the track stays open, write "Standard track.", with no
-`## Commands`.
+standard track, except one of an area that its kind may touch. Write nothing else under
+`## Track`, and judge the track again in each round. When a finding on the track stays open,
+write "Standard track.", with no `## Commands`.
 
 ## The commands
 
@@ -176,7 +206,9 @@ point. List each under "What only a person can settle" as an `Add:` item: ask th
 make the change that its fix states, with the fix quoted as its source. It has no
 recommended option. For that kind, the rules above apply as with no module line.
 
-With no full test suite, write the track Standard.
+The full test suite is the `test` command in the `qory.yaml` of the folder whose files
+change: the working folder, a folder of the run or the folder of a destination. Only without
+that command, write the track Standard. A run with no target is no reason for Standard.
 
 When the `serve` row has a command, write one line under the table: `App address: ` and the
 app's address in backticks, from the code explorer's report, a file, or the line
@@ -186,14 +218,15 @@ pattern matches; with `none`, no line.
 
 ## The acceptance criteria
 
-On the fast track, write `acceptance-criteria.json` at the top of the artifact folder, as
-"The acceptance criteria" of `writing-specs` lists, and list it under `Files:` in your
-report. A member approves them with the proposal. Each criterion rests on the exact change
-of `## Track`, as the fast track has no spec. The check is `Demo: <title>` for a change that
-a person sees on a page, with the page as the title, when the `serve` row has a command and
-the line `App address:`; `Tests` for a change that a test of the repository's test tool can
-show, with a `targeted` row; else `Person`. On the standard track, write no criteria: Shape
-writes them.
+When your proposal takes the fast track, write `acceptance-criteria.json` at the top of the
+artifact folder, as "The acceptance criteria" of `writing-specs` lists, and list it under
+`Files:` in your report. A member approves them with the proposal. Each criterion rests on
+the exact change of `## Track`, as the fast track has no spec. The check is `Demo: <title>`
+for a change that a person sees on a page, with the page as the title, when the `serve` row
+has a command and the line `App address:`; `Tests` for a change that a test of the
+repository's test tool can show, with a `targeted` row; else `Person`. A small bug fix has
+at least one criterion with `Tests`, else write "Standard track.". A tests-only change has
+none with `Tests`. On the standard track, write no criteria: Shape writes them.
 
 ## The sources
 
@@ -284,9 +317,14 @@ blocker. Each package that a person asks to move is a main package.
   main package with no pair that moves is a single change.
 - Add one point on a blocker: "No blocker found in the 4.2.0 release notes and
   requirements.", or the blocker you found.
-- Write no other point on a package, and no change of behaviour.
-- Propose the standard track. No kind of the section "The track" covers a manifest or a
-  lockfile, so a move to newer versions never takes the fast track.
+- Write no other point on a package, and no change of behaviour except the reason for the
+  standard track.
+- Propose the fast track, also when tests, code or settings need, or may need, small changes so
+  that the product still does the same, and when you cannot tell: the tests in Build decide.
+  Propose the standard track only for a reason that you state in the recommendation: what the
+  product would do differently, or which part needs a redesign. Also propose it when the
+  `test` command does not reach the subfolder of the update, and in a project that commits its
+  vendored packages, such as `vendor/`.
 
 ## A run with no number
 

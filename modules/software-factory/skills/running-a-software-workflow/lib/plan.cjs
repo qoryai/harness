@@ -112,7 +112,7 @@ module.exports = (lib) => {
       one.folder !== '.');
 
   // trackFiles returns the text of each code span of change, the exact change of the fast
-  // track, where writing-proposals (SKILL.md:133: "Write each changed file in a code span")
+  // track, where writing-proposals (SKILL.md:143: "Write each changed file in a code span")
   // puts each changed file.
   function trackFiles(change) {
     return lib.codeSpans(change)
@@ -358,9 +358,11 @@ module.exports = (lib) => {
   // list in the order of the table, or of ## Commands in <name> for folder, the name of a
   // folder of the run. A row is { row, command, tests, resultFile, format, rerun, source }: row
   // is its number in the table, from 1, tests is the list of the globs of Test files, and
-  // none is null.
-  function commandsOf(text, lack, folder = '.') {
+  // none is null. With bare, a text with no section of a folder other than '.' has no rows.
+  function commandsOf(text, lack, folder = '.', bare = false) {
     const commands = {};
+    if (bare && folder !== '.' &&
+      !sections(lines(text), 2).some((one) => one.title === commandsTitle(folder))) return commands;
     sectionRows(text, commandsTitle(folder), COMMAND_COLUMNS, lack).forEach((row, at) => {
       const none = (cell) => (['none', ''].includes(plainCell(cell)) ? null : plainCell(cell));
       const kind = plainCell(row.Kind);
@@ -613,15 +615,15 @@ module.exports = (lib) => {
 
   // fastPlan returns the approved proposal of context on the fast track, as approvedTrack finds
   // it with track, as the plan that the checks follow: { version: null, number: null, address:
-  // null, deliverables: [], commands, text, change, fast: true }, with the commands of its
-  // ## Commands, or of ## Commands in <folder>, and change, the exact change of ## Track. It
-  // returns null on another track.
-  function fastPlan(context, track, folder = '.') {
+  // null, deliverables: [], commands, text, kind, change, fast: true }, with the commands of its
+  // ## Commands, or of ## Commands in <folder> as commandsOf reads it with bare, and kind and
+  // change, those of ## Track. It returns null on another track.
+  function fastPlan(context, track, folder = '.', bare = false) {
     const proposal = approvedTrack(context, track);
     if (!proposal || !proposal.fast) return null;
     return { version: null, number: null, address: null, deliverables: [],
-      commands: commandsOf(proposal.text, PROPOSAL_LACK, folder), text: proposal.text,
-      change: proposal.change, fast: true };
+      commands: commandsOf(proposal.text, PROPOSAL_LACK, folder, bare),
+      text: proposal.text, kind: proposal.kind, change: proposal.change, fast: true };
   }
 
   // readPlan returns { version, address, badHost, deliverables, commands } of the newest
@@ -634,15 +636,16 @@ module.exports = (lib) => {
   // --artifacts or qory.start_artifacts gives (io.pinned), an index.json that lists no
   // version of build-plan gives { none: true }, a plan with no deliverable: the session
   // started with no build plan, so every changed path is outside it. With folder, the name of
-  // a folder of the run, the commands are those of ## Commands in <name>.
+  // a folder of the run, the commands are those of ## Commands in <name>, and with bare none
+  // when the plan has no such section, as for a named change request.
   // On the fast track, which approvedTrack finds in a pinned folder with io.track, it returns
   // the commands of ## Commands of the approved proposal, with version null, no address, no
   // deliverable, none true and fast true. A folder that is not pinned has no fast track: an
   // agent can write to it.
-  function readPlan(io, { none = false, folder = '.' } = {}) {
+  function readPlan(io, { none = false, folder = '.', bare = false } = {}) {
     const root = artifactFolder(io);
-    const fast = io.pinned ? fastPlan(new Context(root, 'check', io.home), io.track, folder)
-      : null;
+    const fast = io.pinned
+      ? fastPlan(new Context(root, 'check', io.home), io.track, folder, bare) : null;
     if (fast) return { root, ...fast, badHost: null, none: true };
     const newest = pulled(root, io, none && io.pinned);
     if (!newest) {
@@ -654,7 +657,7 @@ module.exports = (lib) => {
     const badHost = found.badHost ? found.value : null;
     const deliverables = deliverablesOf(newest.text);
     return { root, version: newest.number, address, badHost, deliverables,
-      commands: commandsOf(newest.text, undefined, folder) };
+      commands: commandsOf(newest.text, undefined, folder, bare) };
   }
 
   // STEP matches the id of a step of the build ledger that changes files: a deliverable, a

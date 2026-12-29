@@ -51,6 +51,8 @@ break of those is no finding. Judge the rest:
   item.
 - Each new open question is one that only a person can answer, by the rule "Decide or ask"
   of `writing-questions`, before the work can go on.
+- A point of reason 4 of "Decide or ask" in a draft, with no open question on it and no
+  member's word that settles it, is a finding, also when the ticket states it.
 - When the draft that the questions rest on is in the artifact folder, each new open
   question asks where it has a gap, or asks to confirm a choice in it. A recommended option
   is one that "Options" of `writing-questions` lets the writer recommend. A decided question's
@@ -65,7 +67,7 @@ break of those is no finding. Judge the rest:
 - In the first round, the document asks every question that the work needs.
 - In a later round, each new open question follows from an answer and `follows` it, or is
   the question of a reply to an open review comment, or has no `follows`, no recommended
-  option, and a person must answer it.
+  option except for reason 4, and a person must answer it.
 - Each new open question follows the rule for every ask, word for word: "If
   agent asks anything from a human, it 1. should be actionable 2. should have context, 3.
   should be easy to understand 4. should be top-down." Each of these is a finding:

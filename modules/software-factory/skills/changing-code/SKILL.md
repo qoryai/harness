@@ -42,7 +42,7 @@ folder.
   ask only to change that check. Then change no file. While the check has the problem, report
   `Blocked: needs the acceptance checks written again`. Once it was written again without the
   problem, report `Reply: fixed: the check was written again`.
-- In resolve-conflicts, change only the files of the line "Change only these files.",
+- In resolve-conflicts, change only the files that the line "Change only these files" lists,
   also in `.qory/change-requests/<name>`.
 - In implement-fast-track, a file `<name>: <path>` of `## Track` is `<path>` in
   `.qory/change-requests/<name>`.
@@ -53,8 +53,9 @@ folder.
 
 ## Tests
 
-Add or change a test for each branch or calculation that you add. Add no skip, xfail or only
-mark. Keep green every test that passed at the start.
+Add or change a test for each branch or calculation that you add, on the fast track only in a
+file that you may change. Add no skip, xfail or only mark. Keep green every test that passed
+at the start.
 
 Also write a test for each part of a `Demo` criterion of your row that its scenario does not
 show, such as the page title. Read both in the newest `acceptance-criteria` and

@@ -3916,6 +3916,8 @@ function readHookInput(text) {
 // - root(env, start): the working folder, from the environment or start, the folder of the
 //   hook process; rootSource: { env } or { cwd: true }, where root reads it;
 // - deny(reason) and pass(): { stdout, exitCode } that deny the call or let it run;
+// - report(input, reason, env), only on a runtime that reports no refusal of a hook: sends the
+//   refusal to the run, after the deny is printed;
 // - fixtures: the inputs of the runtime for the conformance suite of the harness source.
 function run(adapter, { before, failed } = {}) {
   const env = failed ? { QORY_RUN_ID: 'unknown' } : process.env;
@@ -3972,6 +3974,7 @@ function run(adapter, { before, failed } = {}) {
     reason = `${CRASHED}${error && error.stack ? error.stack : String(error)}`;
   }
   print(reason);
+  if (reason && adapter.report) adapter.report(input, reason, env);
 }
 
 // The fixed texts that start a deny, for the check of their first lines.

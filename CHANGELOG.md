@@ -49,10 +49,126 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `scope --plan` takes `--clone <folder>`, the absolute path of the clone to check, so it can
   start in another folder. Then no file of the repository, such as `.tool-versions`, picks the
   `node` that runs the check. Without `--clone`, nothing changes.
+- On Codex, a call that the tool guard refuses shows "Not run: denied" on the run page, with the
+  reason in the transcript. It needs a Forager that reads the record `ToolDenied`. In a walled
+  run on a Mac nothing changes. Before, such a call showed "No end recorded".
+- A work item that no longer fits the base goes back to Build. Resolve conflicts keeps the
+  base's side at those places, runs the tests again, and ends `changes-requested` with one
+  `go_back` point per place, such as "This work item no longer fits main: it shows 20 orders on
+  a page, and main now shows 10, so the check of AC-2 fails." qory pushes the merge, and the new
+  `then` of the process moves Deliver to Build, which plans that part again. This also happens
+  when both sides fit only with another build plan, or when a test is still red after two
+  repairs. Only a locked check, or a test file that the base lacks, also under its old name,
+  may be red then. A call that runs all tests, as on the Fast track, may be red when its output
+  shows that all tests ran and that each failed one is in such a file. In another test file,
+  the run takes out the cases that the work item added and that no longer fit, and puts those
+  that it changed back as the base has them. Build writes them again. With another red test,
+  the run takes the merge back and stops. Before, the run took the merge back and asked a
+  member. It needs a Qory Apiary that lists this verdict in `inputs` with `"from": "return"`.
+  - An update whose package cannot get its version on the new base goes back too, and so does a
+    change that then needs the Standard track. On the Fast track, the developer may also change
+    the paths of `## Track`, and each other file that the work item changed, for a repair or
+    the base's side.
+  - `checks.cjs fixes` prints the `go_back` points of a verdict of another process too, with
+    its line "Went back: <path>". `demo check` and `step begin` do not count such a verdict as
+    a return of Verify, and `implement-plan` makes no fix of its points.
+  - `implement-fast-track` gives these points to the developer, as the Fast track has no plan.
+    The developer makes the lost part again, also one that a point of feedback asked for.
+- Build asks a member about an acceptance criterion that contradicts a newer change on the base
+  branch. When a work item comes back because it no longer fits the base, the planner first
+  compares the approved criteria with what the base does now. For each one that contradicts it,
+  the run asks "What do you want to do with AC-2, "The page shows 20 orders"?", with the answers
+  `Change AC-2, "…"`, `Keep AC-2 and change main back` and `Withdraw AC-2, "…"`, and builds
+  nothing before the answer. Before, Build undid the change on the base branch and asked nobody.
+  - The check of `questions` wants `Keep AC-N and change <base> back` in place of `Make it met
+    another way` for such a criterion, and refuses a question with both.
+  - `analyze-feedback` sorts a `Keep` pick as a `fix`, and its check fails a change of the
+    criterion without the member's note. After `Withdraw`, the run asks no second question about
+    the part that was built.
+- Four more kinds of change can take the Fast track: `a small bug fix`, `an undo of a merged
+  change`, `a tests-only change` and `a removal of unused code`.
+  - A run takes only the files that the proposal lists, documents, and in a bug fix tests. A
+    tests-only change takes only tests and documents. The sensitive areas stay closed, but a
+    removal may take a package out of `dependencies`, with the limits of a version update on
+    subfolders and vendored packages.
+  - A bug fix needs a test that fails before the change. Without one, the run ends with "The
+    change did not finish: no test shows the bug."
+  - The new command `checks.cjs undo` writes the reverse of merged commits. A run compares the
+    change with the reverse, and ends when it is more than the undo.
+  - Lint, the type check, the build and the tests run before the commit. When one is red,
+    nothing of the change is pushed. Then, and when the change needs more than the proposal
+    states, a member can switch the work item to Standard.
+  - The developer repairs its change until these checks are green, before it reports.
+  - `code-reviewer` reports a change that does more than the proposal states.
+
+  Standard stays for anything new for people, for restructuring, and for the sensitive areas,
+  also when the change is small, except in a version update. Before, each of these changes took
+  the Standard track.
+- A version update can take the Fast track, in any language, with the small changes of tests,
+  code and settings that the new versions need so that the product still does the same. The
+  proposal has the new kind `a version update` and lists each file that it knows, such as
+  `package.json`, `go.sum` or a `Dockerfile`. Build may also change files that the proposal
+  does not list, also in a sensitive area. It runs lint, the type check, the build and the
+  tests before the commit. When the update cannot be installed, fails one of these, changes
+  what the product does, needs a redesign or gets another version than the proposal states,
+  Build pushes nothing of the update, and a member can switch the work item to Standard.
+  `code-reviewer` reports each changed line that the new versions do not need, and each test
+  that checks less than before. The sensitive areas list more files, such as `composer.lock`,
+  `pubspec.yaml`, `.ruby-version` and a `compose.yaml` in the top folder, for every kind of
+  change. `command add` of pnpm may change `pnpm-workspace.yaml`. Before, every version update
+  took the Standard track.
+- Resolve conflicts runs the tests of the touched files, one test file per call, before qory
+  pushes a merge: the files with a conflict, those that both sides changed and those that the
+  developer changed. The locked checks of their criteria run too, and with no test from these,
+  every check of the build plan. A build or test that also fails without the merge, or that
+  cannot run, stops the run with "The run stopped at the tests after the merge, because
+  <cause>." The developer repairs any other red one, twice at most, also in other files of the
+  build plan. This also counts for a merge in the folder of another change request. With several
+  merges, no check runs before each conflict is resolved. The session gets a Docker daemon for
+  tests that open the app, so its run needs an image that allows Docker. Before, the run started
+  every test of the project, one red test took the merge back, and a merge in another folder, or
+  with no build plan, was pushed with no test.
+- Build runs the tests of the files that a step changed, one test file per call, before it
+  commits the step. A red one goes back to the developer, unless it fails in the same way on the
+  commit before the build. Before, a step ran only the check that the build plan lists for it.
+- Fix failed checks runs the tests of the files that a fix changed before it commits the fix, as
+  Resolve conflicts does for a merge, also when the failed check is lint, types or the build. A
+  fix that breaks a test is not pushed, and a test that also fails without the fix does not hold
+  it back. When a test cannot run, or none can, the run stops with "The run stopped at the tests
+  of the fix, because <cause>." The session gets a Docker daemon for tests that open the app, so
+  its run needs an image that allows Docker. In its sessions, `run --start` runs a check on the
+  commit before the fix, and `run targeted` with no path runs the project's `test` command in a
+  folder with no `targeted` command. Before, such a fix was pushed once the failed check passed,
+  with no test.
+- `checks.cjs paths touched <checkout> <merge start>` prints the files that conflict and those
+  that both sides changed. During a merge of the base, `run --start` runs a check on the commit
+  before the merge, and `run targeted` with no path runs the project's `test` command in a
+  folder with no `targeted` command. `run --folder` then also works for a change request with
+  no section of commands in the build plan.
+- Acceptance checks can run at the same time. Each check makes a temporary folder with a new
+  name in each run, and shares no folder or file that it writes, and no port that it listens
+  on, with another test file. A check that breaks this rule is a blocking finding of
+  `check-reviewer`. Before, checks that used one folder with a fixed name failed when the test
+  tool ran them together.
 - A criterion that several steps of a demo show in parts has a link to each of these moments in
   the film, such as "Watch at 1:12" and "1:30". `demo-reviewer` names each step that shows a
   part, and `film record` and `matrix` keep them all. A step that shows the criterion whole is
   still the only link. Before, such a criterion had one link, to one part.
+- Agents can move the packages of a project with eleven package managers: pnpm, npm, yarn, bun,
+  uv, Poetry, Go, Cargo, Bundler, Composer and Mix. The new module `package-managers` of the
+  `software` stack has the commands, and a project sets nothing for them.
+  `update-<manager> <package>` moves a package, such as `update-cargo serde`, and
+  `lock-<manager>` writes the lockfile after an edit of the manifest, such as `lock-npm` after
+  a package that the edit adds. A project with two lockfiles in its top folder, such as
+  `Gemfile.lock` and `yarn.lock`, gets the commands of both. The policy of the run must allow
+  the hosts of the manager. Before, only a project that listed the module `pnpm` had such
+  commands.
+- `checks.cjs command <name> --in <path>` runs a change command in a subfolder of the checkout,
+  such as `command lock-npm --in tools/web` for the lockfile there. The install command of
+  `qory.yaml` still runs in the top folder. In a Go project that commits `vendor/`, `lock-go`
+  also runs `go mod vendor`. A version update takes the Standard track in a subfolder that the
+  `test` command does not reach, and in a project that commits its vendored packages. Before, a
+  change command ran only in the top folder.
 - A `met` row of the verification names the outside systems that a stand-in replaced in the
   demo steps that show its criterion, such as `"stand_ins": ["payment service"]`. `matrix`
   writes it, and `check verification` and the push refuse a row whose list differs. Before,
@@ -419,7 +535,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Locked checks reach the app at `QORY_APP_ADDRESS`. When the build plan has a `serve` row,
   the lock writes `start` to the step manifest: the serve command, the port of the App
   address and the targeted-check limit, so qory starts the app before the checks in Verify.
-  In a session with a Docker daemon (Implement plan), `run targeted` and `run locked` start
+  In a session with a Docker daemon, `run targeted` and `run locked` start
   the app, or use the one that answers at the App address, set `QORY_APP_ADDRESS` to
   `http://<host>:<port>/` and stop the app after. An app that does not start runs no check,
   and `run` exits 3 with the cause. A session with no daemon starts no app: a check that
@@ -502,10 +618,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks. Each has one stage with one workflow, no loop, the gate `none` and
   `shared_run: true`, and starts at most 2 times before a member is asked. Resolve conflicts
   starts on the event `change.conflicted` and Fix failed checks on `change.checks_failed`,
-  each also from the menu. Neither has a `then`: they move no stage of Deliver. The stack
-  `software` declares both workflows, and the settings allow their skills. The registry
-  lists both under the new member `writes_in_any_stage`, the workflows whose session writes
-  in any stage, which the end check of uncommitted changes reads.
+  each also from the menu. Fix failed checks has no `then`: it moves no stage of Deliver.
+  The stack `software` declares both workflows, and the settings allow their skills. The
+  registry lists both under the new member `writes_in_any_stage`, the workflows whose session
+  writes in any stage, which the end check of uncommitted changes reads.
 - The workflow `fix-failed-checks`, in the skill `workflow-fix-failed-checks`: when the
   checks of an open change request fail, it fixes them in the change. It takes the failed
   checks from the newest `change.checks_failed` note, while its `event.key` is the head
@@ -517,10 +633,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   base in progress, and a run with no open note, start no agent and end with a point.
 - The workflow `resolve-conflicts`, in the skill `workflow-resolve-conflicts`: when qory's
   merge of the base has conflicts, the developer resolves them once, and the session runs
-  the build and the tests of the plan. qory commits the merge. A conflict
-  that hides a choice about the product ends with a question to a member, and a merge that
-  the run cannot resolve is taken back, so qory pushes nothing more of it. In the folder of
-  another change request, the developer may change the files that conflict, and no check
+  the build and the tests of the plan. qory commits the merge. A merge that the run cannot
+  resolve is taken back, so qory pushes nothing more of it. In the folder of another change
+  request, the developer may change the files that conflict, and no check
   runs there yet. There and on the fast track, the session finds each other file that the
   developer changed. With no merge of the base in progress and none that qory left, the run
   passes with "The base merged with no conflict."
@@ -3139,6 +3254,35 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The build report of the Fast track says "a member picked the Fast track in Explore, for a
+  document." in place of "for a change that is a document.", for every kind.
+- A version update in a project with no `test` command in `qory.yaml` ends with "The change did
+  not finish: the project has no test command." Before, it went on with no test.
+- A member's note is enough to change an acceptance criterion. Once the criteria are locked, a
+  request for changes, a move back, an escalation or a comment with a run that asks to change
+  a criterion lets the run change that criterion, and no other, with no tick and no second
+  question. The next approval shows the change with the note that asked for it. The run asks
+  only when the words leave a real choice open or contradict each other. A comment on the
+  pull request changes no locked criterion this way. Before, a note without ticks ended in a
+  question to the member for each criterion.
+- The command `update` of the module `pnpm` is now `update-pnpm` of the module
+  `package-managers`. It also moves a package that only one package of a workspace has, and
+  it writes the lockfile and the manifests alone. If your `qory.yaml` sets `change_commands.update`
+  to `pnpm`, remove that line. If it lists the module `pnpm`, keep it for `add` and the notes.
+  With the `software` stack, a session can no longer run a command of `package-managers`
+  directly, such as `npm install` or `go mod tidy`: the guard names the command to use.
+- After a change command that changed a lockfile, `checks.cjs command` runs `commands.install`
+  of your `qory.yaml`, then the commands that fetch the binaries of a tool. Before, it only
+  fetched, so later checks of the session could test the packages of the old lockfile.
+- When a limit would keep the asked feature from the people it is for after the merge, such as
+  "not before the summer sale" in the ticket or a switch that stays off, Explore and Shape ask
+  the member, and recommend that people get it at once. Only a member's answer, review comment,
+  note or instruction settles it. When it stays off, also by agreement, the first line of "Look
+  at this before you accept the work" says so and what turns it on. The first sentence of the
+  writer now stands before the lines on stand-ins, and with 5 such lines the last one gives way
+  to it. Build adds no such switch unless the spec, a criterion or a member asks for one.
+  Before, a note in the ticket settled the point, and nobody learned that the merged feature was
+  off.
 - The second review of the walkthrough reads only the findings of the first review and the
   lines that changed since. A fix changes only the lines of its finding, and when only findings
   on wording are left, the run puts the reviewer's new sentences in place itself. Before, the
@@ -5258,6 +5402,45 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   results in .reports/runs/<id>-0.result."
 - The reviewers of Build and Verify get the name of each picture of the changed pages. Before,
   they got only its folder, which they cannot list.
+- Explore proposes the Fast track also in a run with no target: the full test suite is the
+  `test` command in the `qory.yaml` of the folder whose files change. Before, it found no test
+  suite there and proposed Standard.
+- Explore pushes a proposal whose last review has findings: the writers fix them in one more
+  start, and what only a person can settle becomes an open question. Before, a finding against
+  the person's words ended the run with "The run could not settle its review findings, so it
+  pushed no proposal."
+- The review of a proposal no longer asks for internal checks that the ticket names, such as
+  lint, a build or passing tests. Before, each one that the proposal left out was a finding.
+- The section `## Guardrails` of each agent lists every file that a run asks of it: its report,
+  and for the proposal writer `acceptance-criteria.json` when its proposal takes the fast track.
+  No agent's guardrails forbid the shell commands that read files, the one way to read a file
+  on Codex. Before, an agent that followed its guardrails to the letter stopped as blocked,
+  and the run ended.
+- Resolve conflicts no longer stops when no touched file has a test and the run has no
+  acceptance lock, as with no acceptance criteria. It runs only the checks of the build plan.
+  Before, it also ran the locked checks, found no lock, and stopped although the tests were
+  green.
+- On Codex, the tool guard also reads the start of an agent when the tool's namespace stands
+  before its name, such as `collaborationspawn_agent` with newer models. Before, an agent with a
+  `writes` key could start another agent there.
+- Every agent starts without the history of the main session when the runtime offers that, and
+  sessions and agents wait for the end of a command that still runs when its call returns.
+  Before, on Codex, a reviewer could read what the session had concluded, and a session or an
+  agent could go on or start a check again while it still ran.
+- Resolve conflicts takes each merge back when the project's install command fails. Before,
+  qory pushed the merge with no test run.
+- When a criterion that a demo shows changes, or is removed, the other demo scenarios follow:
+  the scenario writer also changes each intro, starting state, step and result that the change
+  makes wrong, and nothing else there. This happens for a person's feedback, and in
+  `plan-implementation` for each such criterion that changed since the newest lock, with no
+  question. A changed starting state alone now also gets a new demo script. Before, only the
+  scenario of the criterion changed, so Build got demos that contradict each other, and Verify
+  sent the work item back.
+- A member who answers questions about two criteria gets both changes in one run. Before, the
+  version with the first change closed the second answer, so the run was refused, and so was
+  each later run. An answer now lets a run change its criterion until a version is linked to
+  the answer or a person approves the criteria. A run that was stopped that way goes on in the
+  next run of `analyze-feedback`, with no new question.
 - A picture of `film pages` shows an open drawer or menu on a page that fits the window. Before,
   the picture made the page 1 px wide for a moment, and a page that closes such a part on a
   narrow screen could close it first.

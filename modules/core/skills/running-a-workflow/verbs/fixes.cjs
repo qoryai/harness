@@ -1,6 +1,6 @@
 // fixes: the points that a round fixes first: those of the newest verdict, as newestVerdict of
 // lib/verdicts.cjs finds it, and, after a return of the work item to the start of its stage,
-// those of the verdict that returned it.
+// those of each verdict that returned it there.
 'use strict';
 
 const fs = require('node:fs');
@@ -21,6 +21,12 @@ const FIX_FIRST = 'Fix first: ';
 const WENT_BACK = 'Went back: ';
 // The actions of the points that a round fixes first, in the order of their lines.
 const RETURN_ACTIONS = ['go_back', 'run_again'];
+
+// toStart reports whether points, those of a verdict changes-requested of another stage, send
+// the work item to the start of its stage: only such a verdict has a point go_back, and a return
+// of a later stage has none.
+const toStart = (points) => (Array.isArray(points) ? points : [])
+  .some((point) => isObject(point) && point.action === 'go_back');
 
 // linesOf returns the line of each point of points with the action action.
 const linesOf = (points, action) => (Array.isArray(points) ? points : [])
@@ -58,7 +64,8 @@ function returnsOf(io, item, stop) {
   }
   // inputs lists the newest return of each stage that the work item came back from, the
   // newest first: at most one of this stage, the entry whose version has the stage of the
-  // work item, and one of each later stage. Two entries of one stage are a fault.
+  // work item, and one of each later stage and of each stage of another process that sent the
+  // work item here. Two entries of one stage are a fault.
   const all = entries.map(({ version }) => {
     const listed = artifacts
       .map((one) => ({ name: one.name === undefined ? 'main' : one.name,
@@ -97,41 +104,47 @@ function lookup(io, verb, skip) {
   return { qory, item, stage, returns: returnsOf(io, item, stopOf(verb)) };
 }
 
-// returned returns { id, lines, file } of the verdict that returned the work item to the
-// start of its stage, or null when no such verdict counts. all is the returns of the work item,
-// as returnsOf lists them, so that a verdict passed of a later session, such as one that sorts
-// feedback first, does not hide the points of a return. It counts when its version has the
-// stage of the work item and it is changes-requested: a verdict of another stage has findings
-// in place of points, and an escalate verdict that a member moved back has points for that
-// member. lines are its points go_back, then its points run_again, and file the path of its
+// returned returns { id, lines, file } of each verdict that returned the work item to the start
+// of its stage, in the order of all, the returns of the work item as returnsOf lists them, so
+// that a verdict passed of a later session, such as one that sorts feedback first, does not
+// hide the points of a return. A verdict counts when it is changes-requested, and its version
+// has the stage of the work item or it has a point go_back, as one of another process has
+// (toStart). Any other verdict of another stage has findings in place of points, and an escalate
+// verdict that a member moved back has points for that member. lines are its points go_back,
+// then, for a verdict of the stage, its points run_again, and file the path of its
 // verdict.json, which fixes pulls. An entry that fixes cannot read throws, so that no round
 // goes on without the points of the return.
 function returned(io, qory, all, stage) {
-  const own = all.find(({ listed }) => typeof stage === 'string' && stage &&
-    listed.found.stage_id === stage);
-  if (!own) return null;
-  const { id, number } = own.version;
-  const { file, body } = readVerdict(io, qory, artifactFolder(io),
-    { name: own.listed.name, number }, stopOf('fixes'));
-  if (body.verdict !== 'changes-requested') return null;
-  return { id, file, lines: RETURN_ACTIONS.flatMap((action) => linesOf(body.points, action)) };
+  return all.flatMap(({ version: { id, number }, listed: { name, found } }) => {
+    const { file, body } = readVerdict(io, qory, artifactFolder(io), { name, number },
+      stopOf('fixes'));
+    const own = typeof stage === 'string' && stage !== '' && found.stage_id === stage;
+    if (body.verdict !== 'changes-requested' || !(own || toStart(body.points))) return [];
+    return [{ id, file, lines: (own ? RETURN_ACTIONS : ['go_back'])
+      .flatMap((action) => linesOf(body.points, action)) }];
+  });
 }
 
 // laterReturns returns { run, at, points } of each verdict of a later stage that returned the
 // work item, the newest first, for verb: the id of the run that wrote it, its time in
 // milliseconds, and { id, text } of each point. The id is f<N>, with <N> 1000 times the number of
 // the verdict plus the place of the point: each return has other ids, and each round of one
-// return the same. A return whose verdict has no point left its failures as open findings.
-// Outside a run, as inRun of lib/run-id.cjs reports it, it returns [].
+// return the same. A return whose verdict has no point left its failures as open findings. A
+// verdict that sent the work item to the start of its stage (toStart) is no such return: the
+// workflow that starts the work of the stage takes its points. Outside a run, as inRun of
+// lib/run-id.cjs reports it, it returns [].
 function laterReturns(io, verb) {
   if (!inRun(io)) return [];
   const { qory, stage, returns } = lookup(io, verb,
     `Run ${verb} again, and end as a failure when it prints this again.`);
   return returns.filter(({ listed }) => listed.found.stage_id !== stage)
-    .map(({ version: { number }, listed: { name, found } }) => ({
+    .map(({ version: { number }, listed: { name, found } }) => ({ number, found,
+      points: readVerdict(io, qory, artifactFolder(io), { name, number }, stopOf(verb)).body
+        .points || [] }))
+    .filter(({ points }) => !toStart(points))
+    .map(({ number, found, points }) => ({
       run: isObject(found.writer) ? found.writer.run_id : undefined, at: Date.parse(found.at),
-      points: (readVerdict(io, qory, artifactFolder(io), { name, number }, stopOf(verb)).body
-        .points || []).map((point, at) => ({ id: `f${number * 1000 + at + 1}`,
+      points: points.map((point, at) => ({ id: `f${number * 1000 + at + 1}`,
         text: isObject(point) && typeof point.text === 'string' ? point.text : '' })) }));
 }
 
@@ -139,10 +152,10 @@ function laterReturns(io, verb) {
 // it, when that verdict is changes-requested or escalate and its version has the stage id of the
 // work item, as a line, and the last line; see the top of the script. Of an escalate verdict, a
 // point with a fix or variables waits for a person, so it prints no line, and an escalation
-// that a member accepted has no point left. After a return, the lines of the
-// verdict that returned the work item come first, as returned lists them, then the line
-// WENT_BACK with the path of its file, and after it the lines of the newest verdict: only the
-// planning workflow of the stage takes the lines above WENT_BACK.
+// that a member accepted has no point left. After a return, the lines of each verdict that
+// returned the work item come first, as returned lists them, each time with the line WENT_BACK
+// with the path of its file after them, and then the lines of the newest verdict: only the
+// workflow that starts the work of the stage takes the lines above WENT_BACK.
 // io.spawn, when a caller sets it, replaces spawnSync. In a run, it reads the work item through
 // the cache of lib/lock-cache.cjs.
 function fixes(io) {
@@ -150,10 +163,12 @@ function fixes(io) {
   const { qory, item, stage, returns } = lookup(io, 'fixes', skip);
   const back = returned(io, qory, returns, stage);
   const sum = (lines, last) => {
-    return { lines: back ? [...back.lines, WENT_BACK + plainLine(back.file), ...lines] : lines,
-      last: back
+    const above = back.flatMap((one) => one.lines).length;
+    const told = back.flatMap((one) => [...one.lines, WENT_BACK + plainLine(one.file)]);
+    return { lines: [...told, ...lines],
+      last: back.length
       ? 'Checked the verdict that returned the work item to the start of its stage, and its ' +
-        `newest verdict: ${plural(back.lines.length, 'point')} of the return above "Went ` +
+        `newest verdict: ${plural(above, 'point')} of the return above "Went ` +
         `back:", and ${plural(lines.length, 'point')} below it.` : last };
   };
   // A work item of .qory/work-item.json outside a run may have no verdict.
@@ -183,7 +198,7 @@ function fixes(io) {
   const points = escalated && newest.points
     ? newest.points.filter((one) => isObject(one) && !one.fix && !one.variables) : newest.points;
   // The newest verdict is the one of the return when no later session recorded one.
-  const lines = back && back.id === version ? [] : linesOf(points, 'run_again');
+  const lines = back.some(({ id }) => id === version) ? [] : linesOf(points, 'run_again');
   if (!lines.length) {
     return sum(lines, `${what} ${name} with no point run_again${escalated ? ' for the round'
       : ''}, so no point comes first.`);

@@ -62,15 +62,37 @@ Copy at most once more. When a later report of the code explorer lists an id und
 explorer again with all the lines. When the script has findings, go on with the lines you
 have. No copy contains a destination that the code explorer did not name.
 
+## An undo
+
+Give each call the longest tool timeout and, for a destination, `--folder <folder>` with the
+path that `destination clone` printed. Run the calls also for each folder of "Folders of the
+run", with `--folder <name>`.
+
+1. When the ticket has no full commit id of the change, run `<script folder>/checks.cjs undo
+   --find '<text>'` with its number, such as `#42`, its title, with no `'` in it, or its short
+   id. It prints the full id, the date and the title of each commit that has the text.
+2. Run `<script folder>/checks.cjs undo <commit>... --check` in each folder, only with the full
+   ids of the commits of the change that step 1 found there. It prints each file that the
+   reverse changes, or why the reverse does not apply. Check a full id of the ticket alone in
+   each folder first: "Not found in" says that the folder does not have it.
+3. Give the proposal writer and the proposal reviewer, at each start, the line "Undo:" and the
+   lines of these calls, unchanged, with the line "In <name>:" before those of a folder, also
+   with an exit of 1, which is an answer. Leave out the "Not found in" lines of a folder when
+   another folder has the commit. With 2 or 3, end the run as the section "Failures"
+   lists for the checks script.
+
 ## The order of the run
 
 Pass each agent the input file's path from the prompt, and each list of a report unchanged;
 pass a writer that starts again the lists of its newest report. Start every agent in the
-foreground, and wait for its report. Pass each agent at each start the path of its report
-file with this line: "When a tool of
-yours writes files, write the report that you return, whole and unchanged, as a new file at
-<path> before you return, also when you stop as blocked. Your agent file may say to write no
-file, or only other files: this report file is the one exception."
+foreground, and wait for its report. Start every agent without the history of this session
+when your runtime offers that, such as with `fork_turns: "none"`. Pass each agent at each
+start the path of its report file with this line: "When a tool of yours writes files, write
+the report that you return, whole and unchanged, as a new file at <path> before you return,
+also when you stop as blocked."
+
+When a call returns while its command still runs, wait for the end of that command, and do
+not start it again meanwhile.
 
 1. Pull, and take the run's number and `run.id`. When the pull prints a line that starts
    with "Nothing pulled", tell each agent that the pull fetched nothing. Also take
@@ -83,14 +105,14 @@ file, or only other files: this report file is the one exception."
    "Module commands" lists. Then start ${qory:agents/explorer} with the input file's path,
    the artifact folder, the lines of "Destinations", the module lines, the lines of
    "Folders of the run", and what to settle: how the work that the ticket asks about goes
-   today.
+   today. When the ticket asks to undo a merged change, do "An undo".
 3. Copy the newest proposal, as "Copy and compare the proposal" lists. Then start
    ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the
    run's number, the code explorer's report, the module lines, any module points, the lines
    of "Folders of the run" and, after the first `check proposal` of the run, its
    `Extensions:` line. At its first start, tell it that no check has run. It drafts
    `proposal.md`, `sources.json`, any wireframe and, when the input file has `destinations`,
-   `targets.json`, and on the fast track `acceptance-criteria.json`.
+   `targets.json`, and when its proposal takes the fast track, `acceptance-criteria.json`.
 4. After each start of the proposal writer: when its lists "What only a person can settle"
    and "Decided" differ from the lists that the questions writer last got (`none` before the
    first start), start ${qory:agents/questions-writer} with the input file's path, the
@@ -196,10 +218,10 @@ draft:
 - A finding or an "Unverified:" claim of the questions reviewer on a recommended option or
   a decided question, whatever its marks: start the proposal writer with it quoted, then do
   step 4. When the proposal writer keeps the option or the decision, start the questions
-  reviewer again. After its last start, keep it as this section lists for the last start.
+  reviewer again.
 - `person`: start the proposal writer with the finding quoted, then do step 4.
 - `writer` with `break` or `direction`: start the writer of that draft with the finding
-  quoted. Never keep the text before the reviewer's last start.
+  quoted. Never keep the text.
 - `writer` with `no direction` and `no break`: do the same, or, unless it is marked
   `sentence`, keep the text with a reason you can state.
 - A claim under "Unverified:": start the writer of that draft with it quoted.
@@ -207,35 +229,31 @@ draft:
 Start a reviewer again only after a finding marked `person`, `break` or `direction`, a fix
 that changed the direction, added a question or changed a recommended option, a kept option
 that a questions finding disputes, or changed `declined` lines in the writer's report.
-Repeat this section after each review. Start a
-reviewer at most twice per artifact in one run. After the start that `starts` printed
-as the last, start no writer of that artifact on a finding or a claim, except as the case
-`sentence` below lists. Then take each finding left by the first case that applies:
+Repeat this section after each review. Start a reviewer at most twice per artifact in one
+run. After the start that `starts` printed as the last, start no writer of that artifact on
+a finding or a claim until the reviews of every draft end. Then keep each claim that is
+left, with a reason, and start the writers once more, with no reviewer after them:
 
-- A finding marked `person`, whatever its other marks, becomes an open question. Start the
-  questions writer once, with the lists of the proposal writer's newest report and one more
-  item in "What only a person can settle" for each such finding: "Add:" and what only a
-  person can settle, with the finding quoted as its source, and "recommended: none".
-  Start no review for these items. The questions writer lists the id of each question it
-  added under "Added:".
-- A finding marked `break` fails a push, so the run escalates.
-- A finding marked `writer`, `no direction`, `no break` and `sentence`: when the run does
-  not escalate, start each writer whose drafts have such findings once, after the reviews
-  of every draft end, with only the findings on its drafts quoted: first the proposal
-  writer, then the questions writer, which also gets the items of the first case in that
-  start. Tell each writer to change only the sentences that the findings quote, and to
-  keep its lists unchanged. Then skip steps 4 and 5, and start no reviewer.
-- Any other finding, and each claim: keep it with a reason.
+1. The proposal writer, when findings marked `writer` are left on its drafts, or on a
+   recommended option or a decided question, with only these findings quoted. Tell it to
+   change what they need, also its lists, and the track only when a finding says so, to list
+   what only a person can settle, and never to make up an answer.
+2. The questions writer, when the newest lists differ from those that it last got, or when a
+   finding is left for it, with the newest lists. Quote the other findings marked `writer` on
+   its draft. Each finding marked `person`, whatever its other marks, is one more item in
+   "What only a person can settle": "Add:" and what only a person can settle, with the
+   finding quoted as its source, and "recommended: none".
 
-Before step 7, when a kept or left finding says that the proposal does not do the recommended
+For a finding marked `sentence`, tell the writer to change only the sentences that it quotes,
+and to keep its lists.
+
+Before step 7, when a kept finding or claim says that the proposal does not do the recommended
 option of an open question in full, or that the option asks more of a person or a run, tell
 the questions writer to take `recommended` off that option: in its last start of this
 section, or in one more start. Start no review for it. The questions changed, so step 7
 pushes them.
 
-When the run escalates, push no proposal, and end with "The run could not settle its review
-findings, so it pushed no proposal.", as the section "Failures" lists. When it does not, go
-on with step 7: the run ends with the open questions, and with `passed`.
+Then go on with step 7: the run ends with any open questions, and with `passed`.
 
 ## Failures
 
@@ -274,33 +292,20 @@ When the push of the proposal is still refused after the third attempt, push not
 and stop the run with "The run could not push its proposal."
 
 Stop the run with a line as "Failures" of `running-a-workflow` lists. Each end before the
-first push, of a refused push, of "Findings" and of "A run with no number" that ends as
-"Points" lists has a first `run_again` point, whose `text` is the line that ends the run. The end
-of "Findings" also gets one `run_again` point for each finding left that fails a push and
-became no question, and one `answer` point, with the id as `question`, for each question
-that it added. The `text` of each is the finding's `Point:` line without its label, with
-each indented line that continues it joined by one space, such as "The proposal does not
-state which customers see the new price."
+first push, of a refused push and of "A run with no number" that ends as "Points" lists has
+one `run_again` point, whose `text` is the line that ends the run.
 
 An end goes round, and records `changes-requested`, only when it is the end of the checks
-of the proposal or the questions, of "Findings", or "Any other case" for no report, and
-all of these hold: every point
-is `run_again`; no finding left is marked `person`; `index.json` had no `newest_version` of
-`proposal` after the pull of step 1; and `stage.round` and `stage.rounds` are whole numbers,
-with `stage.round` below `stage.rounds`. When the end of the checks, or "Any other case" for
-no report, does not go round, stop the run with its line. Every other end of this section
-records `escalate`.
+of the proposal or the questions, or "Any other case" for no report, and both of these hold:
+`index.json` had no `newest_version` of `proposal` after the pull of step 1; and
+`stage.round` and `stage.rounds` are whole numbers, with `stage.round` below `stage.rounds`.
+When the end of the checks, or "Any other case" for no report, does not go round, stop the
+run with its line. Every other end of this section records `escalate`.
 
-For an `answer` point, push the questions before the verdict, as step 7 lists, with the time
-from `<script folder>/versions.cjs time --into <folder>/questions.json`. When the run has no
-number, `time` fails, "Added:" lists no id for the finding, or the push of the questions
-fails, write that point with `run_again` and no `question`.
-
-Write `points.json` as "Points" of `running-a-workflow` lists, and run `check points` on it.
-With findings, copy the `Point:` line or the fixed line again, at most twice, then keep the
-first point only. Run `<qory> run verdict changes-requested --points <folder>/points.json` for an
-end that goes round, else `<qory> run verdict escalate --points <folder>/points.json`, and
-end with the line that ends the run.
+Write `points.json` and run `check points` on it, as "Points" of `running-a-workflow` lists.
+Run `<qory> run verdict changes-requested --points <folder>/points.json` for an end that goes
+round, else `<qory> run verdict escalate --points <folder>/points.json`, and end with the
+line that ends the run.
 
 After the proposal's push, push nothing more and end with "The run pushed the proposal, but
 not its questions or replies. Start the run again." When you pushed no proposal, because no
@@ -346,7 +351,7 @@ Run `checks.cjs` in the forms that "Checks" of `running-a-workflow` lists, and
   limit 2, such as `<script folder>/checks.cjs starts <run> proposal-reviewer 2`. `<run>`
   is `run.id`. With no `run.id`, run `<script folder>/checks.cjs begin` once, before the
   first `starts`, and pass `local` as `<run>`. With 0, start the reviewer. With 1, start no
-  reviewer, and keep each finding as the section "Findings" lists for the last start.
+  reviewer, and take each finding left as the section "Findings" lists for the last start.
 - Before each start of the code explorer, the proposal writer and the proposal reviewer,
   except a start of the code explorer that names the destinations, run
   `<script folder>/checks.cjs notes <agent> --tree --inputs <input file>`. With no input

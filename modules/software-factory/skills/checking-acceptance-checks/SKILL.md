@@ -108,9 +108,12 @@ that both runs printed. Find in them what the result depends on, and judge it by
 8. A check whose result can change with no change to the code is such a finding: it goes red
    later by itself. Its result depends, for example, on the time, randomness, the order of
    the tests, a sleep, a port, a file that an earlier run left, or what an outside host
-   answers at the time of the run. A check that compares with a fixed date, or with the state
-   of a live service on a fixed past day, is no such finding. A call of the code to an
-   outside host that the files of the check cannot stub is a finding marked `no break`.
+   answers at the time of the run. Test files run at the same time, so a check whose
+   temporary folder has a fixed name, or that shares a folder or file that it writes, or a
+   port that it listens on, with another test file, is such a finding too. A check that
+   compares with a fixed date, or with the state of a live service on a fixed past day, is no
+   such finding. A call of the code to an outside host that the files of the check cannot
+   stub is a finding marked `no break`.
 9. No check and no report contains a secret.
 
 `lock` checks the path, the command and the criteria of each entry, and no finding rests on

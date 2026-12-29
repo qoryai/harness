@@ -12,7 +12,7 @@ member. An old question on that number is a question as any other.
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
 (`skills/workflow-plan-implementation/SKILL.md:62-63`,
-`skills/workflow-implement-plan/SKILL.md:391-395`). The planner follows each answer
+`skills/workflow-implement-plan/SKILL.md:405-409`). The planner follows each answer
 (`agents/build-planner.md:42-43`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:14-20`). An answered question is settled, also where
@@ -67,10 +67,34 @@ of the demo alone: the criterion keeps its words, as its record stands, so the s
 written again from the criterion as it is. A record always has its second option
 (`change-records.cjs` of core), so the undo cannot be taken away.
 
+A changed criterion can also make the steps of other scenarios wrong. When a criterion that a
+demo shows changed since the newest lock, `changes` prints "Scenarios to check: ac-2." The
+scenario writer then gets the rows before and after, and changes the scenario of the criterion
+and each part of another scenario that no longer agrees with it. The push has the id of the
+newest note that a changed version of the criteria is linked to, so Qory Apiary serves the
+scenarios as approved, and the run asks nothing. The line ends with a version of the demo
+scenarios that `plan-implementation` pushed after the criteria (`scenariosOf` in
+`skills/running-a-software-workflow/verbs/changes.cjs`).
+
 A criterion that no words can keep stays a "Blocked:" line and the question with three
 options. One that no wording and no other way can meet has `none:` in that line, and the
 question is "Withdraw AC-3?" with two options: the withdrawal, then "Make it met another
 way" (`skills/running-a-software-workflow/lib/ac-question.cjs`).
+
+After Resolve conflicts sent the work item back, the planner first compares the approved
+criteria with what the base does now. A criterion that contradicts a newer change there gets
+the question with the three options too, with "Keep AC-2 and change main back" in place of
+"Make it met another way":
+
+- **Change**: the criterion gets the new wording, and its part and its check are made again.
+- **Keep**: a `fix`. The criterion and its check stay, and Build makes the part again. A
+  change of the criterion needs the member's note beside the option.
+- **Withdraw**: the criterion is removed. The merge already has the base's side, so the run
+  asks no second question about the part that was built.
+
+The points of the return stay until Build's gate passes, so the answer settles the
+contradiction for each later start of the planner. If the base then changes the same thing
+once more, that is a new question.
 
 A person's comment or reply on the change can ask for other words of a criterion. Such a
 note has no id that a criteria version can link to, so `analyze-feedback` asks no member and
@@ -119,8 +143,9 @@ begin` gets the feedback as one more file, so a done plan does not replay.
 points of the newest verdict when it is `changes-requested` or `escalate` of Build, such as
 the review findings that stopped the push of the plan, without those that wait for a person. `fixes` and `changes` leave out the verdicts of
 `analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`, which build none of those
-points. `analyze-feedback` ends `passed` in Build, so a point of the feedback reaches the
-planner through `changes`, not through `fixes`.
+points. The `go_back` points of a `resolve-conflicts` run that sent the work item back to
+Build come first, as those of a go-back. `analyze-feedback` ends `passed` in Build, so a point
+of the feedback reaches the planner through `changes`, not through `fixes`.
 
 A member who picks "Undo this change" on such a record gets the approved words back. In the
 next run, `analyze-feedback` sorts the pick as a change of that criterion, when the run of
@@ -142,10 +167,10 @@ the pick is a `fix` too, never `outside`.
 After the undo, no record opens that criterion again
 (`recordedSince` in `skills/running-a-software-workflow/lib/criteria-limit.cjs`): the
 planner reports it as blocked when it still cannot be built, and the run asks. A member's
-tick or answer still opens it.
+tick, note or answer still opens it.
 
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:268-272`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:285-290`), so the plan does not change for
 the new answer.

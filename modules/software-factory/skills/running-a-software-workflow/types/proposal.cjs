@@ -9,15 +9,15 @@ const { readQory } = require('../lib/repository-settings.cjs');
 
 module.exports = (lib) => {
   const {
-    address, appAddress, areaOf, blank, brief, characters, commandsTable,
+    address, appAddress, blank, brief, characters, closedArea, commandsTable,
     DESTINATION_ID,
     factoryExtensions, filesCell, folderLines, lastingFolders, oneFolder, trackFiles,
     trackFolders,
-    folderRef, isObject, jsonKind,
-    lexists, lines, markdownText, parseJson, paths, personRun,
-    quote,
+    fileRules, folderRef, isObject, jsonKind, kindIs, liveIn,
+    lexists, lines, markdownText, openByName, outsideKind, parseJson, paths,
+    personRun, quote,
     same, sections, short,
-    TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
+    TRACK_LISTS, trackHead, trackLine, trackLists, trackName, undoneCommits,
   } = lib;
   const { repositoriesOf } = require('../lib/start.cjs')(lib);
 
@@ -59,6 +59,9 @@ module.exports = (lib) => {
   // --track-reason: qory run verdict counts its Unicode characters and refuses more than 300
   // (qory 19e738e7, cmd/artifact.go:982 and :996-1004, verdictformat.MaxReason).
   const TRACK_REASON = 300;
+
+  // The kind and the exact change after the name of the fast track in the first line of ## Track.
+  const KIND_FORM = /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/;
 
 
   // serveAddress finds, in ## Commands with a serve command, an App address that does not
@@ -128,7 +131,7 @@ module.exports = (lib) => {
   }
 
   // trackForm checks the form of ## Track that
-  // writing-proposals (SKILL.md:131: "a full stop right after it") lists, and returns
+  // writing-proposals (SKILL.md:141: "a full stop right after it") lists, and returns
   // the fast track as { kind, change, lines, lists }, or null for another track, a missing
   // section or a form it refuses. lists is what trackLists returns for the check: the track
   // id, the kinds of the fast track and the sensitive areas of short-path.json in this
@@ -141,8 +144,9 @@ module.exports = (lib) => {
   // for each space, such as fast-track for "Fast track". Only that track uses the lists;
   // proposal reads and checks the extensions for every track. As for the line "No public
   // page and no file." under ## Sources, a line may have spaces around it and blank lines
-  // around it. Whether the change fits its kind, touches no sensitive area and keeps what
-  // the product does, as the reason states, is for the reviewer to judge.
+  // around it. Whether the change fits its kind, touches only the sensitive areas that
+  // its kind may touch and keeps what the product does, as the reason states, is for the
+  // reviewer to judge.
   function trackForm(run, list) {
     run.did('## Track');
     const part = sections(list, 2).slice(1).find((one) => one.title === 'Track');
@@ -188,7 +192,7 @@ module.exports = (lib) => {
     }
     const lists = trackLists(run.context);
     const kinds = lists.kinds.map((kind) => `"${kind}"`).join(', ') || 'none';
-    const form = /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/.exec(rest);
+    const form = KIND_FORM.exec(rest);
     if (!/^: \S/.test(rest) || /^: [^.]*$/.test(rest)) {
       run.find(`Write ## Track as "${fast}: <kind>. <exact change>" in proposal.md.\n` +
         `The line has no kind and change after "${fast}:". The kinds: ${kinds}.`);
@@ -246,7 +250,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:253: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:286: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -259,7 +263,7 @@ module.exports = (lib) => {
   }
 
   function proposal(run, files) {
-    // The proposal writer and the proposal reviewer have no shell to read the extensions, so
+    // The proposal writer and reviewer may have no shell to read the extensions, so
     // check prints the software-factory object that it used, on stderr, and the session
     // passes that line to them unchanged. Extensions that cannot be read, or that break
     // extensions.schema.json or the lists of short-path.json, stop check and push with exit 3
@@ -304,7 +308,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:255: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:288: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -355,7 +359,11 @@ module.exports = (lib) => {
         fileEntries.set(item, { ref });
       }
     });
-    if (fast) fastTrack(run, fast, fileEntries);
+    if (fast) {
+      fastTrack(run, fast, fileEntries);
+      if (kindIs(fast.lists, fast.kind, 'fails_first')) failsFirst(run, fast.kind, md);
+      if (kindIs(fast.lists, fast.kind, 'reverse')) undone(run, fast.change);
+    }
     targetsCheck(run, files);
   }
 
@@ -493,7 +501,9 @@ module.exports = (lib) => {
   // span, that a file of another folder, `<name>: <path>`, names a folder of the run
   // (runFolders), that sources.json lists each such file as a `file` entry, that no ref of a
   // changed file has a character of a glob, that no changed file is or may be a folder, as
-  // folderRef reads its ref, and that no changed file matches a pattern of a sensitive area.
+  // folderRef reads its ref, except a file that the kind may touch by its name (openByName), and
+  // that no changed file is in a sensitive area that the kind may not touch (closedArea), or
+  // outside the files of its kind (outsideKind).
   // fileEntries maps each file of sources.json, as ## Sources lists it, to its ref, the path
   // from the root of its repository, which the patterns match.
   function fastTrack(run, fast, fileEntries) {
@@ -529,18 +539,72 @@ module.exports = (lib) => {
       if (/[*?{}[\]]/.test(ref)) {
         run.find('List each changed file by its exact path under ## Track of proposal.md.\n' +
           `${quote(ref)} has *, ?, {, }, [ or ].`);
-      } else if (folderRef(ref)) {
+      } else if (folderRef(ref) && !openByName(ref, fast.lists, fast.kind)) {
         run.find('List each changed file under ## Track of proposal.md, not a folder.\n' +
           `${quote(ref)} has no extension, so it may be a folder.`);
       }
-      const area = areaOf(ref, fast.lists.areas);
+      const area = closedArea(ref, fast.lists, fast.kind);
       if (area) {
         run.find('Write "Standard track." in proposal.md: a changed file is in a sensitive ' +
           `area.\n${quote(file)} is in the sensitive area ${quote(area.name)} ` +
           `(${quote(area.pattern)}).`);
+      } else if (outsideKind(ref, fast.lists, fast.kind, true)) {
+        run.find(`Write "Standard track." in proposal.md: ${fast.kind} cannot change a listed ` +
+          `file.\n${quote(file)} is no document, and none of the ` +
+          `${fileRules(fast.lists, fast.kind).files}.`);
       }
     }
   }
+
+  // undone finds a change of a kind with reverse that has no commit to undo (undoneCommits), or
+  // none in the folder of a changed file, and a commit of a folder that the run does not have.
+  function undone(run, change) {
+    const commits = undoneCommits(change);
+    if (!commits.size) {
+      run.find('Write each commit to undo by its full id in double quotes under ## Track of ' +
+        'proposal.md.\nThe change has no such id.');
+      return;
+    }
+    const bare = trackFiles(change).find((file) =>
+      !commits.has(filesCell(file, true, true).folder));
+    if (bare !== undefined) {
+      run.find('Write the commit to undo in the folder of each changed file under ## Track of ' +
+        `proposal.md.\n${quote(bare)} is in a folder with no commit in double quotes.`);
+    }
+    const lasting = runFolders(run.context);
+    for (const name of commits.keys()) {
+      if (name === '.' || !lasting || lasting.has(name)) continue;
+      run.find('Write each commit under ## Track of proposal.md with a folder of the run, or ' +
+        `with no name.\n${quote(name)} is no folder of a change request that every run of the ` +
+        'work item has.');
+    }
+  }
+
+  // failsFirst finds what kind, a kind with fails_first, lacks: a targeted row with a command in
+  // ## Commands of md, and in a check, a criterion with the check Tests in the draft of the
+  // criteria at the top of the artifact folder. Without a draft there, verdictTrack finds it.
+  function failsFirst(run, kind, md) {
+    if (!targetedCommand(md)) {
+      run.find('Add a targeted row with a command to ## Commands of proposal.md, or write ' +
+        `"Standard track.".\nFor ${kind}, a test fails before the change.`);
+    }
+    const { mode, root } = run.context;
+    const file = mode === 'check' && root ? path.join(root, 'acceptance-criteria.json') : null;
+    if (!file || !fs.existsSync(file)) return;
+    let live;
+    try {
+      live = liveIn(fs.readFileSync(file, 'utf8'));
+    } catch {
+      // The check of the criteria finds a draft that cannot be read.
+      return;
+    }
+    if (!live.some((one) => one.check === 'Tests')) run.find(noTests(kind));
+  }
+
+  // noTests returns the finding for criteria with no check Tests in a kind with fails_first.
+  const noTests = (kind) => 'Give a criterion the check Tests, or write "Standard track." in ' +
+    `proposal.md.\nFor ${kind}, a test fails before the change, and no criterion has the ` +
+    'check Tests.';
 
   // verdictTrack returns the fixes for the track of verdict, the body of the verdict that the
   // run recorded, against ## Track of text, the proposal.md at the top of the artifact folder:
@@ -552,7 +616,7 @@ module.exports = (lib) => {
   // stored version of acceptance-criteria: it carries its criteria (1333), and no condition of
   // process.yaml can require them on the first stage. When the newest version has a live
   // criterion with the check Tests, ## Commands needs a targeted row with a command: Build
-  // locks that criterion's check with it.
+  // locks that criterion's check with it. A kind with fails_first needs such a criterion.
   function verdictTrack(text, verdict, workflow = null, store = null) {
     const found = trackLine(text);
     if (!found || (workflow !== null && workflow !== PROPOSES_TRACK)) return [];
@@ -564,6 +628,8 @@ module.exports = (lib) => {
         'criteria.\nThe artifact folder has no version of acceptance-criteria.'];
     }
     const tested = criteria.find((one) => one.check === 'Tests' && one.removed === undefined);
+    const [, kind] = KIND_FORM.exec(found.rest) || [];
+    if (!tested && kindIs(TRACK_LISTS, kind, 'fails_first')) return [...fixes, noTests(kind)];
     if (!tested || targetedCommand(text)) return fixes;
     return [...fixes, 'Add a targeted row with a command to ## Commands of proposal.md.\n' +
       `${brief(String(tested.id), 20)} has the check Tests, and Build runs its check with ` +

@@ -7,7 +7,7 @@ model: ${qory:thinking}
 You write the acceptance checks of one ticket, one test file per check of the build plan.
 
 Tool exception: Bash, because you run `checks.cjs run targeted` on the checks you write,
-and the three shell forms of "Guardrails".
+and the shell forms of "Guardrails".
 Tool exception: Write, because you write the checks, their helpers and the lock draft.
 Tool exception: Edit, because you change a check that a finding or a line is about.
 
@@ -19,17 +19,17 @@ of the build plan, at a new path that one targeted row matches on the fast track
 your line "Folders:"; its scope and its Files are paths of that folder too; a new helper or
 fixture of a check, below a folder of the check scope of that row, which is its Check path,
 and each folder of its Files that is the first folder of the Check path or lies below it, as
-`writing-acceptance-checks` lists; and
-`acceptance-lock.json`, only at the top of the artifact folder. You change no other file.
+`writing-acceptance-checks` lists; `acceptance-lock.json`, only at the top of the artifact
+folder; and your report, at the path that the run gives. You change no other file.
 A check keeps its build copies and temporary files in the system's temporary folder.
 
 You run no command, except
 `<skill folder>/checks.cjs run targeted '<path>'... --inputs <path>`; for the checks of a
 folder `<name>` of your line "Folders:",
 `<skill folder>/checks.cjs run targeted '<path>'... --inputs <path> --folder <name>`, with
-their paths in that folder; and these three forms, which list a folder, find files by name
-and search files for a word. Run one plain command in each call, with a folder of the target
-as `<folder>`:
+their paths in that folder; when you lack Read, the forms of `run-artifacts` that read one
+file; and these three forms, which list a folder, find files by name and search files for a
+word. Run one plain command in each call, with a folder of the target as `<folder>`:
 
 ```
 ls -a '<folder>'
@@ -39,9 +39,9 @@ grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/se
 
 Type the real path for `<harness home>`: the folder with `modules/`.
 
-These three forms replace each shell form that a skill you load lists to list, search or
-read files, such as the forms of `run-artifacts` and `exploring-code`. You read files with
-Read, and list no links.
+These three forms replace each shell form that a skill you load lists to list or search
+files, such as the forms of `run-artifacts` and `exploring-code`. With Read, read files only
+with it. List no links.
 
 `ls -a` lists one level, so give it `.` to see the top of the working folder. Start each
 search, and each listing below one level, at one source folder at a time: never at `.` or at
@@ -85,7 +85,7 @@ report's lists, updated.
   `reading-the-work` lists.
 - If the work item has no acceptance criteria, or no build plan and you got no line "Fast
   track: the plan is the approved proposal.", or you got no path of approved criteria, write
-  no file, and report the "Blocked:" line of that case.
+  no check and no draft, and report the "Blocked:" line of that case.
 - If a test cannot check a criterion as it is written, check what it asks another way, and
   list the change under "Changed:". Only when no way exists, report the "Blocked:" line of a
   change to the criterion.

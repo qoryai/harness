@@ -19,13 +19,13 @@ is in the qory repository at commit `aec3f351`.
 - `modules/core/settings/claude/settings.json:77-79` adds the plugin folder,
   `$QORY_HARNESS_HOME/claude/plugin`, to `permissions.additionalDirectories`, so that a
   walled run reads `change-records.json` and `change-kinds.json` there, which the home holds
-  as copies (`skills/running-a-software-workflow/SKILL.md:192-194`). No rule allows Edit
+  as copies (`skills/running-a-software-workflow/SKILL.md:206-208`). No rule allows Edit
   there, so `dontAsk` denies an edit in a read run.
 - In the shell, a rule of Claude Code stops a command that contains a path outside the
   working directories, or a link that leads outside them. Two reads still pass through a
   link: a glob, and a recursive read that follows links. The shell search forms of
   `run-artifacts` and `exploring-code` use neither
-  (`modules/core/skills/run-artifacts/SKILL.md:25-29`,
+  (`modules/core/skills/run-artifacts/SKILL.md:26-30`,
   `skills/exploring-code/SKILL.md:76-78`).
 - In a session that only reads, the agent and its subagents can read the long tool results
   that Claude Code saved in this session. The transcripts and the results of other sessions

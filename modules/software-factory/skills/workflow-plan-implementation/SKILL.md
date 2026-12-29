@@ -63,7 +63,8 @@ plan reviewer, the scenario writer and the questions writer.
    `<folder>/questions/main/v<N>/questions.json` with the largest `<N>`. In change mode,
    also give it the lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell
    it to change only the deliverables that list those criteria. After each start of the
-   planner, do "A criterion that the planner rewords" before step 5.
+   planner, do "A criterion that the planner rewords" before step 5. Then, with the line
+   "Scenarios to check:" of the last `changes`, do "The demos of a changed criterion".
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When `check` has no finding, run
    `<skill folder>/checks.cjs screens --inputs <input file> --plan`. When it prints a line
@@ -210,12 +211,14 @@ under it, unchanged, at each start; with exit 1, give none.
    ```
 
    One point per such criterion: `before` is its row in version `<T>` of step 2, and `after`
-   its row in the version that the run pushed.
+   its row in the version that the run pushed. When `.qory/build/changes.json` in the working
+   folder has `scenarios`, take its `points` instead: they have these criteria too.
 3. Run `check demo-scenarios --inputs <input file> <folder>/demo-scenarios.md` as "Check
    before each review" lists. Count the start of ${qory:agents/scenario-reviewer}
    with `plan-implementation-<n>-scenario-reviewer` as `<name>`, and start it with the input
-   file's path, the artifact folder, the run's number, and the same line and JSON line.
-   With a finding, start the writer with it quoted, and do this step again.
+   file's path, the artifact folder, the run's number, the same line and JSON line, and the
+   writer's list "Already so:". With a finding, start the writer with it quoted, and do this
+   step again.
 4. Push the scenarios, also when the writer changed nothing, with no `--decision`:
 
    ```
@@ -232,22 +235,36 @@ not push its demo scenarios."
 When the check at the end of the session prints "Write scenario-N again from its criteria,
 and push the demo scenarios.", do steps 2 to 4 for that scenario, also after "No criterion
 changed": the JSON line has one point for each criterion of version `<T>` whose `check` is
-`Demo: ` and the title of the scenario, with `null` as `before` and its row as `after`. In
-step 3, count the start with `plan-implementation-<id>-scenario-reviewer` as `<name>`, with
-the scenario's id, such as `plan-implementation-scenario-2-scenario-reviewer`. Then end
-again.
+`Demo: ` and the title of the scenario, with `null` as `before` and its row as `after`, not
+the `points` of `changes.json`. In step 3, count the start with
+`plan-implementation-<id>-scenario-reviewer` as `<name>`, with the scenario's id, such as
+`plan-implementation-scenario-2-scenario-reviewer`. Then end again.
+
+## The demos of a changed criterion
+
+Skip this section when this session pushed the demo scenarios. Otherwise do steps 2 to 4 of
+"A criterion that a demo checks" once, with no record and no question. The JSON line is
+`scenarios` of `.qory/build/changes.json` in the working folder, on one line, and the push of
+step 4 has `--decision <decision>`, with its `decision`.
 
 ## After a go-back
 
-After a line "Went back: <path>" of `fixes`, each line "Fix first:" above it is a point of
-the verdict at `<path>`.
+Each line "Fix first:" right above a line "Went back: <path>" of `fixes` is a point of the
+verdict at `<path>`.
 
-- In step 2, give `step begin` one more file: `<path>`.
+- In step 2, give `step begin` one more file for each such line: `<path>`.
 - In step 3, give the code explorer those lines too, and ask for the criteria, the answers
-  and the files that they name, or only for those after "No criterion changed since".
+  and the files that they name, or only for those after "No criterion changed since". For
+  "This work item no longer fits <base>", also ask for the file and any line of what
+  `<base>` does there now.
 - In step 4, tell the planner that each of those lines states what the plan must change,
   but "The acceptance checks must be written again.", which needs no change to the plan,
   and after "No criterion changed since", to change only the deliverables that they concern.
+  For "This work item no longer fits", also tell it that the branch lost that part of the
+  work and its tests. It changes each deliverable of the part, so that Build makes both
+  again, but not for a criterion that its "Stop conditions" report as a contradiction, or
+  that an answer about this contradiction changed or withdrew. After "Keep <AC-N> and change
+  <base> back", Build makes the part again.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.
 
@@ -275,12 +292,12 @@ return that line as the report.
 ## Failures
 
 Before the first push, a planner's "Blocked:" line ends the run as a section of
-`running-a-software-workflow` lists: one that starts with `needs a change to criterion` as
-"A blocked criterion", `needs a change to the answer of` as "A blocked answer", and any
-other `needs` as "Stops on the spec". After `step begin`, run `step end plan failed` before
-you end the run on a failure. When the planner's newest report lists a change under
-"Changed:" that "A criterion that the planner rewords" did not record, do "A change an agent
-made" of `running-a-software-workflow` before `step end plan done`.
+`running-a-software-workflow` lists: one that starts with `needs a change to criterion` or
+`criterion` as "A blocked criterion", `needs a change to the answer of` as "A blocked
+answer", and any other `needs` as "Stops on the spec". After `step begin`, run `step end
+plan failed` before you end the run on a failure. When the planner's newest report lists a
+change under "Changed:" that "A criterion that the planner rewords" did not record, do "A
+change an agent made" of `running-a-software-workflow` before `step end plan done`.
 
 The run goes round, as "Points" of `running-a-workflow` lists. While a round is left, the
 end of "The build ledger" when no start of the plan reviewer is left is an end where the

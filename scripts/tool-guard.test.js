@@ -7,9 +7,12 @@
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
+const { once } = require('node:events');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { text } = require('node:stream/consumers');
 const test = require('node:test');
 
 const MODULES = path.join(__dirname, '../modules');
@@ -125,6 +128,10 @@ const claude = (tool, args, agent) => ({ session_id: 's-1', transcript_path: '/t
   tool_input: args, tool_use_id: 'toolu_1',
   ...(agent ? { agent_id: 'a4d2c8f1e0b3a297', agent_type: agent } : {}) });
 
+// The tools that start an agent on Codex, by model, the last with an invented namespace, and a
+// tool of an MCP server that is none.
+const CODEX_STARTS = ['spawn_agent', 'collaborationspawn_agent', 'examplespawn_agent'];
+const MCP_SPAWN = 'mcp__other__spawn_agent';
 // codex returns the input of Codex for a call of tool with args, as the probe recorded it,
 // from the main session, or from an agent when agent is set.
 const codex = (tool, args, agent) => ({ session_id: '01a1df95-ebfe-71e0-8775-8259849b8df7',
@@ -1810,7 +1817,7 @@ test('a write to .qory/build/ is denied, on Claude Code and on Codex', () => {
   assert.equal(guard(codex('Bash', { command: 'cat .qory/build/x.json' })), null);
 });
 
-test('an agent in the background is denied on Claude Code; spawn_agent runs on Codex', () => {
+test('an agent in the background is denied on Claude Code; an agent starts on Codex', () => {
   const agent = { description: 'Write the spec', prompt: 'Write it.',
     subagent_type: 'spec-writer' };
   for (const tool of ['Agent', 'Task']) {
@@ -1821,15 +1828,19 @@ test('an agent in the background is denied on Claude Code; spawn_agent runs on C
     assert.equal(guard(claude(tool, { ...agent, run_in_background: false })), null);
     assert.equal(guard(claude(tool, agent)), null);
   }
-  // The call that the probe recorded: Codex has no agent in the foreground, so it runs.
-  assert.equal(guard(codex('spawn_agent', { message: 'say done' })), null);
+  // The calls that Codex sends, by model: it has no agent in the foreground, so each runs.
+  for (const tool of [...CODEX_STARTS, MCP_SPAWN]) {
+    assert.equal(guard(codex(tool, { message: 'say done' })), null, tool);
+  }
 });
 
 test('agents and the main session start agents, and the background rule comes first', () => {
   // Agents and the main session start agents.
   for (const type of ['harness:spec-writer', 'implementer', 'harness:reviewer-helper']) {
     assert.equal(guard(claude('Agent', { prompt: 'x' }, type)), null, type);
-    assert.equal(guard(codex('spawn_agent', { message: 'x' }, type)), null, type);
+    for (const tool of [...CODEX_STARTS, MCP_SPAWN]) {
+      assert.equal(guard(codex(tool, { message: 'x' }, type)), null, `${tool} ${type}`);
+    }
   }
   assert.equal(guard(claude('Agent', { prompt: 'x' })), null);
   // The background rule still comes first.
@@ -3005,6 +3016,75 @@ test('a guard that throws denies the call and asks the agent to report the error
   const reason = JSON.parse(ran.stdout).hookSpecificOutput.permissionDecisionReason;
   firstLine(reason, 'Report this error in your output: the tool guard crashed.');
   assert.match(reason, /a fault of the guard/);
+});
+
+// refusals returns the path of a new Unix socket whose server has options, the server, and
+// run(runtime, input, address), which runs the entry file of runtime with QORY_RUN_SOCKET set
+// to address, and returns its stdout and exit status. The folder is in /tmp, because the path
+// of a socket has at most about 100 bytes.
+async function refusals(t, options = {}) {
+  const dir = fs.mkdtempSync('/tmp/tool-guard-');
+  const socket = path.join(dir, 's');
+  const listener = net.createServer(options);
+  t.after(() => {
+    listener.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  await new Promise((resolve) => { listener.listen(socket, resolve); });
+  const { root, home, env } = hookRun();
+  const run = (runtime, input, address) => new Promise((resolve) => {
+    const script = path.join(home, 'hooks', `tool-guard-${runtime}.cjs`);
+    const child = childProcess.execFile(process.execPath,
+      hookArgs(script, { ...env, QORY_RUN_ID: 'run-1', QORY_RUN_SOCKET: address }),
+      { cwd: root, timeout: HANG_MS }, (error, stdout) => {
+        resolve({ stdout, status: child.exitCode });
+      });
+    child.stdin.end(JSON.stringify({ ...input, cwd: root }));
+  });
+  return { dir, socket, listener, run };
+}
+
+test('on Codex, a refused call is reported to the run, and no other call', async (t) => {
+  const { socket, listener, run } = await refusals(t);
+  const denied = (ran) => JSON.parse(ran.stdout).hookSpecificOutput.permissionDecisionReason;
+  // The first connection has the refusal, so the two calls before it opened none.
+  const connection = () => once(listener, 'connection', { signal: AbortSignal.timeout(HANG_MS) });
+  let received = connection();
+  assert.deepEqual(await run('codex', codex('Bash', { command: 'ls' }), socket),
+    { stdout: '', status: 0 });
+  firstLine(denied(await run('claude', claude('Write', { file_path: 'a.md', content: 'x' }),
+    socket)), 'Start an agent to change');
+  for (const [agent, address] of [[undefined, socket], ['worker', `unix:${socket}`]]) {
+    received ??= connection();
+    const input = codex('apply_patch', patch('.qory/build/a.json'), agent);
+    const ran = await run('codex', input, address);
+    assert.equal(ran.status, 0);
+    const { session_id, tool_name, tool_use_id } = input;
+    assert.equal(await text((await received)[0]), `${JSON.stringify({ source: 'hooks',
+      record: { hook_event_name: 'ToolDenied', session_id, tool_name, tool_use_id,
+        ...(agent ? { agent_id: input.agent_id, agent_type: agent } : {}),
+        reason: denied(ran) } })}\n`);
+    received = null;
+  }
+});
+
+test('on Codex, a refusal is the same when its report cannot be sent', async (t) => {
+  // The server accepts each connection and reads nothing.
+  const { dir, socket, run } = await refusals(t, { pauseOnConnect: true });
+  const file = path.join(dir, 'file');
+  fs.writeFileSync(file, '');
+  const input = codex('apply_patch', patch('.qory/build/a.json'));
+  const plain = await run('codex', input);
+  assert.equal(plain.status, 0);
+  assert.match(plain.stdout, /"permissionDecision":"deny"/);
+  for (const address of [path.join(dir, 'none'), file, 'tcp:127.0.0.1:9']) {
+    assert.deepEqual(await run('codex', input, address), plain, address);
+  }
+  // A report of 4 MiB is larger than the buffer of the socket.
+  const begun = Date.now();
+  assert.deepEqual(await run('codex', { ...input, tool_use_id: 'x'.repeat(4 << 20) }, socket),
+    plain);
+  assert.ok(Date.now() - begun < 5000, `${Date.now() - begun} ms`);
 });
 
 test('on Codex, the working folder is the folder of the hook, not the cwd of a call', () => {
@@ -6104,8 +6184,10 @@ test('an agent whose file has a writes key writes those files of the artifact fo
   // On Codex, apply_patch in the shell is a shell command, and the agent starts no agent.
   firstLine(call(codex('Bash', { command: `apply_patch <<'EOF'\n${patch(walkthrough).command}EOF` },
     'walkthrough-writer')), SCOPED_SHELL_START);
-  firstLine(call(codex('spawn_agent', { message: 'x' }, 'walkthrough-writer')),
-    'Start no agent');
+  for (const tool of CODEX_STARTS) {
+    firstLine(call(codex(tool, { message: 'x' }, 'walkthrough-writer')), 'Start no agent');
+  }
+  assert.equal(call(codex(MCP_SPAWN, { message: 'x' }, 'walkthrough-writer')), null);
   // A link at the name, or a second hard link of the file, writes another file.
   const elsewhere = next('scoped-target');
   fs.writeFileSync(elsewhere, 'x');
@@ -6215,7 +6297,7 @@ test('the guard passes the git commands of a step of implement-plan, and each ca
   const checks = '$QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs';
   const commit = 'a'.repeat(40);
   for (const checkout of ['.', '.qory/change-requests/web-12-1a2b3c4d']) {
-    for (const form of [`conflicts '${checkout}' ${commit}`,
+    for (const form of [`conflicts '${checkout}' ${commit}`, `touched '${checkout}' ${commit}`,
       `markers '${checkout}' 'src/list.txt' 'app/[id]/page.tsx'`,
       `restore '${checkout}' ${commit} 'app/[id]/page.tsx' app/i/page.tsx`]) {
       const command = `${checks} paths ${form}`;

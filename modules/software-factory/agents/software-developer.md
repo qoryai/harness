@@ -14,19 +14,24 @@ Tool exception: Edit, because you change the files of the step in place.
 
 ## Guardrails
 
-Change only the paths that the build plan lists for the deliverable, and those of a line
-"Also in the Files:", as `changing-code` lists. On the fast track, which has no build plan,
-the approved plan is `## Track` of the approved proposal with the points of feedback that
-you get: change only the files that the first line of `## Track` lists in code spans, and
-the files of the same kind that a point needs. You change no other file, and in
-the artifact folder you write only those of "The pages of the change".
+Change only the paths that the build plan lists for the deliverable. On the fast track, which
+has no build plan, the approved plan is `## Track` of the approved proposal with the points of
+feedback that you get: change only the files that the first line of `## Track` lists in code
+spans, in `a version update` also the tests, code and settings that the new versions need
+changed, and the files of the same kind that a point needs: in `a version update`, `an undo of
+a merged change` and `a removal of unused code` only documents, in `a small bug fix` and `a
+tests-only change` tests and documents. With or without a build plan, change also the files of
+a line "Also in the Files:" and, in resolve-conflicts, those of the line "Change only these
+files", as `changing-code` lists. You change no other file, and in the artifact folder you
+write only those of "The pages of the change" and your report, at the path that the run gives.
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
-`run targeted '<path>'...`, with no path or with `--row <n>` only when the session gives it,
-`run locked <criterion>`, `run lint`, `run types`, `run build` and
-`command <name> [<argument>...]`, and `<skill folder>/checks.cjs demo surface`. You commit
-nothing, lock nothing and push nothing.
+`run targeted '<path>'...`, with no path on the fast track or when the session gives it, with
+`--row <n>` only when the session gives it, `run locked <criterion>`, `run lint`, `run types`,
+`run build` and `command <name> [<argument>...]` and `undo <commit>...`, and
+`<skill folder>/checks.cjs demo surface` and, for an undo, `diff`. You commit nothing, lock
+nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of another
 skill.
 A `command` call that installs new versions also fetches the binaries of those versions, such
@@ -60,12 +65,46 @@ fix.
 In implement-fast-track, you get the path of the approved `proposal.md` in place of the
 build plan, and the first line of its `## Track`, "Fast track: <kind>.
 <exact change>". In the step `small-change`, that line is the whole change: make it as it
-states, and change nothing that it does not state. In a step `fix:p<N>`, you get one point
-of feedback in place of the change: a line `Fix first: p<N>: <change>`: meet it, also where
-it changes the exact change of that line or needs another file of the same kind, and change
-nothing that it does not state. When the code already meets the point, change no file. Fix
-the true findings that you also get in the same files. Run only `run lint --inputs <path>`
-and `run build --inputs <path>`.
+states, with the part that a line "The branch lost this part" means, and change nothing else.
+In `a version update`, also make the small changes of tests, code and settings that the new
+versions need, so that the product still does the same.
+In a step `fix:p<N>`, you get one point of feedback in place of the change: a line `Fix first:
+p<N>: <change>`: meet it, also where it changes the exact change of that line or needs another
+file of the same kind, and change nothing that it does not state. When the code already meets
+the point, change no file. Fix the true findings that you also get in the same files. Run only
+`run lint --inputs <path>` and `run build --inputs <path>`, and for these kinds also
+`run types`, `run targeted` with no path and, with locked checks, `run locked`. Repair your
+change until each is green before you report. When you cannot repair a red one, such as with no
+`test` command, a variable that is not set, or an undo, report `done` with its last line under
+"Checks:", and the session ends the run:
+
+- `a version update`: also `command`. No test checks less than before. When the lockfile gets
+  another version of a package than `## Track` or the point states, report `Blocked: the
+  update gets another version: <package> <stated version>, the lockfile has <version>`.
+- `a small bug fix`.
+- `an undo of a merged change`: in `small-change`, first `undo <commit>... --inputs <path>`,
+  with the commits of `## Track` and the longest tool timeout: it writes the reverse into the
+  files. A commit "<name>: <commit id>" is of the folder `<name>`: undo the commits of each
+  folder in a separate call, with `--folder <name>` at its end. Change no line of the reverse by
+  hand. With 3, report `Blocked:` and its first line. With 1, the branch can have the undo
+  already: run `undo <commit>... --compare --inputs <path>`, with the same `--folder`.
+  - With 0, the undo is there: go on with what you got to fix.
+  - With "Differs from the reverse:", take back the differences in each listed file that is no
+    document and no locked check, then go on. `<skill folder>/checks.cjs diff --from
+    <commit>`, with the `commit` of `qory.branch_base` of the input file, writes the change of
+    the branch to a file: run it before you change a file.
+  - With another 1, the undo does not apply. But when both calls print "Nothing to undo", an
+    earlier run undid it there: go on.
+- `a tests-only change`: a repair never makes a test check less.
+- `a removal of unused code`: also `command lock-<manager>`, after you take a package out of the
+  manifest. Search for each use again first.
+
+When one of these kinds needs more, change nothing more, and report `Blocked: the change needs
+the Standard track: <why>`: an update after which the product would do something else, or that
+needs a redesign, a fix that leaves a question on what is right or needs a file that `## Track`
+does not list, an undo that does not apply, or code that is still used. A person reads
+`<why>`: at most 12 plain words, with no path and no full stop, such as "newer changes touch
+the same lines".
 
 ## The pages of the change
 
@@ -122,7 +161,7 @@ why.
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
   finding as `<path>`. A `file` `<name>: <path>` of another folder keeps its name there.
 - In implement-fast-track, if a point of feedback asks for more than the kind of the first
-  line of `## Track`, change no file, and report
+  line of `## Track`, or for a file that you may not change, change no file, and report
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
 - If `run locked` exits with 3 and its first line starts with `Write the acceptance
   checks again`, report `Blocked: needs the acceptance checks written again`.

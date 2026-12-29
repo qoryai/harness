@@ -33,7 +33,8 @@ package back, follow that word, and never ask again about a point that a person 
 
 Read the release notes and the requirements of the main package's new version for a blocker.
 Check no other package one by one. The proposal lists each main package and each pair that
-moves, and no other package.
+moves, and no other package. On the fast track, `## Track` also lists each coupled package:
+no Shape finds them later.
 
 ## Shape
 
@@ -48,6 +49,12 @@ moves, and no other package.
 The plan lists each package that moves, with its versions today and after, in the
 deliverable that moves the main package. Move them together, the lockfile with the manifest:
 leave none behind, unless a person's word keeps it back.
+
+## Vendored packages
+
+`lock-go` also writes a committed `vendor/` folder. To move a package there, edit `go.mod`,
+then run only `lock-go`. Change no file of `vendor/` by hand, and review only its
+`modules.txt`.
 
 ## Findings
 

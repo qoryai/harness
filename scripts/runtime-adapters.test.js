@@ -312,6 +312,8 @@ const RULES = [
 // read; fixtures.agent is needed only by a runtime that starts an agent in the background.
 const MEMBERS = ['event', 'call', 'cwd', 'session', 'agent', 'agentName', 'root', 'rootSource',
   'deny', 'pass', 'fixtures'];
+// The member that only a runtime which reports no refusal of a hook has.
+const OPTIONAL = 'report';
 const FIXTURES = ['who', 'named', 'write', 'shell', 'args', 'step', 'reasonOf'];
 
 test('the guard runs at least one runtime adapter, and the suite has 8 rules', () => {
@@ -324,12 +326,14 @@ for (const name of ADAPTERS) {
 
   test(`${name}: the runtime adapter has the members of the guard, and fixtures for each rule`,
     () => {
-      assert.deepEqual(Object.keys(adapter).sort(), [...MEMBERS].sort(),
+      assert.deepEqual(Object.keys(adapter).filter((one) => one !== OPTIONAL).sort(),
+        [...MEMBERS].sort(),
         'every member that the shared code reads, and no other');
       for (const member of ['event', 'call', 'cwd', 'session', 'agent', 'agentName', 'root',
         'deny', 'pass']) {
         assert.equal(typeof adapter[member], 'function', member);
       }
+      if (Object.hasOwn(adapter, OPTIONAL)) assert.equal(typeof adapter[OPTIONAL], 'function');
       assert.ok(typeof adapter.rootSource.env === 'string' || adapter.rootSource.cwd === true);
       for (const fixture of FIXTURES) {
         assert.equal(typeof adapter.fixtures[fixture], 'function', `fixtures.${fixture}`);

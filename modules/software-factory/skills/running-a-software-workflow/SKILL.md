@@ -74,10 +74,11 @@ record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 A `run` of the checks script that exits with 3 and whose first line starts with "Report to a
 member that the install command", and an agent's line `Blocked: the install command of
 qory.yaml failed`, end the run as this section lists. It comes before every line of your
-workflow for that call or report, such as one that ends it as "Failures". Start no agent.
-After `step begin` and before `step end`, run `step end <id> failed` as the "Failures" of
-your workflow lists. Push nothing more, and end as "Points" of `running-a-workflow` lists,
-with one `run_again` point: "The install command in qory.yaml failed."
+workflow for that call or report that does not name this section, such as one that ends it as
+"Failures". Start no agent. After `step begin` and before `step end`, run `step end <id>
+failed` as the "Failures" of your workflow lists. Push nothing more, and end as "Points" of
+`running-a-workflow` lists, with one `run_again` point: "The install command in qory.yaml
+failed."
 
 ## The build ledger
 
@@ -145,8 +146,8 @@ Run no verdict for it: the review after this session records the stop. Do no ste
 ## A blocked criterion
 
 In a Build workflow, a "Blocked:" line of the planner, the check writer, the developer or
-the debugger that starts with `needs a change to criterion <ac-N>` ends the run as this
-section lists, unless "Back to the plan" lists it.
+the debugger that starts with `needs a change to criterion <ac-N>` or `criterion <ac-N>
+contradicts <base>` ends the run as this section lists, unless "Back to the plan" lists it.
 
 1. Run `step end <id> failed` for the agent's step.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
@@ -166,9 +167,22 @@ section lists, unless "Back to the plan" lists it.
    `<first sentence>` is the criterion's first sentence, without its full stop. For a
    planner's line `needs a change to criterion <ac-N>: none:`, use `question`: "Withdraw
    AC-3, "<first sentence>"?", with options 3 and 2.
+
+   For a line `criterion <ac-N> contradicts <base>`, only these differ. The commit is the one
+   that `git blame` prints for the file and line in the explorer's report, or for a removal,
+   the newest one of `git log -- <file>` whose `git show` has the removal:
+   - `context`: the cause is "<What `<base>` does now> since "<subject of the commit>" (<its
+     day and month>).", such as "Main shows 10 orders on a page since "Show 10 orders on a
+     page" (28 December).". With no such commit, or one that `git blame` marks with `^`, name
+     none, and end the cause after what `<base>` does now. What you checked is the file, the
+     commit, and the check that fails, if one does.
+   - Option 2: `Keep AC-3 and change <base> back`, with the result in the words of the
+     criterion as the explanation, such as "Main shows 20 orders on a page again."
+   - Option 3: the explanation "<Base> stays as it is. AC-3 is marked withdrawn by you."
 3. Write one `answer` point per criterion, on its question: "AC-3, "<first sentence>",
-   cannot be met as approved: <the cause>.", `run_again` when the questions fail to push.
-   End as "Points" lists, with `escalate`.
+   cannot be met as approved: <the cause>.", or "AC-3, "<first sentence>", contradicts a newer
+   change on <base>: <base> <does what> now.", such as "main shows 10 orders now".
+   Use `run_again` when the questions fail to push. End as "Points" lists, with `escalate`.
 
 ## A change an agent made
 
@@ -257,8 +271,8 @@ none of its points left to build.
 
 A workflow of Build after `plan-implementation` whose work needs a change to the plan or the
 criteria ends with `changes-requested` and one `go_back` point per cause. Outside
-`plan-implementation`, pass no "Fix first:" line above "Went back:" to an agent. The only
-causes:
+`plan-implementation` and `implement-fast-track`, pass no "Fix first:" line above "Went
+back:" to an agent. The only causes:
 
 - In `write-acceptance-checks`: a "Blocked:" line of the check writer that starts with
   `needs a change to criterion <ac-N>` or `needs a change to the answer of <question id>`.
@@ -371,3 +385,33 @@ When `changes` exits with 1, end the session with "The run stopped at the compar
 criteria with the acceptance lock, because its format checks could not load.", after you
 write it as `{"reason": "<the line>", "module": "<qory.workflow.module of the input file>"}`
 to `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
+
+## The tests of the touched files
+
+The developer reports one line per touched file: `- <touched file>: <its test files, or
+none>`. Then make these calls, one at a time, with `--folder <name>` for another folder than
+the working folder, but not on `run locked`:
+
+1. `run build`.
+2. `run targeted '<path>'` for each test file of those lines, one path per call.
+3. `run locked <criterion>` for each locked criterion of a deliverable whose Files cover a
+   touched file.
+4. When 2 and 3 ran no test, `run targeted '<path>'` for each check path of the folder's
+   deliverables, one path per call, and, with an acceptance lock, `run locked`.
+
+In a folder with no `targeted` command, with no build plan and on the Fast track, `run
+targeted` with no path, the project's `test` command, takes the place of 2 to 4.
+
+- "not run" in the last line: the base skips the same tests. The call is not red, and it ran
+  no test.
+- Could not run: the call exits with 2 or 3, ran past its time limit, or is a `run targeted`
+  whose last line starts with "Ran no". The same counts when no call ran a test. Start no
+  developer for it.
+- Red: the last line says red, or the call exits with 1 for another cause. Then:
+  1. At the first red of a call, make it once more with `--start`, which runs it on the
+     commit before the change. In place of `run locked`, it is `run targeted '<path>'
+     --start` with the path of the check. When it fails there in the same way, the change is
+     not the cause: start no developer for it.
+  2. When the change is the cause, start the developer again with the red lines, twice at
+     most, and make all calls again after each start.
+  3. Still red: a call is red after the second of these starts.

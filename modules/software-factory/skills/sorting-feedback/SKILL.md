@@ -54,7 +54,8 @@ code that the feedback is about. Then pick the first sort that fits:
    - adds, changes or removes a criterion, or asks for other evidence, when its source has
      `"acted_by": null`: no member clicked that comment. Ask also when the comment is clear,
      and write no other point for that change;
-   - can be read in two or more ways, each with a different result for a user;
+   - can be read in two or more ways, each with a different result for a user, or
+     contradicts other words of its source;
    - cannot be built as written, for a cause that you can state;
    - removes a criterion with a built part that the note does not mention: also write a
      `criterion-change` that removes the criterion;
@@ -70,7 +71,10 @@ code that the feedback is about. Then pick the first sort that fits:
    `"criterion": "add"` and the next free id as `item`, or `"criterion": "remove"`.
 3. `criterion-change`, for a point that adds, changes or removes a criterion, or asks for
    other evidence: `output` `acceptance-criteria` or `demo-scenarios`, and `item` the id of
-   the criterion or the scenario, none for a new one.
+   the criterion or the scenario, none for a new one. The words of a member's note are the
+   consent to the change, also when the criteria are locked: write no `question` that asks for
+   it again. For a source whose `id` starts with `cm_`, a change of a locked criterion that 2
+   does not cover is a `question`.
 4. `fix`, for any other change inside the approved criteria, with no `output` and no `item`.
    For a request about a test, read the `checks` of the newest `acceptance-lock`. When one
    of them is that test, `change` has its `path` outside double quotes, after
@@ -92,8 +96,10 @@ An answer that picks an option of a question of Build gets one point, with the t
 - "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria` and the `item`
   of the question's criterion.
 - "Make it met another way": a `fix`, with the note. Ask no question for it.
+- "Keep AC-N and change <base> back": a `fix`, also with no note. Ask no question for it.
 - "Withdraw AC-N": a `criterion-change` that removes the criterion, with the same `output`
-  and `item`, and a `question` as "The sort" lists for a removed criterion.
+  and `item`, and a `question` as "The sort" lists for a removed criterion. Write no such
+  `question` when the answered question has the option "Keep AC-N and change <base> back".
 - "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`.
   Write no point that adds a scenario, a point on `demo-scenarios` with no `item`.
 - "Undo the screen change": a `fix` that undoes the change of the screen.
@@ -110,7 +116,7 @@ An answer that picks an option of a question of Build gets one point, with the t
 
 For a line "Not asked: <point>, <question>", change nothing in the file: add the item of
 that point to your list "What only a person can settle", with that question's id, from the
-point's `quote`, `change` and `item`. With no source line, write no file.
+point's `quote`, `change` and `item`. With no source line, write no `feedback.json`.
 
 ## The words
 
@@ -185,11 +191,17 @@ file, and `<N>` the `number` of the version `approved_version` of the `proposal`
 
 1. `question`, for a point that can be read in two or more ways, or cannot be built, as
    "The sort" lists.
-2. `fix`, for a point that is a change of that kind and keeps what the product does.
+2. `fix`, for a point that is a change of that kind and keeps what the product does, but for
+   what `## Track` states. In a version update, a bug fix, an undo and a removal, a point that
+   needs a file that `## Track` does not list is `outside`, except a document, in a bug fix a
+   test, and in a version update a test, code or a setting that the new versions need changed.
+   In a tests-only change, a point that needs a file that is no test and no document is
+   `outside`.
 3. `outside`, for any other point: a change of another kind, or a change of what the
-   product does. A request that adds, changes or removes a criterion or a demo scenario is
-   `outside` too. Draft the file with every source and point, and report the line "Blocked:
-   outside the fast track:" as the agent's "Expected output" lists.
+   product does that `## Track` does not state. A request that adds, changes or removes a
+   criterion or a demo scenario is `outside` too. Draft the file with every source and point,
+   and report the line "Blocked: outside the fast track:" as the agent's "Expected output"
+   lists.
 
 A pick of "Change AC-N", "Withdraw AC-N" or "Add AC-N" is one `outside` point, with the
 request in plain words as its `change`.

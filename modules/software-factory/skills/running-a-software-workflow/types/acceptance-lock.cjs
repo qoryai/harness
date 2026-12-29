@@ -80,7 +80,7 @@ module.exports = (lib) => {
   // that is newer than the newest lock and whose id has a kind that the lock knows:
   //   gd_, es_ and rc_ are free text, which the check cannot bind to a criterion; in a stage
   //   whose criteria are locked, the push check of the criteria let such a version change
-  //   only the criteria that a member ticked or answered (lib/criteria-limit.cjs);
+  //   only the criteria that a member's words opened (lib/criteria-limit.cjs);
   //   an_ is the answer to a question, which the question rule binds to each criterion that
   //   the version changes or removes;
   //   any other kind is refused.
@@ -755,6 +755,7 @@ module.exports = (lib) => {
       }
     }
     keptFiles(run, data, state);
+    unshown(run, data);
     // Each criterion planned as Tests needs a locked check: a lock with none leaves the
     // criterion with no check that binds the build. An id has at most 7 characters, so the
     // first line stays within 100.
@@ -765,6 +766,17 @@ module.exports = (lib) => {
           `${num(version)} plans ${id} as Tests, and no check of the lock has it.`);
       }
     }
+  }
+
+  // unshown finds a lock of the fast track whose kind has fails_first and whose checks all passed
+  // on the start commit (already_met): no test shows what the change repairs. A check with
+  // failed_with failed there, and one with not_run did not run.
+  function unshown(run, data) {
+    if (!data.checks.length || !data.checks.every((check) => check.already_met === true)) return;
+    const plan = lockPlan(run.context);
+    if (!plan || !plan.fast || !lib.kindIs(lib.TRACK_LISTS, plan.kind, 'fails_first')) return;
+    run.find(`Stop the run: no test shows the bug.\nEach check of ${FILE} passed before the ` +
+      `change, and for ${plan.kind} at least one must fail.`);
   }
 
   // commands finds, in a push, each check of data whose command or format is not that of the

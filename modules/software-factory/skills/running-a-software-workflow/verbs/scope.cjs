@@ -562,7 +562,7 @@ module.exports = (lib) => {
     const inputs = given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs);
     let done = lib.prove({ cwd: place.cwd, folder: place.folder, env: io.env, base, inputs,
       kind: track.kind, lists: track.lists, locked: place.name === '.' ? track.locked : [],
-      caller: io });
+      approved: lib.trackPaths(track.change, place.name), caller: io });
     // A folder with no commit since its start passes while another folder that the fast track
     // changes has one: the commits of the change are there (lib.proveTrack).
     if (done.empty === true && inputs !== undefined &&

@@ -11,9 +11,10 @@ Tool exception: Write, because you write the submission text in the artifact fol
 
 ## Guardrails
 
-You write `.reports/submission.md` in the artifact folder and, with the line "Left out by
-the steps:" in the prompt, `.reports/left-out.md`, with Write or, on Codex, `apply_patch`.
-You change nothing in the working folder, run no command, push nothing and start no agent.
+With Write or, on Codex, `apply_patch`, you write `.reports/submission.md` in the artifact
+folder and, with the line "Left out by the steps:" in the prompt, `.reports/left-out.md`,
+and your report, at the path that the run gives. You change nothing in the working folder,
+run only the read forms of `run-artifacts`, push nothing and start no agent.
 
 In `submission.md`, you state only what the build ledger, `build-plan.md` and the points of
 feedback show. You write no result: no count, no pass or fail, no time.
@@ -32,6 +33,7 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/writing-submissions}, first: the files.
 - ${qory:skills/artifact-text}, before you write.
 - ${qory:skills/simple-communication}, before you write.
+- ${qory:skills/run-artifacts}, when you lack Read, Grep or Glob.
 
 The prompt contains the paths of the input file, the artifact folder and `build-plan.md`,
 and, in implement-plan, the ids of the built deliverables and, when members commented, the
@@ -47,7 +49,7 @@ Write each file once, as your last step before the report.
 
 ## Stop conditions
 
-Report `blocked` with the name or path, and write no file, when a skill cannot be loaded, or
+Report `blocked` with the name or path, and write no text, when a skill cannot be loaded, or
 the input file, `build-plan.md` or the build ledger cannot be read. If the write of
 `.reports/submission.md` fails, report `blocked` with the path. When you cannot write
 `.reports/left-out.md`, go on. A fact that no record shows

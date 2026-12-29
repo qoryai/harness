@@ -23,16 +23,16 @@ scripts/check.sh                  the checks of this repository
 docs/                             extend.md and this page
 ```
 
-The modules are `core`, `software-factory`, `browser-screens`, `harness-authoring`, and
-the eleven plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`,
-`vitest`, `playwright`, `drizzle`, `postgresql`, `redis`, `docker-compose` and `images`. The
-plugins of a factory are modules for its tools, and sit below the factory, so the eleven are in
-`modules/software-factory/plugins/`. `exports.modules` in `qory.yaml` lists each of them
-with its name and its folder, such as
-`{name: nextjs, path: software-factory/plugins/nextjs}`, so a project selects it by name:
-`module: nextjs`. In a run, the harness home has each module that it composes at
-`modules/<name>/`, wherever this repository keeps it.
-[Stacks and modules](../README.md#stacks-and-modules) links the `README.md` of each.
+The modules are `core`, `software-factory`, `browser-screens`, `harness-authoring`, and the
+twelve plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
+`playwright`, `drizzle`, `postgresql`, `redis`, `docker-compose`, `images` and
+`package-managers`. The plugins of a factory are modules for its tools, and sit below the
+factory, so the twelve are in `modules/software-factory/plugins/`. `exports.modules` in
+`qory.yaml` lists each of them with its name and its folder, such as `{name: nextjs, path:
+software-factory/plugins/nextjs}`, so a project selects it by name: `module: nextjs`. In a
+run, the harness home has each module that it composes at `modules/<name>/`, wherever this
+repository keeps it. [Stacks and modules](../README.md#stacks-and-modules) links the
+`README.md` of each.
 `scripts/check.sh` runs the rules of this repository on the files of `modules/`, and runs
 each rule on a bad file to prove that the rule fails there.
 The index of rules at the top of the script states each rule and where its code is.
@@ -180,8 +180,9 @@ nothing.
 
 qory passes the `fetch` commands of the composed modules as `qory.fetch`, in the order of the
 compose. The install of a locked step runs them after the install command, in the same entry.
-The verb `command` runs them after a change command that changed a path of its `when`, such
-as the lockfile after an add. The verb `run` runs them once per session, before the first
+After a change command that changed a path of its `when`, such as the lockfile after an add,
+the verb `command` runs the project's install command, then them. So a row may write the
+lockfile alone. The verb `run` runs them once per session, before the first
 check that runs the project's tests.
 
 The setup of a run installs the packages in a separate container, so the agent's container

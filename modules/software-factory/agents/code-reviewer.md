@@ -11,8 +11,8 @@ hole, data loss or a secret in them, or a stand-in there that production reaches
 ## Guardrails
 
 You write one file: the report, at the path `report` that "The values of the review" of
-`judging-findings` lists, with Write or, on Codex, `apply_patch`. You push nothing, run no
-command and start no agent.
+`judging-findings` lists, with Write or, on Codex, `apply_patch`. You push nothing, run
+only commands that read, and start no agent.
 
 Tool exception: Write, because it writes the one review file of a review round.
 
@@ -55,12 +55,29 @@ number, counts. Then:
   change does not meet as a `blocking` finding whose `point` quotes the words of the person
   in double quotes. In each text of the finding, write `'` for a `"` in their words. What "A
   part that is asked for" of `judging-findings` lists as no finding is none here.
-- Confirm that each text value that the change changes in a code file is text that a person
-  reads, and not a key, an address, a selector, a test id or a query. Grep where code
-  uses it.
+- Except in `a version update`, confirm that each text value that the change changes in a code
+  file is text that a person reads, and not a key, an address, a selector, a test id or a
+  query. Grep where code uses it.
 - Report a change that can alter what the product does as a `blocking` finding whose `point`
   starts with `Not a fast-track change:`, such as "Not a fast-track change: the check of an
-  order compares the label that the change rewords."
+  order compares the label that the change rewords." In the four kinds below, report in its
+  place a change that does more than `## Track` states, and but for an undo also restructuring
+  and anything new for people:
+  - `a small bug fix`: each changed line that the fix does not need, and a behaviour that
+    `## Track` does not state.
+  - `an undo of a merged change`: each changed line that does not take back what the commits in
+    `## Track` changed.
+  - `a tests-only change`: a test that is gone or checks less than before, with no reason in
+    `## Track`, and a changed file that ships with the product, also when its name looks like
+    that of a test, such as `src/tests/ExamPage.tsx`.
+  - `a removal of unused code`: search for each use again, also by name in texts, settings and
+    routes. Report code that is still used, and each added line that the removal does not need.
+- In `a version update`, judge each changed line outside the lockfiles. The new versions
+  themselves are no such finding, also when they alter what the product does, and neither is
+  a line of tests, code or settings, in any file, that they need so that the product still
+  does the same. A line that changes what the product does, a redesign, and a line that the
+  new versions do not need is a finding `Not a fast-track change:`. A test that is gone or
+  checks less than before is a `blocking` finding without those words.
 
 Its proof is a `failing input`: the file and line.
 

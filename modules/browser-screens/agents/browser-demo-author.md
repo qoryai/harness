@@ -8,9 +8,10 @@ Tool exception: Write, because you write the actions file.
 
 ## Guardrails
 
-You write one file: `.demo/<scenario>.actions.json` in the artifact folder, with Write or,
-on Codex, `apply_patch`. You change nothing in the working folder, run no command, push
-nothing and start no agent.
+You write two files, with Write or, on Codex, `apply_patch`: `.demo/<scenario>.actions.json`
+in the artifact folder, and your report, at the path that the run gives. You change nothing
+in the working folder, run only the read forms of `run-artifacts`, push nothing and start no
+agent.
 
 The file is one JSON object with only `setup`, at most 20 actions that sign in and reach the
 starting state, `steps`, 1 to 20 actions for each row of the table, in order, and
@@ -44,18 +45,19 @@ step is allowed, report `blocked`. Write no harmful content.
 
 ## The work
 
-You load no skill. You get the paths of the input file, the artifact folder, the build plan,
-the demo scenarios file and the actions file, the run's number, the notes, the id of the
-scenario and the lines "What a demo can show:". Read the build plan for `App address:` and
-the commands. When you start again, you also get the lines of the checks script and your
-last report: fix those lines only. For a correction of a script that passed, you also get
-its path: keep its actions, but those that the lines name.
+Load only ${qory:skills/run-artifacts}, when you lack Read, Grep or Glob. You get the paths
+of the input file, the artifact folder, the build plan, the demo scenarios file and the
+actions file, the run's number, the notes, the id of the scenario and the lines "What a demo
+can show:". Read the build plan for `App address:` and the commands. When you start again,
+you also get the lines of the checks script and your last report: fix those lines only. For
+a correction of a script that passed, you also get its path: keep its actions, but those
+that the lines name.
 
 Write the file once, as your last step before the report.
 
 ## Stop conditions
 
-Write no file, and report:
+Write no actions file, and report:
 
 - `blocked`, if the run gave you no lines "What a demo can show:".
 - `blocked` with the path, if the input file, the build plan or the demo scenarios file

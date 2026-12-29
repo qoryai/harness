@@ -252,19 +252,21 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   assert.match(agent('check-reviewer'), /\ntools: Read, Grep, Glob, Skill, Write\n/);
   const writer = agent('acceptance-check-writer');
   // Claude Code removes Glob and Grep from an agent that also lists Bash, so the writer lists
-  // no Glob or Grep. It reads with Read and lists and searches with three shell forms, which
+  // no Glob or Grep. It reads with Read, or on Codex, which has no Read, with the forms of
+  // run-artifacts that read one file. It lists and searches with three shell forms, which
   // the allow list of qory for the check-writer session matches byte for byte.
   assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
   const forms = ["ls -a '<folder>'", "find '<folder>' -name '<pattern>'",
     'grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/' +
       "secret-files.txt -- '<word>' '<folder>'"];
   assert.deepEqual(fenced(section(writer, 'Guardrails')).split('\n'), forms);
-  says(section(writer, 'Guardrails'), 'and these three forms, which list a folder, find files ' +
+  says(section(writer, 'Guardrails'), 'when you lack Read, the forms of `run-artifacts` that ' +
+    'read one file; and these three forms, which list a folder, find files ' +
     'by name and search files for a word. Run one plain command in each call, with a folder of ' +
     'the target as `<folder>`:');
   says(section(writer, 'Guardrails'), 'These three forms replace each shell form that a skill ' +
-    'you load lists to list, search or read files, such as the forms of `run-artifacts` and ' +
-    '`exploring-code`. You read files with Read, and list no links.');
+    'you load lists to list or search files, such as the forms of `run-artifacts` and ' +
+    '`exploring-code`. With Read, read files only with it. List no links.');
   assert.doesNotMatch(writer, /\bGlob\b|\bGrep\b|You run no `ls`/);
   // The file that the grep form reads keeps files with secrets out of a search.
   assert.equal(read(ROOT, 'modules/core/skills/run-artifacts/secret-files.txt'), '.env*\n');
@@ -612,7 +614,8 @@ Reason: only the words that a person reads change.
 | targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | none | repository: \`check-runner.cjs\` |
 `;
 
-function work({ criteria = criteriaJson(), plan: given = PLAN, fast = false } = {}) {
+function work({ criteria = criteriaJson(), plan: given = PLAN, fast = false,
+  proposal = FAST } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
   // A plan can be a function of w, for a path in the checkout.
@@ -633,7 +636,7 @@ function work({ criteria = criteriaJson(), plan: given = PLAN, fast = false } = 
   for (const root of [w.artifacts, w.store]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', criteria);
-    if (fast) version(root, 'proposal', 1, 'proposal.md', FAST);
+    if (fast) version(root, 'proposal', 1, 'proposal.md', proposal);
     else version(root, 'build-plan', 1, 'build-plan.md', plan);
   }
   w.log = path.join(w.bin, 'log');
@@ -1345,6 +1348,50 @@ test('a fast-track session locks its checks by the commands of the approved prop
   fs.writeFileSync(written, FAST.replace('reports/junit.xml', 'reports/other.xml'));
   const kept = call('lock', '--verify');
   assert.equal(kept.status, 0, kept.out + kept.err);
+});
+
+test('a small bug fix with no check that fails before the change locks nothing', () => {
+  const STOP = 'Stop the run: no test shows the bug.';
+  // locked writes checks for both criteria, those of green as already met, and locks them for a
+  // proposal of kind.
+  const locked = (kind, green) => {
+    const w = work({ fast: true, proposal: FAST.replace('a text that the product shows', kind) });
+    const call = session(w);
+    fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+    begin(w, call, 1, { fast: true });
+    const red = [['ac-1', 'tests/lines.check.cjs', CHECK_1], ['ac-2', 'tests/header.check.cjs', CHECK_2]]
+      .filter(([criterion]) => !green.includes(criterion));
+    writeChecks(w, call, { checks: red });
+    listBoth(w);
+    const file = path.join(w.artifacts, 'acceptance-lock.json');
+    const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const [criterion, name] of [['ac-1', 'lines'], ['ac-2', 'header']]) {
+      if (!green.includes(criterion)) continue;
+      writeFile(w, `tests/${name}.check.cjs`, GREEN_CHECK(1)
+        .replace('AC-2', criterion.toUpperCase()));
+      draft.checks.push({ criterion, path: `tests/${name}.check.cjs`, already_met: true,
+        command: `node check-runner.cjs tests/${name}.check.cjs`,
+        observed: 'The reply shows the new hours.' });
+    }
+    fs.writeFileSync(file, JSON.stringify(draft));
+    return { ...lockChecks(w, call), stored: fs.existsSync(path.join(w.store, 'acceptance-lock')) };
+  };
+  const none = locked('a small bug fix', ['ac-1', 'ac-2']);
+  assert.equal(none.stored, false);
+  assert.ok(none.locked.lines.includes(STOP), none.locked.out + none.locked.err);
+  // One check that fails shows the bug, and another kind needs none.
+  for (const [kind, green] of [['a small bug fix', ['ac-2']],
+    ['an undo of a merged change', ['ac-1', 'ac-2']]]) {
+    const got = locked(kind, green);
+    assert.equal(got.stored, true, got.locked.out + got.locked.err);
+  }
+  // The skill ends the run with the line for the member.
+  const text = section(WORKFLOW, 'No test shows the bug');
+  says(text, 'with one `run_again` point: "The change did not finish: no test shows the bug."');
+  says(WORKFLOW, `The line "${STOP}": start no writer, and do "No test shows the bug".`);
+  // A check that the writer keeps as already met is no such check either.
+  says(section(WORKFLOW, 'A locked check that does not fail'), 'But for the kind `a small bug ' +
+    'fix`, when no check of the lock failed on the start commit, do "No test shows the bug".');
 });
 
 // The commits of a fast track's checks become the run's start, which implement-fast-track's
@@ -4446,6 +4493,18 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
 
 const CHECKING = skill('checking-acceptance-checks');
 
+test('a check shares no folder, file or port with a test file that runs at the same time', () => {
+  // Catches: checks that delete and fill one temporary folder with a fixed name, and fail when
+  // the test tool runs them at the same time.
+  says(oneLine(section(skill('writing-acceptance-checks'), 'Where each check goes')), 'A check ' +
+    'makes its temporary folder with a new name in each run, and shares no folder or file ' +
+    'that it writes, and no port that it listens on, with another test file.');
+  // The finding blocks: it stands before the finding marked `no break`.
+  says(oneLine(section(CHECKING, 'Review of the checks')), 'a check whose temporary folder has ' +
+    'a fixed name, or that shares a folder or file that it writes, or a port that it ' +
+    'listens on, with another test file, is such a finding too. A check that compares');
+});
+
 test('no rule of check-reviewer or of the writer asks to list a helper in the lock', () => {
   // Catches: a rule of the reviewer or of the writer that asks to list a helper in the lock,
   // which `lock` refuses with the line of the schema, so that the writer and the reviewer loop.
@@ -5087,7 +5146,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   const reviewer = agent('check-reviewer');
   assert.match(reviewer, /\ntools: Read, Grep, Glob, Skill, Write\n/);
   assert.ok(!reviewer.includes('Writer reports:'));
-  says(reviewer, 'You write one file: the review file, at the path that the run gives you');
+  says(reviewer, 'the review file, at the path that the run gives you, and your report, at the ' +
+    'path that the run gives.');
   says(reviewer, 'Write it as the section "The review file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the review file');
   says(order, 'also when no file changed.');

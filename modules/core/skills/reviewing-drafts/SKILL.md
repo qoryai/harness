@@ -68,9 +68,9 @@ Each finding contains:
     3. needs a value that only a person knows, such as a date, a price or a policy;
     4. finds no way to follow a person's answer, nor to meet its intent another way.
 
-    A point that a source settles changes no scope ("Decide or ask" of
-    `writing-questions`). A fact that you cannot check goes under "Unverified:". Neither is
-    a reason for `person` or `break`.
+    Unless your skill's check list asks for `person`, a point that a source settles changes
+    no scope ("Decide or ask" of `writing-questions`). A fact that you cannot check goes
+    under "Unverified:". Neither is a reason for `person` or `break`.
     A part that comes with the asked part, as that rule lists, is never `person`. A draft
     that asks about such a part, or leaves it behind, has a finding marked `writer`.
   - `direction` when the finding decides the direction of the work, or breaks a rule

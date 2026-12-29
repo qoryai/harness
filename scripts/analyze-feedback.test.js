@@ -1621,6 +1621,51 @@ test('feedback amended checks the scenarios of a group of demo-scenarios by thei
     'because <the reason>."');
 });
 
+test('a changed criterion lets the other scenarios that it makes wrong change too', () => {
+  // Catches: a second scenario that passes by the same screen and keeps the old words, so that
+  // Build cannot make both demos.
+  const step = 'The reply states that support is closed on 25 December.';
+  const passing = `The hours apply every day, on weekends and public holidays too. ${step}`;
+  const stored = edit(SCENARIOS, [step, passing]);
+  const root = (feedback = CASE, criteria = [{ data: CRITERIA }, { decision: 'gd_1',
+    data: edit(CRITERIA, [AC2, AC2_NEW]), at: '2026-11-25T10:00:00Z' }]) => scenarioStore(
+    { feedback: [{ data: feedback }], 'acceptance-criteria': criteria }, [stored]);
+  const old = 'The hours apply every day, on weekends and public holidays too. |';
+  const first = edit(stored, [old, 'The hours apply every day of the year. |']);
+  const both = edit(first, [passing, `The hours apply every day of the year. ${step}`]);
+  const place = root();
+  passes(amended(place, both, 'demo-scenarios'));
+  passes(run(place, [], ['check', 'demo-scenarios', path.join(place, 'demo-scenarios.md')]));
+  // Also when the scenario of the criterion shows the new words already.
+  const later = edit(stored, [passing, `The hours apply every day of the year. ${step}`]);
+  passes(amended(root(), later, 'demo-scenarios', '--same', 'ac-2'));
+  // Its Intro and its Starting state can follow too. Its heading, its Shows: line and any other
+  // text stay, and so does the rest of the file.
+  passes(amended(root(), edit(both, ['Support is closed on one day in December.', 'Support ' +
+    'has one closed day.']), 'demo-scenarios'));
+  const last = both.lastIndexOf('The list of saved replies is open.');
+  passes(amended(root(), both.slice(0, last) + both.slice(last).replace('The list of saved ' +
+    'replies is open.', 'The start page is open.'), 'demo-scenarios'));
+  for (const pair of [['Read the closed day', 'Read the day'], ['Shows: ac-3', 'Shows: ac-3, ' +
+    'ac-4'], ['Shows: ac-3', 'A note.\n\nShows: ac-3']]) {
+    fails(amended(root(), edit(both, pair), 'demo-scenarios'), 'Restore scenario-2 in ' +
+      'demo-scenarios.md, but for its Intro, Starting state and steps.');
+  }
+  fails(amended(root(), both.replace(/(### scenario-2: .*\n)[\s\S]*$/,
+    '$1\nRemoved, because it is short.\n'), 'demo-scenarios'),
+  'Restore scenario-2 in demo-scenarios.md.');
+  fails(amended(root(), edit(both, ['Two scenarios show', 'The scenarios show']),
+    'demo-scenarios'), 'Restore the text outside the scenarios in demo-scenarios.md.');
+  // A group with no criterion's row changes only the scenario of its point.
+  const alone = changed((d) => {
+    d.points = [P1, { ...P2, quote: 'Raise the row limit', output: 'demo-scenarios',
+      item: 'scenario-1' }];
+  });
+  passes(amended(root(alone, [{ data: CRITERIA }]), first, 'demo-scenarios'));
+  fails(amended(root(alone, [{ data: CRITERIA }]), both, 'demo-scenarios'),
+    'Restore scenario-2 in demo-scenarios.md.');
+});
+
 test('feedback points prints the scenarios of a linked criteria version that changed a Demo row', () => {
   const linked = (members = {}) => ({ data: edit(CRITERIA, [AC2, AC2_NEW]), decision: 'gd_1',
     at: '2026-11-25T10:00:00Z', ...members });
@@ -2097,6 +2142,50 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
   delete free.points[2].item;
   passes(check(free, { notes: [GD1, note('an_1', 'answer', 'Keep it.')],
     types: { questions: [{ data: { questions: [other] } }] } }));
+});
+
+// contradicted returns the question about AC-4 that a newer change on the branch base
+// contradicts, answered with answer.
+const keepTitle = (base = 'main') => `Keep AC-4 and change ${base} back`;
+function contradicted(answer, base) {
+  const question = blocked(answer);
+  question.options[1] = { title: keepTitle(base), explanation: 'The page shows 20 orders again.' };
+  return question;
+}
+
+test('the answer to a question about a contradicted criterion gets a point of its pick', () => {
+  const picked = (title, { sort = 'fix', quote = title, answer = {}, base, more = [] } = {}) => {
+    const data = answered('ac-4', title, more);
+    Object.assign(data.points[2], { sort, quote });
+    if (sort === 'fix') {
+      delete data.points[2].output;
+      delete data.points[2].item;
+    }
+    const options = { notes: [GD1, note('an_1', 'answer', title)], types: { questions:
+      [{ data: { questions: [contradicted({ option: title, ...answer }, base)] } }] } };
+    return { checked: check(data, options), pushed: push(data, { ...options, before: undefined }) };
+  };
+  const both = ({ checked, pushed }) => { passes(checked); passes(pushed); };
+  // Keep is a fix with no note, also for a branch with a slash in its name.
+  both(picked(keepTitle()));
+  both(picked(keepTitle('release/1.2'), { base: 'release/1.2' }));
+  both(picked(changeTitle('ac-4'), { sort: 'criterion-change' }));
+  // Withdraw needs no question about the part that was built.
+  both(picked('Withdraw AC-4, "The criterion as approved"', { sort: 'criterion-change' }));
+  // Keep leaves the criterion as approved: a change of it needs the member's note.
+  const fix = { ...P1, id: 'p4', source: 'an_1', quote: keepTitle() };
+  const refused = picked(keepTitle(), { sort: 'criterion-change', more: [fix] });
+  for (const result of [refused.checked, refused.pushed]) {
+    fails(result, 'Remove point p3, or quote the change from the note beside the option.');
+    assert.ok(result.lines.includes('  The member picked Keep AC-4 and change main back in q3, ' +
+      'which keeps ac-4 as approved.'), result.out);
+  }
+  const noted = 'Send it within two days.';
+  both(picked(keepTitle(), { sort: 'criterion-change', quote: noted, more: [fix],
+    answer: { note: noted } }));
+  // A title with more words is no such pick.
+  const longer = `${keepTitle()} next week`;
+  passes(picked(longer, { sort: 'criterion-change' }).checked);
 });
 
 // ---- The group of an answer to the question about a screen change ---------------------------
@@ -2900,6 +2989,196 @@ test('a stub of the Analyze feedback step for a question answered with Change AC
   assert.deepEqual(changedLines, [CRITERIA.split('\n').findIndex((line) => line.includes('"ac-4"'))]);
 });
 
+// ---- Two answers on two criteria, in the order of a run in a stage that locks the criteria ----
+
+const NEW_WORDS = { 'ac-3': 'The reply states that support is closed on 26 December.',
+  'ac-4': PROPOSAL };
+const CHANGE_IT = 'Change the criterion';
+const ANSWERED = '2026-11-25T09:30:00Z';
+const LOCKS = { criteria_locked: true };
+// PICKS are the notes of the answers to both questions, given in one second.
+const PICKS = ['an_1', 'an_2'].map((id) => note(id, 'answer', CHANGE_IT, ANSWERED));
+// twoAnswers returns the store after the triager sorted the two answers: q3 is about ac-3 and
+// q4 about ac-4, and each answer picks "Change the criterion". more replaces members of q4.
+function twoAnswers(more = {}) {
+  const ask = (id, item, own = {}) => ({ id, question: `Do you want to change ${id}?`,
+    about: { type: 'acceptance-criteria', name: 'main', item },
+    options: [{ title: CHANGE_IT, explanation: 'The criterion reads so.',
+      proposal: NEW_WORDS[item] }, { title: 'Keep the criterion', explanation: 'It stays.' }],
+    state: 'answered', asked: { run: 1, at: AT },
+    answer: { option: CHANGE_IT, by: SAM, at: ANSWERED }, ...own });
+  const point = (id, source, item) => ({ id, source, quote: CHANGE_IT, sort: 'criterion-change',
+    output: 'acceptance-criteria', item, change: 'Change the criterion as approved.',
+    reply: 'The run changes the criterion as you approved.' });
+  return store({
+    feedback: [{ data: { sources: ['an_1', 'an_2'].map((id) =>
+      sourceOf(id, 'answer', CHANGE_IT, ANSWERED)),
+    points: [point('p1', 'an_1', 'ac-3'), point('p2', 'an_2', 'ac-4')] } }],
+    questions: [{ data: { questions: [ask('q3', 'ac-3'), ask('q4', 'ac-4', more)] } }] });
+}
+// criteriaOf returns the text of the newest criteria of root with the new words of item.
+function criteriaOf(root, item, words = NEW_WORDS[item]) {
+  const { newest_version: newest } = JSON.parse(fs.readFileSync(path.join(root, 'index.json'),
+    'utf8')).artifacts.find((one) => one.type === 'acceptance-criteria');
+  const text = fs.readFileSync(path.join(root, 'acceptance-criteria', 'main', `v${newest}`,
+    'acceptance-criteria.json'), 'utf8');
+  const { text: old } = JSON.parse(text).criteria.find((one) => one.id === item);
+  return text.replace(JSON.stringify(old), JSON.stringify(words));
+}
+// inSession runs the check of draft inside the wall of a run, and atPush the push check, whose
+// store has the newest criteria and no earlier version that is not the approved one.
+function inSession(root, draft, notes = PICKS) {
+  const file = path.join(root, 'acceptance-criteria.json');
+  write(file, draft);
+  return call({ cwd: tmp, artifacts: [root], walled: () => true, spawn: () => ({ status: 0,
+    stdout: JSON.stringify({ stage: LOCKS, notes }), stderr: '' }) },
+  ['check', 'acceptance-criteria', file]);
+}
+function atPush(root, draft, notes = PICKS) {
+  const cwd = fresh('push');
+  fs.cpSync(root, cwd, { recursive: true });
+  fs.rmSync(path.join(cwd, 'acceptance-criteria.json'), { force: true });
+  const { versions } = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'))
+    .artifacts.find((one) => one.type === 'acceptance-criteria');
+  for (const { number } of versions.slice(0, -1)) {
+    fs.rmSync(path.join(cwd, 'acceptance-criteria', 'main', `v${number}`), { recursive: true });
+  }
+  write(path.join(cwd, 'notes.json'), notes);
+  write(path.join(cwd, 'stage.json'), LOCKS);
+  const file = path.join(fresh('files'), 'acceptance-criteria.json');
+  write(file, draft);
+  return call({ cwd, artifacts: [] }, ['push', 'acceptance-criteria', file]);
+}
+// serve stores draft as the next version, linked to decision, which Qory Apiary then serves as
+// approved with no approval.
+function serve(root, draft, decision, at) {
+  pushed(root, draft, { decision, decision_at: ANSWERED, at });
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  entry.approved_version = entry.versions.at(-1).id;
+  write(path.join(root, 'index.json'), index);
+}
+const criteriaGroups = (root) => sourcesIn(points(root))
+  .filter((one) => one.output === 'acceptance-criteria');
+const closedTo = (item) => new RegExp(`^Leave ${item} as version \\d+ has it, or ask a question`);
+
+test('two answers on two criteria are both stored in one run, and nothing asks again', () => {
+  // Catches: the version of the first answer closes the second, so each run is refused.
+  const root = twoAnswers();
+  const served = [['an_1', 'ac-3', '2026-11-25T10:00:00Z'], ['an_2', 'ac-4', '2026-11-25T10:05:00Z']];
+  for (const [place, [decision, item, at]] of served.entries()) {
+    assert.deepEqual(criteriaGroups(root).map((one) => [one.decision, one.points[0].item,
+      one.wording, 'waiting' in one]), served.slice(place).map(([id, on]) =>
+      [id, on, NEW_WORDS[on], false]));
+    const draft = criteriaOf(root, item);
+    write(path.join(root, 'acceptance-criteria.json'), draft);
+    passes(run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision', decision]));
+    passes(inSession(root, draft));
+    passes(atPush(root, draft));
+    serve(root, draft, decision, at);
+  }
+  // Both changes are stored. A demo checks ac-3, so its scenario follows, linked to the same
+  // answer. Then no group and no question is left, and Build has work.
+  const last = JSON.parse(criteriaOf(root, 'ac-3')).criteria;
+  for (const [item, words] of Object.entries(NEW_WORDS)) {
+    assert.equal(last.find((one) => one.id === item).text, words);
+  }
+  assert.deepEqual(sourcesIn(points(root)).map((one) => [one.decision, one.output]),
+    [['an_1', 'demo-scenarios']]);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  index.artifacts.push({ type: 'demo-scenarios', name: 'main', approved_version: 'av_d1',
+    newest_version: 1, versions: [{ id: 'av_d1', number: 1, at: '2026-11-25T10:10:00Z',
+      decision: 'an_1', decision_at: ANSWERED, writer: { kind: 'run', run_id: 'run_2' } }] });
+  write(path.join(root, 'index.json'), index);
+  write(path.join(root, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'), SCENARIOS);
+  assert.deepEqual(sourcesIn(points(root)), []);
+  const left = open(root, PICKS);
+  assert.equal(left.lines.length, 1, left.out);
+  assert.match(left.out, /^Open feedback: 0 sources; 0 questions not asked; 0 questions with no/);
+  const outcome = run(root, PICKS, ['feedback', 'build'], homes.runHome(fresh('home')));
+  assert.deepEqual(outcome.lines, ['Build: needed']);
+  // Each answer is used: neither opens its criterion again.
+  for (const item of ['ac-3', 'ac-4']) {
+    const again = criteriaOf(root, item, 'The reply has other words.');
+    fails(inSession(root, again), closedTo(item));
+    fails(atPush(root, again), closedTo(item));
+  }
+});
+
+test('a run that was refused after the first of two answers goes on in the next run', () => {
+  const root = twoAnswers();
+  serve(root, criteriaOf(root, 'ac-3'), 'an_1', '2026-11-25T10:00:00Z');
+  // The next run finds no new source and no question, and one group: it goes to step 9.
+  assert.equal(open(root, PICKS).lines.length, 1);
+  assert.deepEqual(criteriaGroups(root).map((one) => one.decision), ['an_2']);
+  assert.ok(flat(WORKFLOW).includes('or `<skill folder>/checks.cjs feedback points` prints a ' +
+    'JSON line, start no agent, and go to step 9; otherwise start no agent'));
+  passes(atPush(root, criteriaOf(root, 'ac-4')));
+  // The used answer, and the other answer once a person approved the criteria, open nothing.
+  fails(atPush(root, criteriaOf(root, 'ac-3', 'The reply has other words.')), closedTo('ac-3'));
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[1].approvals =
+    [{ by: SAM, automatic: false, stage_id: 'st_1', at: '2026-11-25T11:00:00Z' }];
+  write(path.join(root, 'index.json'), index);
+  fails(atPush(root, criteriaOf(root, 'ac-4')), closedTo('ac-4'));
+});
+
+test('a note with a clear change and an open choice, then the answer, stores both changes', () => {
+  // Catches: the version of the note closes the answer to the choice that the note left open.
+  const SPOKEN = '2026-11-25T09:10:00Z';
+  const TEXT = 'Close on 26 December. Send the corrected reply sooner.';
+  const root = twoAnswers();
+  const rc1 = note('rc_1', 'answer', TEXT, SPOKEN);
+  const notes = [rc1, PICKS[1]];
+  const file = (type) => path.join(root, type, 'main', 'v1', `${type}.json`);
+  const read1 = (type) => JSON.parse(fs.readFileSync(file(type), 'utf8'));
+  // The answers to the two questions, of which the note asked only that on ac-4.
+  const { points: [p1, p2] } = read1('feedback');
+  const asks = read1('questions').questions.filter((one) => one.id === 'q4');
+  const clear = { ...p1, source: 'rc_1', quote: 'Close on 26 December.' };
+  const choice = { id: 'p2', source: 'rc_1', quote: 'Send the corrected reply sooner.',
+    sort: 'question', output: 'acceptance-criteria', item: 'ac-4', question: 'q4',
+    change: 'Send the corrected reply sooner.', reply: 'The run asks how soon.' };
+  const source = sourceOf('rc_1', 'note', TEXT, SPOKEN);
+  write(file('feedback'), { sources: [source], points: [clear, choice] });
+  // While the question waits, the note opens nothing: the run takes no part of its group.
+  const { answer, ...open4 } = asks[0];
+  assert.equal(answer.at, ANSWERED);
+  write(file('questions'), { questions: [{ ...open4, state: 'open' }] });
+  assert.deepEqual(criteriaGroups(root).map((one) => one.waiting), [['q4']]);
+  fails(atPush(root, criteriaOf(root, 'ac-3'), [rc1]), closedTo('ac-3'));
+  // After the answer, the next run stores the change of the note, then that of the answer.
+  write(file('questions'), { questions: asks });
+  write(file('feedback'), { sources: [source, sourceOf('an_2', 'answer', CHANGE_IT, ANSWERED)],
+    points: [clear, choice, { ...p2, id: 'p3' }] });
+  for (const [decision, item, at] of [['rc_1', 'ac-3', '2026-11-25T10:00:00Z'],
+    ['an_2', 'ac-4', '2026-11-25T10:05:00Z']]) {
+    assert.equal(criteriaGroups(root)[0].decision, decision);
+    const draft = criteriaOf(root, item);
+    write(path.join(root, 'acceptance-criteria.json'), draft);
+    passes(run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision', decision]));
+    passes(inSession(root, draft, notes));
+    passes(atPush(root, draft, notes));
+    serve(root, draft, decision, at);
+    fails(atPush(root, criteriaOf(root, item, 'The reply has other words.'), notes),
+      closedTo(item));
+  }
+  assert.deepEqual(criteriaGroups(root), []);
+});
+
+test('an answer to keep a criterion, and an earlier answer of its question, stay closed', () => {
+  const after = (more) => {
+    const root = twoAnswers(more);
+    serve(root, criteriaOf(root, 'ac-3'), 'an_1', '2026-11-25T10:00:00Z');
+    return atPush(root, criteriaOf(root, 'ac-4'));
+  };
+  fails(after({ answer: { option: 'Keep the criterion', by: SAM, at: ANSWERED } }),
+    closedTo('ac-4'));
+  // The source is the answer in the history; the newer one has no point yet.
+  fails(after({ answer: { option: CHANGE_IT, by: SAM, at: '2026-11-25T09:40:00Z' },
+    history: [{ option: CHANGE_IT, by: SAM, at: ANSWERED }] }), closedTo('ac-4'));
+});
+
 test('a question answered with the wording that the criteria already have ends with a push of the same text', () => {
   const root = answerStore([blocked({})]);
   const same = edit(CRITERIA, [AC4, `"text": ${JSON.stringify(PROPOSAL)}`]);
@@ -3237,18 +3516,27 @@ test('the skill writes each group as one linked version that feedback amended an
     assert.ok(flat(read(`software-factory/agents/${agent}.md`)).includes('"A change from a ' +
       'person\'s feedback:"'), agent);
   }
-  // The scenario reviewer judges each Screen that the feedback writer changed.
+  // The scenario reviewer judges each Screen that the feedback writer changed, and what a
+  // changed criterion makes wrong in another scenario.
   assert.ok(flat(read('software-factory/skills/checking-demo-scenarios/SKILL.md')).includes(
     'A changed Screen that is not the screen where the viewer sees what its step states, ' +
-    'as the mockup shows that screen, is a finding. 4. Judge nothing else of another scenario'));
+    'as the mockup shows that screen, is a finding. 4. Compare each other scenario with the ' +
+    'newest version. An `Intro:`, a Starting state, a step or a result that a row after, or a ' +
+    'removed criterion, makes wrong is a finding, changed or not.'));
+  assert.ok(flat(read('software-factory/skills/writing-demo-scenarios/SKILL.md')).includes(
+    'When a row after, or a removed criterion, makes an `Intro:`, a Starting state, a step or ' +
+    'a result of another scenario wrong, change that part too, and only that.'));
   assert.ok(flat(read('software-factory/agents/scenario-reviewer.md')).includes(
-    'and each Screen that the draft changed, also in another scenario.'));
+    'the scenarios of the points, and the parts of the others that it lists.'));
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer
   // compares it, and the group of an answer changes only its question's criterion.
   for (const line of ['## A pick on a question of Build',
     '- "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria`',
     '- "Make it met another way": a `fix`, with the note. Ask no question for it.',
+    '- "Keep AC-N and change <base> back": a `fix`, also with no note. Ask no question for it.',
     '- "Withdraw AC-N": a `criterion-change` that removes the criterion',
+    'Write no such `question` when the answered question has the option "Keep AC-N and change ' +
+      '<base> back".',
     // The picks of the question about a screen change: one change that adds the criterion,
     // with no point that adds a scenario, or a fix.
     '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',
@@ -3266,6 +3554,17 @@ test('the skill writes each group as one linked version that feedback amended an
   }
   assert.ok(flat(read('software-factory/skills/checking-specs/SKILL.md')).includes('Read each ' +
     'point\'s `quote`, and the group\'s `wording` when it has one.'));
+  // A note is the consent to its change of a locked criterion, so no agent asks for it again.
+  assert.ok(flat(SORTING).includes('The words of a member\'s note are the consent to the ' +
+    'change, also when the criteria are locked: write no `question` that asks for it again. ' +
+    'For a source whose `id` starts with `cm_`, a change of a locked criterion that 2 does not ' +
+    'cover is a `question`.'));
+  assert.ok(flat(changes).includes('ask the member only when the words leave a real choice ' +
+    'open or contradict each other.'));
+  assert.ok(writing.includes('The words are the person\'s consent to the change. List a ' +
+    'question only when they leave a real choice open or contradict each other.'));
+  assert.ok(flat(read('software-factory/skills/checking-specs/SKILL.md')).includes('So is a ' +
+    'change that the words do not ask for.'));
   for (const skill of ['planning-builds', 'checking-build-plans', 'writing-acceptance-checks',
     'checking-code']) {
     assert.ok(flat(read(`software-factory/skills/${skill}/SKILL.md`)).includes('Where the spec ' +

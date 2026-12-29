@@ -4,8 +4,9 @@
 // - Codex runs the PreToolUse hook before every tool, with agent_id and agent_type in the input
 //   of an agent's call. It names its tools apply_patch and Bash in the input, and runs
 //   `apply_patch <<'EOF' ...` through its shell tool too, which the shared code reads as a
-//   patch. It starts every agent with spawn_agent, which returns at once and has no key for
-//   the background, so the guard lets spawn_agent run.
+//   patch. It starts every agent with spawn_agent, with some models with the tool's namespace
+//   right before the name, such as collaborationspawn_agent. The tool returns at once and has
+//   no key for the background, so the guard denies none for the background.
 // - It fires PreModelRequest before each model request, with agent_id and agent_type in an
 //   agent, where the guard releases the hold of the cache of the lock that a call of the step
 //   before it wrote.
@@ -21,6 +22,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const net = require('node:net');
 const path = require('node:path');
 const calls = require('./tool-calls.cjs');
 
@@ -33,6 +35,29 @@ function agentName(type, home, stat) {
   if (typeof home !== 'string' || !path.isAbsolute(home) || !AGENT_NAME.test(type)) return null;
   const role = stat(path.join(home, 'codex', 'agents', `${type}.toml`));
   return role && role.isFile() ? type : null;
+}
+
+// The most, in milliseconds, that a refused call waits for its report.
+const REPORT_TIME = 250;
+
+// report sends the refusal of a call to the run's socket as one record, as contracts/forager/v1
+// of Forager describes it, because Codex reports no refusal of a hook. The deny is printed
+// before it: a report that fails or takes longer than REPORT_TIME is lost, and an error here
+// must not change the exit status.
+function report(input, reason, env) {
+  try {
+    const address = (env.QORY_RUN_SOCKET || '').replace(/^unix:/, '');
+    if (!path.isAbsolute(address)) return;
+    const { session_id, tool_name, tool_use_id, agent_id, agent_type } = input;
+    const record = { hook_event_name: 'ToolDenied', session_id, tool_name, tool_use_id,
+      agent_id, agent_type, reason };
+    const socket = net.connect(address);
+    socket.on('error', () => {});
+    setTimeout(() => socket.destroy(), REPORT_TIME).unref();
+    socket.end(`${JSON.stringify({ source: 'hooks', record })}\n`, () => socket.destroy());
+  } catch {
+    // The call stays refused without its report.
+  }
 }
 
 // The inputs of Codex for the conformance suite of the harness source, which runs each rule of
@@ -86,5 +111,6 @@ module.exports = {
   rootSource: { cwd: true },
   deny: calls.deny,
   pass: calls.pass,
+  report,
   fixtures,
 };

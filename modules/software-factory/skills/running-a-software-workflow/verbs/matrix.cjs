@@ -282,7 +282,7 @@ module.exports = (lib) => {
   // With no number, the file has no criteria_version. causes maps a criterion that is not met to
   // the lines of its cause.
   // standIns has the systems that a stand-in replaced for a met criterion, once each: look_at
-  // has a line for each, which look-at keeps.
+  // has a line for each, which look-at keeps, but the last of 5 when the writer has a sentence.
   function writeDraft(io, call, draft) {
     const { root, commit, pulled } = call;
     const { lock, number, matrix, demos, causes = new Map(), standIns = [] } = draft;

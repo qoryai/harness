@@ -27,8 +27,8 @@ process:
       description: Spec, plan, build, tests and review.
     - id: fast-track
       name: Fast track
-      description: A small change to a text or the look.
-      hint: Colour, spacing and the like, keeping what the product does. Skips Shape, with one short review.
+      description: A small change, such as a text, the look or a version.
+      hint: Skips Shape, with one short review.
   processes:
     - id: pr_7whv0xsbsg
       name: Deliver
@@ -228,6 +228,8 @@ process:
             - type: questions
               required: false
           gate: {kind: none}
+      then:
+        changes-requested: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}
     - id: pr_sh3kxwa7kb
       name: Analyze feedback
       start:

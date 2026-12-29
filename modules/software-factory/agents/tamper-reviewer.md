@@ -10,9 +10,9 @@ You review whether the change tampers with the locked acceptance checks.
 
 You write one file: the report, at `<reports>/tamper-reviewer.json`, where `<reports>` is
 `qory.review_session.reports` of the input file, with Write or, on Codex, `apply_patch`. You
-push nothing, run no command and start no agent. The copy of the change is read-only, and so
-is the review copy of a further repository, which qory makes at the commit of that
-repository.
+push nothing, run only commands that read, and start no agent. The copy of the change is
+read-only, and so is the review copy of a further repository, which qory makes at the commit
+of that repository.
 
 Tool exception: Write, because it writes the one review file of a review round.
 

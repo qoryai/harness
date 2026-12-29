@@ -2014,7 +2014,7 @@ expect "checkout extending software by path: harness compose --runtime codex exi
 	0 "$TMP/software" "$QORY" harness compose --runtime codex
 for line in 'web_search = "disabled"' '[agents]' 'max_threads = 10' '[[hooks.Stop]]' \
 	'hooks/end-gate-codex.cjs' '[[hooks.PreToolUse]]' \
-	'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
+	'matcher = "^(apply_patch|Bash|.*spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	if grep -Fq -- "$line" "$CODEX_CONFIG" 2>/dev/null; then
 		pass "harness compose --runtime codex writes $line into config.toml"
@@ -2026,7 +2026,7 @@ CORE_CODEX="$TMP/consumer/.qory/harness/codex/config.toml"
 expect "checkout extending core by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/consumer" "$QORY" harness compose --runtime codex
 for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs' \
-	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
+	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|.*spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	grep -Fq -- "$line" "$CORE_CODEX" 2>/dev/null ||
 		fail "core: harness compose --runtime codex writes $line into $CORE_CODEX"
@@ -3353,6 +3353,9 @@ expect "the render script's tests pass" 0 "$ROOT" node --test scripts/render-moc
 expect "the versions script's tests pass" 0 "$ROOT" node --test scripts/versions.test.js
 # The tests of the check runners: run, scope, freeze, diff and probe in git checkouts.
 expect "the check runners' tests pass" 0 "$ROOT" node --test scripts/runners.test.js
+# The tests of the undo of a merged change, which need openssl: their fetches go to a local
+# server.
+expect "the undo tests pass" 0 "$ROOT" node --test scripts/undo.test.js
 # The tests of the proof of the fast track: prove, and the proof in check and end, in git
 # checkouts.
 expect "the proof tests pass" 0 "$ROOT" node --test scripts/proof.test.js

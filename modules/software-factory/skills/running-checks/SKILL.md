@@ -36,6 +36,11 @@ section "Checks" of `running-a-workflow` describes, with these forms:
 <skill folder>/checks.cjs film result <id>
 <skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs command <name> [<argument>...] --inputs <path> [--folder <name>]
+    [--in <path>]
+<skill folder>/checks.cjs undo --find <text> [--folder <name or clone>]
+<skill folder>/checks.cjs undo <commit>... --check [--folder <name or clone>]
+<skill folder>/checks.cjs undo <commit>... --inputs <path> [--folder <name>]
+<skill folder>/checks.cjs undo <commit>... --compare --inputs <path> [--folder <name>]
 ```
 
 In a run, the prompt contains the path of the run's inputs, a file that ends in
@@ -77,8 +82,8 @@ with "A new check must fail a test before the build."
    files that cover the change, not all.
 3. After each agent of a step, the session runs `scope <step>`, then `run lint`,
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
-4. A red check whose output says that a variable is not set runs once more, by the session,
-   with `--start`, on the start commit.
+4. The session runs a red check once more with `--start`, on the start commit, when its
+   output says that a variable is not set, or when it is a test of a touched file.
 5. A reviewer runs `diff --from <commit>`, with the commit that the session passes, and
    reads the file whose path the line prints.
 6. `probe <patch> targeted <path>` proves a planted fault, with the patch in a file in the
@@ -96,16 +101,17 @@ the repository's `qory.yaml` sets for the kind, which qory passes in `inputs.jso
 `.qory/change-requests/<name>`, with the rows of `## Commands in <name>`, the commands of that
 folder and the Files that start with `<name>: `. Run them from the working folder. On the
 fast track and with no build plan, `run targeted` with no path runs the `test` command once,
-with no rerun: its exit status is the result. On the fast track, `--row <n>` counts the
+with no rerun: its exit status is the result. With no `test` command, it is red in a kind with
+`needs_tests` in `short-path.json`. On the fast track, `--row <n>` counts the
 `targeted` rows of the approved proposal.
 
-In a session with a Docker daemon (Implement plan), with a `serve` row and an App address in
-the build plan, `run targeted` starts the app in the top folder of the checkout before the
-checks, also with `--folder`, and stops it after; an app that already answers at the
-address is used and left running. A session with no daemon starts no app. Each check gets
-`QORY_APP_ADDRESS`, the App address's host and port as `http://<host>:<port>/`. When the
-app does not start, no check runs and `run` exits 3 with the cause; its output is in
-`.reports/preflight/serve.log` of the artifact folder.
+In a session with a Docker daemon (Implement plan, Resolve conflicts, Fix failed checks),
+with a `serve` row and an App address in the build plan, `run targeted` starts the app in the
+top folder of the checkout before the checks, also with `--folder`, and stops it after; an
+app that already answers at the address is used and left running. A session with no daemon
+starts no app. Each check gets `QORY_APP_ADDRESS`, the App address's host and port as
+`http://<host>:<port>/`. When the app does not start, no check runs and `run` exits 3 with
+the cause; its output is in `.reports/preflight/serve.log` of the artifact folder.
 
 ## The locked checks
 
@@ -115,9 +121,8 @@ app does not start, no check runs and `run` exits 3 with the cause; its output i
 1. Each locked file must have the SHA-256 of the lock, before and during the call, or the
    call is red and no further check runs: restore the file.
 2. Each check runs once, in the top folder of its repository, with the command of its
-   targeted row and the limit of the targeted checks. In a session with a Docker daemon
-   (Implement plan), with a `serve` row in the build plan, the app runs for the checks, as for
-   `run targeted`.
+   targeted row and the limit of the targeted checks. In a session with a Docker daemon, with
+   a `serve` row in the build plan, the app runs for the checks, as for `run targeted`.
 3. A check is green only when its command exits 0 and writes the Result file of its row
    anew, with 1 test or more, none skipped or failed.
 4. `run locked --second-run`, which Verify runs after `run locked`, runs every locked check
@@ -147,6 +152,18 @@ each check first.", for `run locked` "Run no check on this checkout: Verify runs
 checks first.", and for the other kinds "Run no lint on this checkout: Verify runs the locked
 checks first.". `probe`, `preflight`, `demo run` and `film` exit 3 with such a line. Follow
 the line.
+
+## The tests of the touched files
+
+Your workflow lists the touched files. The test files of a touched file are those that test
+its code, and the file itself when it is a test file. A renamed file counts at its new path,
+and a deleted file has no test.
+
+The developer runs `run build`, then `run targeted '<path>'` for each of these test files
+that a `targeted` row matches, one path per call, repairs what its change, or the
+merge that it resolves, made red, and reports each other red test with its last line. It
+never weakens, skips or deletes a test. Under `Checks:` it reports one line per touched file:
+`- <touched file>: <those test files, or none>`.
 
 ## Preflight
 
@@ -298,11 +315,14 @@ time, probe a test file that runs faster, or raise `command_limits_minutes.targe
 
 ### Tool timeouts
 
-Give each Bash call of `run`, `probe` and `command` the longest timeout that the tool takes. A
-locked check that the call has no time left for is red: run fewer checks per call.
+Give each Bash call of `run`, `probe`, `command` and `undo` the longest timeout that the tool
+takes. A locked check that the call has no time left for is red: run fewer checks per call.
 
 Run each call of `preflight`, `demo run` and `film pages` with a tool timeout of at least
 600 s.
+
+When a call returns while its command still runs, wait for the end of that command, and do
+not start it again meanwhile.
 
 ## Change commands
 
@@ -314,7 +334,13 @@ it, and they add a package or generate a file only with this verb.
 1. Give the name, such as `add`. An unknown name exits 3 and lists the names.
 2. Give each argument as a separate word, with no leading `-`.
 3. The command runs in the top folder of the checkout, or of the folder of
-   `--folder <name>`.
+   `--folder <name>`. For a lockfile in a subfolder, add `--in <path>`, such as `--in infra`.
+
+To move a package, run `update-<manager> <package>`, such as `update-cargo serde`. To add or
+remove one, or to change its range, edit the manifest, then run `lock-<manager>`, such as
+`lock-npm`. npm and yarn 1 have only `lock-<manager>`. For Go, run `lock-go` after `update-go`,
+and after a change of the imports. With a committed `vendor/`, edit `go.mod` and run only
+`lock-go`. The call then installs the packages, with the project's install command.
 
 The call is red when the command exits other than 0, makes a commit, or changes a path that
 the module does not list for it. Undo the change to the path in the first line, or end the
@@ -372,8 +398,9 @@ pull-request`, the end check and the push step prove the commits against that ki
 of the Files of a build plan. Neither `scope` nor `freeze` commits on the fast track: commit
 your change first. Run `prove --inputs <path>` after your last commit.
 
-It passes only when each path of the commits is of the kind and in no sensitive area. A
-change that only adds or removes white space fails.
+It passes only when each path of the commits is of the kind and in no sensitive area that the
+kind may not touch. A change that only adds or removes white space fails, but in a version
+update and the last four kinds.
 
 - "a document": a Markdown, reStructuredText or AsciiDoc file, or a file such as `README`.
   A file that steers an agent, such as `CLAUDE.md`, is no document.
@@ -386,10 +413,39 @@ change that only adds or removes white space fails.
   masked, in a display position that `kind_data` of `short-path.json` lists.
 - "a look-only change": the tree is the same once each value of colour, typography,
   spacing, border, corner radius and shadow is masked. Layout never counts.
+- "a version update": any file, also in a sensitive area, and one line that changes only its
+  version.
+- "a small bug fix": each changed file is one that `## Track` lists, a test or a document.
+- "an undo of a merged change" and "a removal of unused code": each changed file is one that
+  `## Track` lists or a document. A removal may touch `dependencies`.
+- "a tests-only change": each changed file is a test or a document.
+
+For an undo, a passed `prove` prints a line "Compare: undo <commit>... --compare" for each
+folder with commits in `## Track`. The proof of the last four reads no line of a file. A test
+is a file that a pattern of `file_lists` in `short-path.json` matches, in the same upper and
+lower case.
 
 A file that no parser reads has the finding "Propose the standard track". Each finding
 starts with the fix, such as "Take "<path>" out of the commits since the base": take the
 path out as "Scope" lists, then run `prove` again.
+
+## The undo of a merged change
+
+Each `<commit>` is a full commit id.
+
+- `undo --find <text>` prints the full id, the date and the title of each commit whose message
+  has the text, or whose id starts with it.
+- `undo <commit>... --check` changes no file, and prints each file that the reverse of the
+  commits changes.
+- `undo <commit>... --inputs <path>` writes the reverse into the files, and commits nothing.
+- `undo <commit>... --compare --inputs <path>` compares the commits of the change with the
+  reverse, and changes no file. With 0, the change is the reverse. With 1 and the first line
+  "Differs from the reverse:", it prints each file that differs, also a document.
+
+For the first two, `<name or clone>` can be the path that `destination clone` printed. Each
+exits with 1 when its first line starts with "Not found in", "Does not apply cleanly:" or
+"Nothing to undo", and then changed no file. An exit of 3 is a failure of the checks script: its
+first line is the fix.
 
 ## The revert of an attempt
 

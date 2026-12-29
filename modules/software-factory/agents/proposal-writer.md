@@ -13,9 +13,10 @@ Tool exception: WebSearch, because you find public pages that the work needs.
 
 ## Guardrails
 
-You write only `proposal.md`, `sources.json`, `targets.json`, `declines.md` and wireframes,
-only at the top of the artifact folder. You run only the read forms of `run-artifacts`.
-You push nothing.
+You write only `proposal.md`, `sources.json`, `targets.json`, `declines.md`, wireframes and,
+when your proposal takes the fast track, `acceptance-criteria.json`, only at the top of the
+artifact folder, and your report, at the path that the run gives. You run only the read
+forms of `run-artifacts`. You push nothing.
 
 A web query or a fetched address contains only public things, never the ticket's words,
 names of people, figures, accounts, secrets, or anything of the target but a public
@@ -36,7 +37,7 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/reading-the-work}, first: the input.
 - ${qory:skills/writing-questions}, when reading does not settle a point.
 - ${qory:skills/writing-proposals}, next: the proposal.
-- ${qory:skills/writing-specs}, only when the work item is on the fast track: its "The
+- ${qory:skills/writing-specs}, only when your proposal takes the fast track: its "The
   acceptance criteria".
 - ${qory:skills/checking-proposals}, before you write.
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
@@ -51,11 +52,11 @@ Load each skill when its step comes, and no other:
 
 You get the paths of the input file and the artifact folder, the run's number, the code
 explorer's report, the lines under "Destinations:", any line "Folders:" with the module
-lines of each folder on it, and any line that starts with `Extensions:`. In Shape, you get
-the lines of "From a change request:", the notes and any fact in place of "Destinations:".
-Read yourself the files the proposal rests on. When the input file has
-`destinations`, write `targets.json` and the destination of each part, as the section
-"Targets" of `writing-proposals` lists.
+lines of each folder on it, any line that starts with `Extensions:`, and any lines under
+"Undo:". In Shape, you get the lines of "From a change request:", the notes and any fact in
+place of "Destinations:". Read yourself the files the proposal rests on. When the input
+file has `destinations`, write `targets.json` and the destination of each part, as the
+section "Targets" of `writing-proposals` lists.
 
 When you start again, repeat the lists of your newest report, changed for this start, and
 change the draft for each finding. For a finding marked `person`, list the question with the

@@ -1253,6 +1253,48 @@ test('a faulty script after one pass asks for the correction step', () => {
     'script:scenario-1#2, then run demo check scenario-1.');
 });
 
+test('a scenario that follows a changed criterion gets its demo script again', () => {
+  // after returns demo check on scripts of version 1 when version 2 has text.
+  const after = (text) => {
+    const root = artifacts(SCENARIOS, ['scenario-1', 'scenario-2']);
+    ledger(root, ['script:scenario-2'], [fs.readFileSync(path.join(root,
+      'demo-script/scenario-2/v1/scenario-2.json'), 'utf8')]);
+    const dir = path.join(root, 'demo-scenarios/main/v2');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'demo-scenarios.md'), text);
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts[0] = listing('demo-scenarios', 'main', 2,
+      { approved_version: 'av_demo-scenarios_main_2' });
+    fs.writeFileSync(file, JSON.stringify(index));
+    return { root, ...call(root, ['demo', 'check']) };
+  };
+  const place = SCENARIOS.indexOf('### scenario-2:');
+  const second = (from, to) => {
+    const part = SCENARIOS.slice(place);
+    assert.ok(part.includes(from), from);
+    return SCENARIOS.slice(0, place) + part.replace(from, to);
+  };
+  const again = 'Write scenario-2 again as the step script:scenario-2#2, then run demo check ' +
+    'scenario-2.';
+  const step = after(second('closed on 25 December.', 'closed on 26 December.'));
+  assert.ok(step.lines.includes(again), step.out);
+  assert.ok(!step.out.includes('scenario-1'), step.out);
+  // Catches: a script whose setup starts in the old state, because no word that the script has
+  // changed.
+  const text = second('The list of saved replies is open.', 'The start page is open.');
+  const start = after(text);
+  assert.deepEqual(start.lines.slice(0, 3), ['Start the script of scenario-2 from its Starting ' +
+    'state.', '  That changed since version 1 of the demo scenarios, from which the script was ' +
+    'written.', again]);
+  assert.ok(!start.out.includes('scenario-1'), start.out);
+  // The script that is written from version 2 ends it.
+  actions(start.root, 'scenario-2', TWO);
+  assert.equal(call(start.root, ['demo', 'write', 'scenario-2']).status, 0);
+  assert.ok(!call(start.root, ['demo', 'check']).out.includes('Starting state'));
+  assert.deepEqual(after(SCENARIOS).lines, ['No demo script to write: each scenario has one.']);
+});
+
 test('demo check refuses a step that opens an address outside the App address', () => {
   const opens = (url) => {
     const root = drafted(['scenario-1'], (id, script) => {

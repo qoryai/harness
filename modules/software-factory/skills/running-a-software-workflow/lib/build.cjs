@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { ANOTHER, TITLE } = require('./ac-question.cjs');
+const { ANOTHER, KEEP, TITLE } = require('./ac-question.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 // The kinds of a record of a change of this module, for a check with no registry.
@@ -527,13 +527,14 @@ module.exports = (lib) => {
   }
 
   // answered returns { has(id) }: whether the criterion id has an answered question in the
-  // newest version of the questions, whose answer is later than since, a time in milliseconds,
+  // newest version of the questions, whose answer is later than since(question), in milliseconds,
   // and whose pick changes, withdraws or keeps that criterion. A question counts when its
   // `about` is the type acceptance-criteria and the name main, its `state` is answered, and its
   // `answer.at` parses as a time later than since. A question with an item counts for its item
   // when the pick is "Change AC-N" or "Withdraw AC-N", an option with a `proposal`, or an
   // answer with the member's own note; never "Make it met another way", which asks for a fix
-  // and keeps the criterion as approved, nor another pick with no proposal and no note.
+  // and keeps the criterion as approved, nor "Keep AC-N and change <base> back" with no note,
+  // nor another pick with no proposal and no note.
   // A record of a change that a member answered with its second option, the undo, counts for
   // its item in version, { entry, hashes, before }, only when version puts the approved words
   // back (undoCovers): entry is the entry of index.json of the version, or null for the draft
@@ -554,7 +555,7 @@ module.exports = (lib) => {
     }
     const given = list.filter((one) => one.state === 'answered' && isObject(one.answer) &&
       isObject(one.about) && one.about.type === 'acceptance-criteria' &&
-      one.about.name === 'main' && timeOf(one.answer.at) > since);
+      one.about.name === 'main' && timeOf(one.answer.at) > since(one));
     const ids = new Set(given.filter((one) => typeof one.about.item === 'string' && picks(one))
       .map((one) => one.about.item));
     const undos = version === null ? [] : given.filter((one) => undoes(context, one))
@@ -734,7 +735,7 @@ module.exports = (lib) => {
     const { option, note } = question.answer;
     if (option === ANOTHER) return false;
     if (typeof note === 'string' && note.trim() !== '') return true;
-    if (typeof option !== 'string') return false;
+    if (typeof option !== 'string' || KEEP.test(option)) return false;
     if (TITLE.test(option)) return true;
     const options = Array.isArray(question.options) ? question.options.filter(isObject) : [];
     const picked = options.find((one) => one.title === option);
@@ -778,10 +779,10 @@ module.exports = (lib) => {
   // contain any change. With no lock there is nothing to change, and the rule binds nothing.
   // In a stage whose criteria are locked (lib/criteria-locked.cjs), the push check of the
   // criteria let each version above the approval change only the criteria that a member
-  // ticked or answered (lib/criteria-limit.cjs): a stored version passed it, because a refused
-  // push stores nothing. A version stored before the push check read stage.json, a person's
-  // upload, and a version of a stage whose criteria are not locked, such as after a move back,
-  // never ran it.
+  // ticked, asked to change in a note or answered (lib/criteria-limit.cjs): a stored version
+  // passed it, because a refused push stores nothing. A version stored before the push check
+  // read stage.json, a person's upload, and a version of a stage whose criteria are not
+  // locked, such as after a move back, never ran it.
   // shortcut: for a version that the limit did not check, a free-text note binds to no
   // criterion, so one such note frees the rule for every later answer; replace it when no such
   // version is above the approval.
@@ -828,7 +829,7 @@ module.exports = (lib) => {
         'lacks the questions, so which questions have an answer is unknown.',
       command: pulls('questions'), lacks: true };
     }
-    const answers = answered(context, last.time, { entry: version, hashes });
+    const answers = answered(context, () => last.time, { entry: version, hashes });
     const open = ids.filter((id) => !answers.has(id));
     if (!open.length) return null;
     return { reason: `Version ${num(version.number)} changes ${shown(open)}, and no answer ` +

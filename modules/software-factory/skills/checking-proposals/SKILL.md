@@ -58,9 +58,12 @@ A reviewer does these three steps before the check list:
 
 1. Before you read the draft, list everything the person's words ask. Each item that the
    draft drops, narrows or widens beyond the person's latest word is a finding. An item that
-   an open question with no recommended option covers is not dropped. A package that a
-   person asks to move is a main package, as `managing-dependencies` lists. A choice inside
-   the limits of an answer that gives the choice back widens nothing.
+   an open question covers is not dropped when the question has no recommended option, or
+   when the item keeps what the work asks for from the people it is for after it is
+   delivered. An item on internal work, such as lint, type checks, a build or passing tests,
+   is not dropped when the proposal leaves it out, and no finding asks for it. A package
+   that a person asks to move is a main package, as `managing-dependencies` lists. A choice
+   inside the limits of an answer that gives the choice back widens nothing.
 2. Check each claim that the direction rests on against its source. A file `<name>: <path>`,
    or a `sources.json` entry with `container` `<name>`, is at `<path>` in the folder of
    `<name>` when it is a destination id under "Destinations:", else at
@@ -86,12 +89,31 @@ The kinds:
 - `a comment`: a comment in code, so that the code without its comments stays the same.
 - `a text value in a code file`: a text that people read, in a place where the code shows it.
 - `a look-only change`: a change to how the product looks and nothing else.
+- `a version update`: newer versions, the lockfile, and the small changes of tests, code and
+  settings that they need, so that the product still does the same. It may touch each
+  sensitive area.
+- `a small bug fix`: the product does other than what the ticket, a document or a test says is
+  right, and a test can show it.
+- `an undo of a merged change`: the exact reverse of a change that is merged.
+- `a tests-only change`: tests, their helpers and their fixtures, and no code that ships.
+- `a removal of unused code`: code, files or packages that nothing uses. It may touch
+  `dependencies`.
 
 A look-only change changes only colour, typography, spacing, borders, corner radius and
 shadows, never layout (`display`, `position`, `grid`, `flex`, width and height), a font file
 or `@font-face`. A text value counts only where the code shows it, such as JSX text, an
 `alt` attribute or the message of an error call, and never in a constant, an object or a
 message that code compares or parses. The code around it stays the same.
+
+Standard stays for anything new for people, for restructuring, and for sign-in and
+permissions, stored data, billing, secrets, public interfaces and production settings, also
+when the change is small. A version update takes Standard only when the proposal states what
+the product would do differently, or which part needs a redesign, when the `qory.yaml` of the
+folder that changes has no `test` command, or for the limits on that command and on vendored
+packages below. While the kind is on the list, "Standard track." without one of these is a
+finding marked `writer`, `direction` and `no break`. That tests, code or settings need, or
+may need, small changes is no reason for Standard, and no finding, also when `## Track` lists
+only the known ones.
 
 The sensitive areas:
 
@@ -110,15 +132,24 @@ each area of `add_sensitive_areas`. With no such line, a fast track is a finding
 the writer's first start, before any `check proposal`. Judge a changed file that no pattern
 matches by the names of the areas.
 
-Read each changed file from the working folder. Each of these is a finding on the track,
-marked `writer`, `direction` and `no break`, with the fix "Standard track.":
+Read each changed file from its folder, as step 2 lists. Each of these is a finding on the
+track, marked `writer`, `direction` and `no break`, with the fix "Standard track.":
 
 - The change is of no kind of the list, or of more than one kind.
-- A changed file is in a sensitive area.
+- A changed file is in a sensitive area that its kind may not touch.
 - You got no report of the code explorer.
-- The change does not state which text changes, from what to what, and in which places.
+- The change does not state what changes, from what to what, and in which places.
 - The change or the reason does not hold against a changed file, such as a text that code
   reads.
+- A small bug fix whose reason names no ticket, document or test that says what is right, that
+  leaves a question on it open, or that has no criterion with `Tests`.
+- An undo whose commits or files differ from the lines under "Undo:", or with no such lines.
+- A tests-only change that leaves out a test that goes or checks less, or its reason.
+- A removal of something that is still used, also by its name in a text, a setting or a route:
+  search again.
+- The `test` command in the `qory.yaml` of the working folder, of a folder of the run or of the
+  folder of a destination, whichever changes, does not cover the folder of a version update or
+  of a package that goes, or the project commits its vendored packages.
 
 On the fast track, each command of `## Commands` and the line `App address:` come from the
 code explorer's report, a file or a module line: read each `found:` Source. A command that
@@ -146,6 +177,10 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   - Only a part whose open question has no recommended option has no solution, and one
     point says that it waits for that answer.
   - A change to something that a person sees, such as a page or an email, has a wireframe.
+- A limit in the draft that keeps what the work asks for from the people it is for after it
+  is delivered, such as "not before the summer sale", with no open question on it and no
+  member's word that asks for it, is a finding marked `person`, `no direction` and
+  `no break`, also when the ticket states it.
 - The proposed solution states outcomes that a person can observe, one direction for each
   part, no steps, not who does the work, and no choice for the person.
 - Each of these is a finding marked `writer`, `no direction` and `no break`:
@@ -155,9 +190,10 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   - A sentence or point that the person can leave out and still decide whether to approve.
   - Detail that belongs in the spec, such as each screen state, field or edge case, unless
     the ticket or an answer settles it or a decision rests on it.
-- In a move to newer versions, a point on another package than the main packages and
-  their pairs, besides the point on a blocker, or a list of changes of behaviour, is a
-  finding marked `writer`, `no direction` and `no break`, as `managing-dependencies` lists.
+- In a move to newer versions, a point on another package than the main packages and their
+  pairs, besides the point on a blocker, or a list of changes of behaviour other than the
+  reason for the standard track, is a finding marked `writer`, `no direction` and `no
+  break`, as `managing-dependencies` lists.
 - The proposal is written for a person who reads no code, and copies no secret or personal
   value from the target. With no files of the target to read, it has no file name of the
   target and no command.
@@ -165,8 +201,9 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   that "The sections" of `writing-proposals` replaces; check those by that skill.
 - It has no plan, acceptance criteria, deliverables, questions, or proposed label or stage;
   `## Track` and `## Commands` are none of these.
-- On the fast track, the writer's report lists `acceptance-criteria.json`, as "The
-  acceptance criteria" of `writing-proposals` lists; on the standard track, it lists none.
+- When the proposal takes the fast track, the writer's report lists `acceptance-criteria.json`,
+  as "The acceptance criteria" of `writing-proposals` lists; on the standard track, it lists
+  none.
 - A proposal that starts from a newest proposal keeps its background and sources, unless the
   run shows a part of them wrong.
 - The background has no file name, field name, line number or code, and the summary, the

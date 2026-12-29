@@ -41,11 +41,12 @@ start of the work".
    - With none of those lines and a line "Waiting for an answer:", start no agent, and do
      "Questions with no answer".
    - With none of those three lines: when the `writer.run_id` of the newest `feedback` in
-     `index.json` is the `run.id` of `work-item show`, start no agent, and go to step 9;
-     otherwise start no agent, push nothing, and run `feedback build` as step 10 lists: an
-     earlier run may have sorted fixes that Build has not built. End with "The run sent the
-     open fixes back to Build." for "Build: needed", else with "The run found no new
-     feedback, so it changed nothing."
+     `index.json` is the `run.id` of `work-item show`, or `<skill folder>/checks.cjs feedback
+     points` prints a JSON line, start no agent, and go to step 9; otherwise start no agent,
+     push nothing, and run `feedback build` as step 10 lists: an earlier run may have sorted
+     fixes that Build has not built. End with "The run sent the open fixes back to Build."
+     for "Build: needed", else with "The run found no new feedback, so it changed
+     nothing."
    - With 2 or 3, end as "Failures" lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the run's number, each line that step 2 printed, unchanged, and any finding to fix.
@@ -114,6 +115,10 @@ one at a time, in the order of the lines. `<writer>` is ${qory:agents/spec-write
 `acceptance-criteria` and ${qory:agents/scenario-writer} for `demo-scenarios`. `<reviewer>`
 is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
 `acceptance-criteria.json` or `demo-scenarios.md`.
+
+The note is the member's consent to the change that it asks for, also when the criteria are
+locked. Write that change, and ask the member only when the words leave a real choice open or
+contradict each other.
 
 Before the first start of `<writer>` for a group, run `<qory> artifact pull <output>`, and
 copy the newest `<output>`.

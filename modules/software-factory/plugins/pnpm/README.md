@@ -2,8 +2,9 @@
 
 The `pnpm` module helps the agents of a software-factory workspace work with the packages
 of a pnpm checkout. It adds a role note: a skill that an agent gets at its start when a
-file of its work matches the paths of the note. It also offers the commands that add and
-update packages.
+file of its work matches the paths of the note. It also offers the command that adds
+packages. The module `package-managers` of the `software` stack offers `update-pnpm` and
+`lock-pnpm`.
 
 ## When to use it
 
@@ -18,15 +19,15 @@ The install command is the one that `commands.install` of your `qory.yaml` sets.
 | Part | Kind | What it is for |
 |---|---|---|
 | [`pnpm-packages`][] | role note | Dependencies, the lockfile, filters, versions to read. |
-| [`change-commands.json`][] | changes | `add` and `update` change the packages. |
+| [`change-commands.json`][] | changes | `add` adds packages. |
 
 The role note is for the developer, the debugger, the planner, the reviewers, the proposal
 writer, the proposal reviewer and the spec writer, on `package.json`, `pnpm-lock.yaml` and
-`pnpm-workspace.yaml`. The developer and the debugger run `add` and `update` through the
-checks script, with at most 5 packages per command. These commands download packages from
-`registry.npmjs.org`, which the policy of the run must allow.
-For the store folder, the option before `exec` and the arguments of `add` and `update`,
-read [pnpm commands](docs/commands.md).
+`pnpm-workspace.yaml`. The developer and the debugger run `add` through the checks script,
+with at most 5 packages per command. It downloads packages from `registry.npmjs.org`, which
+the policy of the run must allow.
+For the store folder, the option before `exec` and the arguments of `add`, read
+[pnpm commands](docs/commands.md).
 
 [`pnpm-packages`]: skills/pnpm-packages/SKILL.md
 [`change-commands.json`]: change-commands.json

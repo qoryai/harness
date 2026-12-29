@@ -25,6 +25,9 @@ The developer is ${qory:agents/developer}. In a report path, a `notes` call and 
 
 Give the line "Working folder: read" at each start of the developer.
 
+The **kinds with tests** are `a version update`, `a small bug fix`, `an undo of a merged
+change`, `a tests-only change` and `a removal of unused code`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
@@ -50,8 +53,12 @@ Give the line "Working folder: read" at each start of the developer.
    point, the file of the points is `<folder>/feedback/main/v<F>/feedback.json`, where `<F>`
    is the largest `number` of the versions of `feedback` in `<folder>/index.json` with no
    `cancelled` set to `true`.
-5. Run `<skill folder>/checks.cjs film pages --way start --inputs <inputs>`. With 2 or 3,
-   end as "Failures" lists for the checks script. Its one line is the way of this session:
+5. With a line "Went back: <path>" of `fixes`, go on with step 6, and in "The step", give
+   `step begin` one more file, `<path>`, and the developer the "Fix first:" lines above that
+   line, then "The branch lost this part, with its tests: make it again, also when a point of
+   feedback asked for it." Otherwise run
+   `<skill folder>/checks.cjs film pages --way start --inputs <inputs>`. With 2 or 3, end
+   as "Failures" lists for the checks script. Its one line is the way of this session:
    - "Way: build": go on with step 6.
    - "Way: pictures": do "The pictures alone", then steps 2 to 4 of "The submission", then
      "The end", and none of steps 6 to 8.
@@ -83,17 +90,20 @@ Give the line "Working folder: read" at each start of the developer.
    `Locked checks: <path>, <path>. Change no locked check.`, with the `path` of each entry of
    `checks` in `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, where `<L>` is the
    newest version with no `cancelled` set to `true`.
-4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. A
-   `Blocked:` line that starts with `Blocked: the note asks for more than the Fast track:`
-   ends the step as "A step that fails" lists. One that starts with `Blocked: needs a
-   change to the answer of` ends the run as "A blocked answer" of
-   `running-a-software-workflow` lists, with `step end <step> failed --report <file>` as its
-   step 1. One that starts with `Blocked: cannot be built:` ends the step as "A part that
-   cannot be built" there lists. Any other `blocked` report: run `step end <step> failed
-   --report <file>`, then end as "Failures" lists. When the report lists a change under
-   "Changed:", do "A change an agent made" of `running-a-software-workflow` before `step
-   end <step> done`.
-5. Do "Pictures".
+4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. For
+   a `blocked` report in a kind with tests, first do "Take the change back". A `Blocked:`
+   line that starts with `Blocked: the note asks for more than the Fast track:` ends the
+   step as "A step that fails" lists. One that starts with `Blocked: needs a change to the
+   answer of` ends the run as "A blocked answer" of `running-a-software-workflow` lists,
+   with `step end <step> failed --report <file>` as its step 1. One that starts with
+   `Blocked: cannot be built:` ends the step as "A part that cannot be built" there lists.
+   Any other `blocked` report in a kind with tests ends the step as "A step that fails"
+   lists, in `a version update` also one that "A failed install" of
+   `running-a-software-workflow` lists. Any other `blocked` report: run `step end <step>
+   failed --report <file>`, then end as "Failures" lists. When the report lists a change
+   under "Changed:", do "A change an agent made" of `running-a-software-workflow` before
+   `step end <step> done`.
+5. For a kind with tests, do "The checks before the commit". Do "Pictures".
 6. Commit the change as "The end" lists, with the exact change as the message, in the
    working folder and in each folder of the change. Make no commit in a checkout with no
    change.
@@ -103,12 +113,17 @@ Give the line "Working folder: read" at each start of the developer.
    `freeze <step> --inputs <inputs>`, then
    `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
    <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
-   change.
+   change. For a kind with tests, run no lint and no build here: step 5 ran them.
    - When the first line of `prove` starts with "Commit the change of the fast track", do
      "A session with no commit", and run no later call.
    - In a step `fix:p<N>`, or with an open finding, when the first line of `prove` is "The
      branch already has the change.", do "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
+   - When a green `prove` prints lines "Compare: undo <commit>... --compare", run the call of
+     each line of the checks script next, as it is printed, with the longest tool timeout.
+     Do "A step that fails", and run no later call, when one exits with 1 and its first line
+     starts with "Not found in", or is "Differs from the reverse:" and a file that it lists is
+     no document and no locked check. With 0 or any other 1, go on.
    - A red `run` of lint or build whose output in `.reports/runs/` says that a variable is
      not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set",
      and run no later call. When the report of the developer quotes such lines of lint or
@@ -123,6 +138,32 @@ Give the line "Working folder: read" at each start of the developer.
    `--attempt <agent>,developer,thinking` and, for each push of "Pictures" in this step,
    `--pushed screenshot/<name>/<N>`, with the name and the version that the push printed.
    Verify shows those pictures as the proof of each criterion.
+
+## The checks before the commit
+
+Run `run lint --inputs <inputs>`, `run types --inputs <inputs>`,
+`run build --inputs <inputs>` and `run targeted --inputs <inputs>`, with no path, each in a
+separate Bash call. Run them for the working folder and, with `--folder <name>`, for each
+folder of the change, but only where `## Track` lists a file or the step changed one. When one
+exits with 1, 2 or 3, or its last line says red or starts with "Ran no test command", run no
+later call, and do "Take the change back". Then:
+
+- With 2, or with 3 and no failed install, end as "Failures" of `running-a-workflow` lists for
+  the checks script.
+- A red `run` whose output in `.reports/runs/` says that a variable is not set, such as
+  `Missing required env var: SITE_URL`: do "A variable that is not set".
+- Otherwise, do "A step that fails", in `a version update` for a failed install in place of "A
+  failed install" of `running-a-software-workflow`.
+
+## Take the change back
+
+Run these two commands for the working folder and each folder of the change, so that qory
+pushes nothing of the change:
+
+```
+git -C '<checkout>' reset -q
+git -C '<checkout>' stash push --include-untracked -- ':/' ':!/[.]qory' ':!/[.]qory/*'
+```
 
 ## A point of feedback
 
@@ -211,7 +252,20 @@ End as "Points" of `running-a-workflow` lists, with the line, for:
 - a red `prove` or `freeze` for which step 2 of "Escalation" prints the first line "No
   case.", and a red `report-build --fast` of "The submission": "the change did not pass the
   check of the Fast track";
+- a red call of a "Compare:" line: "the change is more than the undo";
 - a red `run locked`: "its acceptance checks failed";
+- a last line that starts with "Ran no test command": "the project has no test command";
+- any other red check of "The checks before the commit": "the project's checks failed with the
+  change", in `a version update` "the project's lint check failed with the new versions", or
+  "type check", "build" or "tests" in place of "lint check";
+- a report of the developer whose `Blocked:` line starts with `Blocked: the change needs the
+  Standard track:`: the words after it, without their full stop, in `a version update` "the
+  update changes what the product does, or needs a redesign";
+- a report of the developer whose `Blocked:` line starts with `Blocked: the update gets
+  another version:`: "the update gets another version than the proposal states";
+- a failed install in `a version update`: "the new versions could not be installed";
+- any other `blocked` report in `a version update`: "the run could not make the update", and
+  in any other kind with tests: "the run could not make the change";
 - a report of the developer whose `Blocked:` line starts with `Blocked: the note asks for
   more than the Fast track:`: "your note asks for more than the Fast track allows".
 

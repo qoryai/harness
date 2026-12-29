@@ -6,7 +6,8 @@
 //                         of core), it exits 1 with the fix. Otherwise it checks the script of
 //                         each scenario, the draft <folder>/.demo/<scenario>.json, else the
 //                         pushed one, against the scenario: a title, an intro, a step title
-//                         or an expected result that differs by one character, an action that
+//                         or an expected result that differs by one character, a Starting
+//                         state that changed since the version in source, an action that
 //                         the action schema of the demo surface refuses, and, on a surface
 //                         whose address is a url, an open of the setup, the sign-in, that is no
 //                         page under the App address of the build plan. It prints the fix
@@ -95,6 +96,7 @@ module.exports = (lib) => {
     runVariables, scenarios, scriptErrors, scriptFindings, sha256, short, spent, stepRows,
     surfaceOf, within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
+  const { fetcher } = require('../lib/stored-locks.cjs')(lib);
 
   // readScenarios returns { root, number, live } of the demo scenarios that a person
   // accepted, as acceptedScenarios reads them: the version number and each scenario that is
@@ -405,17 +407,37 @@ module.exports = (lib) => {
     return settled.size && !left ? [...told, ONLY_SCRIPTS] : told;
   }
 
+  // restarted returns a finding when the Starting state of scenario differs from that of the
+  // version of the demo scenarios that data, its script, was written from: the script has no
+  // copy of it, so scriptFindings cannot compare it, and its setup can start in the old state.
+  function restarted(root, io, scenario, data) {
+    const context = new Context(root, 'check', io.home);
+    const { version } = data.source;
+    if (!context.counts('demo-scenarios').some((one) => one.number === version)) return null;
+    context.fetch = fetcher(io, 'demo check');
+    const start = (one) => (one.lines.find((line) =>
+      line.text.startsWith('Starting state:')) || { text: '' }).text.trim();
+    const was = scenarios(lib.rawVersion(context, 'demo-scenarios', version))
+      .find((one) => one.id === scenario.id);
+    return !was || start(was) === start(scenario) ? null
+      : `Start the script of ${scenario.id} from its Starting state.\nThat changed since ` +
+        `version ${version} of the demo scenarios, from which the script was written.`;
+  }
+
   // inspect returns { findings, notes } of the script of scenario: its faults, with the fix
   // first, then the line for check-reviewer when a draft changes a script that a pass froze,
   // whether the author wrote it or it is a copy of the pushed file. A change to a script that
   // has had 2 corrections in this run is a fault, and so is a pushed change to a frozen script
   // that the draft does not copy.
   function inspect(scenario, got, where) {
-    const { address, ledger, root, io, done, open } = where;
+    const { address, ledger, number, root, io, done, open } = where;
     const id = scenario.id;
     const rows = doneRows(ledger, id);
     const findings = [...scriptFindings(scenario, got.data, `${id}.json`),
       ...(address ? outsideOpens(got.data, address) : [])];
+    const old = got.data.source.version === number ? null
+      : restarted(root, io, scenario, got.data);
+    if (old) findings.push(old);
     const changed = rows.length > 0 && sha256(got.text) !== rows[rows.length - 1].script_sha256;
     // A script that Build did not change since Verify or a developer faulted it is a correction
     // too.
@@ -472,7 +494,7 @@ module.exports = (lib) => {
       const got = scriptOf(root, io, scenario.id, done, surface);
       if (got.none) continue;
       const found = got.findings ? got
-        : inspect(scenario, got, { address, ledger, root, io, done, open });
+        : inspect(scenario, got, { address, ledger, number, root, io, done, open });
       findings.push(...found.findings);
       if (found.findings.length) faulty.add(scenario.id);
       notes.push(...(found.notes || []));

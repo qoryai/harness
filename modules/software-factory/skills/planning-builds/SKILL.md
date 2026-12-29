@@ -32,7 +32,8 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`.
 - **Id:** `d-<N>`, from 1, each once, in build order: a deliverable needs nothing from a
   later one.
 - **Change:** in plain words, with no id and no path, on one change that one agent makes and
-  one reviewer reads. Never join unrelated changes.
+  one reviewer reads. Never join unrelated changes. Plan no switch or flag that keeps the
+  asked work from its users, unless the spec, a criterion or a member's word asks for one.
 - **Criteria:** `AC-<N>, "<the criterion's first sentence>"` without its full stop,
   with `; ` between two criteria, and never write an id alone, such as `AC-1` or `ac-1`.
   Each criterion that is not removed is in a row; one planned as `Person` is in the row

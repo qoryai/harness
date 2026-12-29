@@ -826,20 +826,26 @@ test('ledger: the fix of a point runs again after a second return, and replays w
   const { laterReturns } = require('../modules/core/skills/running-a-workflow/verbs/fixes.cjs');
   const w = work();
   const call = resumed(w);
-  const idOf = (number, wall = { walled: () => true }) => {
+  const returnsOf = (number, action, wall = { walled: () => true }) => {
     const root = fresh('returned');
     const dir = path.join(root, 'verdict', 'main', `v${number}`);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'verdict.json'), JSON.stringify({
       verdict: 'changes-requested', points: [{ text: 'The demo "Export the orders" failed in ' +
-        'step 1.', action: 'run_again' }] }));
+        'step 1.', action }] }));
     const version = { id: `av_${number}`, number };
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [
       { type: 'verdict', name: 'main', versions: [{ ...version, stage_id: 'st_verify' }] }] }));
-    const [{ points: [one, ...more] }] = laterReturns({ cwd: w.top, env: {}, artifacts: [root],
+    return laterReturns({ cwd: w.top, env: {}, artifacts: [root],
       ...wall, spawn: () => ({ status: 0, stdout: JSON.stringify({
         stage: { id: 'st_build' }, inputs: [{ type: 'verdict', from: 'return', version }] }) }) },
     'demo check');
+  };
+  // Catches: a verdict of another process that sent the work item to the start of Build, and
+  // that counts as the newest return of Verify, so that a failed demo has no finding.
+  assert.deepEqual(returnsOf(14, 'go_back'), []);
+  const idOf = (number, wall) => {
+    const [{ points: [one, ...more] }] = returnsOf(number, 'run_again', wall);
     assert.deepEqual(more, []);
     return `fix:${one.id}`;
   };

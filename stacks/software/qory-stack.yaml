@@ -6,6 +6,7 @@ modules:
   - name: software-factory
   - name: browser-screens
   - name: images
+  - name: package-managers
 allowed_skills: [artifact-text, changing-code, checking-acceptance,
   checking-acceptance-checks, checking-accessibility, checking-build-plans,
   checking-code, checking-data-changes, checking-decisions, checking-demo-scenarios,
@@ -51,11 +52,11 @@ workflows:
     reviewers: [decision-reviewer, mockup-reviewer, proposal-reviewer, questions-reviewer,
       scenario-reviewer, shape-reviewer, spec-review]}
   resolve-conflicts: {name: Resolve conflicts, tier: thinking, access: write,
-    plan: build-plan}
+    plan: build-plan, docker: true}
   analyze-feedback: {name: Analyze feedback, tier: thinking, access: write,
     plan: build-plan, reviewers: [scenario-reviewer, spec-reviewer]}
   fix-failed-checks: {name: Fix failed checks, tier: balanced, access: write,
-    plan: build-plan}
+    plan: build-plan, docker: true}
   plan-implementation: {name: Plan implementation, tier: thinking, access: write,
     plan: build-plan, reviewers: [plan-reviewer, scenario-reviewer],
     hook_points: {after-code-map: {at: inside, kinds: [check, enrich]},

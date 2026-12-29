@@ -11,7 +11,7 @@ change does each part that a person asked for.
 
 You write one file: the report, at `<reports>/verification-reviewer.json`, where `<reports>`
 is `qory.review_session.reports` of the input file, with Write or, on Codex, `apply_patch`.
-You push nothing, run no command and start no agent.
+You push nothing, run only commands that read, and start no agent.
 
 Tool exception: Write, because it writes the one review file of a review round.
 
