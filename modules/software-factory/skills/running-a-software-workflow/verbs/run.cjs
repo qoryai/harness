@@ -1007,11 +1007,11 @@ module.exports = (lib) => {
     const tables = new Map();
     const table = plan && ((folder) => {
       if (!folder.startsWith(`${FOLDERS}/`)) {
-        return { version: plan.version, commands: plan.commands };
+        return { version: plan.version, commands: plan.commands, fast: plan.fast };
       }
       const name = folder.slice(FOLDERS.length + 1);
       if (!tables.has(name)) {
-        tables.set(name, { version: plan.version,
+        tables.set(name, { version: plan.version, fast: plan.fast,
           commands: lib.readPlan(pinned, { folder: name }).commands });
       }
       return tables.get(name);
@@ -1221,8 +1221,8 @@ module.exports = (lib) => {
   // placesOf returns a Map from each check of lock to { folder, file, command, problem }:
   // folder is the folder of its repository below top, '' for the run's repository, as the
   // listed files of the lock have it. With steps, in Verify, file is the result_file of its
-  // step in the step manifest. Else, with table, which returns the { version, commands } of
-  // the build plan for that folder,
+  // step in the step manifest. Else, with table, which returns the { version, commands,
+  // fast } of the plan for that folder,
   // file is the Result file of the targeted row of its path relative to that folder, or null,
   // command that row's command filled with the path, or null, and problem the fix and the
   // cause of a path that checkRow of lib/plan.cjs picks no row for. A lock that differs from

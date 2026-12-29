@@ -187,8 +187,9 @@ commands of the repository's `qory.yaml`: write no row, part or point on them, a
 those commands, also when the ticket or an answer asks for it.
 
 - **targeted:** the command of the test tool, with `{path}` where the paths of the test files
-  go. Test files are globs in backticks, the Result file is the file the tool writes, and the
-  Result format its format, such as `junit`. Rerun is `none`.
+  go. Test files are globs in backticks, at least one a pattern, such as `scripts/*.test.ts`,
+  as each check is a new file. The Result file is the file the tool writes, and the Result
+  format its format, such as `junit`. Rerun is `none`.
 - **serve:** `none` in Test files, Result file, Result format and Rerun.
 - **Command:** one that the code explorer's report, a file or a module line shows.
 - **Source:** `repository: <file>`, `module: <name>` or `found: <file>:<line>`: the file

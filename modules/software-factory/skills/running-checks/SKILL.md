@@ -284,7 +284,7 @@ content. Its line is "Restored <n> paths that the app changed: <paths>."
 
 ### The paths of a run
 
-`run targeted` runs each path with the `targeted` row of the plan whose Test files match it.
+`run targeted` runs each path with the `targeted` row of the plan that matches it.
 With no path, each `targeted` row runs once with no path, and with `--row <n>` only the
 `<n>`-th `targeted` row, counted from 1: a line `Row <n>:` shows its command. A number that
 the table lacks exits 3. A path that no row matches, or that two rows match, exits 3. Give

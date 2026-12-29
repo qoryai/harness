@@ -5394,6 +5394,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On the Fast track, Build no longer stops when the approved proposal lists only existing files
+  as the test files of its test command. A new check goes beside a listed file, with the same
+  ending, such as `tests/export-header.test.ts` beside `tests/export.test.ts`. Explore now
+  writes a pattern there, such as `tests/*.test.ts`. Before, no path for a new check fitted,
+  and Write acceptance checks stopped with a fault.
 - On Claude Code, agents can read and edit `.env.example`, `.env.sample`, `.env.template` and
   `.env.dist`, in each folder. `.env` and every other `.env.*` stay denied. Before, these four
   were denied too, and Build stopped at a change to `.env.example`.

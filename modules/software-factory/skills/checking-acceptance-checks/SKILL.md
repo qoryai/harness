@@ -65,8 +65,9 @@ that both runs printed. Find in them what the result depends on, and judge it by
    Result file of a row of `## Commands` in the build plan, is a new helper or fixture below
    a folder of the check scope of such a row. With "Fast track: the plan is the approved
    proposal.", each `path` is a new path that one targeted row of the proposal's
-   `## Commands` matches. A change to code under test, to a file
-   of another row, or to a file that exists and is no check is a finding marked `writer`, `no
+   `## Commands` matches; a row that lists a file also matches a new path in the same folder
+   whose name is the same from its first dot. A change to code under test, to a file of
+   another row, or to a file that exists and is no check is a finding marked `writer`, `no
    direction` and `break`.
 3. Each check states the outcome of its criterion as an assertion. A test of another
    outcome, a test that passes whatever the code does, and a test that reads a private
