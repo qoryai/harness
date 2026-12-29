@@ -10,7 +10,7 @@ is in the qory repository at commit `aec3f351`.
   (`qory internal/render/claude/read.go:24-25`,
   `qory internal/render/claude/review.go:136`). That mode denies, with no prompt, each tool
   call that needs a permission and that no rule of the run's settings allows.
-- `settings/claude/settings.json:108` sets `blockReadsOutsideWorkingDirectories`, so Claude
+- `settings/claude/settings.json:111` sets `blockReadsOutsideWorkingDirectories`, so Claude
   Code denies a Read call outside the working directories. In a read run, qory adds the
   artifact folder and the folder of destination clones to
   `permissions.additionalDirectories`. It allows Read and Edit in the artifact folder, and
@@ -25,7 +25,7 @@ is in the qory repository at commit `aec3f351`.
   working directories, or a link that leads outside them. Two reads still pass through a
   link: a glob, and a recursive read that follows links. The shell search forms of
   `run-artifacts` and `exploring-code` use neither
-  (`modules/core/skills/run-artifacts/SKILL.md:26-30`,
+  (`modules/core/skills/run-artifacts/SKILL.md:28-32`,
   `skills/exploring-code/SKILL.md:76-78`).
 - In a session that only reads, the agent and its subagents can read the long tool results
   that Claude Code saved in this session. The transcripts and the results of other sessions

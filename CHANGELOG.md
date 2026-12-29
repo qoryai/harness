@@ -5394,6 +5394,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Claude Code, agents can read and edit `.env.example`, `.env.sample`, `.env.template` and
+  `.env.dist`, in each folder. `.env` and every other `.env.*` stay denied. Before, these four
+  were denied too, and Build stopped at a change to `.env.example`.
 - A result file of the tests that the project does not ignore, such as `junit.xml`, no longer
   stops a build. The check that runs the tests removes the file that it made, and a step does not
   count one that is left. A file that the project tracks, or that was there before, stays, and
