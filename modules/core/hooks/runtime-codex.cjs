@@ -4,8 +4,9 @@
 // - Codex runs the PreToolUse hook before every tool, with agent_id and agent_type in the input
 //   of an agent's call. It names its tools apply_patch and Bash in the input, and runs
 //   `apply_patch <<'EOF' ...` through its shell tool too, which the shared code reads as a
-//   patch. It starts every agent with spawn_agent, which returns at once and has no key for
-//   the background, so the guard lets spawn_agent run.
+//   patch. It starts every agent with spawn_agent or, with newer models (seen on Codex 0.170.0
+//   and 0.180.0), collaborationspawn_agent. Both return at once and have no key for the
+//   background, so the rule on an agent in the background does not cover them.
 // - It fires PreModelRequest before each model request, with agent_id and agent_type in an
 //   agent, where the guard releases the hold of the cache of the lock that a call of the step
 //   before it wrote.

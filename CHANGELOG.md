@@ -5245,6 +5245,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Codex, the tool guard also reads the start of an agent by newer models, the tool
+  `collaborationspawn_agent`. Before, an agent with a `writes` key could start another agent.
 - Every agent starts without the history of the main session when the runtime offers that, and
   sessions and agents wait for the end of a command that still runs when its call returns.
   Before, on Codex, a reviewer could read what the session had concluded, and a session or an

@@ -17,7 +17,7 @@ const FILE_TOOLS = {
 // agent. Agent and Task have the key run_in_background.
 const PATCH_TOOLS = ['apply_patch'];
 const SHELL_TOOLS = ['Bash'];
-const AGENT_TOOLS = ['Agent', 'Task', 'spawn_agent'];
+const AGENT_TOOLS = ['Agent', 'Task', 'spawn_agent', 'collaborationspawn_agent'];
 // The hook events of a step: PostToolBatch ends a step, and PreModelRequest starts a step.
 // Any other event is a call.
 const STEP_EVENTS = { PostToolBatch: 'stepEnd', PreModelRequest: 'stepStart' };
