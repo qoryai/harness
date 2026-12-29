@@ -1785,8 +1785,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `pull-request`, its checkout is writable, and it has no `qory.review`,
   `qory.review_session` or `qory.hook_session`. A change is a tracked, staged or untracked
   file that git does not ignore, or a changed submodule, outside `.qory/`. The finding is
-  `Commit or remove these changes, then end the session: qory pushes only
-  committed work.`, then
+  `Commit these changes, or remove a result file that a check left, then end the session: qory
+  pushes only committed work.`, then
   `Not committed:` with at most 20 paths and their count. At the third failed check, the
   point is "The run left changes uncommitted." A session of a workflow that the registry
   lists under `writes_in_any_stage` counts in any stage, and a checkout with qory's merge of
