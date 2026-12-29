@@ -191,9 +191,10 @@ file, and `<N>` the `number` of the version `approved_version` of the `proposal`
    "The sort" lists.
 2. `fix`, for a point that is a change of that kind and keeps what the product does, but for
    what `## Track` states. In a version update, a bug fix, an undo and a removal, a point that
-   needs a file that `## Track` does not list is `outside`, except a document, and in a bug fix
-   a test. In a tests-only change, a point that needs a file that is no test and no document
-   is `outside`.
+   needs a file that `## Track` does not list is `outside`, except a document, in a bug fix a
+   test, and in a version update a test, code or a setting that the new versions need changed.
+   In a tests-only change, a point that needs a file that is no test and no document is
+   `outside`.
 3. `outside`, for any other point: a change of another kind, or a change of what the
    product does that `## Track` does not state. A request that adds, changes or removes a
    criterion or a demo scenario is `outside` too. Draft the file with every source and point,

@@ -1922,20 +1922,22 @@ test('prove: a version is a number with or without dots, a tag, a commit or an i
   }
 });
 
-test('prove: a version update fails for a file that ## Track does not list, another area and code', () => {
-  const unlisted = fails(prove(updated(['go.mod', 'go.sum'], { listed: ['go.mod'] })),
-    /^Take "go\.sum" out of the commits since the base: it is in a sensitive area\. "go\.sum" is in the sensitive area "dependencies" \("\*\*\/go\.sum"\)\. ## Track of the approved proposal does not list it\.$/);
-  assert.equal(unlisted.length, 1);
-  // A third area stays closed, also for a file that ## Track lists.
-  fails(prove(updated(['go.mod'], { change: { 'src/billing/total.js': 'exports.rate = 2;\n' } })),
-    /^Take "src\/billing\/total\.js" out .* "billing" .* The fast track covers no such file\.$/);
-  const auth = fails(prove(updated([], { base: { '.github/workflows/auth.yml': WORKFLOW('v4', 22) },
-    change: { '.github/workflows/auth.yml': WORKFLOW('v5', 22) } })),
-  /"sign-in and permissions" \("\*\*\/\*auth\*\.\*"\)/);
-  assert.equal(auth.length, 1);
-  const code = fails(prove(updated(['package.json'], { change: { 'src/app.js': 'exports.a = 2;\n' } })),
-    /^Take "src\/app\.js" out of the commits since the base: it is not a file of versions\. The kind "a version update" changes documents and files of these sensitive areas only: dependencies, infrastructure and pipelines\.$/);
-  assert.equal(code.length, 1);
+test('prove: a version update takes any file, also in a sensitive area, that ## Track does not list', () => {
+  const change = { '.npmrc': 'engine-strict=true\n', '.github/workflows/ci.yml': WORKFLOW('v5', 24),
+    'src/app.js': 'exports.a = 2;\n', 'tests/app.test.js': 'exports.check = 1;\n',
+    'src/billing/total.js': 'exports.rate = 2;\n', 'src/auth/login.test.js': 'exports.check = 1;\n' };
+  const run = updated(['go.mod'], { change, listed: ['go.mod'] });
+  passes(prove(run));
+  passes(scope(run));
+  // Each other kind keeps these areas closed, but dependencies to a listed file of a removal.
+  fails(prove(byFiles(REMOVAL, ['src/cart.js'], CART, { ...CART_FIX, '.npmrc': 'a=1\n' })),
+    /^Take "\.npmrc" .* "dependencies" .* ## Track of the approved proposal does not list it\.$/,
+    NOT_LISTED('.npmrc'));
+  for (const file of ['src/billing/total.js', 'src/auth/login.test.js', '.npmrc',
+    '.github/workflows/ci.yml']) {
+    fails(prove(byFiles(BUG, [file], {}, { [file]: 'one\n' })),
+      /it is in a sensitive area\. .* The fast track covers no such file\.$/);
+  }
   // The folder of a manifest does not count.
   passes(prove(updated([], { base: { 'packages/api/go.mod': UPDATES['go.mod'](0) },
     change: { 'packages/api/go.mod': UPDATES['go.mod'](1) } })));
@@ -1978,14 +1980,14 @@ test('prove: the fix of a later round needs no version line, as the branch has o
   passes(sinceBranch(run, first));
 });
 
-test('prove: a version update takes no link, no other file mode and no white space alone', () => {
+test('prove: a version update takes white space alone, but no other file mode', () => {
   const mode = updated(['go.mod'], { base: { 'go.sum': 'a\n' }, listed: ['go.mod', 'go.sum'] });
   sh(mode.dir, 'update-index', '--chmod=+x', 'go.sum');
   sh(mode.dir, 'commit', '-q', '-m', 'mode');
   fails(prove(mode), /^Take "go\.sum" out .* it changes the file mode\./);
-  fails(prove(updated(['go.mod'], { base: { 'package.json': '{"a": 1}\n' },
-    change: { 'package.json': '{ "a": 1 }\n' } })),
-  /^Take "package\.json" out .* it only adds or removes white space\./);
+  // A new formatter makes such a change.
+  passes(prove(updated(['go.mod'], { base: { 'src/total.js': 'exports.a=1;\n' },
+    change: { 'src/total.js': 'exports.a = 1;\n' }, listed: ['go.mod'] })));
 });
 
 test('scope --plan: after a merge of the base, a version update proves its resolved lockfile', () => {

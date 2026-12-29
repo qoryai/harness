@@ -88,8 +88,9 @@ The kinds:
 - `a comment`: a comment in code, so that the code without its comments stays the same.
 - `a text value in a code file`: a text that people read, in a place where the code shows it.
 - `a look-only change`: a change to how the product looks and nothing else.
-- `a version update`: newer versions, the lockfile and the lines that go with them. It may
-  touch `dependencies` and `infrastructure and pipelines`.
+- `a version update`: newer versions, the lockfile, and the small changes of tests, code and
+  settings that they need, so that the product still does the same. It may touch each
+  sensitive area.
 - `a small bug fix`: the product does other than what the ticket, a document or a test says is
   right, and a test can show it.
 - `an undo of a merged change`: the exact reverse of a change that is merged.
@@ -105,7 +106,12 @@ message that code compares or parses. The code around it stays the same.
 
 Standard stays for anything new for people, for restructuring, and for sign-in and
 permissions, stored data, billing, secrets, public interfaces and production settings, also
-when the change is small.
+when the change is small. A version update takes Standard only when the proposal states what
+the product would do differently, or which part needs a redesign, or for the limits on the
+`test` command and on vendored packages below. While the kind is on the list, "Standard
+track." without one of these is a finding marked `writer`, `direction` and `no break`. That
+tests, code or settings need, or may need, small changes is no reason for Standard, and no
+finding, also when `## Track` lists only the known ones.
 
 The sensitive areas:
 
@@ -181,9 +187,10 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   - A sentence or point that the person can leave out and still decide whether to approve.
   - Detail that belongs in the spec, such as each screen state, field or edge case, unless
     the ticket or an answer settles it or a decision rests on it.
-- In a move to newer versions, a point on another package than the main packages and
-  their pairs, besides the point on a blocker, or a list of changes of behaviour, is a
-  finding marked `writer`, `no direction` and `no break`, as `managing-dependencies` lists.
+- In a move to newer versions, a point on another package than the main packages and their
+  pairs, besides the point on a blocker, or a list of changes of behaviour other than the
+  reason for the standard track, is a finding marked `writer`, `no direction` and `no
+  break`, as `managing-dependencies` lists.
 - The proposal is written for a person who reads no code, and copies no secret or personal
   value from the target. With no files of the target to read, it has no file name of the
   target and no command.

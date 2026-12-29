@@ -798,6 +798,7 @@
         "dependencies",
         "infrastructure and pipelines"
       ],
+      "any_file": true,
       "needs_tests": true
     },
     "a small bug fix": {

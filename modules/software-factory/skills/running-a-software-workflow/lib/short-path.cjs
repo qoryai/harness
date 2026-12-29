@@ -5,7 +5,10 @@
 // patterns of a document, the file patterns and placeholders of a text that the product shows,
 // the display positions of a text value in a code file and the tables of a look-only change. The
 // other kinds have these members:
-// - may_touch: the sensitive areas that the kind may touch;
+// - may_touch: the sensitive areas that the kind may touch, in the files that ## Track lists. With
+//   any_file, it only says which files with no extension are files, as openByName reads it;
+// - any_file: a changed file of any sort passes, also in a sensitive area, and ## Track need not
+//   list it;
 // - listed: the proof of the kind reads the paths of the changed files alone. A document passes,
 //   with true a file that ## Track lists, and a file of the list files;
 // - files: the name of a list of file_lists of short-path.json, such as tests;
@@ -183,8 +186,10 @@ module.exports = (lib) => {
   }
 
   // closedArea returns the area that file is in and that kind may not touch, as areaOf returns
-  // it, or null. With openByName, a pattern of a folder, such as `**/api/**`, closes nothing.
+  // it, or null, as for each file of a kind with any_file. With openByName, a pattern of a folder,
+  // such as `**/api/**`, closes nothing.
   function closedArea(file, lists, kind) {
+    if (kindIs(lists, kind, 'any_file')) return null;
     const areas = lists.areas.filter((area) => !mayTouch(lists, kind).includes(area.name));
     return areaOf(file, openByName(file, lists, kind) ? named(areas) : areas);
   }
@@ -201,7 +206,7 @@ module.exports = (lib) => {
       !instruction(file) };
   }
 
-  // kindIs reports whether member, needs_tests, fails_first or reverse, is true for kind.
+  // kindIs reports whether member, any_file, needs_tests, fails_first or reverse, is true for kind.
   const kindIs = (lists, kind, member) => (lists.kindData[kind] || {})[member] === true;
 
   // fileRules returns { listed, files } of a kind whose proof reads the paths of the changed files
@@ -218,15 +223,13 @@ module.exports = (lib) => {
   const inFileList = (file, lists, name) => !documentTests(lists).instruction(file) &&
     lists.fileLists[name].some((pattern) => new RegExp(globRegExp(pattern).source, 'u').test(file));
 
-  // outsideKind reports whether the path of file rules it out for kind: it is no document, and
-  // for a kind of fileRules neither a file of its list nor, with listed true, one that ## Track
-  // lists, else for a kind with may_touch in no area that it may touch. closedArea judges the
-  // sensitive areas.
+  // outsideKind reports whether the path of file rules it out for kind, a kind of fileRules: it is
+  // no document, no file of the list of the kind and, with listed true, none that ## Track lists.
+  // It rules out no file for any other kind. closedArea judges the sensitive areas.
   function outsideKind(file, lists, kind, listed) {
     const plain = plainRef(file);
-    if (documentTests(lists).documents(plain)) return false;
     const rules = fileRules(lists, kind);
-    if (!rules) return mayTouch(lists, kind).length > 0 && !openArea(file, lists, kind);
+    if (!rules || documentTests(lists).documents(plain)) return false;
     return !(rules.listed && listed) &&
       !(rules.files !== null && inFileList(plain, lists, rules.files));
   }
@@ -286,14 +289,15 @@ module.exports = (lib) => {
   const TEXT = 'a text value in a code file';
   const SHOWN = 'a text that the product shows';
   const VERSION = 'a version update';
-  const LISTED = ['may_touch', 'files', 'listed', 'needs_tests', 'fails_first', 'reverse'];
+  const FLAGS = ['listed', 'any_file', 'needs_tests', 'fails_first', 'reverse'];
+  const LISTED = ['may_touch', 'files', ...FLAGS];
   const KIND_DATA = {
     'a document': ['files', 'exclude'],
     [SHOWN]: ['files', 'placeholders'],
     [TEXT]: ['attributes', 'props', 'deny'],
     'a look-only change': ['token_files', 'token_types', 'properties', 'variable_words',
       'tailwind'],
-    [VERSION]: ['may_touch', 'needs_tests'],
+    [VERSION]: ['may_touch', 'any_file', 'needs_tests'],
   };
   const LANG = '<lang>';
 
@@ -412,7 +416,7 @@ module.exports = (lib) => {
   function listedForm(entry, areas, lists) {
     const other = Object.keys(entry).find((key) => !LISTED.includes(key));
     if (other !== undefined) return `has the key ${quote(other)}`;
-    const flag = ['listed', 'needs_tests', 'fails_first', 'reverse'].find((key) =>
+    const flag = FLAGS.find((key) =>
       entry[key] !== undefined && typeof entry[key] !== 'boolean');
     if (flag) return `has a ${flag} that is not true or false`;
     if (entry.files !== undefined && !lists.includes(entry.files)) {

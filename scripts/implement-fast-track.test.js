@@ -379,7 +379,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
   contains(section(text, 'Guardrails'), 'On the fast track, which has no build plan, the ' +
     'approved plan is `## Track` of the approved proposal with the points of ' +
     'feedback that you get: change only the files that the first line of `## Track` lists in ' +
-    'code spans, and the files of the same kind that a point needs: in `a version update`, `an ' +
+    'code spans, in `a version update` also the tests, code and settings that the new versions ' +
+    'need changed, and the files of the same kind that a point needs: in `a version update`, `an ' +
     'undo of a merged change` and `a removal of unused code` only documents, in `a small bug ' +
     'fix` and `a tests-only change` tests and documents.');
   // Catches: a developer who leaves out a lost part, as ## Track does not state a change that a
@@ -980,8 +981,8 @@ test('a version update passes with its four checks before the commit, and a repo
   assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
     DEVELOPER).status, 0);
   const text = read(submit(w, call).report);
-  assert.ok(text.includes('| The change is a version update | passed |\n| Each changed file in a ' +
-    'sensitive area is one that you approved | passed |\n'), text);
+  assert.ok(text.includes('| The change is a version update | passed |\n'), text);
+  assert.doesNotMatch(text, /sensitive area/);
   const pushed = call('scope', '--plan', ...I(w), '--base', w.startCommit, '--artifacts', w.start);
   assert.equal(pushed.status, 0, pushed.out + pushed.err);
 });
@@ -1020,7 +1021,7 @@ test('a version update that cannot be installed is taken back, and goes to a mem
 
 for (const [blocked, cause] of [
   ['the change needs the Standard track: the orders page calls a removed function',
-    'the update needs a change of code'],
+    'the update changes what the product does, or needs a redesign'],
   ['the update gets another version: acme v9.0.0, the lockfile has v9.0.1',
     'the update gets another version than the proposal states'],
   ['the install command of qory.yaml failed', 'the new versions could not be installed'],
@@ -3993,8 +3994,8 @@ test('code-reviewer confirms each changed text value and reports a change of beh
     'words of the person in double quotes. In each text of the finding, write `\'` for a `"` ' +
     'in their words. What "A part that is asked for" of `judging-findings` lists as no finding ' +
     'is none here.');
-  contains(text, 'Confirm that each text value that the change changes in a code file is text ' +
-    'that a person reads, and not a key, an address, a selector, a test id or a query.');
+  contains(text, 'Except in `a version update`, confirm that each text value that the change ' +
+    'changes in a code file is text that a person reads, and not a key, an address, a selector, a test id or a query.');
   contains(text, 'Report a change that can alter what the product does as a `blocking` finding ' +
     'whose `point` starts with `Not a fast-track change:`');
   contains(text, 'Its proof is a `failing input`');

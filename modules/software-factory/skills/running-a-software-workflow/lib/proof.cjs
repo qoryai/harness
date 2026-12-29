@@ -11,7 +11,7 @@
 // The proofs, in the order that prove runs them:
 // - no path that a commit touches, both sides of a rename included, is in a sensitive area,
 //   except a file that ## Track lists in an area that the kind may touch, may_touch of
-//   kind_data in short-path.json;
+//   kind_data in short-path.json, and with any_file there each file;
 // - the kind is one that the lists of the track still have;
 // - a document: every changed file is a document, by the file patterns of kind_data in
 //   short-path.json;
@@ -22,13 +22,12 @@
 //   parser plugin of its extension in that mode (lib/proof-parsers.cjs); a file that no plugin
 //   reads, or a parser that the machine lacks, is a finding that says to propose the standard
 //   track;
-// - a version update: every changed file is a document or in an area that the kind may touch,
-//   and one changed line differs from its old line in a version alone. The proof judges no
-//   other line: the reviewer of the change does;
+// - a version update: one changed line differs from its old line in a version alone. The proof
+//   judges no other line, and no path: the reviewer of the change does;
 // - a kind whose entry of kind_data has listed: every changed file is a document, a file of the
 //   list files of that entry, or with listed true a file that ## Track lists. The proof reads no
 //   line of a file: the reviewer of the change does;
-// - in every other kind, a change that only adds or removes whitespace is no change of the kind;
+// - in the other kinds, a change that only adds or removes whitespace is no change of the kind;
 // - a file that the change adds with the path and the bytes of a check of the stored
 //   acceptance lock is a locked check, proved against the sensitive areas only.
 // A finding has its fix on the first line, at most 100 characters, and the cause on the
@@ -51,7 +50,7 @@ const BUDGET_MS = 60000;
 
 module.exports = (lib) => {
   const {
-    Context, Missing, closedArea, cut, documentTests, fileRules, globRegExp, mayTouch, openArea,
+    Context, Missing, closedArea, cut, documentTests, fileRules, globRegExp, kindIs, openArea,
     outsideKind, quote, trackLists,
   } = lib;
   const starts = require('./start.cjs')(lib);
@@ -211,8 +210,9 @@ module.exports = (lib) => {
 
   // sensitive adds a finding for each path in a sensitive area that the kind may not touch, and
   // for each one in an area that it may touch and that ## Track does not list (ctx.approved), and
-  // the name of the area to ctx.areas.
+  // the name of the area to ctx.areas. It adds none for a kind with any_file.
   function sensitive(ctx, found) {
+    if (kindIs(ctx.lists, ctx.kind, 'any_file')) return;
     for (const file of ctx.paths) {
       const closed = closedArea(file, ctx.lists, ctx.kind);
       const area = closed ||
@@ -314,27 +314,19 @@ module.exports = (lib) => {
     return [...now].some((line) => !old.has(line) && gone.has(bare(line)));
   }
 
-  // versionProof adds the findings of the kind "a version update": each touched path is a
-  // document or in an area that the kind may touch, where sensitive judges it, and one changed
-  // line differs in its version alone. A later round, such as the fix of a finding, can lack that
-  // line: then the change of the branch since branch_base (ctx.cut) has it, and with no
-  // branch_base, as in the folder of another change request, the proof asks for none.
+  // versionProof adds the findings of the kind "a version update": one changed line differs in its
+  // version alone. White space alone may change, as a new formatter does. A later round, such as
+  // the fix of a finding, can lack that line: then the change of the branch since branch_base
+  // (ctx.cut) has it, and with no branch_base, as in the folder of another change request, the
+  // proof asks for none.
   function versionProof(ctx, found) {
     const kind = 'a version update';
-    for (const file of ctx.paths) {
-      if (outsideKind(file, ctx.lists, kind)) {
-        found.push(notOfKind(ctx, file, 'a file of versions', `The kind ${quote(kind)} changes ` +
-          'documents and files of these sensitive areas only: ' +
-          `${mayTouch(ctx.lists, kind).join(', ')}.`));
-      }
-    }
     let moved = false;
     for (const change of ctx.net) {
       if (late(ctx, found)) return;
       if (!regular(ctx, change, found)) continue;
       const read = contents(ctx, change, found);
       if (!read) continue;
-      if (whitespace(read.before, read.after)) found.push(whitespaceFinding(ctx, change.file));
       moved = moved || versionMoved(read);
     }
     if (moved || !ctx.cut) return;
