@@ -928,7 +928,7 @@ holds them.
   (`skills/workflow-plan-implementation/SKILL.md:118-127`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:169-189`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:170-190`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
