@@ -290,7 +290,8 @@ blocker. Each package that a person asks to move is a main package.
   requirements.", or the blocker you found.
 - Write no other point on a package, and no change of behaviour.
 - Propose the fast track when the release notes ask for no change of code, else the standard
-  track.
+  track. Also propose the standard track when the `test` command does not reach the subfolder
+  of the update, and in a project that commits its vendored packages, such as `vendor/`.
 
 ## A run with no number
 

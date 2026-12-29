@@ -803,7 +803,9 @@ is `{track: fast-track}`.
   update back, so qory pushes nothing of it (`skills/workflow-implement-fast-track/SKILL.md`,
   "The checks of a version update"). An update that cannot be installed, needs a change of
   code or gets another version than `## Track` states ends the same way, and the member can
-  switch to Standard.
+  switch to Standard. An update in a subfolder that the `test` command does not reach, or in a
+  project that commits its vendored packages, takes Standard from the start
+  (`skills/writing-proposals/SKILL.md`, "A move to newer versions").
 - The loop of `plan-implementation` has `unless` (`process.yaml:106-110`): a fast-track Build
   has no build plan, also after Request changes at Verify's gate. `write-acceptance-checks`
   runs on both tracks (`process.yaml:111-116`). On the fast track it locks a check of each

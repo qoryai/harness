@@ -7291,6 +7291,10 @@ test('command --folder: the row runs in the checkout of that folder of the run',
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm',
     'start'], { cwd: work });
   const folder = changeCheckout({ '.gitignore': 'deps/\n' });
+  for (const one of [work, folder]) {
+    fs.mkdirSync(path.join(one, 'sub'));
+    fs.writeFileSync(path.join(one, 'sub', 'fake.lock'), '');
+  }
   const inWeb = path.join(work, '.qory', 'change-requests', name);
   fs.mkdirSync(path.dirname(inWeb), { recursive: true });
   fs.renameSync(folder, inWeb);
@@ -7318,6 +7322,11 @@ test('command --folder: the row runs in the checkout of that folder of the run',
     .find((one) => one.endsWith('.json'))), 'utf8'));
   assert.deepEqual([record.verb, record.folder, record.changed], ['command', name,
     ['fake.lock', 'manifest.json']]);
+  // With --in too, the subfolder is that of the other checkout, not of the working folder.
+  const both = run('add', 'is-odd', '--folder', name, '--in', 'sub');
+  assert.equal(both.status, 0, both.out + both.err);
+  assert.equal(fs.readFileSync(path.join(inWeb, 'sub', 'fake.lock'), 'utf8'), 'is-odd');
+  assert.equal(fs.readFileSync(path.join(work, 'sub', 'fake.lock'), 'utf8'), '');
   const unknown = run('add', 'left-pad', '--folder', 'web-9-0a0b0c0d');
   assert.equal(unknown.status, 3);
   assert.equal(unknown.lines[0], 'Give --folder the name of a folder of the run, then run ' +
@@ -7327,6 +7336,60 @@ test('command --folder: the row runs in the checkout of that folder of the run',
     assert.equal(wrong.status, 2, wrong.out + wrong.err);
     assert.ok(`${wrong.out}${wrong.err}`.includes('Give --folder once, with the name of a ' +
       'folder of the run.'), wrong.out + wrong.err);
+  }
+});
+
+test('command --in: the row runs in that folder of the checkout, the install in the top one', () => {
+  // Catches: a lockfile in a subfolder that no row can write, a command that writes the one of
+  // the top folder instead, and a change outside the folder that passes.
+  const plugin = changeModules({ fake: [...FAKE_ROWS, fakeRow('up', { command:
+    `${process.execPath} -e "require('fs').writeFileSync('../../fake.lock', 'x')"` })] });
+  const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
+  const below = path.join(checkout, 'tools', 'web');
+  fs.mkdirSync(below, { recursive: true });
+  fs.writeFileSync(path.join(below, 'fake.lock'), '');
+  fs.writeFileSync(path.join(checkout, 'tools', 'notes.txt'), '');
+  fs.rmSync(FETCHED, { force: true });
+  const install = `${process.execPath} ${FAKE_TOOL} fetched`;
+  const top = fs.readFileSync(path.join(checkout, 'fake.lock'), 'utf8');
+  for (const [name, given] of [['left-pad', 'tools/web'], ['is-odd', 'tools/web/']]) {
+    const got = changeCall(plugin, checkout, ['add', name, '--in', given],
+      { qory: { commands: { install } } });
+    assert.equal(got.status, 0, got.out);
+    assert.equal(got.lines.at(-1), 'Ran command add of fake: green, 2 paths changed.');
+    const runs = path.join(got.artifacts, '.reports', 'runs');
+    const record = JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
+      .find((one) => one.endsWith('.json'))), 'utf8'));
+    assert.deepEqual([record.in, record.changed], ['tools/web/',
+      ['tools/web/fake.lock', 'tools/web/manifest.json']]);
+  }
+  assert.equal(fs.readFileSync(path.join(checkout, 'fake.lock'), 'utf8'), top);
+  assert.deepEqual(fs.readFileSync(FETCHED, 'utf8').trim().split('\n'),
+    Array(2).fill(fs.realpathSync(checkout)));
+  const first = (argv) => {
+    const got = changeCall(plugin, checkout, argv);
+    return [got.status, got.findings[0]];
+  };
+  assert.deepEqual(first(['up', '--in', 'tools/web']), [1, 'Undo the change to fake.lock: ' +
+    'command up may not change it. Command up may change only manifest.json, fake.lock in ' +
+    'tools/web/. It changed 1 path outside them.']);
+  // The folder of downloaded files is the one below --in, not the first of the path.
+  fs.rmSync(path.join(checkout, '.gitignore'));
+  fs.rmSync(path.join(below, 'deps'), { recursive: true });
+  assert.match(first(['add', 'is-odd', '--in', 'tools/web'])[1], new RegExp('^Undo the change ' +
+    'to tools/web/deps/is-odd/index\\.js: .* When tools/web/deps/ holds only downloaded files,'));
+  // A folder with files and no lockfile gets no row; a path with no file below it is none.
+  assert.deepEqual(first(['add', 'x', '--in', 'tools']), [3, 'Compose a module that offers ' +
+    'command add, then run it again. No module offers add for this folder.']);
+  for (const none of ['web', '..', '/tools/web', 'tools/notes.txt']) {
+    assert.deepEqual(first(['add', 'x', '--in', none]), [3, 'Give --in once, with the path of ' +
+      `a folder of the checkout. The checkout has no file below "${none}".`]);
+  }
+  for (const argv of [['--in'], ['--in', 'tools', '--in', 'tools']]) {
+    const wrong = changeCall(plugin, checkout, ['add', 'x', ...argv]);
+    assert.equal(wrong.status, 2, wrong.out + wrong.err);
+    assert.ok(`${wrong.out}${wrong.err}`.includes('Give --in once, with the path of a folder ' +
+      'of the checkout.'), wrong.out + wrong.err);
   }
 });
 
@@ -7668,7 +7731,8 @@ test('command: arguments, names and rows that the verb does not take', () => {
     `Give command stray no argument: its row takes none. ${where}`]);
   // generate needs fake.config.json, so the checkout is not offered it.
   assert.deepEqual(first(['generate']), [3, 'Give command a name that a module offers: add, ' +
-    'echo, fail, stray. No module offers generate for this checkout.']);
+    'echo, fail, stray. No module offers generate for this checkout. For a lockfile in a ' +
+    'subfolder, add --in <path>.']);
   assert.doesNotMatch(changeCall(plugin, checkout, ['generate']).out, /Checked nothing/);
   // Two modules that offer one name.
   const two = changeModules({ fake: FAKE_ROWS, other: [fakeRow('add')] });
