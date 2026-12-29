@@ -468,11 +468,13 @@ test('a test file of the base that the work item renamed is one of the base', ()
 
 test('the cases of the work item leave a test file of the base, and no other test does', () => {
   // Catches: a case that the work item added to a test file of the base, that no longer fits,
-  // and that stops the run as a fault of the base.
+  // and that stops the run as a fault of the base, or a changed case of the base that is
+  // taken out.
   const rule = 'It never weakens, skips or deletes a test';
   inOrder(section('A merge'), 'When a test fails for this, leave red a locked check or a test ' +
-    'file that the base lacks, also under its old name. In any other test file, take out the ' +
-    'cases that this work item added and that fail for this, and no case of the base: the one ' +
+    'file that the base lacks, also under its old name. In any other test file, of the cases ' +
+    'that fail for this, take out those that this work item added, and put those that it ' +
+    'changed back as the base has them: the one ' +
     `exception to "${rule}" of \`running-checks\`.`);
   assert.ok(section('The tests of the touched files', CHECKS).includes(rule));
 });
