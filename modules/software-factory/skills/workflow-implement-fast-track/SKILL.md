@@ -53,8 +53,12 @@ change`, `a tests-only change` and `a removal of unused code`.
    point, the file of the points is `<folder>/feedback/main/v<F>/feedback.json`, where `<F>`
    is the largest `number` of the versions of `feedback` in `<folder>/index.json` with no
    `cancelled` set to `true`.
-5. Run `<skill folder>/checks.cjs film pages --way start --inputs <inputs>`. With 2 or 3,
-   end as "Failures" lists for the checks script. Its one line is the way of this session:
+5. With a line "Went back: <path>" of `fixes`, go on with step 6, and in "The step", give
+   `step begin` one more file, `<path>`, and the developer the "Fix first:" lines above that
+   line, then "The branch lost this part, with its tests: make it again, also when a point of
+   feedback asked for it." Otherwise run
+   `<skill folder>/checks.cjs film pages --way start --inputs <inputs>`. With 2 or 3, end
+   as "Failures" lists for the checks script. Its one line is the way of this session:
    - "Way: build": go on with step 6.
    - "Way: pictures": do "The pictures alone", then steps 2 to 4 of "The submission", then
      "The end", and none of steps 6 to 8.

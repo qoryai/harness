@@ -202,6 +202,8 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
     'have one `stage_id`, stop the run as "Failures" lists, with "The run got two inputs of ' +
     'one type, so it built nothing."');
   contains(facts, 'Each point of `points` in the verdict is one finding');
+  // Catches: a developer who builds, as a fix, what the planner of the same Build plans again.
+  contains(facts, 'Skip a verdict with a `go_back` point: the planner took it.');
   // qory raises the finding of each criterion that is not met, with its cause as the proof,
   // and findings open prints it: a row of the verification is no second finding.
   assert.doesNotMatch(oneLine(facts), /`not_met`/);
@@ -229,7 +231,8 @@ test('the session starts only the developer, the debugger, the planner, the plan
     'submission-writer']);
   // Each sentence on a verdict, so that no new one, such as a verdict command passed, comes in.
   const line = oneLine(WORKFLOW);
-  const sentences = ['Each point of `points` in the verdict is one finding',
+  const sentences = ['Skip a verdict with a `go_back` point: the planner took it.',
+    'Each point of `points` in the verdict is one finding',
     'Then do "The submission", and run no verdict command.',
     'Write no `points.json`, run no verdict command, and do no later step.',
     // A step that needs a change of the plan: the review records the go-back, never this

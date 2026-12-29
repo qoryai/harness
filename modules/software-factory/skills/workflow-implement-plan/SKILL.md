@@ -75,9 +75,10 @@ the planner and the plan reviewer.
   version with no `cancelled` set to `true`.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took whose version does not
   have the `stage_id` of `stage.id`, read `<folder>/<type>/<name>/v<number>/<type>.json`.
-  Each point of `points` in the verdict is one finding: its `text`, and its `fix` when it
-  has one. Its id is `f<N>`, with `<N>` 1000 times `<number>` plus its place in `points`,
-  such as `f12003` for the third point of version 12. Each counts as `blocking`.
+  Skip a verdict with a `go_back` point: the planner took it. Each point of `points` in the
+  verdict is one finding: its `text`, and its `fix` when it has one. Its id is `f<N>`, with
+  `<N>` 1000 times `<number>` plus its place in `points`, such as `f12003` for the third
+  point of version 12. Each counts as `blocking`.
 
 ## Removed demo scenarios
 
