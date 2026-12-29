@@ -368,10 +368,11 @@ function read({ inputs, top, env, folder = '.' }) {
   return ofModule(got.data.extensions, source);
 }
 
-// readQory returns { qory, track, highlight } of the file inputs, the path that --inputs
-// gives, from the folder from: the member qory, a map, or undefined when the file has none,
-// and the members track, which Qory Apiary sets for a Build run, and highlight, Qory Apiary's
-// colour of the click rings of a film, beside it, as they are. Else it returns
+// readQory returns { qory, track, highlight, target, destinations } of the file inputs, the
+// path that --inputs gives, from the folder from: the member qory, a map, or undefined when the
+// file has none, and the members track, which Qory Apiary sets for a Build run, highlight, Qory
+// Apiary's colour of the click rings of a film, and target and destinations, the places of the
+// run with their addresses, beside it, as they are. Else it returns
 // { problem }, the reason that the file cannot be read, for a line after the caller's fix.
 // env is the environment, whose secret values no line shows.
 function readQory(from, inputs, env) {
@@ -395,15 +396,16 @@ function shownInputs(inputs, env) {
     : JSON.stringify(inputs.length > 36 ? `...${inputs.slice(-33)}` : inputs);
 }
 
-// qoryOf returns { qory, track, highlight } of data, the parsed inputs.json, or { problem }, as
-// readQory does.
+// qoryOf returns { qory, track, highlight, target, destinations } of data, the parsed
+// inputs.json, or { problem }, as readQory does.
 function qoryOf(data) {
   if (!isMap(data)) return { problem: `${INPUTS} is no JSON object` };
   const { qory } = data;
   if (qory !== undefined && !isMap(qory)) {
     return { problem: `qory in ${INPUTS} is ${kindOf(qory)}, not a map` };
   }
-  return { qory, track: data.track, highlight: data.highlight };
+  return { qory, track: data.track, highlight: data.highlight, target: data.target,
+    destinations: data.destinations };
 }
 
 // parseQory returns what readQory returns for the file inputs, from bytes, the bytes of that

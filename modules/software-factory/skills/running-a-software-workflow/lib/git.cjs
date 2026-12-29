@@ -40,7 +40,8 @@ const SAFE = [
   '-c', 'gpg.openpgp.program=/dev/null', '-c', 'gpg.x509.program=/dev/null',
   '-c', 'gpg.ssh.program=/dev/null', '-c', 'core.pager=cat', '-c', 'core.sshCommand=/dev/null',
   // No fetch runs a program: a partial clone fetches a missing object through the remote of the
-  // config, so no transport is allowed, and the upload and receive programs of origin are none.
+  // config, so no transport is allowed but the https of deepen, and the upload and receive
+  // programs of origin are none.
   '-c', 'protocol.allow=never', '-c', 'remote.origin.uploadpack=/dev/null',
   '-c', 'remote.origin.receivepack=/dev/null', '-c', 'remote.origin.proxy=',
   '-c', 'core.gitProxy=/dev/null', '-c', 'core.askPass=/dev/null',
@@ -128,7 +129,12 @@ const OWNER = ['Run the check as the user that owns the checkout.', 'git exits w
 // or a secret value of the environment: the error lines of git contain file names. A checkout of
 // another user gets OWNER.
 function ok(Missing, cwd, args, fix, options = {}) {
-  const ran = git(cwd, args, options);
+  return output(Missing, git(cwd, args, options), args, fix, options.env);
+}
+
+// output returns the stdout of ran, the result of git with args, or throws Missing as ok does,
+// with the secret values of env left out.
+function output(Missing, ran, args, fix, env) {
   if (ran.error || ran.status !== 0) {
     if (!ran.error && /detected dubious ownership/.test(String(ran.stderr || ''))) {
       throw new Missing(OWNER[0], [OWNER[1]]);
@@ -136,7 +142,7 @@ function ok(Missing, cwd, args, fix, options = {}) {
     const lines = String(ran.stderr || '').split('\n');
     const first = lines.find((line) => line.trim() && !line.startsWith('hint:')) || lines[0];
     let why = ran.error ? ran.error.message : first;
-    if (secrets.scanLine(why, secrets.secretValues(options.env))) {
+    if (secrets.scanLine(why, secrets.secretValues(env))) {
       why = 'its error line has a key, so the line is left out';
     }
     // The name of the command: the first argument that is no option or value of -c.
@@ -144,6 +150,45 @@ function ok(Missing, cwd, args, fix, options = {}) {
     throw new Missing(`${fix}.\ngit ${name} failed: ${why.slice(0, 80)}`);
   }
   return ran.stdout;
+}
+
+// The variables of the run that a fetch gets besides PATH: the address of its proxy, and the file
+// or folder of the certificates that it trusts, the run's authority among them. qory sets them
+// for the session (qory docs/run.md, "TLS on credential hosts"). No other variable passes, such
+// as GIT_SSL_NO_VERIFY, which turns the check of the certificate off, or a trace of git.
+const NETWORK = ['HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy',
+  'GIT_SSL_CAINFO', 'SSL_CERT_FILE', 'SSL_CERT_DIR'];
+
+// An address that deepen opens: plain https to a host name, with no user, port or query, and no
+// folder ".", ".." or ".git" in its path. Its first group is the host.
+const ADDRESS =
+  /^https:\/\/([a-z0-9][a-z0-9.-]*)\/(?:(?!\.{1,2}\/|\.git\/)[\w.-]+\/)*[\w.-]+\.git$/;
+
+// deepen fetches the next by generations of commits below ids, the commits where the shallow
+// history of dir ends, from address into the object folder objects. It is the only call here
+// that opens a network. dir is a git folder that the caller made, never a checkout: git reads no
+// config, hook or attribute of a repository, so none names a program, a proxy or another
+// address. SAFE and the variables of git stay as they are, with four changes:
+// - GIT_ALLOW_PROTOCOL is https, so ssh, git, file, ext and plain http stay closed;
+// - a redirect fails, so that no other host answers;
+// - HOME is no folder, so curl finds no .netrc;
+// - only NETWORK and PATH pass from env.
+// It fetches no tag and no submodule, writes no ref and no FETCH_HEAD, and starts no maintenance.
+function deepen(Missing, { dir, objects, address, ids, by, env }) {
+  if (!ADDRESS.test(address)) {
+    throw new Error('deepen opens only the https address of a repository');
+  }
+  const given = Object.fromEntries(['PATH', ...NETWORK].filter((name) => env[name])
+    .map((name) => [name, env[name]]));
+  const args = ['-c', 'http.followRedirects=false', 'fetch', '--quiet', '--no-tags',
+    '--no-write-fetch-head', '--no-auto-maintenance', '--no-recurse-submodules',
+    `--deepen=${by}`, '--stdin', '--', address];
+  const ran = git(dir, args, { env: { ...given, HOME: '/dev/null' },
+    input: `${ids.join('\n')}\n`,
+    set: { GIT_DIR: dir, GIT_OBJECT_DIRECTORY: objects, GIT_ALLOW_PROTOCOL: 'https',
+      ...(given.GIT_SSL_CAINFO ? { GIT_SSL_CAINFO: given.GIT_SSL_CAINFO } : {}) } });
+  output(Missing, ran, args, 'Take the Standard track: the older commits could not be fetched',
+    env);
 }
 
 // top returns the top folder of the checkout of cwd.
@@ -588,7 +633,8 @@ function checkout(Missing, io, runId) {
 }
 
 module.exports = {
-  SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, descends, changes, baseMerge,
+  SAFE, COMMIT, ADDRESS, OWNER, MAX_LIST, git, ok, deepen, top, head, resolve, descends,
+  changes, baseMerge,
   baseCommit, inProgress, resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince,
   treeChanges, unpushed, emptyTree,
   emptyBlob, names, isQory, checkout, stagedTree,
