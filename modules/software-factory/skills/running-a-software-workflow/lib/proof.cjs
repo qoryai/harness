@@ -446,9 +446,10 @@ module.exports = (lib) => {
   // inputs; with both, they must be the same. A missing or bad input throws Missing. folder is the
   // folder of the run whose branch_base counts, as readStart of lib/start.cjs takes it: '.', the
   // working folder, by default. A test gives parsers.dir and parsers.grammars, the folders that
-  // parsers.folders else reads from inputs.json of the harness home.
+  // parsers.folders else reads from inputs.json of the harness home. caller is the io of the verb
+  // or the Context of the check, which startIn of lib/start.cjs reads the session from.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
-    limits: bound = {}, folder = '.', branch = true, locked = [] }) {
+    limits: bound = {}, folder = '.', branch = true, locked = [], caller = {} }) {
     if ((inputs === undefined || inputs === null) && !given) {
       throw new Missing('Give --inputs, or --base, to say where the commits of the run start.',
         ['The proof reads the start commit from qory.start_commits of inputs.json, or from ' +
@@ -459,7 +460,7 @@ module.exports = (lib) => {
     const top = git.top(Missing, cwd, env);
     const head = git.head(top, env);
     if (!head) throw new Missing('Commit the change first: the checkout has no commit.');
-    const io = { cwd, env };
+    const io = { cwd, env, plugin: caller.plugin, walled: caller.walled };
     const base = starts.baseOf(io, 'the proof', { top, commit: head }, given, start);
     const cut = branch && !start.source ? start.branchBase : null;
     const merge = git.baseMerge(top, env, start.merge);
@@ -563,12 +564,14 @@ module.exports = (lib) => {
   // proposalTrack returns it, in each folder that it changes: '.', the working folder, as prove
   // proves it from cwd with base, and each lasting folder of the run of inputs whose name a
   // changed file of ## Track has before its path (lib.trackFolders), from its checkout as
-  // namedFolder of lib/start.cjs finds it, with its start commit, and branch as prove takes it.
+  // namedFolder of lib/start.cjs finds it, with its start commit, and branch and caller as prove
+  // takes them.
   // A folder whose result is empty counts as none while another one has a change: the result
   // is empty only when none has, and has already: true when each folder that counts has it.
   // A finding of another folder ends with the line "In the folder <name>.".
-  function proveTrack({ cwd, env, inputs, base, track, parsers: where, branch }) {
-    const given = { env, inputs, kind: track.kind, lists: track.lists, parsers: where, branch };
+  function proveTrack({ cwd, env, inputs, base, track, parsers: where, branch, caller }) {
+    const given = { env, inputs, kind: track.kind, lists: track.lists, parsers: where, branch,
+      caller };
     const got = inputs ? readQory(cwd, inputs, env) : { problem: true };
     const lasting = got.problem ? null : lib.lastingFolders(got.qory);
     const names = lasting ? lib.trackFolders(track.change, lasting) : [];
@@ -623,7 +626,7 @@ module.exports = (lib) => {
       const track = source === context ? { ...found, locked: [] } : found;
       run.did('proof of the fast track');
       const done = proveTrack({ cwd: context.workingFolder, env, inputs: context.inputs, track,
-        parsers: { leave: true } });
+        parsers: { leave: true }, caller: context });
       for (const one of done.findings) run.find(one);
       // The push step proves the files that need a parser that this machine lacks.
       if (done.left.length) {

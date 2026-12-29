@@ -353,8 +353,8 @@ function lock(root, work, draft, qory = fakeQory(), review = true) {
   writeJson(file, draft);
   const home = qory.env.QORY_HARNESS_HOME && path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
   const inputs = home && fs.existsSync(home) ? ['--inputs', home] : [];
-  const result = call({ cwd: work, artifacts: [root], env: qory.env, review },
-    ['lock', file, ...inputs]);
+  const result = call({ cwd: work, artifacts: [root], env: qory.env, review,
+    ...(qory.walled ? { walled: qory.walled } : {}) }, ['lock', file, ...inputs]);
   return { ...result, file, calls: qory.calls() };
 }
 
@@ -616,6 +616,50 @@ test('lock writes the step manifest of checks in two repositories, with the base
       `single start commit of "${WEB}".`, `  qory.start_commits has ${commits.length
       ? 'two commits' : 'no entry'} for ${WEB_FOLDER}.`]);
   }
+});
+
+test('lock records the merge base for a start commit that a member\'s session rewrote', () => {
+  // Catches: a lock with a commit that only this checkout had. The next session, or a machine
+  // after a hand back, lacks it, so the lock counts as none there.
+  const work = working();
+  writeJson(path.join(work, WEB_FOLDER, WEB_CHECK), CHECK_TEXT);
+  // rewrite commits the files of dir and then a change, which it takes back for another one. It
+  // returns the first commit, the one that is gone, and HEAD.
+  const rewrite = (dir) => {
+    const base = commitAll(dir);
+    const more = (text) => {
+      fs.writeFileSync(path.join(dir, 'left.txt'), text);
+      return commitAll(dir);
+    };
+    const gone = more('left');
+    childProcess.execFileSync('git', ['-C', dir, 'reset', '-q', '--hard', base]);
+    return { base, gone, head: more('kept') };
+  };
+  const web = rewrite(path.join(work, WEB_FOLDER));
+  const own = rewrite(work);
+  const root = plansUpTo(artifacts({ plan: false }), 1, [...PLAN_FILES,
+    `${WEB_FOLDER}/checks/web-data.json`]);
+  const draft = { ...clone(DRAFT), start_commit: own.gone, commit: own.gone };
+  draft.checks.push({ criterion: 'ac-4', repository: WEB, path: WEB_CHECK,
+    command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1,
+    observed: 'The reply shows the new hours.' });
+  const written = (walled) => {
+    const qory = furtherRun(root, work, { [WEB]: web.gone });
+    const file = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
+    const data = readJson(file);
+    data.qory.start_commits[0].commit = own.gone;
+    writeJson(file, { qory: { ...data.qory, session: 1,
+      repositories: ['example-org/shop', WEB] } });
+    const result = lock(root, work, draft, { ...qory, walled: () => walled });
+    exitsWith(result, 0);
+    const doc = readJson(result.file);
+    return [doc.start_commit, doc.commit, doc.step_manifest.put_back.base];
+  };
+  assert.deepEqual(written(false), [own.base, own.base,
+    [{ commit: own.base }, { repository: WEB, commit: web.base }]]);
+  // On a machine the lock is as before.
+  assert.deepEqual(written(true), [own.gone, own.gone,
+    [{ commit: own.gone }, { repository: WEB, commit: web.gone }]]);
 });
 
 test('lock cuts the line of a further repository with no single start commit to 100 ' +

@@ -320,6 +320,25 @@ test('prove: the base is --base, else the start commit of inputs.json', () => {
   assert.match(elsewhere.out, /^Run the proof in a checkout that qory\.start_commits in inputs\.json lists\./);
 });
 
+test('prove: a start commit that a member\'s session rewrote counts from the merge base', () => {
+  // Catches: the proof of a member's session refused for a commit that nobody pushed, and one
+  // that no longer sees a change outside the kind.
+  const run = scene(BASE);
+  const start = commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' }, 'changes left');
+  const inputs = run.inputs(start);
+  const proof = (walled) => call(run.dir, ['prove', '--inputs', inputs], { walled: () => walled,
+    plugin: composed.runHome(fs.mkdtempSync(path.join(tmp, 'member-')), { session: 1 }) });
+  sh(run.dir, 'reset', '-q', '--soft', 'HEAD~1');
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  fails(proof(false), /it is not a document file/);
+  sh(run.dir, 'reset', '-q', '--hard', run.base);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  passes(proof(false));
+  const machine = proof(true);
+  assert.equal(machine.status, 3, machine.out);
+  assert.match(machine.out, /^Restore the history of the run on HEAD, then run the proof again\./);
+});
+
 // pushedRun makes the checkout of a run again, as qory makes it: the work branch has the
 // change that an earlier run committed and pushed, and qory clones it at depth 1 and fetches
 // branch_base, the head of main, at depth 1. merged merges main into the work branch first,

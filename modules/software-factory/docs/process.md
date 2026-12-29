@@ -809,7 +809,7 @@ is `{track: fast-track}`.
 A run can write in more than one folder. A folder is the checkout of a change request that
 `qory.change_requests` of `inputs.json` lists: the working folder, `.`, or
 `.qory/change-requests/<name>`, where `<name>` is the `name` of its entry
-(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:496-524`). A run with one
+(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:511-539`). A run with one
 folder works as if this section did not exist. This section cites qory at commit `a3104571`.
 
 ### Lasting and named folders, files and commands
@@ -881,7 +881,7 @@ holds them.
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
   (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:97-106`, `:152-164`,
-  `skills/running-a-software-workflow/lib/proof.cjs:554-583`). The developer and the
+  `skills/running-a-software-workflow/lib/proof.cjs:555-586`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),

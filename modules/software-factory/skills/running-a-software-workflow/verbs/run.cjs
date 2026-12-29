@@ -546,7 +546,7 @@ module.exports = (lib) => {
         'Run the verb in the checkout of the work', { env: io.env }).split('\0'));
       const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
-      const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
+      const inStep = paths.length === 1 && onStart(io, start, work) && checksRunning(io);
       // Each row has the whole limit, so a slow row takes no time from the rows after it. A row
       // with a Result file and no Result format, which the check of a plan finds, gets the
       // finding of a format with no reader.
@@ -883,8 +883,8 @@ module.exports = (lib) => {
   }
 
   // onStart reports whether HEAD of the checkout work is the start commit that start, the
-  // read of --inputs, lists for it.
-  function onStart(start, work) {
+  // read of --inputs, lists for it, as startIn of lib/start.cjs takes it.
+  function onStart(io, start, work) {
     const real = (one) => {
       try {
         return fs.realpathSync(one);
@@ -894,7 +894,8 @@ module.exports = (lib) => {
     };
     const top = real(work.top);
     return Boolean(start && start.commits && top) && start.commits.some((one) =>
-      real(one.path) === top && one.commit === work.commit);
+      real(one.path) === top &&
+      starts.startIn(io, work.top, one.commit, work.commit) === work.commit);
   }
 
   // failedRight reports whether one, the result of a red run targeted of check, a path from

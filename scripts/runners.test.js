@@ -6110,6 +6110,63 @@ test('start_commits: a --base other than the start commit, no entry, a bad commi
   assert.match(away.lines[1], new RegExp(`^  HEAD does not descend from ${start.slice(0, 12)}`));
 });
 
+// memberDeps returns what makes a call one of a session on the computer of a member, whose
+// inputs.json has the members of qory, and with walled true one of a machine that has the same
+// inputs.json.
+const memberDeps = (qory = {}, walled = false) => ({ walled: () => walled,
+  plugin: composed.runHome(fs.mkdtempSync(path.join(tmp, 'member-')), { session: 1, ...qory }) });
+
+test('scope and freeze: a start commit that a member\'s session rewrote counts from the merge base',
+  () => {
+    // Catches: a member's session that takes a file out of a commit that nobody pushed and can
+    // then neither scope nor freeze, and a new start that hides a commit from the check.
+    const dir = checkout();
+    const base = sh(dir, 'rev-parse', 'HEAD');
+    const start = commitFiles(dir, 'changes left', { 'notes/left.txt': 'left\n',
+      'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+    const inputs = started(dir, start);
+    const scope = (deps, ...more) => call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs,
+      ...more], deps);
+    const member = memberDeps();
+    // The commit as it was: its own start, so its file outside the plan is no change of the run.
+    assert.match(scope(member).lines.at(-1), /^Passed/, 'before');
+    sh(dir, 'reset', '-q', '--soft', 'HEAD~1');
+    const kept = commitFiles(dir, 'kept', { 'src/a.js': 'exports.add = (a, b) => b - -a;\n' });
+    // The new commit still has the file outside the plan, which now counts.
+    const wide = scope(member);
+    assert.ok(wide.lines.some((line) => line.includes('notes/left.txt')), wide.out);
+    assert.doesNotMatch(wide.lines.at(-1), /^Passed/);
+    fs.rmSync(path.join(dir, 'notes/left.txt'));
+    sh(dir, 'add', '-A');
+    sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--amend',
+      '-m', 'kept');
+    const passed = scope(member);
+    assert.equal(passed.status, 0, passed.out);
+    assert.match(passed.lines.at(-1), /^Passed/);
+    // --base takes the start commit of inputs.json and the merge base, and no other commit.
+    for (const one of [start, base]) assert.equal(scope(member, '--base', one).status, 0, one);
+    const other = scope(member, '--base', kept);
+    assert.equal(other.status, 3, other.out);
+    assert.equal(other.lines[0], 'Leave out --base, or give it the start commit in inputs.json.');
+    write(dir, 'src/a.js', 'exports.add = (a, b) => a - -b;\n');
+    const frozen = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs], member);
+    assert.equal(frozen.status, 0, frozen.out);
+    assert.match(frozen.lines.at(-1), /^Froze deliverable:d-1 as commit [0-9a-f]{40}/);
+    // A machine refuses, also with qory.session in its inputs.json.
+    const refused = (got) => {
+      assert.equal(got.status, 3, got.out);
+      assert.deepEqual(got.lines.slice(0, 2), ['Restore the history of the run on HEAD, then ' +
+        'run scope again.', `  HEAD does not descend from ${start.slice(0, 12)}, the start ` +
+        'commit in inputs.json, so the commits of the run are unknown.']);
+    };
+    refused(scope({}));
+    refused(scope(memberDeps({}, true)));
+    // A history with no common commit is refused in a member's session too.
+    sh(dir, 'checkout', '-q', '--orphan', 'other');
+    sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'other');
+    refused(scope(member));
+  });
+
 test('start: an inputs.json with no qory.start_commits or no qory.start_artifacts exits 3 for each verb', () => {
   const dir = checkout();
   const start = sh(dir, 'rev-parse', 'HEAD');
@@ -8686,6 +8743,64 @@ test('run locked --second-run: a HEAD off the history of the lock commit runs no
   assert.deepEqual(got.lines.slice(0, 2), ["Restore the history of the lock's commit on HEAD, " +
     'then run locked --second-run again.', `  HEAD does not descend from ${commit.slice(0, 12)}, ` +
     "the lock's commit, so no check ran a second time."]);
+});
+
+test('run locked --second-run: a further repository that a member\'s session rewrote puts back ' +
+  'from the merge base', () => {
+  // Catches: a second run that a rewritten start commit stops, and one that puts back the files
+  // of the commit that is gone.
+  const dir = webCheckout();
+  const web = path.join(dir, '.qory/repositories/example-org/web');
+  fs.mkdirSync(web, { recursive: true });
+  sh(web, 'init', '-q');
+  const base = commitFiles(web, 'base', { 'src/login.js': 'exports.ok = false;\n',
+    'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n' });
+  const start = commitFiles(web, 'changes left', { 'checks/runner-settings': 'pass\n' });
+  sh(web, 'reset', '-q', '--soft', 'HEAD~1');
+  commitFiles(web, 'again', { 'src/other.js': 'exports.other = true;\n' });
+  const commit = sh(dir, 'rev-parse', 'HEAD');
+  lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/web',
+    path: 'checks/login.test.js', command: WEB_COMMAND }] }]);
+  // The home of the run, whose qory finds the lock in the artifact folder of dir.
+  const { home, env } = verifyRun(dir, { steps: false });
+  const inputs = path.join(home, 'inputs.json');
+  const { qory } = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, session: 1,
+    repositories: ['example-org/app', 'example-org/web'],
+    start_commits: [{ path: dir, commit }, { path: web, commit: start }] } }));
+  const run = (walled, ...more) => call(dir, ['run', 'locked', ...more, '--inputs', inputs],
+    { env, walled: () => walled });
+  const first = run(false);
+  assert.equal(first.status, 0, first.out);
+  const got = run(false, '--second-run');
+  assert.deepEqual(lastRecord(dir).bases, [{ folder: '', commit },
+    { folder: '.qory/repositories/example-org/web', commit: base }], got.out);
+  assert.deepEqual(lastRecord(dir).put_back,
+    ['.qory/repositories/example-org/web/checks/runner-settings']);
+  // matrix, which needs an approved lock, computes the same bases again, so the record counts.
+  const index = path.join(dir, '.qory/artifacts/index.json');
+  const approved = JSON.parse(fs.readFileSync(index, 'utf8'));
+  for (const one of approved.artifacts.filter((each) => each.type === 'acceptance-lock')) {
+    one.versions[0].id = 'av_1';
+    one.approved_version = 'av_1';
+  }
+  fs.writeFileSync(index, JSON.stringify(approved));
+  const again = (walled) => {
+    const io = { cwd: dir, env: { ...ENV, ...env }, plugin: composed.pluginOf(env, OUTSIDE),
+      spawn: viaSh, home: tmp, artifacts: ['.qory/artifacts'], walled: () => walled };
+    const { loadRegistry } = require(path.join(MODULES,
+      'core/skills/running-a-workflow/lib/registry.cjs'));
+    io.registry = () => loadRegistry(io.plugin);
+    runLists.bindHome(io.env, pluginHome(io.plugin));
+    return secondRunOf(LIB).readOf(io, lastRecord(dir), 1, dir);
+  };
+  assert.equal(again(false), null);
+  assert.match(again(true), /has another base commit/);
+  // A machine refuses, as before.
+  const machine = run(true, '--second-run');
+  assert.equal(machine.status, 1, machine.out);
+  assert.equal(machine.lines[0], 'Restore the history of example-org/web on its HEAD, then run ' +
+    'locked --second-run again.');
 });
 
 test('run locked --second-run: a further repository needs one start commit in inputs.json', () => {

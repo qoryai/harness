@@ -263,8 +263,21 @@ module.exports = (lib) => {
     return { ...io, artifacts: [found], pinned: true, track: start.track };
   }
 
+  // startIn returns the commit where the commits of the session start in the checkout at top,
+  // with commit its start commit in inputs.json and head its HEAD: commit when head descends from
+  // it, else null. In a session on the computer of a member (memberRun of core lib/run-id.cjs),
+  // the agent may rewrite a commit that is only there, so when head does not descend from
+  // commit, it is the merge base of the two, or null with none. That one is older, so a check
+  // reads more commits, never fewer; qory refuses the push when the server has commit.
+  function startIn(io, top, commit, head) {
+    if (git.descends(top, io.env, commit, head)) return commit;
+    if (!head || !lib.memberRun(io) || !git.resolve(top, io.env, commit)) return null;
+    const found = git.git(top, ['merge-base', commit, head], { env: io.env });
+    return found.status === 0 ? found.stdout.trim() : null;
+  }
+
   // baseOf returns the full id of the base of verb in the checkout work, a git.checkout, or
-  // null for none: the commit of the entry of start.commits for the checkout, else the commit
+  // null for none: startIn for the entry of start.commits for the checkout, else the commit
   // of given, the --base argument, which is undefined without --base. An empty start.commits,
   // a run with no work branch, counts as none; a list of read targets only, start.branched,
   // lists no checkout. HEAD descends from it.
@@ -287,17 +300,19 @@ module.exports = (lib) => {
         throw fault('qory.start_commits lists this checkout with two commits');
       }
       const { commit } = entries[0];
-      if (given !== undefined && git.resolve(work.top, io.env, given) !== commit) {
+      const first = startIn(io, work.top, commit, work.commit);
+      if (given !== undefined &&
+        ![commit, first || commit].includes(git.resolve(work.top, io.env, given))) {
         throw new Missing('Leave out --base, or give it the start commit in inputs.json.',
           [`${show(given)} is not ${secrets.shown(commit, values)}, and another base widens or ` +
           `narrows the commits that ${verb} checks.`]);
       }
-      if (!descends(commit)) {
+      if (first === null) {
         throw new Missing(`Restore the history of the run on HEAD, then run ${verb} again.`,
           [`HEAD does not descend from ${commit.slice(0, 12)}, the start commit in ` +
           'inputs.json, so the commits of the run are unknown.']);
       }
-      return commit;
+      return first;
     }
     if (given === undefined) return null;
     const base = git.resolve(work.top, io.env, given);
@@ -632,8 +647,8 @@ module.exports = (lib) => {
     return String(env.QORY_RUN_REPOSITORIES || '').split(',').map((path) => path.trim());
   }
 
-  return { readStart, baseMembers, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack,
-    homeHighlight, runTrack, homeStart, runInputs, sessionOf, reviewOf, runId, inReview,
+  return { readStart, baseMembers, startOnly, planIo, startIn, baseOf, homeInputs, homeQory,
+    homeTrack, homeHighlight, runTrack, homeStart, runInputs, sessionOf, reviewOf, runId, inReview,
     homeFolders, foldersOf, namedFolder, homeFolder, headsOf, folderTop,
     repositoriesOf };
 };

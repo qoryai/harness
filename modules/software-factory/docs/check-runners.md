@@ -109,7 +109,7 @@ that stand after a revert reads each folder's rows with the head of that folder:
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:227`,
-`skills/running-a-software-workflow/lib/start.cjs:565-600`). A row with no `folder` is of
+`skills/running-a-software-workflow/lib/start.cjs:580-615`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
 (`skills/running-a-software-workflow/lib/ledger.cjs:732-739`). After a failed step in
@@ -153,7 +153,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:526`, `:573-574`, `:608-609`, `:778-788`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:526`, `:574-575`, `:609-610`, `:779-789`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:23`). `probe` prints it as its last
@@ -361,7 +361,7 @@ and `run targeted` its `test` command, which covers any path
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
   to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:126-158`,
-  `:464-466`). An object that a session swaps between the two reads is not caught.
+  `:465-467`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
   fails the proof. A comment in `$( )` can change
@@ -704,13 +704,13 @@ started it.
 
 `files` lists the change of the working folder, then the change of each other folder of
 `qory.change_requests`, `.qory/change-requests/<name>`, once per folder
-(`skills/running-a-software-workflow/lib/start.cjs:496-524`). Such a folder's change runs
+(`skills/running-a-software-workflow/lib/start.cjs:511-539`). Such a folder's change runs
 from the `branch_base` of its entry to its HEAD, and each of its paths is `<name>: <path>`;
 the record then has `folders`, one `{ name, folder, base, head }` each
 (`skills/running-a-software-workflow/verbs/files.cjs:47-63`, `:154-178`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
-(`skills/running-a-software-workflow/lib/start.cjs:602-615`). `scope`, `freeze`,
+(`skills/running-a-software-workflow/lib/start.cjs:617-630`). `scope`, `freeze`,
 `revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
 `qory.branch_base` of that folder's entry
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
@@ -720,14 +720,14 @@ judge that folder's changes and commits by the Files of its rows of the build pl
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:562-570`). In a run of
+(`skills/running-a-software-workflow/verbs/scope.cjs:562-571`). In a run of
 `write-acceptance-checks` on the fast track, they take only each new regular file outside
 the sensitive areas that a `targeted` row of the proposal matches: its commits become the
 run's start, which that proof never reads
 (`skills/running-a-software-workflow/verbs/scope.cjs:319-356`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
-folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:526-547`).
+folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:541-562`).
 `scope --plan --clone <folder>`, an absolute path, checks the clone there from any working
 folder, with the result of a call in the clone. A relative path of another option is from
 the clone. So no file of the repository, such as `.tool-versions`, picks the `node` that runs
@@ -742,7 +742,7 @@ folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and t
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
 `--folder` (`skills/running-a-software-workflow/verbs/run.cjs:406-443`, `:459-461`, `:476`,
-`:1631-1646`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`:1632-1647`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

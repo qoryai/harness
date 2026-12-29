@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:1435`, `:1455-1458`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:1436`, `:1456-1459`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -28,7 +28,7 @@ checks, except one that was changed before or is in the Files of the running ste
 Result files of the build plan that it made, and keeps their content beside its log. A
 changed locked file still makes the run red. A change that stays on disk counts once a commit
 takes it in: `checks.cjs scope` finds a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:586-614`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:587-615`).
 
 ## What tamper-reviewer reads in Verify
 
@@ -132,20 +132,20 @@ another folder of the run is the head of that folder when the checks were locked
 
 - A flaky check, or a check whose result depends on its absolute path, can give a false
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
-  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:617`),
+  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:618`),
   and a step container of qory in Verify. In Build, each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:677-683`). In Verify, when the app
   started, a check that exits with a status other than 0 runs once more in the same pass, and
   that result counts (`qory docs/run.md`, "A second run of a locked check", at `e9f6c5a9`).
   A check whose state differs between `run locked` and `run locked --second-run` is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:1567-1578`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:1568-1579`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2043-2051`). Any other lock
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2054-2062`). Any other lock
   that records no `build_plan` fails `lock --verify` with "Lock the checks again: the lock
   records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2303-2311`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2314-2322`).
 
 ## The cache of the lock
 

@@ -1997,7 +1997,7 @@ module.exports = (lib) => {
           `start commit of ${shown}.`, repository), [`qory.start_commits has ${commits.length
           ? 'two commits' : 'no entry'} for ${folder}.`]);
       }
-      bases.set(repository, commits[0]);
+      bases.set(repository, startIn(io, at, commits[0]));
     }
     const manifest = manifestOf(data, { results, cells, homes, bases, names, minutes });
     const install = installsOf(manifest.put_back.base, { homes,
@@ -2017,6 +2017,11 @@ module.exports = (lib) => {
     if (problem) throw new Missing(problem[0], problem.slice(1));
     return manifest;
   }
+
+  // startIn returns commit, the start commit in inputs.json of the checkout at top, as startIn of
+  // lib/start.cjs takes it, or commit itself where that has none.
+  const startIn = (io, top, commit) =>
+    starts.startIn(io, top, commit, git.head(top, io.env)) || commit;
 
   // recordPlan sets build_plan of data, the draft of the lock, to { version, sha256 }: the
   // newest build-plan version N that a store has pulled, and the SHA-256 of its file that
@@ -2038,6 +2043,12 @@ module.exports = (lib) => {
     if (starts.runId(io, 'lock')) {
       ({ start, inputs } = starts.homeStart(io, undefined, undefined, 'lock'));
       store = start.artifacts;
+      // No later session has a start commit that this one rewrote, so the lock never records it.
+      const top = realOf(io.cwd, '');
+      for (const name of ['start_commit', 'commit']) {
+        if (start.commits.some((one) => realOf(one.path, '') === top &&
+          one.commit === data[name])) data[name] = startIn(io, top, data[name]);
+      }
     }
     const number = store === null ? null : lib.newestPulled(store, io);
     // On the fast track the checks follow the approved proposal: the lock records no build

@@ -245,10 +245,10 @@ module.exports = (lib) => {
   };
 
   // baseOf returns { base, head } of the repository repo, or { problem }: a fix and a cause,
-  // whose second line is the reason that matrix gives. The base of a further repository is
-  // its start commit in commits, the start of the run; in a session with step results, where
-  // the start of the run is the head, and for the folder of a change request, it is its
-  // commit in locked, as lockBases returns it.
+  // whose second line is the reason that matrix gives. The base of a further repository is its
+  // start commit in commits, the start of the run, as startIn of lib/start.cjs takes it; in a
+  // session with step results, where the start of the run is the head, and for the folder of a
+  // change request, it is its commit in locked, as lockBases returns it.
   // The base must be a commit of the checkout: before Verify's steps, qory fetches the history
   // from each base of the lock to the head, and a checkout that lacks one gives a problem.
   function baseOf(io, repo, commits, locked = null) {
@@ -310,13 +310,14 @@ module.exports = (lib) => {
         `${printable(repo.folder)}, so no check ran a second time.`] };
     }
     const { commit } = entries[0];
-    if (!git.descends(repo.top, io.env, commit, head)) {
+    const base = starts.startIn(io, repo.top, commit, head);
+    if (base === null) {
       return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
         name),
         `HEAD of ${printable(name)} does not descend from ${short(commit)}, its start ` +
         'commit, so no check ran a second time.'] };
     }
-    return { base: commit, head };
+    return { base, head };
   }
 
   // isBinary reports whether the blob of file at commit has a NUL byte in its first
@@ -746,13 +747,12 @@ module.exports = (lib) => {
 
   // readOf returns null when the record second, as secondRun returns it, read the bases of the
   // start of the run, else the reason that it proves nothing. matrix computes them again: the
-  // base of the run's repository is the commit of the lock version number, as lock --verify
-  // reads it; the base of a further repository is its single entry of qory.start_commits in
-  // $QORY_HARNESS_HOME/inputs.json, by the real path of its folder below top, or, in a
-  // session with step results, its commit in put_back.base of the lock. A lock or an
-  // inputs.json that cannot be read, and a record with no bases, prove nothing. A record
-  // with no bases gets the reason that it was written before records had them, by an older
-  // harness.
+  // base of the run's repository is the commit of the lock version number, as lock --verify reads
+  // it; the base of a further repository is its single entry of qory.start_commits in
+  // $QORY_HARNESS_HOME/inputs.json, as baseOf takes it, by the real path of its folder below top,
+  // or, in a session with step results, its commit in put_back.base of the lock. A lock or an
+  // inputs.json that cannot be read, and a record with no bases, prove nothing. A record with no
+  // bases gets the reason that it was written before records had them, by an older harness.
   function readOf(io, second, number, top) {
     // reasonOf returns the reason for the Missing error, with its cause, the lines after the
     // fix, or its one line.
@@ -790,7 +790,8 @@ module.exports = (lib) => {
       const at = real(path.join(top, folder));
       const commits = [...new Set(start.commits.filter((one) => at && real(one.path) === at)
         .map((one) => one.commit))];
-      return { folder, commit: commits.length === 1 ? commits[0] : null };
+      return { folder, commit: commits.length === 1
+        ? starts.startIn(io, at, commits[0], git.head(at, io.env)) || commits[0] : null };
     });
     if (second.bases === undefined) {
       return 'The record of run locked --second-run was written before the second run stored ' +
