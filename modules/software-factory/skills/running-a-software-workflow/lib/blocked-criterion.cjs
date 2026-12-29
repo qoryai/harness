@@ -1,7 +1,9 @@
 // A criterion that the agent of the role planner, check-writer, developer or debugger cannot
 // meet as approved: the report of the agent has the line "Blocked: needs a change to
 // criterion <ac-N>: <the change>". Each such criterion needs one question with the three
-// answers that lib/ac-question.cjs checks, and an `answer` point on it. A member's answer that
+// answers that lib/ac-question.cjs checks, and an `answer` point on it. So does each criterion
+// of a line "Blocked: criterion <ac-N> contradicts <base>: <the wording>" of the planner: a
+// newer change on the base branch contradicts it. A member's answer that
 // such an agent cannot follow, nor meet another way: the line "Blocked: needs a change to the
 // answer of <question id>: <what blocks it>". The run asks one new question whose follows
 // lists that question, and it needs an `answer` point on it. The check at the end finds a
@@ -54,9 +56,12 @@ const FAST_TRACK = 'implement-fast-track';
 const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 // The line on a criterion, in its shape: a line in any other shape is read as it stands, and
 // asks for no point.
-const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?: \S/m;
+const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?: \S/gm;
+// The line on a criterion that a newer change on the base branch contradicts, one per criterion,
+// with the name of that branch: git allows no space and no colon in it.
+const CONTRADICTS = /^Blocked: criterion `?(ac-[1-9][0-9]*)`? contradicts `?([^\s:`]+)`?: \S/gm;
 // The line of an answer, with the question id of the points of core (types/points.cjs).
-const ANSWER = /^Blocked: needs a change to the answer of `?([a-z0-9-]{1,32})`?: \S/m;
+const ANSWER = /^Blocked: needs a change to the answer of `?([a-z0-9-]{1,32})`?: \S/gm;
 // The kinds of a record of a change of this module, for an end check with no registry.
 const OWN_KINDS = require('../change-kinds.json');
 
@@ -97,17 +102,24 @@ module.exports = (lib) => {
   };
 
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
-  // each role of roles, as newestReports reads them, with the name of that report: a later
-  // start of the agent that meets the criterion ends its line. With form ANSWER, it returns
-  // the question ids of the lines on an answer.
+  // each role of roles, as newestReports reads them, with { name, base }, the name of that
+  // report and the base branch of a line of CONTRADICTS: a later start of the agent that meets
+  // the criterion ends its line. With form ANSWER, it returns the question ids of the lines on
+  // an answer.
   function blocked(root, home, form = LINE, roles = ROLES.map(([role]) => role)) {
     const out = new Map();
     for (const { name, text } of newestReports(root, home, roles)) {
-      const found = form.exec(text);
-      if (found && !out.has(found[1])) out.set(found[1], name);
+      for (const [, item, base] of text.matchAll(form)) {
+        if (!out.has(item)) out.set(item, { name, base });
+      }
     }
     return out;
   }
+
+  // blockedCriteria returns blocked for the lines of LINE and of CONTRADICTS, which wins on one
+  // criterion: only the planner writes it, and its report comes first.
+  const blockedCriteria = (root, home) =>
+    new Map([...blocked(root, home), ...blocked(root, home, CONTRADICTS)]);
 
   // newestReports returns { name, text } of the newest report of the agent of each role of
   // ROLES in root, as roles.json of home binds it, in the order of ROLES, once for an agent of
@@ -425,13 +437,13 @@ module.exports = (lib) => {
       : unrecorded(timed, 'end').map((line) => ({ line, point: null }));
     missed.push(...review(timed, home));
     if (fs.existsSync(io.points)) return missed;
-    const result = (point) => ([item, name]) => ({
+    const result = (point) => ([item, { name, base }]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',
-      point,
+      point: point.replace('<base>', () => base),
     });
     const back = goBack(home);
-    const went = (point) => ([item, name]) => ({
+    const went = (point) => ([item, { name }]) => ({
       line: `Add a go_back point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',
       point,
@@ -440,6 +452,9 @@ module.exports = (lib) => {
       ...missed,
       ...[...blocked(io.root, home, LINE, asking(home, LINE))].map(result('The run stopped on a ' +
         'criterion that cannot be met as approved and asked no question about it.')),
+      ...[...blocked(io.root, home, CONTRADICTS, asking(home, CONTRADICTS))].map(result('The run ' +
+        'stopped on a criterion that contradicts a newer change on <base> and asked no question ' +
+        'about it.')),
       ...[...blocked(io.root, home, ANSWER, asking(home, ANSWER))].map(result('The run stopped ' +
         'on an answer the build can\'t follow and didn\'t ask what to do.')),
       ...(back.records ? [
@@ -451,7 +466,7 @@ module.exports = (lib) => {
     ];
   }
 
-  return { blocked, due, end };
+  return { blockedCriteria, due, end };
 };
 
 // The roles, for the test that lib/roles.cjs checks the name of each of their agents.

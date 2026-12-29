@@ -146,8 +146,8 @@ Run no verdict for it: the review after this session records the stop. Do no ste
 ## A blocked criterion
 
 In a Build workflow, a "Blocked:" line of the planner, the check writer, the developer or
-the debugger that starts with `needs a change to criterion <ac-N>` ends the run as this
-section lists, unless "Back to the plan" lists it.
+the debugger that starts with `needs a change to criterion <ac-N>` or `criterion <ac-N>
+contradicts <base>` ends the run as this section lists, unless "Back to the plan" lists it.
 
 1. Run `step end <id> failed` for the agent's step.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
@@ -167,9 +167,20 @@ section lists, unless "Back to the plan" lists it.
    `<first sentence>` is the criterion's first sentence, without its full stop. For a
    planner's line `needs a change to criterion <ac-N>: none:`, use `question`: "Withdraw
    AC-3, "<first sentence>"?", with options 3 and 2.
+
+   For a line `criterion <ac-N> contradicts <base>`, only these differ. The explorer's report
+   has the file and line of what `<base>` does now, and `git blame` and `git show` print the
+   commit that made it:
+   - `context`: the cause is "<What `<base>` does now> since "<subject of the commit>" (<its
+     day and month>).", such as "Main shows 10 orders on a page since "Show 10 orders on a
+     page" (28 December).". What you checked is the file, the commit and the check that fails.
+   - Option 2: `Keep AC-3 and change <base> back`, with the result in the words of the
+     criterion as the explanation, such as "Main shows 20 orders on a page again."
+   - Option 3: the explanation "<Base> stays as it is. AC-3 is marked withdrawn by you."
 3. Write one `answer` point per criterion, on its question: "AC-3, "<first sentence>",
-   cannot be met as approved: <the cause>.", `run_again` when the questions fail to push.
-   End as "Points" lists, with `escalate`.
+   cannot be met as approved: <the cause>.", or "AC-3, "<first sentence>", contradicts a newer
+   change on <base>: <base> <does what> now.", such as "main shows 10 orders now".
+   Use `run_again` when the questions fail to push. End as "Points" lists, with `escalate`.
 
 ## A change an agent made
 

@@ -533,7 +533,8 @@ module.exports = (lib) => {
   // `answer.at` parses as a time later than since. A question with an item counts for its item
   // when the pick is "Change AC-N" or "Withdraw AC-N", an option with a `proposal`, or an
   // answer with the member's own note; never "Make it met another way", which asks for a fix
-  // and keeps the criterion as approved, nor another pick with no proposal and no note.
+  // and keeps the criterion as approved, nor another pick with no proposal and no note, such as
+  // "Keep AC-N and change <base> back".
   // A record of a change that a member answered with its second option, the undo, counts for
   // its item in version, { entry, hashes, before }, only when version puts the approved words
   // back (undoCovers): entry is the entry of index.json of the version, or null for the draft

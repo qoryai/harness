@@ -254,7 +254,9 @@ verdict at `<path>`.
 
 - In step 2, give `step begin` one more file for each such line: `<path>`.
 - In step 3, give the code explorer those lines too, and ask for the criteria, the answers
-  and the files that they name, or only for those after "No criterion changed since".
+  and the files that they name, or only for those after "No criterion changed since". For
+  "This work item no longer fits <base>", also ask for the file and line of what `<base>`
+  does there now.
 - In step 4, tell the planner that each of those lines states what the plan must change,
   but "The acceptance checks must be written again.", which needs no change to the plan,
   and after "No criterion changed since", to change only the deliverables that they concern.
@@ -288,12 +290,12 @@ return that line as the report.
 ## Failures
 
 Before the first push, a planner's "Blocked:" line ends the run as a section of
-`running-a-software-workflow` lists: one that starts with `needs a change to criterion` as
-"A blocked criterion", `needs a change to the answer of` as "A blocked answer", and any
-other `needs` as "Stops on the spec". After `step begin`, run `step end plan failed` before
-you end the run on a failure. When the planner's newest report lists a change under
-"Changed:" that "A criterion that the planner rewords" did not record, do "A change an agent
-made" of `running-a-software-workflow` before `step end plan done`.
+`running-a-software-workflow` lists: one that starts with `needs a change to criterion` or
+`criterion` as "A blocked criterion", `needs a change to the answer of` as "A blocked
+answer", and any other `needs` as "Stops on the spec". After `step begin`, run `step end
+plan failed` before you end the run on a failure. When the planner's newest report lists a
+change under "Changed:" that "A criterion that the planner rewords" did not record, do "A
+change an agent made" of `running-a-software-workflow` before `step end plan done`.
 
 The run goes round, as "Points" of `running-a-workflow` lists. While a round is left, the
 end of "The build ledger" when no start of the plan reviewer is left is an end where the

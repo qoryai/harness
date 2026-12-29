@@ -68,6 +68,12 @@ When you start again, fix the findings, and repeat your newest list, changed.
 - If a skill cannot be loaded, report `blocked` with its name and the files you wrote.
 - If the work item has no acceptance criteria, or `index.json` lists no approved version of
   them, report its "Blocked:" line.
+- With a line "Fix first: This work item no longer fits <base>: <what>", first compare each
+  approved criterion with what `<base>` does now. When building the criterion as written
+  would undo that, change none of its words, and report `Blocked: criterion <ac-N>
+  contradicts <base>: <wording that matches the base>`, one line per criterion. A member's
+  answer about the same contradiction settles it: follow it, and report no such line. An
+  answer about an earlier change of `<base>` does not.
 - If a criterion cannot be built as it is written, plan a way that does what it asks. When
   no way does what its words ask, change its words in `acceptance-criteria.json` at the top
   of the artifact folder to words that the build can meet and that keep what the member
@@ -105,6 +111,7 @@ Changed:
 Blocked: needs acceptance-criteria
 Blocked: the acceptance criteria have no approved version.
 Blocked: needs a change to criterion <ac-N>: <the change>
+Blocked: criterion <ac-N> contradicts <base>: <wording that matches the base>
 Blocked: needs a new criterion: <the change>
 Blocked: needs a change to the spec: <the change>
 Blocked: needs a change to the answer of <question id>: <what blocks it>
@@ -114,4 +121,5 @@ Blocked: <what you tried, why it failed, and the state it left>
 ```
 
 List `acceptance-criteria.json` under "Files:" only when you changed it. Only `blocked` has
-one "Blocked:" line, in one of these eight forms. The last line is one word.
+one "Blocked:" line, in one of these nine forms, or one per criterion that contradicts the
+base. The last line is one word.

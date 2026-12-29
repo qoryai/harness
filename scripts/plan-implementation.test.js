@@ -2506,6 +2506,36 @@ test('in change mode, a new id passes after its old row lost a criterion', () =>
     /Restore d-1 of build-plan.md as the newest version has it\.\n/);
 });
 
+// A member's answer changed or withdrew AC-2, which a change on the base contradicts, and the
+// same return lost the part of d-1, whose criterion AC-1 did not change.
+test('in change mode, a lost part of an unchanged criterion gets a new row beside the answer',
+  () => {
+  const lost = (text) => text.replace('| d-1 | Add the export service.',
+    '| d-5 | Add the export service again.');
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const record = { mode: 'changes', lock: 1, criteria: 1, target: 1, changed: ['ac-2'],
+    added: [], removed: [], unchanged: ['ac-1', 'ac-3', 'ac-4'], tests: ['ac-2'], leaves: [],
+    paths: [] };
+  changed(w, record);
+  // Change: the row of AC-2 gets a new id too, as its words are others.
+  const answered = lost(planOf(3)).replace('| d-2 | Write one row per order.',
+    '| d-4 | Write one row per item.');
+  fs.writeFileSync(file, answered);
+  const both = call('check', 'build-plan', file);
+  assert.equal(both.status, 0, both.err);
+  assert.doesNotMatch(both.out, /No criterion of it changed/);
+  // Withdraw: the row of AC-2 leaves the plan.
+  changed(w, { ...record, changed: [], removed: ['ac-2'], tests: [], leaves: ['ac-2'] });
+  fs.writeFileSync(file, lost(planOf(3)).replace(/^\| d-2 .*\n/m, ''));
+  const withdrawn = call('check', 'build-plan', file);
+  assert.equal(withdrawn.status, 0, withdrawn.err);
+  assert.doesNotMatch(withdrawn.out, /No criterion of it changed/);
+});
+
 // With no record read, the one finding on a changed d-1 is the one of its id, not "Restore".
 const NEW_ID_ONLY = /^Give d-1 of build-plan\.md a new id above d-3: it differs from version 1\.\n/;
 
@@ -2958,7 +2988,7 @@ test('blocked-criterion: the question and answer point of a Blocked: line of bui
   begin(w, call);
   const failures = section(skill('workflow-plan-implementation'), 'Failures').replace(/\s+/g, ' ');
   assert.ok(failures.includes('`running-a-software-workflow` lists: one that starts with ' +
-    '`needs a change to criterion` as "A blocked criterion"'), failures);
+    '`needs a change to criterion` or `criterion` as "A blocked criterion"'), failures);
   const [id, sentence] = CRITERIA[2];
   const name = id.toUpperCase();
   const quoted = `${name}, "${sentence.replace(/\.$/, '')}"`;
@@ -3030,6 +3060,104 @@ test('blocked-criterion: the question and answer point of a Blocked: line of bui
   assert.ok(text.includes('`question`: "Withdraw AC-3, "<first sentence>"?"'), text);
 });
 
+// ---- The question about a criterion that a newer change on the base contradicts -------------
+
+test('contradicted criterion: the planner asks before it plans, and an answer settles it', () => {
+  const words = (text) => text.replace(/\s+/g, ' ');
+  // Catches: a planner that plans the lost part again and undoes the change on the base.
+  const stops = words(section(agent('build-planner'), 'Stop conditions'));
+  assert.ok(stops.includes('With a line "Fix first: This work item no longer fits <base>: ' +
+    '<what>", first compare each approved criterion with what `<base>` does now. When building ' +
+    'the criterion as written would undo that, change none of its words, and report `Blocked: ' +
+    'criterion <ac-N> contradicts <base>: <wording that matches the base>`, one line per ' +
+    'criterion.'), stops);
+  // Catches: a run that asks the same question in each later session, since the points of the
+  // return stay until Build's gate passes.
+  assert.ok(stops.includes('A member\'s answer about the same contradiction settles it: follow ' +
+    'it, and report no such line. An answer about an earlier change of `<base>` does not.'),
+  stops);
+  assert.ok(stops.indexOf('first compare') < stops.indexOf('If a criterion cannot be built'));
+  assert.match(section(agent('build-planner'), 'Expected output'),
+    /\nBlocked: criterion <ac-N> contradicts <base>: <wording that matches the base>\n/);
+  assert.ok(words(section(skill('workflow-plan-implementation'), 'After a go-back')).includes(
+    'For "This work item no longer fits <base>", also ask for the file and line of what ' +
+    '`<base>` does there now.'));
+});
+
+test('contradicted criterion: the question, its point and its push pass, and a mix is refused',
+  () => {
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  const base = 'release/1.2';
+  const ids = [CRITERIA[1], CRITERIA[2]];
+  const quotedOf = ([id, text]) => `${id.toUpperCase()}, "${text.replace(/\.$/, '')}"`;
+  // One line per criterion, in one report.
+  const blocked = report(w, 'build-planner-1', `What you read:\n- a\n\n${ids.map(([id]) =>
+    `Blocked: criterion ${id} contradicts ${base}: The page shows 10 orders.`).join('\n')}` +
+    '\n\nblocked\n');
+  const kept = call('report', 'build-planner', blocked);
+  assert.equal(kept.status, 0, kept.out);
+  const question = (one, place) => ({ id: `q${place + 1}`,
+    question: `What do you want to do with ${quotedOf(one)}?`,
+    about: { type: 'acceptance-criteria', name: 'main', item: one[0] },
+    context: '**Why:** The branch release/1.2 shows 10 orders on a page since "Show 10 orders ' +
+      'on a page" (28 December).\n\n**Checked:** src/part-1.ts, the commit, and the check that ' +
+      'fails.',
+    options: [
+      { title: `Change ${quotedOf(one)}`, proposal: 'The page shows 10 orders.',
+        explanation: 'The criterion reads as proposed, with a new check.' },
+      { title: `Keep ${one[0].toUpperCase()} and change ${base} back`,
+        explanation: 'The page shows 20 orders again.' },
+      { title: `Withdraw ${quotedOf(one)}`, explanation: `The branch stays as it is. ` +
+        `${one[0].toUpperCase()} is marked withdrawn by you.` },
+    ],
+    state: 'open', asked: { run: 1, at: T } });
+  const file = path.join(w.artifacts, 'questions.json');
+  const checked = (questions) => {
+    fs.writeFileSync(file, JSON.stringify({ questions }));
+    return call('check', 'questions', file);
+  };
+  const both = ids.map(question);
+  // Each question wants its Keep: the answer of the other question does not fit this line.
+  const another = { title: 'Make it met another way', explanation: 'Write in the note how.' };
+  const [first, second] = both;
+  for (const options of [[first.options[0], another, first.options[2]],
+    [first.options[0], another, first.options[1], first.options[2]]]) {
+    const mixed = checked([{ ...first, options }, second]);
+    assert.ok(mixed.lines.includes(options.length === 4
+      ? 'Give q1 3 options: Change AC-N, Keep AC-N and Withdraw AC-N.'
+      : 'Give q1 1 option with the title "Keep AC-N and change <base> back".'), mixed.out);
+  }
+  // The second line of the report is read too.
+  assert.ok(checked([first, { ...second, options: [second.options[0], another,
+    second.options[2]] }]).lines.includes('Give q2 1 option with the title "Keep AC-N and ' +
+    'change <base> back".'));
+  // The stub has no lock to pull, which is the one finding: none is on a question.
+  const passed = checked(both);
+  assert.equal(passed.status, 0, passed.err);
+  assert.doesNotMatch(passed.out, /q1|q2/);
+  const points = path.join(w.artifacts, 'points.json');
+  fs.writeFileSync(points, JSON.stringify(ids.map((one, place) => ({ text: `${quotedOf(one)}, ` +
+    `contradicts a newer change on ${base}: ${base} shows 10 orders now.`, action: 'answer',
+  question: `q${place + 1}` }))));
+  const pointed = call('check', 'points', points);
+  assert.match(pointed.err, /; 0 findings\.\n/, pointed.out);
+  // A push reads no report: the titles tell the question.
+  fs.writeFileSync(file, JSON.stringify({ questions: [{ ...first, options: [...first.options,
+    another] }] }));
+  const refused = qory(w, call, 'artifact', 'push', 'questions', file);
+  assert.notEqual(refused.status, 0);
+  fs.writeFileSync(file, JSON.stringify({ questions: both }));
+  const pushed = qory(w, call, 'artifact', 'push', 'questions', file);
+  assert.equal(pushed.status, 0, pushed.err);
+  // Keep with the line on a criterion that cannot be met is refused too.
+  report(w, 'build-planner-2', `What you read:\n- a\n\nBlocked: needs a change to criterion ` +
+    `${ids[0][0]}: The code has no such state.\n\nblocked\n`);
+  assert.ok(checked([first]).lines.includes('Give q1 1 option with the title "Make it met ' +
+    'another way".'));
+});
+
 // ---- A member's answer in the plan (blocked answer) ----------------------------------------
 
 const flat = (text) => text.replace(/\s+/g, ' ');
@@ -3047,7 +3175,7 @@ test('a person\'s word: the planner gets the newest questions and follows each a
     'change under "Changed:". Only when no way exists, report its "Blocked:" line.'));
   assert.match(section(agent('build-planner'), 'Expected output'),
     /\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n/);
-  assert.ok(planner.includes('in one of these eight forms'));
+  assert.ok(planner.includes('in one of these nine forms'));
   const review = flat(section(skill('checking-build-plans'), 'Review of a build plan'));
   assert.ok(review.includes('each member\'s answer in the newest `questions`'), review);
   assert.ok(review.includes('A plan that does not follow an answer is a finding marked ' +
@@ -3184,7 +3312,7 @@ test('screens --plan: step 5 runs it before the review, and a screen file ends t
     'demo criterion for a screen change: <path>`, with the path of that file.'));
   assert.match(section(planner, 'Expected output'),
     /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
-  assert.match(planner, /in\s+one\s+of\s+these\s+eight\s+forms\./);
+  assert.match(planner, /in\s+one\s+of\s+these\s+nine\s+forms,/);
   // The planner's report with that line passes the check of a report.
   const w = work();
   const session1 = session(w);
