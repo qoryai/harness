@@ -5352,6 +5352,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Explore proposes the Fast track also in a run with no target: the full test suite is the
+  `test` command in the `qory.yaml` of the folder whose files change. Before, it found no test
+  suite there and proposed Standard.
+- Explore pushes a proposal whose last review has findings: the writers fix them in one more
+  start, and what only a person can settle becomes an open question. Before, a finding against
+  the person's words ended the run with "The run could not settle its review findings, so it
+  pushed no proposal."
+- The review of a proposal no longer asks for internal checks that the ticket names, such as
+  lint, a build or passing tests. Before, each one that the proposal left out was a finding.
 - The section `## Guardrails` of each agent lists every file that a run asks of it: its report,
   and for the proposal writer `acceptance-criteria.json` when its proposal takes the fast track.
   No agent's guardrails forbid the shell commands that read files, the one way to read a file

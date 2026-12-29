@@ -116,24 +116,22 @@ a run can be in round 3 of 2. At the limit the stage ends with `round_limit`, an
 member sees only how many rounds ran: Qory Apiary shows no point of an Explore run that did
 not escalate.
 
-- An end that is work of the agents goes round, with `changes-requested`, only when every
-  point is `run_again`, no finding left is marked `person`, the work item had no proposal
-  version after the first pull, and `stage.round` of `work-item show` is below
-  `stage.rounds`. These ends are a proposal that still fails its checks after the writer's
-  second start, questions that still fail their check after the questions writer's second
-  start, an agent that returned no report or whose finding still breaks its
-  rules, and review findings that the run could not settle. In every other case, that is
-  with a proposal version, in the last round or a later one, and when the round or its limit
-  is null, review findings record `escalate` with the same points, so the member reads what
-  blocks, and each other of these ends stops the run
-  (`skills/workflow-analyze-request/SKILL.md`, "Failures").
+- An end that is work of the agents goes round, with `changes-requested`, only when the
+  work item had no proposal version after the first pull, and `stage.round` of
+  `work-item show` is below `stage.rounds`. These ends are a proposal that still fails its
+  checks after the writer's second start, questions that still fail their check after the
+  questions writer's second start, and an agent that returned no report or whose finding
+  still breaks its rules. In every other case, that is with a proposal version, in the last
+  round or a later one, and when the round or its limit is null, each of these ends stops
+  the run (`skills/workflow-analyze-request/SKILL.md`, "Failures").
+- Review findings end no run. After the last review, the writers start once more and fix
+  what is left, a finding that only a person can settle becomes an open question, and the
+  run pushes the proposal ("Findings" of the same skill).
 - Each round runs `checks.cjs fixes` first and passes its "Fix first:" lines to the proposal
-  writer and the proposal reviewer. The end on review findings has one `run_again` point
-  for each finding left, so the next round reads them, also after `escalate`. `fixes` leaves
-  out a point that waits for a person: one with a `fix` or `variables`, and each point of an
-  escalation that a member accepted. A run of Shape gives the lines to its planner, which
-  lists the workflow of each beside the other work. The workflows of Verify run no `fixes`:
-  they do all their work again.
+  writer and the proposal reviewer. `fixes` leaves out a point that waits for a person: one
+  with a `fix` or `variables`, and each point of an escalation that a member accepted. A run
+  of Shape gives the lines to its planner, which lists the workflow of each beside the other
+  work. The workflows of Verify run no `fixes`: they do all their work again.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
@@ -141,10 +139,9 @@ not escalate.
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once when a member can repair it: a copy of a destination
-  that is refused, a "Blocked:" line with a point, and a finding that only a person can
-  settle. A problem of Qory, such as a pull or a push that fails, a start that fails or
-  destination ids that are refused twice, stops the run with `fault.json`. Open questions
-  wait for answers as before.
+  that is refused, and a "Blocked:" line with a point. A problem of Qory, such as a pull or a
+  push that fails, a start that fails or destination ids that are refused twice, stops the run
+  with `fault.json`. Open questions wait for answers as before.
 
 ## Shape
 
