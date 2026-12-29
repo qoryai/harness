@@ -82,8 +82,8 @@ with "A new check must fail a test before the build."
    files that cover the change, not all.
 3. After each agent of a step, the session runs `scope <step>`, then `run lint`,
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
-4. A red check whose output says that a variable is not set runs once more, by the session,
-   with `--start`, on the start commit.
+4. The session runs a red check once more with `--start`, on the start commit, when its
+   output says that a variable is not set, or when it is a test of a touched file.
 5. A reviewer runs `diff --from <commit>`, with the commit that the session passes, and
    reads the file whose path the line prints.
 6. `probe <patch> targeted <path>` proves a planted fault, with the patch in a file in the
@@ -105,13 +105,13 @@ with no rerun: its exit status is the result. With no `test` command, it is red 
 `needs_tests` in `short-path.json`. On the fast track, `--row <n>` counts the
 `targeted` rows of the approved proposal.
 
-In a session with a Docker daemon (Implement plan, Resolve conflicts), with a `serve` row and
-an App address in the build plan, `run targeted` starts the app in the top folder of the
-checkout before the checks, also with `--folder`, and stops it after; an app that already
-answers at the address is used and left running. A session with no daemon starts no app. Each
-check gets `QORY_APP_ADDRESS`, the App address's host and port as `http://<host>:<port>/`.
-When the app does not start, no check runs and `run` exits 3 with the cause; its output is
-in `.reports/preflight/serve.log` of the artifact folder.
+In a session with a Docker daemon (Implement plan, Resolve conflicts, Fix failed checks),
+with a `serve` row and an App address in the build plan, `run targeted` starts the app in the
+top folder of the checkout before the checks, also with `--folder`, and stops it after; an
+app that already answers at the address is used and left running. A session with no daemon
+starts no app. Each check gets `QORY_APP_ADDRESS`, the App address's host and port as
+`http://<host>:<port>/`. When the app does not start, no check runs and `run` exits 3 with
+the cause; its output is in `.reports/preflight/serve.log` of the artifact folder.
 
 ## The locked checks
 
@@ -160,8 +160,9 @@ its code, and the file itself when it is a test file. A renamed file counts at i
 and a deleted file has no test.
 
 The developer runs `run build`, then `run targeted '<path>'` for each of these test files
-that a `targeted` row matches, one path per call, and repairs what is red. It never weakens,
-skips or deletes a test. Under `Checks:` it reports one line per touched file:
+that a `targeted` row matches, one path per call, repairs what its change, or the
+merge that it resolves, made red, and reports each other red test with its last line. It
+never weakens, skips or deletes a test. Under `Checks:` it reports one line per touched file:
 `- <touched file>: <those test files, or none>`.
 
 ## Preflight

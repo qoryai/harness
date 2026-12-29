@@ -219,14 +219,16 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   const developer = section('The tests of the touched files', CHECKS);
   const session = section('The tests of the touched files', SHARED);
   inOrder(developer, 'A renamed file counts at its new path, and a deleted file has no test.',
-    'The developer runs `run build`', 'that a `targeted` row matches, one path per call, and ' +
-    'repairs what is red. It never weakens, skips or deletes a test.', '`- <touched file>: ' +
+    'The developer runs `run build`', 'that a `targeted` row matches, one path per call, ' +
+    'repairs what its change, or the merge that it resolves, made red, and reports each other ' +
+    'red test with its last line. It never weakens, skips or deletes a test.', '`- <touched file>: ' +
     '<those test files, or none>`.');
   inOrder(session, '`- <touched file>: <its test files, or none>`. Then make these calls, one ' +
     'at a time', '1. `run build`.',
   '2. `run targeted \'<path>\'` for each test file of those lines', '3. `run locked ' +
     '<criterion>` for each locked criterion of a deliverable whose Files cover a touched file.',
-  '4. When 2 and 3 ran no test, `run targeted \'<path>\'` for each check path',
+  '4. When 2 and 3 ran no test, `run targeted \'<path>\'` for each check path', 'and, with an ' +
+    'acceptance lock, `run locked`.',
   'In a folder with no `targeted` command, with no build plan and on the Fast track, `run ' +
     'targeted` with no path', '"not run" in the last line: the base skips the same tests. The ' +
     'call is not red, and it ran no test.', 'is a `run targeted` whose last line starts with ' +
@@ -236,7 +238,8 @@ test('no merge is pushed before the tests of its touched files ran', () => {
     'the cause, start the developer again with the red lines, twice at most', 'Still red: a ' +
     'call is red after the second of these starts.');
   // Other workflows use the rule too.
-  assert.doesNotMatch(developer + session, /conflict|merge/i);
+  assert.doesNotMatch(developer.replace('or the merge that it resolves', '') + session,
+    /conflict|merge/i);
   assert.doesNotMatch(FLAT, /`run targeted/);
   inOrder(section('A merge'), 'Do "The tests of the touched files" of `running-checks` for ' +
     '<touched>, and each other file that you change.', '`<own>` are the red calls of a locked ' +

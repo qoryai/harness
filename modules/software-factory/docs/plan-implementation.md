@@ -12,7 +12,7 @@ member. An old question on that number is a question as any other.
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
 (`skills/workflow-plan-implementation/SKILL.md:62-63`,
-`skills/workflow-implement-plan/SKILL.md:392-396`). The planner follows each answer
+`skills/workflow-implement-plan/SKILL.md:405-409`). The planner follows each answer
 (`agents/build-planner.md:42-43`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:14-20`). An answered question is settled, also where

@@ -1481,6 +1481,28 @@ test('run --start: the start commit is the base of the first row in the build le
   assert.deepEqual(startCopies(), []);
 });
 
+test('run --start: in fix-failed-checks, it is the commit before the fix', () => {
+  // Catches: a fix that is held back for a failure of the commit it repairs, because the start
+  // commit is that of a build ledger, or because --start finds none.
+  const { dir, start, head } = startRepo();
+  fs.rmSync(path.join(dir, 'src/new.js'));
+  write(dir, 'src/a.js', 'exports.a = 1;\n');
+  const home = fs.mkdtempSync(path.join(tmp, 'fix-start-'));
+  const plugin = composed.runHome(home, { workflow: { name: 'fix-failed-checks' },
+    commands: { build: 'node tool/build.js' }, start_artifacts: home });
+  fs.writeFileSync(path.join(home, 'index.json'), JSON.stringify({ artifacts: [] }));
+  const inputs = path.join(home, 'inputs.json');
+  const env = { QORY_RUN_ID: 'run_1', SITE_URL: 'http://localhost:3000' };
+  const build = (...more) => call(dir, ['run', 'build', '--inputs', inputs, ...more],
+    { plugin, env }).lines.at(-1);
+  assert.match(build(), /: green\.$/);
+  const red = `Ran build on the start commit ${head.slice(0, 12)}: red.`;
+  assert.equal(build('--start'), red);
+  ledgerAt(dir, start);
+  assert.equal(build('--start'), red);
+  assert.deepEqual(startCopies(), []);
+});
+
 // MARKS is a test tool that reads the tests of each path from its lines "pass <name>", "skip
 // <name>" and "fail <name>", writes out/junit.xml and adds its folder and its paths to the file
 // FAKE_RAN. With FAKE_NOFILE the result file names no file. A line "stop" skips every test of the
@@ -13080,6 +13102,38 @@ test('run: while a merge of the base is in progress, --start runs on the commit 
     assert.match(targeted('--start').lines.at(-1), started(m));
     assert.match(inR2('build').lines.at(-1), /: red\.$/);
     assert.match(inR2('build', '--start').lines.at(-1), started(m));
+  }
+});
+
+test('run targeted: in fix-failed-checks, a folder with no targeted command runs the test command', () => {
+  // Catches: a fix that stops the run because no test could run, although the project has a test
+  // command, for a build plan with no targeted command, or with no section for a named change
+  // request.
+  const commands = { build: 'true', test: 'test "$(cat src/b.js)" = fixed' };
+  for (const [plan, name] of [[PLAN({ targeted: NO_FILE }), null], [PLAN(), 'r-2'],
+    [FOLDER_PLAN([NO_FILE]), 'r-2']]) {
+    const run = name ? inFolder(checkout(null), plan) : { dir: checkout(plan) };
+    const top = name ? run.folder : run.dir;
+    commitFiles(top, 'red', { 'src/b.js': 'red\n' });
+    const entry = { name: 'r-2', folder: '.qory/change-requests/r-2', why: 'named', commands,
+      harness_extensions: {} };
+    const ranIn = (workflow, ...argv) => {
+      const { env, home } = inRun(JSON.stringify({ qory: { run_id: 'run_1', harness_extensions: {},
+        workflow: { name: workflow }, start_artifacts: run.snapshot || snapshot(run.dir), commands,
+        start_commits: [run.dir, top].map((one) => ({ path: one, commit: sh(one, 'rev-parse', 'HEAD') })),
+        change_requests: name ? [{ name: 'r-1', folder: '.', why: 'source' }, entry] : [] } }));
+      return call(run.dir, ['run', ...argv, '--inputs', path.join(home, 'inputs.json'),
+        ...(name ? ['--folder', name] : [])], { env });
+    };
+    write(top, 'src/b.js', 'fixed\n');
+    const green = ranIn('fix-failed-checks', 'targeted');
+    assert.match(green.lines.at(-1), /^Ran targeted on [0-9a-f]{12} with uncommitted changes: green\.$/,
+      green.out + green.err);
+    assert.match(ranIn('fix-failed-checks', 'targeted', '--start').lines.at(-1),
+      /^Ran targeted on the start commit [0-9a-f]{12}: red\.$/);
+    assert.match(ranIn('fix-failed-checks', 'build').lines.at(-1), /: green\.$/);
+    // In Build, the build plan still needs a targeted command.
+    assert.notEqual(ranIn('implement-plan', 'targeted').status, 0);
   }
 });
 

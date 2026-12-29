@@ -384,7 +384,7 @@ the working folder, but not on `run locked`:
 3. `run locked <criterion>` for each locked criterion of a deliverable whose Files cover a
    touched file.
 4. When 2 and 3 ran no test, `run targeted '<path>'` for each check path of the folder's
-   deliverables, one path per call, and `run locked`.
+   deliverables, one path per call, and, with an acceptance lock, `run locked`.
 
 In a folder with no `targeted` command, with no build plan and on the Fast track, `run
 targeted` with no path, the project's `test` command, takes the place of 2 to 4.
