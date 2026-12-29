@@ -132,7 +132,8 @@ variable <name> has no value".
 ## An outside cause
 
 1. When the first line of the output starts with "Add AGENT_", a workspace variable has no
-   value: write the film point.
+   value: write the film point. When it starts with "Install", write one `run_again` point
+   whose `text` is that line, with no `fix`.
 2. Then run `<qory> run verdict escalate --points <folder>/points.json`, after `check
    points`, and end with the text of the point.
 3. With any other first line, such as "Add ffmpeg to the dev container", the fix is in Qory:

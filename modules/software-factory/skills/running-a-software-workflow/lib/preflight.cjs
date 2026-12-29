@@ -1,9 +1,9 @@
 // The preflight: before the first demo of the app, it checks the parts of the dev container
 // that a demo of the app needs. When a part whose fix is Qory's, a tool such as a browser, is
 // missing and the run has an outbox folder, it writes fault.json with the fix of each missing
-// part, so that the run stops as a fault of the factory (checks.cjs end). Otherwise it writes
-// a point run_again with its fix for each missing part, so that the session ends with
-// escalate:
+// part, so that the run stops as a fault of the factory (checks.cjs end). Otherwise, also when a
+// member's computer lacks the tool, it writes a point run_again with its fix for each missing
+// part, so that the session ends with escalate:
 // 1. the tool of the demo surface, such as a browser, which its replay program looks for;
 // 2. the app: the serve command of the build plan starts it, and a GET of the address of
 //    the line "App address:" in the Summary of the plan returns a response;
@@ -99,8 +99,8 @@ const FIRST = {
 const KIND = { missing: 'outside', browser: 'outside', signIn: 'outside', signInSetup: 'setup',
   app: 'setup', outside: 'setup' };
 // The kinds whose fix is Qory's, a tool of the dev container, such as a browser that is missing
-// or failed: with an outbox folder, they stop the run with fault.json. The fix of each other
-// kind is a setting of the workspace or a change to the repository, so it stays a point.
+// or failed: with an outbox folder, they stop the run with fault.json (ended). The fix of each
+// other kind is a setting of the workspace or a change to the repository, so it stays a point.
 const QORY_KINDS = new Set(['missing', 'browser']);
 const FALLBACK = {
   app: 'the serve command of the build plan',
@@ -677,9 +677,9 @@ module.exports = (lib) => {
   // line ends with passed. A part of QORY_KINDS is a fault of the factory, not a decision for
   // a member: when one is found and the inputs file at inputs gives an outbox folder, it writes
   // fault.json with the text and fix of the point of each found part as its reason, also of a
-  // part of another kind, since the fault stops the run. Else it writes a point for each. In a
-  // session on the computer of a member, the point of a program that it lacks is only the line of
-  // forMember.
+  // part of another kind, since the fault stops the run. Else it writes a point for each. A
+  // program that the computer of a member lacks is no such fault: the member installs it, and its
+  // point is only the line of forMember. A browser that is there and failed stays a fault.
   function ended(io, root, inputs, did, found, passed) {
     const checked = `Checked ${joined(did)}`;
     if (!found.length) {
@@ -687,11 +687,13 @@ module.exports = (lib) => {
       return { status: 0, findings: [], points: [], last: `${checked}: each part is there` +
         `${passed}.` };
     }
-    const points = found.map((one) => one.point || pointOf(one.kind, one.value)).map((point) => {
-      const line = forMember(io, point.fix);
+    const points = found.map((one) => {
+      const point = one.point || pointOf(one.kind, one.value);
+      const line = one.first === FIRST.broken ? point.fix : forMember(io, point.fix);
       return line === point.fix ? point : { text: line, action: 'run_again' };
     });
-    const stop = found.some((one) => QORY_KINDS.has(one.kind)) && Boolean(faultFile(inputs));
+    const stop = found.some((one, at) => QORY_KINDS.has(one.kind) && points[at].fix) &&
+      Boolean(faultFile(inputs));
     if (stop) saveFault(root, points.map(({ text, fix }) => (fix ? `${text} ${fix}` : text))
       .join(' '));
     else savePoints(root, points);

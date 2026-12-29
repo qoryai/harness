@@ -2368,16 +2368,43 @@ test('a member reads which program to install, and a machine keeps its line', ()
   const noBrowser = { ...none, ffmpegs: [sized(100).file] };
   assert.deepEqual(run(['film', 'scenario-1', ...given], noBrowser), [ADD_BROWSER, CHROME]);
   assert.deepEqual(run(['demo', 'run', 'scenario-1', ...given], noBrowser), [ADD_BROWSER, CHROME]);
-  // preflight writes the line into fault.json, which the person reads.
-  const reason = (walled) => {
-    const done = call(['preflight', ...given], { ...here.deps, plugin, preflight: noBrowser,
+  // preflight returns the reason of fault.json and the points that the verb leaves.
+  const file = (name) => path.join(here.root, name);
+  const preflight = (walled, options) => {
+    for (const name of ['fault.json', 'points.json']) fs.rmSync(file(name), { force: true });
+    const done = call(['preflight', ...given], { ...here.deps, plugin, preflight: options,
       walled: () => walled });
     assert.equal(done.status, 1, done.out + done.err);
-    return JSON.parse(fs.readFileSync(path.join(here.root, 'fault.json'), 'utf8')).reason
-      .split(' The app did not start')[0];
+    const read = (name) => (fs.existsSync(file(name))
+      ? JSON.parse(fs.readFileSync(file(name), 'utf8')) : null);
+    return { out: done.out, fault: read('fault.json'), points: read('points.json') };
   };
-  assert.equal(reason(true), `${NO_BROWSER.text} ${NO_BROWSER.fix}`);
-  assert.equal(reason(false), CHROME);
+  // Catches: a member who reads "a problem in Qory" for a program to install.
+  const machine = preflight(true, noBrowser);
+  assert.ok(machine.fault.reason.startsWith(`${NO_BROWSER.text} ${NO_BROWSER.fix} The app did `),
+    machine.fault.reason);
+  assert.equal(machine.points, null);
+  const member = preflight(false, noBrowser);
+  assert.equal(member.fault, null);
+  assert.deepEqual(member.points[0], { text: CHROME, action: 'run_again' });
+  assert.match(member.out, /^End the session with points\.json: /);
+  assert.equal(call(['check', 'points', file('points.json')], here.deps).status, 0);
+  // A browser that is there and fails is a fault on both, and no line says to install it.
+  const typed = script('scenario-1');
+  typed.setup.push({ do: 'type', target: '#password', variable: 'SHOP_PASSWORD' });
+  fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'), JSON.stringify(typed));
+  const runner = `${next('runner')}.cjs`;
+  fs.writeFileSync(runner, `const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
+  signIns: [{ ok: false, browser: true, why: 'the browser failed' }], part: 'the browser' }));
+`);
+  for (const walled of [true, false]) {
+    const broken = preflight(walled, { ...noBrowser, runner });
+    assert.equal(broken.fault.reason, `${NO_BROWSER.text} ${NO_BROWSER.fix}`);
+    assert.equal(broken.points, null);
+    assert.doesNotMatch(broken.out, /Install/);
+  }
 });
 
 test('preflight and film on a snapshot with no build plan exit 3 with the cause that the build plan is missing', () => {
@@ -2552,6 +2579,9 @@ test('the skill: a scenario that failed ends changes-requested with points, and 
   const outside = section('An outside cause');
   assert.ok(outside.includes(`\`<qory> run verdict escalate ${POINTS}\``));
   assert.ok(outside.includes('starts with "Add AGENT_"'));
+  // A program that a member installs is a point for the member, with the line of the script.
+  assert.ok(outside.includes('When it starts with "Install", write one `run_again` point whose ' +
+    '`text` is that line, with no `fix`.'));
   assert.ok(outside.includes('the fix is in Qory: write no point, and ' +
     'stop the run as "Failures" of `running-a-workflow` lists'));
   assert.doesNotMatch(outside, /changes-requested/);

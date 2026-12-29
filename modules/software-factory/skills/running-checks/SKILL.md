@@ -169,12 +169,11 @@ With no `serve` command in the build plan, `preflight` checks the browser alone.
 
 When a part is missing, `preflight` exits 1. Change no code.
 
-- When the browser or the tool of the demo surface is missing or fails, and the file that
-  you gave `--inputs` has an absolute `qory.outbox`, `preflight` writes the fix of each
-  missing part to `fault.json` of the artifact folder, and its last line starts with "The
-  run stopped at". Run `<skill folder>/checks.cjs end <artifact folder>/ --inputs <that
-  file>`. Then, also when `end` is refused or fails, write no `points.json`, run no verdict
-  command, and end the session with that last line.
+- When its last line starts with "The run stopped at", the browser or the tool of the demo
+  surface is missing or fails, and `preflight` wrote the fix of each missing part to
+  `fault.json` of the artifact folder. Run `<skill folder>/checks.cjs end <artifact folder>/
+  --inputs <the file that you gave preflight>`. Then, also when `end` is refused or fails,
+  write no `points.json`, run no verdict command, and end the session with that last line.
 - Otherwise `preflight` writes a point `run_again` with its fix to `points.json` of the
   artifact folder for each missing part: run `check points` on `points.json`, and end the
   session.

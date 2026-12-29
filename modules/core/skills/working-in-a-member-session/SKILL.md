@@ -45,7 +45,8 @@ work yourself.
 - Start "done" through qory, then call `get_result` until it has the result.
 - When a needed program is missing, tell the member which one, before the work that needs it.
 - When a workflow stops the run after a script printed "Install <program>, restart this
-  program", stop it with that line, word for word, in place of its own.
+  program", end as "Points" lists in place of the stop, with one `run_again` point whose text
+  is that line, word for word.
 
 ## The end
 
