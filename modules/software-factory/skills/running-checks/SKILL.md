@@ -277,9 +277,9 @@ a character such as `[`, `(`, a space or `'`. Each row has the whole limit of th
 checks. Put `{path}` and `{folder}` in the command itself, never inside `sh -c "…"`, `$( )`
 or backticks: a second shell gets the path unquoted.
 
-Run one `run targeted` at a time in a checkout. Each run writes its record and the output of
-its command to `.reports/runs/` of the artifact folder. Read the output there when a check
-is red.
+Run one `run targeted` at a time in a checkout. Each run writes its record, the output of its
+command and its Result file to `.reports/runs/` of the artifact folder. When a check is red,
+read there why: the output, and the file that a line "Read the test results in" names.
 
 ## Time limits
 

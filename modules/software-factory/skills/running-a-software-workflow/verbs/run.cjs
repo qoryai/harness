@@ -141,7 +141,7 @@ module.exports = (lib) => {
   const { Missing, cut, isObject, plural, quote, quoteBoth } = lib;
   const brief = lib.short;
   const runner = require('../lib/runner.cjs')(lib);
-  const { newRecord, finish } = require('../lib/records.cjs')(lib);
+  const { newRecord, finish, resultLines } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
@@ -312,6 +312,9 @@ module.exports = (lib) => {
     io.print([lines[0]], lines[1]);
     return true;
   }
+
+  // filesOf returns the names of the copies of the Result files of checks, entries of a record.
+  const filesOf = (checks) => checks.flatMap((one) => one.result_file || []);
 
   // rowLine returns the line of row, the targeted row number at, with its command and no secret
   // of io.
@@ -589,6 +592,7 @@ module.exports = (lib) => {
         return runner.fast({ cwd: work.top, kind: full ? 'test' : kind, verb: kind,
           command: row.command, minutes, logOf: record.log, env: io.env,
           words: full ? runner.planWords('test', { key: FULL }) : undefined,
+          resultFiles: full ? [...lib.resultFiles(io, work.top, place.name)] : [],
           minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
       });
     }
@@ -640,7 +644,11 @@ module.exports = (lib) => {
       counts: counts && { tests: counts.tests, failed: counts.failed, skipped: counts.skipped },
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
-    }, Boolean(result.unknown), number ? [rowLine(io, number, row)] : []);
+      ...(result.results.length ? { result_files: result.results.map((one) =>
+        path.basename(one)) } : {}),
+    }, Boolean(result.unknown), [...(number ? [rowLine(io, number, row)] : []),
+      ...resultLines(result.state === 'red' ? result.failed.map((one) => path.basename(one))
+        : [])]);
   }
 
   // startOf returns the start commit of here, the checkout of the folder name of the run, for
@@ -912,9 +920,9 @@ module.exports = (lib) => {
 
   // together returns the result of a run of two targeted rows or more from ran, the result of
   // each row as runner.targeted returns it: green only when no row is red and one is green, with
-  // the findings, the reruns and the logs of every row, the sum of the counts of the rows that
-  // have counts, the exit and the signal of the first row that is not green, and unknown when
-  // a row has no result.
+  // the findings, the reruns, the logs and the results of every row, the sum of the counts of the
+  // rows that have counts, the exit and the signal of the first row that is not green, and unknown
+  // when a row has no result.
   function together(ran) {
     const red = ran.find((one) => one.state === 'red');
     const counted = ran.filter((one) => one.counts);
@@ -926,6 +934,8 @@ module.exports = (lib) => {
       counts: counted.length ? { tests: sum('tests'), failed: sum('failed'),
         skipped: sum('skipped') } : null,
       reruns: ran.flatMap((one) => one.reruns), logs: ran.flatMap((one) => one.logs),
+      results: ran.flatMap((one) => one.results),
+      failed: ran.flatMap((one) => (one.state === 'red' ? one.failed : [])),
       result: { exit: (red || ran[0]).result.exit, signal: (red || ran[0]).result.signal,
         timedOut: ran.some((one) => one.result.timedOut),
         ms: ran.reduce((all, one) => all + (one.result.ms || 0), 0) },
@@ -1161,7 +1171,7 @@ module.exports = (lib) => {
       `${lock.what}` : ''}.`,
       { ...ran.limited, ...after, checks: results,
         ...(swapped.length ? { changed: swapped.flat() } : {}) },
-      swapped.length > 0 || lost.some(Boolean));
+      swapped.length > 0 || lost.some(Boolean), resultLines(filesOf(red)));
   }
 
   // guardedOf returns the places of guard for run locked: the checkout at top, and that of each
@@ -1297,6 +1307,7 @@ module.exports = (lib) => {
         counts: got.counts && { tests: got.counts.tests, failed: got.counts.failed,
           skipped: got.counts.skipped },
         ...(got.log ? { log: got.log.split('/').pop() } : {}),
+        ...(got.copy ? { result_file: path.basename(got.copy) } : {}),
       };
     });
     return { results, byCheck, swapped, lost };
@@ -1438,6 +1449,7 @@ module.exports = (lib) => {
         counts: got.counts && { tests: got.counts.tests, failed: got.counts.failed,
           skipped: got.counts.skipped },
         log: got.log.split('/').pop(),
+        ...(got.copy ? { result_file: path.basename(got.copy) } : {}),
       };
     }), cwd, full);
     // A change during the last check, or by a process that it left, shows only at the end.
@@ -1578,7 +1590,8 @@ module.exports = (lib) => {
       `${noState.length ? `, ${noState.length} with no result` : ''}.`,
     { ...extra, put_back: back.map((one) => one.path), checks: results,
       ...(got.swapped.length ? { changed: got.swapped.flat() } : {}) },
-    noState.length > 0 || binaryLines.length > 0 || got.swapped.length > 0);
+    noState.length > 0 || binaryLines.length > 0 || got.swapped.length > 0,
+    resultLines(filesOf([...differs, ...noState].filter((one) => one.state !== 'green'))));
   }
 
   // copyAndRun runs checks again in a copy of the checkout with each file of folders that the

@@ -10,7 +10,7 @@ out are those of `changing-code`.
 
 ## Find the cause
 
-1. Read the newest record of each red check under `.reports/runs/`.
+1. Read the newest record of each red check under `.reports/runs/`, and the files it names.
 2. Run the red check again, alone, as `running-checks` lists. A check that passes now names
    a test that depends on order or time as the cause.
 3. Read the code that the failed test calls and the last changes. State the cause in one

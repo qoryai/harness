@@ -5253,7 +5253,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A result file of the tests that the project does not ignore, such as `junit.xml`, no longer
   stops a build. The check that runs the tests removes the file that it made, and a step does not
   count one that is left. A file that the project tracks, or that was there before, stays, and
-  the end check asks to commit or remove it when it is in no commit.
+  the end check asks to commit or remove it when it is in no commit. The results of each run
+  stay beside its log in `.reports/runs/`, and a red check names the file: "Read the test
+  results in .reports/runs/<id>-0.result."
 - The reviewers of Build and Verify get the name of each picture of the changed pages. Before,
   they got only its folder, which they cannot list.
 - A picture of `film pages` shows an open drawer or menu on a page that fits the window. Before,

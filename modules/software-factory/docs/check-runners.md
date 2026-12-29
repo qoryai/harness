@@ -147,7 +147,7 @@ hides no change
 
 ## Information lines among the findings
 
-Two kinds of lines print among the findings but are no findings: each states a result and
+Three kinds of lines print among the findings but are no findings: each states a result and
 has no fix.
 
 - `scope`, and `freeze` on the fast track:
@@ -156,9 +156,17 @@ has no fix.
   (`skills/running-a-software-workflow/verbs/scope.cjs:526`, `:573-574`, `:608-609`, `:778-788`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
-  (`skills/running-a-software-workflow/lib/records.cjs:19`). `probe` prints it as its last
+  (`skills/running-a-software-workflow/lib/records.cjs:23`). `probe` prints it as its last
   line at each exit but the ones for a caught or a missed fault, whose last line says which
   (`finish` of `skills/running-a-software-workflow/lib/records.cjs`).
+- A red `run` whose command wrote its Result file: `Read the test results in
+  .reports/runs/<id>-<n>.result.` With several rows or locked checks red, the names follow,
+  at most 5. The file has the text of the Result file as the run wrote it, also when a rerun
+  or the next check overwrote that file or `run` removed it. As for a log, nothing masks or
+  pushes it. A Result file of more than 16 MiB, or one behind a link, gets no copy
+  (`keepResult` of `skills/running-a-software-workflow/lib/runner.cjs`). The record lists the
+  copies, also of a green run, as `result_files`, and `run locked` as the `result_file` of a
+  check. In Verify only a red check has one.
 
 ## The build plan that probe reads in a run
 
@@ -618,7 +626,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:353-367`, `:821-843`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:356-370`, `:829-851`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. HEAD descends
@@ -733,8 +741,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:403-440`, `:456-458`, `:473`,
-`:1618-1633`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:406-443`, `:459-461`, `:476`,
+`:1631-1646`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

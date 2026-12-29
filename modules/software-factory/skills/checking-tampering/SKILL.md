@@ -39,8 +39,8 @@ folder, or the top folder.
   of the entry of `qory.review_session.repositories` whose `name` is that `repository`.
 - The log of each locked check: the output of its command when qory ran it in a step
   container before the session, at `<step_results>/first/<id>/log`, and of its second run
-  at `<step_results>/second/<id>/log`. `<step_results>` is `qory.step_results` of the
-  input file.
+  at `<step_results>/second/<id>/log`. The file `result` beside a log has its test results.
+  `<step_results>` is `qory.step_results` of the input file.
 
 Read the acceptance lock from `<start>`: `qory.start_artifacts` of the input file, or when
 that is `""`, `/tmp/qory-artifacts` where it exists, else `.qory/artifacts`. Of the
