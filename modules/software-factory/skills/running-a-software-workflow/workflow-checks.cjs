@@ -124,7 +124,7 @@ function workflowChecks(core) {
   const blocked = require('./lib/blocked-criterion.cjs')(lib);
   const demoDue = require('./lib/demo-due.cjs')(lib);
   const addedDue = require('./lib/added-due.cjs')(lib);
-  Object.assign(lib, { blockedCriteria: blocked.blocked });
+  Object.assign(lib, { blockedCriteria: blocked.blockedCriteria });
   const acQuestion = require('./lib/ac-question.cjs')(lib);
   const uncommitted = require('./lib/uncommitted.cjs')(lib).end;
   const feedback = require('./types/feedback.cjs')(lib);

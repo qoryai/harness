@@ -2144,6 +2144,50 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
     types: { questions: [{ data: { questions: [other] } }] } }));
 });
 
+// contradicted returns the question about AC-4 that a newer change on the branch base
+// contradicts, answered with answer.
+const keepTitle = (base = 'main') => `Keep AC-4 and change ${base} back`;
+function contradicted(answer, base) {
+  const question = blocked(answer);
+  question.options[1] = { title: keepTitle(base), explanation: 'The page shows 20 orders again.' };
+  return question;
+}
+
+test('the answer to a question about a contradicted criterion gets a point of its pick', () => {
+  const picked = (title, { sort = 'fix', quote = title, answer = {}, base, more = [] } = {}) => {
+    const data = answered('ac-4', title, more);
+    Object.assign(data.points[2], { sort, quote });
+    if (sort === 'fix') {
+      delete data.points[2].output;
+      delete data.points[2].item;
+    }
+    const options = { notes: [GD1, note('an_1', 'answer', title)], types: { questions:
+      [{ data: { questions: [contradicted({ option: title, ...answer }, base)] } }] } };
+    return { checked: check(data, options), pushed: push(data, { ...options, before: undefined }) };
+  };
+  const both = ({ checked, pushed }) => { passes(checked); passes(pushed); };
+  // Keep is a fix with no note, also for a branch with a slash in its name.
+  both(picked(keepTitle()));
+  both(picked(keepTitle('release/1.2'), { base: 'release/1.2' }));
+  both(picked(changeTitle('ac-4'), { sort: 'criterion-change' }));
+  // Withdraw needs no question about the part that was built.
+  both(picked('Withdraw AC-4, "The criterion as approved"', { sort: 'criterion-change' }));
+  // Keep leaves the criterion as approved: a change of it needs the member's note.
+  const fix = { ...P1, id: 'p4', source: 'an_1', quote: keepTitle() };
+  const refused = picked(keepTitle(), { sort: 'criterion-change', more: [fix] });
+  for (const result of [refused.checked, refused.pushed]) {
+    fails(result, 'Remove point p3, or quote the change from the note beside the option.');
+    assert.ok(result.lines.includes('  The member picked Keep AC-4 and change main back in q3, ' +
+      'which keeps ac-4 as approved.'), result.out);
+  }
+  const noted = 'Send it within two days.';
+  both(picked(keepTitle(), { sort: 'criterion-change', quote: noted, more: [fix],
+    answer: { note: noted } }));
+  // A title with more words is no such pick.
+  const longer = `${keepTitle()} next week`;
+  passes(picked(longer, { sort: 'criterion-change' }).checked);
+});
+
 // ---- The group of an answer to the question about a screen change ---------------------------
 
 // screen returns the question about a screen change that Build asks, with no item in its
@@ -3489,7 +3533,10 @@ test('the skill writes each group as one linked version that feedback amended an
   for (const line of ['## A pick on a question of Build',
     '- "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria`',
     '- "Make it met another way": a `fix`, with the note. Ask no question for it.',
+    '- "Keep AC-N and change <base> back": a `fix`, also with no note. Ask no question for it.',
     '- "Withdraw AC-N": a `criterion-change` that removes the criterion',
+    'Write no such `question` when the answered question has the option "Keep AC-N and change ' +
+      '<base> back".',
     // The picks of the question about a screen change: one change that adds the criterion,
     // with no point that adds a scenario, or a fix.
     '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',

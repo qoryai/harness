@@ -862,7 +862,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:355-357`, `:468-469`,
-`skills/running-a-software-workflow/lib/build.cjs:1164-1272`, `:1274-1299`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1165-1273`, `:1275-1300`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence,
 proof and `stand_ins` of each matrix row, the cause of each criterion with the check `Tests`
 that is not met, the failed scenarios, and `look_at`: one line for each outside system that a
@@ -1002,7 +1002,7 @@ each Demo and Person criterion its state as `matrix --version` does, and writes 
 with the lock `null`. `matrix --tests` prints "No criterion with the check Tests." for such
 criteria, else a line with the first criterion that has that check. `review-verification`
 gives that first line to both reviewers, which then review with no lock and no step results
-(`skills/running-a-software-workflow/lib/build.cjs:1206-1272`,
+(`skills/running-a-software-workflow/lib/build.cjs:1207-1273`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:314-325`, `:341-357`, `:480-490`).
 
 On the standard track, `film pages --due` lists the pages for the two reviewers of the

@@ -33,6 +33,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     a return of Verify, and `implement-plan` makes no fix of its points.
   - `implement-fast-track` gives these points to the developer, as the Fast track has no plan.
     The developer makes the lost part again, also one that a point of feedback asked for.
+- Build asks a member about an acceptance criterion that contradicts a newer change on the base
+  branch. When a work item comes back because it no longer fits the base, the planner first
+  compares the approved criteria with what the base does now. For each one that contradicts it,
+  the run asks "What do you want to do with AC-2, "The page shows 20 orders"?", with the answers
+  `Change AC-2, "…"`, `Keep AC-2 and change main back` and `Withdraw AC-2, "…"`, and builds
+  nothing before the answer. Before, Build undid the change on the base branch and asked nobody.
+  - The check of `questions` wants `Keep AC-N and change <base> back` in place of `Make it met
+    another way` for such a criterion, and refuses a question with both.
+  - `analyze-feedback` sorts a `Keep` pick as a `fix`, and its check fails a change of the
+    criterion without the member's note. After `Withdraw`, the run asks no second question about
+    the part that was built.
 - Four more kinds of change can take the Fast track: `a small bug fix`, `an undo of a merged
   change`, `a tests-only change` and `a removal of unused code`.
   - A run takes only the files that the proposal lists, documents, and in a bug fix tests. A

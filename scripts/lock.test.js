@@ -4322,15 +4322,22 @@ test('the question rule binds each criterion that the version changes, by the ha
   assert.equal(linkOf(linkedRoot({ decision: 'gd_1', edit: swap }), docFor(1)), null);
   // A pick that keeps the criterion as approved, with no proposal and no note, binds nothing;
   // a note of the member does.
+  const KEEP = 'Keep AC-4 and change main back';
   const pick = (answer) => ({ ...answered('ac-4', LATER),
     options: [{ title: 'A', explanation: 'The change.', proposal: 'The changed criterion.' },
-      { title: 'B', explanation: 'The criterion as it is.' }],
+      { title: 'B', explanation: 'The criterion as it is.' },
+      { title: KEEP, explanation: 'Main shows 20 orders on a page again.' }],
     answer: { by: { name: 'Sam Example' }, at: LATER, ...answer } });
-  assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ option: 'B' })),
-    unbound('ac-4', 'ac-4'));
-  assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ option: 'B', note: 'Within a day.' })),
-    null);
+  for (const option of ['B', KEEP]) {
+    assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ option })), unbound('ac-4', 'ac-4'));
+    assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ option, note: 'Within a day.' })),
+      null);
+  }
   assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ note: 'Within a day.' })), null);
+  // Keep with no note opens nothing, also when its option has a proposal.
+  const proposing = pick({ option: KEEP });
+  proposing.options[2].proposal = 'The changed criterion.';
+  assert.equal(linkOf(linked(REWORDED), docFor(1), proposing), unbound('ac-4', 'ac-4'));
 });
 
 test('a lock again of the locked version that changes only its commits passes as a self-relock',

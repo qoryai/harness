@@ -458,8 +458,8 @@ Qory.
 A linked criteria version counts after a lock only when each criterion that it changes has
 an answer after that lock that changes or withdraws it, picks an option with a proposal, or
 has the member's own note. "Make it met another way" asks for a fix, so it lets no change of
-its criterion count (`skills/running-a-software-workflow/lib/build.cjs`, `answered`). In a
-stage whose criteria
+its criterion count, and "Keep AC-2 and change main back" lets one count only with a note
+(`skills/running-a-software-workflow/lib/build.cjs`, `answered`). In a stage whose criteria
 are locked, the push check of the criteria reads the same answers
 (`skills/running-a-software-workflow/lib/criteria-limit.cjs`). A tick opens a criterion there
 too, and so does a member's note that asks to change it: a request for changes, a move, an
@@ -588,7 +588,12 @@ such as Verify, beside it, which has no `go_back` point: `implement-plan` takes 
 and `fixes` the others. With that line the planner starts also when no criterion changed since
 the lock, and `step begin` gets the file of the verdict, so one go-back is planned once. The
 planner then rewords the criterion, plans another way, or reports that it is blocked, which
-ends with the planner's question. `fixes` exits with 3 when it cannot read that verdict.
+ends with the planner's question. When a newer change on the base branch contradicts an
+approved criterion, such as main now showing 10 orders on a page where the criterion asks for
+20, the planner rewords nothing and reports `Blocked: criterion <ac-N> contradicts <base>:
+<wording that matches the base>`. The run asks one question per such criterion and builds
+nothing before the answers (`plan-implementation.md`, "The members' answers"). `fixes` exits
+with 3 when it cannot read that verdict.
 
 A screen file that a step changed outside the Files of its plan is restored and is in no
 commit. `checks.cjs screens <id>` writes its path to `.reports/outside-files.md`, the step
