@@ -251,8 +251,8 @@ test('the developer starts once, and the fix stays inside the plan', () => {
 test('no fix is committed before the tests of its touched files ran', () => {
   // Catches: a fix of a lint, type or build check that is pushed with no test, a fix held back
   // for a test that fails without it too, and one that is pushed when no test could run.
-  inOrder(section('A check'), 'Start the developer once', 'Add the line "Do \'The tests of the ' +
-    'touched files\' of `running-checks` for each file that you change."', '7. When each is ' +
+  inOrder(section('A check'), 'Start the developer once', 'Add this line: ``` Do "The tests of the ' +
+    'touched files" of `running-checks` for each file that you change. ```', '7. When each is ' +
     'green, make the calls of "The tests of the touched files" of ' +
     '`running-a-software-workflow`, with `--inputs <inputs>`, but start no developer again. ' +
     'The calls of step 5 count: make none of them twice.', 'Red, and the fix is the cause: do ' +

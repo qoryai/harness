@@ -95,11 +95,15 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    track the proposal and the two lines of `## Track`, the run's number, the notes file, the
    line "Further repositories", the check's name as the finding to fix, its calls, and
    quoted, each line that its red calls printed and each fact of the explorer's report on a
-   failed test of its log. Add the line "Do 'The tests of the touched files' of
-   `running-checks` for each file that you change." With a log, add "Repair the cause: never
-   delete or weaken a test, or give it more retries, a longer wait or a longer timeout.", and
-   with a green log call the line "Failed elsewhere:" with its paths. In `.` on a change
-   request, "The files of a change request" adds its files.
+   failed test of its log. With a log, add "Repair the cause: never delete or weaken a test,
+   or give it more retries, a longer wait or a longer timeout.", and with a green log call
+   the line "Failed elsewhere:" with its paths. In `.` on a change request, "The files of a
+   change request" adds its files. Add this line:
+
+   ```
+   Do "The tests of the touched files" of `running-checks` for each file that you change.
+   ```
+
 4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A
    change an agent made".
 5. Run the calls of the check, of each check that passed in step 5 of "The order of the run",

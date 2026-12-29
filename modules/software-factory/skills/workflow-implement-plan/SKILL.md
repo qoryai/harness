@@ -257,12 +257,16 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       "Further repositories: yes" or "no", the step's id, and the row of the deliverable, or
       the finding quoted: its `Fix first:` or `Left unfixed:` line with its `Problem:` and
       `Proof:` lines, or its text, the `replies` and `disputed` of an open finding, the
-      path of its file, and the line of "The files of a change request". Add the line "Do
-      'The tests of the touched files' of `running-checks` for each file that this step
-      changes, also in an earlier attempt. No locked check is one of these tests." Pass the
-      notes unchanged: never tell the agent to follow a criterion or the build plan over a
-      note. From the second attempt on, also pass the lines of each red call before, quoted,
-      and the last report of each earlier attempt.
+      path of its file, and the line of "The files of a change request". Pass the notes
+      unchanged: never tell the agent to follow a criterion or the build plan over a note.
+      From the second attempt on, also pass the lines of each red call before, quoted, and
+      the last report of each earlier attempt. Add these lines:
+
+      ```
+      Do "The tests of the touched files" of `running-checks` for each file that this step
+      changes, also in an earlier attempt. No locked check is one of these tests.
+      ```
+
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a
       change to the build plan:` ends the step as "A change to the build plan" lists,
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no

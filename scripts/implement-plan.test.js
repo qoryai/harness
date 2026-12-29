@@ -1139,9 +1139,9 @@ test('a step runs the tests of its touched files, and only one that failed befor
   // Catches: a test of a changed file that nobody ran, a step that fails for a test that was red
   // before the build, and a test that an earlier step broke taken as such a one.
   const step = section(WORKFLOW, 'A step');
-  inOrder(step, 'Add the line "Do \'The tests of the touched files\' of `running-checks` for ' +
+  inOrder(step, 'Add these lines: ``` Do "The tests of the touched files" of `running-checks` for ' +
     'each file that this step changes, also in an earlier attempt. No locked check is one of ' +
-    'these tests."', 'The targeted checks of a step:', 'Then, in each step, make the calls of ' +
+    'these tests. ```', 'The targeted checks of a step:', 'Then, in each step, make the calls of ' +
     'item 2 alone of "The tests of the touched files" of `running-a-software-workflow`, for ' +
     'the lines of the newest report', 'none for a locked check, or for a path that a call of ' +
     'the list ran.', 'make it once more with `--start`, on the commit before the build, in ' +
