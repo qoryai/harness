@@ -230,7 +230,8 @@ Each locked check must fail on the start commit, unless the lock has it with
    meets <id>: <what it checked>`, do step 6 of "The order of the run". A finding sends the
    check back to the writer, as step 1 lists; with no start left, end as "Failures" lists.
    Once the review is clean, keep the check, ask no one, and record it as for a green
-   check of step 1 of "The run on the start commit".
+   check of step 1 of "The run on the start commit". But for the kind `a small bug fix`, when
+   no check of the lock failed on the start commit, do "No test shows the bug".
 3. When the writer wrote a check again, do steps 5 to 8 of "The order of the run" again,
    then "The run on the start commit" with the criteria of those checks. When such a check
    is still wrong after the second start of the writer, do "No test shows the bug" for the

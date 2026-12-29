@@ -1330,6 +1330,9 @@ test('a small bug fix with no check that fails before the change locks nothing',
   const text = section(WORKFLOW, 'No test shows the bug');
   says(text, 'with one `run_again` point: "The change did not finish: no test shows the bug."');
   says(WORKFLOW, `The line "${STOP}": start no writer, and do "No test shows the bug".`);
+  // A check that the writer keeps as already met is no such check either.
+  says(section(WORKFLOW, 'A locked check that does not fail'), 'But for the kind `a small bug ' +
+    'fix`, when no check of the lock failed on the start commit, do "No test shows the bug".');
 });
 
 // The commits of a fast track's checks become the run's start, which implement-fast-track's
