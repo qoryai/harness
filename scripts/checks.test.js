@@ -3560,6 +3560,26 @@ test('a claim under "Unverified:" starts no writer, and a clean report ends the 
   assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
 });
 
+// On Codex, `fork_turns` is "all" by default: the agent gets the history of the main session.
+test('each skill with the rules for a start gives an agent no history of the session', () => {
+  for (const skill of ['core/skills/running-a-workflow',
+    'software-factory/skills/workflow-analyze-request']) {
+    assert.ok(fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
+      .includes('`fork_turns: "none"`'), skill);
+  }
+});
+
+// A shell call of Codex returns after 30 seconds at most, while its command goes on.
+test('each skill for long commands says to wait for the end of a command that still runs', () => {
+  for (const skill of ['core/skills/running-a-workflow',
+    'software-factory/skills/designing-mockups', 'software-factory/skills/running-checks',
+    'software-factory/skills/workflow-analyze-request',
+    'software-factory/skills/writing-acceptance-checks']) {
+    assert.match(fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
+      .replace(/\s+/g, ' '), /wait for the end[^.]*start it again/, skill);
+  }
+});
+
 // Catches: a decided behaviour with no criterion asks the member for a word again or stops
 // Shape, and a review of the record that lets it pass.
 test('a decision that needs a new criterion goes to write-requirements and back, in Shape', () => {
@@ -17305,7 +17325,7 @@ test('the push programs pass --inputs before the files to checks.cjs', () => {
 });
 
 // check proposal prints the software-factory object that it used on stderr, for the session to
-// pass to the proposal writer and the proposal reviewer, which have no shell.
+// pass to the proposal writer and the proposal reviewer, which may have no shell.
 test('check proposal prints the extensions that it used on stderr', () => {
   const root = fastWith(BILLING_FILE);
   const files = FILES.proposal.map((f) => path.join(root, f));

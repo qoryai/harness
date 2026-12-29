@@ -320,6 +320,9 @@ takes. A locked check that the call has no time left for is red: run fewer check
 Run each call of `preflight`, `demo run` and `film pages` with a tool timeout of at least
 600 s.
 
+When a call returns while its command still runs, wait for the end of that command, and do
+not start it again meanwhile.
+
 ## Change commands
 
 `command <name> [<argument>...] --inputs <path>` runs a change command that a module offers,

@@ -5302,6 +5302,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Codex, the tool guard also reads the start of an agent when the tool's namespace stands
+  before its name, such as `collaborationspawn_agent` with newer models. Before, an agent with a
+  `writes` key could start another agent there.
+- Every agent starts without the history of the main session when the runtime offers that, and
+  sessions and agents wait for the end of a command that still runs when its call returns.
+  Before, on Codex, a reviewer could read what the session had concluded, and a session or an
+  agent could go on or start a check again while it still ran.
 - Resolve conflicts takes each merge back when the project's install command fails. Before,
   qory pushed the merge with no test run.
 - When a criterion that a demo shows changes, or is removed, the other demo scenarios follow:
