@@ -1859,7 +1859,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `pull-request`, its checkout is writable, and it has no `qory.review`,
   `qory.review_session` or `qory.hook_session`. A change is a tracked, staged or untracked
   file that git does not ignore, or a changed submodule, outside `.qory/`. The finding is
-  `Commit these changes, then end the session: qory pushes only committed work.`, then
+  `Commit these changes, or remove a result file that a check left, then end the session: qory
+  pushes only committed work.`, then
   `Not committed:` with at most 20 paths and their count. At the third failed check, the
   point is "The run left changes uncommitted." A session of a workflow that the registry
   lists under `writes_in_any_stage` counts in any stage, and a checkout with qory's merge of
@@ -5352,6 +5353,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A result file of the tests that the project does not ignore, such as `junit.xml`, no longer
+  stops a build. The check that runs the tests removes the file that it made, and a step does not
+  count one that is left. A file that the project tracks, or that was there before, stays, and
+  the end check asks to commit or remove it when it is in no commit. The results of each run
+  stay beside its log in `.reports/runs/`, and a red check names the file: "Read the test
+  results in .reports/runs/<id>-0.result."
 - Explore proposes the Fast track also in a run with no target: the full test suite is the
   `test` command in the `qory.yaml` of the folder whose files change. Before, it found no test
   suite there and proposed Standard.

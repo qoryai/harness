@@ -4578,6 +4578,9 @@ test('run targeted in the step checks says when its check failed a test', () => 
     const ran = targeted('tests/lines.check.cjs');
     red(ran, 0, true);
     assert.ok(!ran.lines.some((line) => line.startsWith('Fix ')), ran.out);
+    // The writer checks why the test failed, so the results are named here too.
+    assert.ok(ran.lines.includes('Read the test results in .reports/runs/' +
+      `${recordOf(w, ran).result_files[0]}.`), ran.out);
     assert.deepEqual([recordOf(w, ran).reruns, recordOf(w, ran).logs.length], [[], 1]);
   }
   says(oneLine(skill('running-checks')), 'and no failed test in another file that the result ' +

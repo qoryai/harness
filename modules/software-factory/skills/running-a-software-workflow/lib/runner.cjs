@@ -156,6 +156,32 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   const freshOf = (before, after) => (after &&
     (!before || after.time !== before.time || after.sha256 !== before.sha256) ? after : null);
 
+  // keepResult writes the text of written, what a run wrote to its Result file as freshOf returns
+  // it, beside log, the output file of the run, with .result in place of .log, and returns the
+  // path. The Result file itself does not last: guard of lib/put-back.cjs removes or restores
+  // it, and the next run of the call overwrites it. It returns null with nothing written, which
+  // a file of more than MAX_RESULT_BYTES or a link counts as, and when the copy fails.
+  function keepResult(log, written) {
+    if (!written) return null;
+    const copy = `${log.replace(/\.log$/, '')}.result`;
+    try {
+      fs.writeFileSync(copy, written.text, { flag: 'wx' });
+      return copy;
+    } catch {
+      return null;
+    }
+  }
+
+  // unlinked returns written, or null when a folder of resultFile below cwd is a link.
+  function unlinked(cwd, resultFile, written) {
+    try {
+      return written && fs.realpathSync(path.join(cwd, resultFile)) ===
+        path.join(fs.realpathSync(cwd), resultFile) ? written : null;
+    } catch {
+      return null;
+    }
+  }
+
   // The finding of each fault of a run, each a list of the entries of a record with its fix
   // first: planWords for the command of a kind, with key the key of its limit and file the
   // file of its row on the fast track, proposal.md, or null for the build plan, and
@@ -453,15 +479,16 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // each run by the reader of format. allowed(file) reports whether a file may run alone, and tests
   // lists the paths of the run, or with none the files that git tracks. With repeat false, a file
   // whose run alone is the first run again does not run again. It returns { state, findings,
-  // reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as found returns
-  // them: timedOut is true when a run ran past the deadline, or the deadline came before the
-  // reruns. With only, a test file below cwd, each run is judged by the testcases of that file
-  // alone, as judge does with only. minuteMs is the milliseconds of a minute, and proc the process
-  // table: only a test sets them. plugin is the plugin folder, and words the findings, as judge
-  // takes them. When the first run is stopped, its finding lists the files of passedFiles. With
-  // skipsLater, the caller judges the skipped tests of the first run: skips lists { key, file } of
-  // each, file null when the result file does not name it, and no finding or state counts them.
-  // deadline is the time at which every command of the row stops.
+  // reasons, counts, reruns, result, logs, results, failed, timedOut }, with findings and reasons
+  // as found returns them, results the copies of keepResult of every run, and failed that of the
+  // first run, which has every failed test: timedOut is true when a run ran past the deadline, or
+  // the deadline came before the reruns. With only, a test file below cwd, each run is judged by
+  // the testcases of that file alone, as judge does with only. minuteMs is the milliseconds of a
+  // minute, and proc the process table: only a test sets them. plugin is the plugin folder, and
+  // words the findings, as judge takes them. When the first run is stopped, its finding lists the
+  // files of passedFiles. With skipsLater, the caller judges the skipped tests of the first run:
+  // skips lists { key, file } of each, file null when the result file does not name it, and no
+  // finding or state counts them. deadline is the time at which every command of the row stops.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000, rerun = null,
@@ -486,7 +513,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       const after = stamp(file);
       const judged = (some) => judge({ result, before, after, resultFile, format, minutes,
         capped, only: inFile, secretsOf: () => values, plugin, words, excused: some });
-      return { result, log, written: freshOf(before, after), judged, ...judged(excused) };
+      const written = freshOf(before, after);
+      const copy = keepResult(log, unlinked(cwd, resultFile, written));
+      return { result, log, written, copies: copy ? [copy] : [], judged, ...judged(excused) };
     };
     // fileOf returns the file of a test below cwd: its file in the result file, else its
     // classname as vitest writes it, a path of tests, or as playwright writes it, the end of
@@ -503,6 +532,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const excused = tally(skips.map((one) => one.key));
     const first = skips.length ? { ...run, ...run.judged(excused) } : run;
     const out = { ...first, reruns: [], logs: [first.log], deadline,
+      results: [...first.copies], failed: [...first.copies],
       skips: skips.map((one) => ({ key: one.key, file: fileOf(one) })),
       timedOut: Boolean(first.result.timedOut) };
     if (first.result.timedOut) {
@@ -590,6 +620,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       }
       const again = once(one.text, at + 1, one.args, excused);
       out.logs.push(again.log);
+      out.results.push(...again.copies);
       if (again.result.timedOut) out.timedOut = true;
       const passed = new Set(again.counts ? again.counts.cases
         .filter((test) => test.state === 'passed').map((test) => test.key) : []);
@@ -620,30 +651,35 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
 
   // fast runs the command of a fast check, lint, types or build, or the test command on the
   // fast track, once: its exit status is the result. verb is the kind of run that runs it
-  // again. It returns { state, findings, reasons, result, logs, unknown }, with unknown true for
-  // an exit that exitReason finds.
+  // again. It returns { state, findings, reasons, result, logs, results, failed, unknown }, with
+  // unknown true for an exit that exitReason finds, and results and failed the copies of
+  // keepResult of resultFiles, the Result files that the command can write.
   function fast({
     cwd, kind, command, minutes, logOf, env, words = planWords(kind), verb = kind,
-    minuteMs = 60000, cap = Infinity, proc,
+    minuteMs = 60000, cap = Infinity, proc, resultFiles = [],
   }) {
     const log = logOf(0);
+    const before = resultFiles.map((file) => stamp(path.join(cwd, file)));
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+    const results = resultFiles.map((file, at) => keepResult(at ? logOf(`0-${at}`) : log,
+      unlinked(cwd, file, freshOf(before[at], stamp(path.join(cwd, file)))))).filter(Boolean);
     const lost = exitReason(words, result, minutes, capped);
     const reason = lost || (result.exit === 0 ? null
       : [`Fix what the ${kind} command reports, then run ${verb} again.\nIt exited ` +
         `${result.exit}.`]);
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result,
-      logs: [log], reruns: [], counts: null, unknown: Boolean(lost) };
+      logs: [log], results, failed: results, reruns: [], counts: null, unknown: Boolean(lost) };
   }
 
   // locked runs the command of a locked check once, with no path and no rerun, for at most
   // minutes, and judges it by resultFile, the Result file of targeted in the build plan, read
   // by the reader of format, as a targeted run: green only when the command exits 0 and wrote
   // resultFile with 1 test or more, none skipped or failed. It returns { state, findings,
-  // reasons, counts, result, log }. plugin is the plugin folder, as judge takes it.
+  // reasons, counts, result, log, copy }, with copy that of keepResult. plugin is the plugin
+  // folder, as judge takes it.
   function locked({
     cwd, criterion, command, resultFile, format, minutes, log, env, minuteMs = 60000,
     cap = Infinity, proc, plugin,
@@ -655,7 +691,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
-    return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
+    const after = stamp(file);
+    const copy = keepResult(log, unlinked(cwd, resultFile, freshOf(before, after)));
+    return { result, log, copy, ...judge({ result, before, after, resultFile, format,
       minutes, words: lockedWords(criterion), capped,
       secretsOf: () => secrets.secretValues(env), plugin }) };
   }
@@ -728,7 +766,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // A missing or unreadable result.json, or one of another id or of another pass than pass,
   // first or second, is red with noResult true, as is a stopped step. sha256 is the SHA-256 of
   // the result.json that it judged, else null. It copies the log of the step to log, and sets
-  // the log of the result to null when it cannot. resultFile is the Result file of the step,
+  // the log of the result to null when it cannot, and for a red check the Result file, as copy of
+  // the result. resultFile is the Result file of the step,
   // as the lock has it, and minutes its limit: fromLock is true when the step manifest of the
   // lock gives it. No setting of the session changes that limit, so the line of a timeout
   // names no setting. committed is the path of the Result file shortened for a first line when
@@ -866,9 +905,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       ? regular(path.join(dir, 'result'), MAX_RESULT_BYTES) : null;
     const after = text && sha256Of(text) === data.result_file.sha256
       ? { time: '', sha256: data.result_file.sha256, text: text.toString('utf8') } : null;
-    return { ...judge({ result, before: null, after, resultFile, format, minutes, words,
-      secretsOf, plugin }),
-      ...kept, changed };
+    const judged = judge({ result, before: null, after, resultFile, format, minutes, words,
+      secretsOf, plugin });
+    // qory keeps the step results, so only a red check needs its copy beside the log.
+    return { ...judged, ...kept, changed,
+      copy: judged.state === 'red' ? keepResult(log, after) : null };
   }
 
   // capOf returns the time, in milliseconds since the epoch, at which every command of the

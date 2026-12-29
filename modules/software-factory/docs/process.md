@@ -889,7 +889,7 @@ changes, and `--folder <name>`. This section lists where the code
 holds them.
 
 - A change request with `why` `named` is in this run only
-  (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
+  (`skills/running-a-software-workflow/lib/plan.cjs:91-102`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
   request." (`skills/workflow-implement-plan/SKILL.md:232-245`). In such a folder, `scope
@@ -902,8 +902,8 @@ holds them.
   take back the commits of the change request
   (`skills/running-a-software-workflow/verbs/revert-attempt.cjs`, `ownBase`).
 - The form `<name>: <path>` is that of qory's file references
-  (`skills/running-a-software-workflow/lib/plan.cjs:32-49`). A deliverable has the files of
-  one folder (`skills/running-a-software-workflow/lib/plan.cjs:54-79`). In a run with one
+  (`skills/running-a-software-workflow/lib/plan.cjs:33-50`). A deliverable has the files of
+  one folder (`skills/running-a-software-workflow/lib/plan.cjs:55-80`). In a run with one
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder

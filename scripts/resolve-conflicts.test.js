@@ -606,7 +606,7 @@ function found(workflow, starts, more = {}) {
     start_commits: starts.map((one) => ({ path: one, commit: 'a'.repeat(40) })), ...more } });
   const root = fresh('artifacts');
   write(root, 'index.json', { artifacts: [] });
-  return /^Commit these changes, then end the session:/m
+  return /^Commit these changes, or remove a result file that a check left, then end the session:/m
     .test(call(starts[0], root, 'end', root, '--inputs', inputs).out);
 }
 

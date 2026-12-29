@@ -1539,9 +1539,10 @@ function endsWithPoint(w, call, step) {
   assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
 }
 
-// The first line of the end check on changes that no commit contains.
-const COMMIT_FIX = 'Commit these changes, then end the session: qory pushes only committed ' +
-  'work.';
+// The first two lines of the end check on changes that no commit contains.
+const COMMIT_FIX = 'Commit these changes, or remove a result file that a check left, then end ' +
+  'the session:';
+const COMMIT_WHY = '  qory pushes only committed work.';
 
 // buildInputs writes inputs of w for a Build write session, with pull-request in outputs.json
 // and the members of extra, where extra.outputs replaces the list. It returns the path.
@@ -1607,7 +1608,7 @@ test('after one step done and one step failed, the session does "The submission"
   // Until the session commits the files of the failed step, the end check stops the end.
   const stopped = call('end', w.artifacts, '--inputs', buildInputs(w));
   assert.equal(stopped.status, 1, stopped.out + stopped.err);
-  assert.deepEqual(stopped.out.split('\n').filter(Boolean), [COMMIT_FIX,
+  assert.deepEqual(stopped.out.split('\n').filter(Boolean), [COMMIT_FIX, COMMIT_WHY,
     '  Not committed: tests/header.test.cjs (1 in all)']);
   // The commit of "The end" takes them and leaves no change.
   const kept = commitChanges(w, 'Keep the files of the failed step');
@@ -1696,6 +1697,43 @@ test('a built step whose files are on the branch under another commit ends again
   assert.deepEqual([row.id, row.pass, row.state, row.base, row.commit],
     [id, 2, 'done', head, head]);
   assert.deepEqual(session(w)('resume').lines.slice(0, -1), ['Built: d-1.']);
+});
+
+test('a result file that git does not ignore stops no step, goes with its run, and stops the ' +
+  'end when it is left', () => {
+  const w = work();
+  writeFile(w, '.gitignore', '.pytest_cache/\n');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-a', '-m', 'Ignore less');
+  w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  const data = JSON.parse(read(w.inputs));
+  data.qory.start_commits[0].commit = w.start;
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const call = session(w);
+  const file = path.join(w.repo, 'reports/junit.xml');
+  const status = () => git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all');
+  lockFirst(w, call);
+  assert.equal(status(), '');
+  // A result file from before the run stays, and stops no step begin and no step end. The end
+  // names it, because qory commits what a session leaves, and the skill has it removed.
+  writeFile(w, 'reports/junit.xml', '<testsuite/>\n');
+  assert.equal(call('resume').status, 0);
+  doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES, [], LOCKED_1);
+  assert.equal(status(), '?? reports/junit.xml');
+  assert.equal(notCommitted(call('end', w.artifacts, '--inputs', buildInputs(w))),
+    '  Not committed: reports/junit.xml (1 in all)');
+  contains(section(WORKFLOW, 'The end'), 'Commit every change before you end, but remove an ' +
+    'untracked Result file of a check.');
+  // A run removes the result file that it made.
+  fs.rmSync(path.join(w.repo, 'reports'), { recursive: true });
+  const run = () => call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
+  assert.match(run().lines.at(-1), /: green, 1 test/);
+  assert.equal(fs.existsSync(file), false);
+  // One that the project tracks is put back as it was.
+  writeFile(w, 'reports/junit.xml', '<testsuite/>\n');
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Track the file');
+  assert.match(run().lines.at(-1), /: green, 1 test/);
+  assert.equal(read(file), '<testsuite/>\n');
 });
 
 test('no hook and no signing key of the checkout stops the commit of the session', () => {
@@ -3673,11 +3711,13 @@ fs.cpSync(path.join(CORE, 'agents'), path.join(CORE_FOLDER, 'agents'), { recursi
 composed.runHome(path.join(tmp, 'core-home'));
 const CORE_PLUGIN = composed.pluginAt(path.join(tmp, 'core-home'), CORE_FOLDER);
 
-// notCommitted returns the line after COMMIT_FIX in the output of an end check, or null.
+// notCommitted returns the line after COMMIT_FIX and COMMIT_WHY in the output of an end check, or null.
 function notCommitted(ended) {
   const lines = ended.out.split('\n');
   const at = lines.indexOf(COMMIT_FIX);
-  return at === -1 ? null : lines[at + 1];
+  if (at === -1) return null;
+  assert.equal(lines[at + 1], COMMIT_WHY);
+  return lines[at + 2];
 }
 
 test('the end check of a Build write session lists each kind of change that no commit ' +
@@ -3820,7 +3860,7 @@ test('the end check lists a checkout once, whatever paths of it the session has'
   writeFile(w, 'notes/new.txt', 'new\n');
   const ended = call('end', w.artifacts, '--inputs', buildInputs(w, { start_commits: starts }));
   assert.equal(ended.status, 1, ended.out + ended.err);
-  assert.deepEqual(ended.out.split('\n').filter(Boolean), [COMMIT_FIX,
+  assert.deepEqual(ended.out.split('\n').filter(Boolean), [COMMIT_FIX, COMMIT_WHY,
     '  Not committed: notes/new.txt (1 in all)']);
 });
 
@@ -3840,7 +3880,7 @@ test('the end check looks for no uncommitted work in a read target', () => {
   for (const entry of [{}, { read_only: false }, { read_only: 'yes' }]) {
     const got = ended(entry);
     assert.equal(got.status, 1, JSON.stringify(entry) + got.out);
-    assert.deepEqual(got.out.split('\n').filter(Boolean), [COMMIT_FIX,
+    assert.deepEqual(got.out.split('\n').filter(Boolean), [COMMIT_FIX, COMMIT_WHY,
       '  Not committed: notes/new.txt (1 in all)']);
   }
 });
