@@ -4751,10 +4751,6 @@ test('cap: each skill gives the calls the longest timeout of the tool, and no sk
     assert.match(texts[`software-factory/skills/${skill}/SKILL.md`],
       /Bash call.{0,50} the longest timeout that the tool takes/, skill);
   }
-  // A shell call of Codex returns after 30 seconds at most, while its command goes on.
-  assert.ok(texts['software-factory/skills/running-checks/SKILL.md'].includes('When a call ' +
-    'returns before its command ends, wait for the end of that command, never start it again, ' +
-    'and read no result before.'));
   for (const [file, text] of Object.entries(texts)) assert.doesNotMatch(text, /3600000|3600 s\b/, file);
 });
 

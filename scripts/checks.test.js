@@ -3447,6 +3447,16 @@ test('an agent starts without the history of the main session', () => {
     'runtime offers that, such as with `fork_turns: "none"`.'));
 });
 
+// A shell call of Codex returns after 30 seconds at most, while its command goes on.
+test('a session and an agent wait for the end of a command whose call returned early', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes('When a call returns before ' +
+    'its command ends, wait for the end of that command, never start it again, and read no ' +
+    'result before.'));
+  assert.ok(read('software-factory/skills/running-checks/SKILL.md').includes('Wait for the end ' +
+    'of a command whose call returned early, and never start it again.'));
+});
+
 // Catches: a decided behaviour with no criterion asks the member for a word again or stops
 // Shape, and a review of the record that lets it pass.
 test('a decision that needs a new criterion goes to write-requirements and back, in Shape', () => {

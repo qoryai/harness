@@ -304,8 +304,7 @@ locked check that the call has no time left for is red: run fewer checks per cal
 Run each call of `preflight`, `demo run` and `film pages` with a tool timeout of at least
 600 s.
 
-When a call returns before its command ends, wait for the end of that command, never start it
-again, and read no result before.
+Wait for the end of a command whose call returned early, and never start it again.
 
 ## Change commands
 
