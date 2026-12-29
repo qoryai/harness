@@ -333,6 +333,7 @@ for (const name of ADAPTERS) {
         'deny', 'pass']) {
         assert.equal(typeof adapter[member], 'function', member);
       }
+      if (Object.hasOwn(adapter, OPTIONAL)) assert.equal(typeof adapter[OPTIONAL], 'function');
       assert.ok(typeof adapter.rootSource.env === 'string' || adapter.rootSource.cwd === true);
       for (const fixture of FIXTURES) {
         assert.equal(typeof adapter.fixtures[fixture], 'function', `fixtures.${fixture}`);
