@@ -5356,7 +5356,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A result file of the tests that the project does not ignore, such as `junit.xml`, no longer
   stops a build. The check that runs the tests removes the file that it made, and a step does not
   count one that is left. A file that the project tracks, or that was there before, stays, and
-  the end check asks to commit or remove it when it is in no commit.
+  the end check asks to commit or remove it when it is in no commit. The results of each run
+  stay beside its log in `.reports/runs/`, and a red check names the file: "Read the test
+  results in .reports/runs/<id>-0.result."
 - Resolve conflicts no longer stops when no touched file has a test and the run has no
   acceptance lock, as with no acceptance criteria. It runs only the checks of the build plan.
   Before, it also ran the locked checks, found no lock, and stopped although the tests were

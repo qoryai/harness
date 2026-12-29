@@ -319,6 +319,9 @@ const records = (dir) => {
 };
 const lastRecord = (dir) => records(dir).pop();
 
+// readLine returns the line of a red run on file, the copy of its Result file.
+const readLine = (file) => `Read the test results in .reports/runs/${file}.`;
+
 // ---- run ---------------------------------------------------------------------------------
 
 test('run targeted: a run with zero tests is red', () => {
@@ -1148,10 +1151,16 @@ test('run targeted: a tool that lists its unrun tests stops with SIGINT and name
   };
   const fewer = ['Give run targeted fewer files, or raise command_limits_minutes.targeted_checks ' +
     'in qory.yaml.', '  It ran past its limit of 5 minutes and was stopped.'];
-  assert.deepEqual(stopped('save(); process.exit(130);').lines, [...fewer, '  Leave out these ' +
+  // A stop after the tool wrote its Result file also names the copy of that file.
+  const saved = (options) => {
+    const { lines } = stopped('save(); process.exit(130);', options);
+    assert.match(lines.pop(), /^Read the test results in \.reports\/runs\/\S+-0\.result\.$/);
+    return lines;
+  };
+  assert.deepEqual(saved(), [...fewer, '  Leave out these ' +
     'files: each test passed before the stop.', '  "tests/a.spec.ts"', '  "tests/e.spec.ts"']);
   // With each file passed, no file is left for the next run.
-  assert.deepEqual(stopped('save(); process.exit(130);', { given: [files[0], files[4]] }).lines, fewer);
+  assert.deepEqual(saved({ given: [files[0], files[4]] }), fewer);
   // The result file of an earlier run shows nothing of this one.
   assert.deepEqual(stopped('process.exit(130);', { before: xml }).lines, fewer);
   assert.deepEqual(stopped('save(); process.exit(130);', { name: 'vitest' }).lines, fewer);
@@ -1182,7 +1191,7 @@ test('run targeted: a shell that ends on SIGINT leaves the test tool time to wri
   const got = call(dir, ['run', 'targeted', 'tests/a.spec.ts', 'tests/b.spec.ts'], { minuteMs: 300,
     env: { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` } });
   assert.deepEqual(got.lines.slice(2, -2), ['  Leave out this file: each test passed before the stop.',
-    '  "tests/a.spec.ts"'], got.out);
+    '  "tests/a.spec.ts"', readLine(lastRecord(dir).result_files[0])], got.out);
 });
 
 test('run and probe: at the limit of 60 minutes, a timeout gives a step other than a higher limit', () => {
@@ -7220,6 +7229,7 @@ test('run locked prints its findings in the order and number of the record', () 
     'Fix the code that changes "tests/ac2.test.js" during the check.',
     'Fix the code until the locked check of ac-1 passes.',
     'Run locked again: 2 checks did not run, because a locked file changed during the call.',
+    readLine(lastRecord(dir).checks[0].result_file),
   ]);
   assert.ok(got.lines.includes('Leave this file as it is: it changed during this check and was ' +
     'put back.'), got.out);
@@ -8894,6 +8904,9 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     assert.equal(lastRecord(dir).checks[0].state, 'red');
     // A step folder with no log gives a record with no log.
     assert.equal('log' in lastRecord(dir).checks[0], change.log !== null);
+    // The results that the red check wrote are beside the log.
+    const wrote = change.result !== null && !change.result_file;
+    assert.deepEqual(readResults(dir, got), wrote ? [change.result || junitOf()] : null);
   }
   assert.equal(lastRecord(dir).checks[0].timed_out, true);
   // The line names the Result file of the step in the lock, which qory copied, not the one of
@@ -12364,6 +12377,136 @@ function branchHome(qory) {
 // homeInputs returns --inputs with the inputs.json of the harness home of env, as the skills
 // give it in a run: a verb that reads the build plan stops in a run without it.
 const homeInputs = (env) => ['--inputs', path.join(env.QORY_HARNESS_HOME, 'inputs.json')];
+
+// QUIET is a test tool that prints nothing: `node tool/quiet.js <file>...` runs each file, and
+// only out/junit.xml has the message of a test that failed.
+const QUIET = `
+const fs = require('fs');
+const path = require('path');
+const cases = process.argv.slice(2).map((file) => {
+  let why = '';
+  try { require(path.resolve(file)); } catch (error) { why = error.message; }
+  return '<testcase name="' + file + '" file="' + file + '">' +
+    (why ? '<failure message="' + why + '"/>' : '') + '</testcase>';
+});
+const xml = '<testsuites><testsuite name="t">' + cases.join('') + '</testsuite></testsuites>';
+fs.mkdirSync('out', { recursive: true });
+if (process.env.FAKE_LINK) {
+  fs.writeFileSync(process.env.FAKE_LINK, xml);
+  fs.rmSync('out/junit.xml', { force: true });
+  fs.symlinkSync(process.env.FAKE_LINK, 'out/junit.xml');
+} else fs.writeFileSync('out/junit.xml', xml);
+process.exitCode = xml.includes('<failure') ? 1 : 0;
+`;
+const QUIET_ROW = PLAN({ targeted: '| targeted | `node tool/quiet.js` | `**` | ' +
+  '`out/junit.xml` | junit | none | repository: `package.json` |' });
+const throws = (message) => `throw new Error('${message}');\n`;
+
+// readResults returns the texts of the files that the line "Read the test results in" of got
+// names, in the artifact folder of dir, or null with no such line.
+function readResults(dir, got) {
+  const at = got.lines.findIndex((line) => line.startsWith('Read the test results in '));
+  if (at === -1) return null;
+  const [, one] = /^Read the test results in \.reports\/runs\/(\S+)\.$/.exec(got.lines[at]) || [];
+  const names = one ? [one] : [];
+  if (!one) {
+    assert.equal(got.lines[at], 'Read the test results in these files of .reports/runs/:');
+    for (const line of got.lines.slice(at + 1)) {
+      if (!line.startsWith('  ')) break;
+      names.push(line.trim());
+    }
+  }
+  return names.map((name) =>
+    fs.readFileSync(path.join(dir, '.qory/artifacts/.reports/runs', name), 'utf8'));
+}
+
+test('a red check whose tool prints nothing names a file with the cause', () => {
+  // Catches: a Result file that the check removes, or that a rerun, the next check or the
+  // put-back of a tracked file overwrites, with the only text on why a test failed.
+  const dir = checkout(QUIET_ROW);
+  const web = path.join(dir, '.qory/repositories/example-org/web');
+  fs.mkdirSync(web, { recursive: true });
+  sh(web, 'init', '-q');
+  const quiet = { 'tool/quiet.js': QUIET };
+  const commit = commitFiles(dir, 'checks', { ...quiet, 'tests/one.test.js': throws('one is 3'),
+    'tests/two.test.js': throws('two is 4'), 'tests/ok.test.js': '' });
+  const start = commitFiles(web, 'checks', { ...quiet, 'tests/web.test.js': throws('web is 5') });
+  const targeted = (...given) => call(dir, ['run', 'targeted', ...given]);
+  const one = targeted('tests/one.test.js', 'tests/two.test.js');
+  assert.equal(one.status, 0, one.out);
+  // Nothing else says why. The line names the file of the first run, which has every failed
+  // test, and each run alone has a file of its own in the record.
+  const record = lastRecord(dir);
+  const runs = path.join(dir, '.qory/artifacts/.reports/runs');
+  assert.doesNotMatch(one.out + record.logs.map((log) =>
+    fs.readFileSync(path.join(runs, log), 'utf8')).join(''), /is [34]/);
+  assert.equal(fs.existsSync(path.join(dir, 'out/junit.xml')), false);
+  const whys = (texts) => texts.map((text) => text.match(/\w+ is \d/g));
+  assert.deepEqual(whys(readResults(dir, one)), [['one is 3', 'two is 4']]);
+  assert.deepEqual(whys(record.result_files.map((name) =>
+    fs.readFileSync(path.join(runs, name), 'utf8'))),
+  [['one is 3', 'two is 4'], ['one is 3'], ['two is 4']]);
+  assert.match(one.lines.at(-2), /^The output and the record are in /);
+  // A green check prints nothing new, and its record lists the file.
+  const green = targeted('tests/ok.test.js');
+  assert.match(green.lines.at(-1), /: green, 1 test\.$/);
+  assert.equal(readResults(dir, green), null);
+  assert.match(fs.readFileSync(path.join(runs, lastRecord(dir).result_files[0]), 'utf8'),
+    /tests\/ok\.test\.js/);
+  // run locked has a file for each check, also in a further repository.
+  lockOf(dir, [{ commit, checks: [
+    ...['one', 'ok', 'two'].map((name, at) => ({ criterion: `ac-${at + 1}`,
+      path: `tests/${name}.test.js`, command: `node tool/quiet.js tests/${name}.test.js` })),
+    { criterion: 'ac-4', repository: 'example-org/web', path: 'tests/web.test.js',
+      command: 'node tool/quiet.js tests/web.test.js' }] }]);
+  const locked = call(dir, ['run', 'locked', '--inputs', inputsFile({ qory: {
+    harness_extensions: {}, start_commits: [{ path: dir, commit }, { path: web, commit: start }],
+  } })]);
+  assert.deepEqual(whys(readResults(dir, locked)), [['one is 3'], ['two is 4'], ['web is 5']]);
+  assert.equal(lastRecord(dir).checks.filter((check) => check.result_file).length, 4);
+  // An ignored and a tracked Result file stay where they are, and the line comes too.
+  write(dir, '.gitignore', '.qory/\nout/\n');
+  assert.deepEqual(whys(readResults(dir, targeted('tests/one.test.js'))), [['one is 3']]);
+  assert.ok(fs.existsSync(path.join(dir, 'out/junit.xml')));
+  write(dir, '.gitignore', '.qory/\n');
+  commitFiles(dir, 'results', { 'out/junit.xml': '<testsuites/>\n' });
+  assert.deepEqual(whys(readResults(dir, targeted('tests/two.test.js'))), [['two is 4']]);
+  assert.equal(fs.readFileSync(path.join(dir, 'out/junit.xml'), 'utf8'), '<testsuites/>\n');
+});
+
+test('a Result file behind a link gets no copy, and no line names it', () => {
+  // Catches: a copy that follows a link out of the checkout, on the file or on its folder.
+  const dir = checkout(QUIET_ROW);
+  commitFiles(dir, 'checks', { 'tool/quiet.js': QUIET, 'tests/one.test.js': throws('one is 3') });
+  const outside = path.join(tmp, `outside-${files += 1}`);
+  fs.mkdirSync(outside);
+  const run = (env = {}) => {
+    const got = call(dir, ['run', 'targeted', 'tests/one.test.js'], { env });
+    assert.match(got.lines.at(-1), /: red/, got.out);
+    assert.equal(readResults(dir, got), null);
+    assert.equal(lastRecord(dir).result_files, undefined);
+  };
+  run({ FAKE_LINK: path.join(outside, 'file.xml') });
+  fs.rmSync(path.join(dir, 'out'), { recursive: true, force: true });
+  fs.symlinkSync(outside, path.join(dir, 'out'));
+  run();
+});
+
+test('the test command of qory.yaml keeps the Result file that it wrote', () => {
+  // Catches: a red run of the fast track, which reads no Result file, whose cause goes with it.
+  const dir = checkout(null);
+  commitFiles(dir, 'checks', { 'tool/quiet.js': QUIET, 'tests/one.test.js': throws('one is 3') });
+  const home = fetchHome(JSON.parse(fs.readFileSync(proposed(dir, proposalText(FAST_TRACK, [
+    '| targeted | `node tool/quiet.js` | `**` | `out/junit.xml` | junit | none | repository: ' +
+      '`package.json` |']), { commands: { test: 'node tool/quiet.js tests/one.test.js' } }),
+  'utf8')));
+  const got = call(dir, ['run', 'targeted', '--inputs', home.inputs], { plugin: home.plugin,
+    env: home.env });
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /: red/);
+  assert.match(readResults(dir, got).join(), /one is 3/);
+  assert.equal(fs.existsSync(path.join(dir, 'out/junit.xml')), false);
+});
 
 // The fix and the cause of run targeted and run locked off the base.
 const OFF_TARGETED = 'Write each check with "not_run": "branch-commits", and run none: Verify ' +

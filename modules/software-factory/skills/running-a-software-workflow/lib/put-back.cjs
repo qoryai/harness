@@ -7,8 +7,9 @@
 // - A file that was changed before, or that is in the Files of the running step, stays. Its
 //   line names it.
 // - A new file that git does not track stays, with no line.
-// - A new Result file that git does not track goes, with no line: the check has read it, and a
-//   later commit of every file would take it in. One from before the check stays, with no line.
+// - A new Result file that git does not track goes, with no line: its content is beside the log
+//   of the run (keepResult of lib/runner.cjs), and a later commit of every file would take it
+//   in. One from before the check stays, with no line.
 // When HEAD moved during the check, every other file stays. The state of the check does not change.
 'use strict';
 
