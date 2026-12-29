@@ -37,6 +37,10 @@ section "Checks" of `running-a-workflow` describes, with these forms:
 <skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs command <name> [<argument>...] --inputs <path> [--folder <name>]
     [--in <path>]
+<skill folder>/checks.cjs undo --find <text> [--folder <name or clone>]
+<skill folder>/checks.cjs undo <commit>... --check [--folder <name or clone>]
+<skill folder>/checks.cjs undo <commit>... --inputs <path> [--folder <name>]
+<skill folder>/checks.cjs undo <commit>... --compare --inputs <path> [--folder <name>]
 ```
 
 In a run, the prompt contains the path of the run's inputs, a file that ends in
@@ -97,7 +101,8 @@ the repository's `qory.yaml` sets for the kind, which qory passes in `inputs.jso
 `.qory/change-requests/<name>`, with the rows of `## Commands in <name>`, the commands of that
 folder and the Files that start with `<name>: `. Run them from the working folder. On the
 fast track and with no build plan, `run targeted` with no path runs the `test` command once,
-with no rerun: its exit status is the result. On the fast track, `--row <n>` counts the
+with no rerun: its exit status is the result. With no `test` command, it is red in a kind with
+`needs_tests` in `short-path.json`. On the fast track, `--row <n>` counts the
 `targeted` rows of the approved proposal.
 
 In a session with a Docker daemon (Implement plan, Resolve conflicts), with a `serve` row and
@@ -309,8 +314,8 @@ time, probe a test file that runs faster, or raise `command_limits_minutes.targe
 
 ### Tool timeouts
 
-Give each Bash call of `run`, `probe` and `command` the longest timeout that the tool takes. A
-locked check that the call has no time left for is red: run fewer checks per call.
+Give each Bash call of `run`, `probe`, `command` and `undo` the longest timeout that the tool
+takes. A locked check that the call has no time left for is red: run fewer checks per call.
 
 Run each call of `preflight`, `demo run` and `film pages` with a tool timeout of at least
 600 s.
@@ -393,7 +398,8 @@ of the Files of a build plan. Neither `scope` nor `freeze` commits on the fast t
 your change first. Run `prove --inputs <path>` after your last commit.
 
 It passes only when each path of the commits is of the kind and in no sensitive area that the
-kind may not touch. A change that only adds or removes white space fails.
+kind may not touch. A change that only adds or removes white space fails, but in the last
+four kinds.
 
 - "a document": a Markdown, reStructuredText or AsciiDoc file, or a file such as `README`.
   A file that steers an agent, such as `CLAUDE.md`, is no document.
@@ -408,10 +414,37 @@ kind may not touch. A change that only adds or removes white space fails.
   spacing, border, corner radius and shadow is masked. Layout never counts.
 - "a version update": each changed file is a document, or a file of `dependencies` or
   `infrastructure and pipelines` that `## Track` lists, and one line changes only its version.
+- "a small bug fix": each changed file is one that `## Track` lists, a test or a document.
+- "an undo of a merged change" and "a removal of unused code": each changed file is one that
+  `## Track` lists or a document. A removal may touch `dependencies`.
+- "a tests-only change": each changed file is a test or a document.
+
+For an undo, a passed `prove` prints a line "Compare: undo <commit>... --compare" for each
+folder with commits in `## Track`. The proof of the last four reads no line of a file. A test
+is a file that a pattern of `file_lists` in `short-path.json` matches, in the same upper and
+lower case.
 
 A file that no parser reads has the finding "Propose the standard track". Each finding
 starts with the fix, such as "Take "<path>" out of the commits since the base": take the
 path out as "Scope" lists, then run `prove` again.
+
+## The undo of a merged change
+
+Each `<commit>` is a full commit id.
+
+- `undo --find <text>` prints the full id, the date and the title of each commit whose message
+  has the text, or whose id starts with it.
+- `undo <commit>... --check` changes no file, and prints each file that the reverse of the
+  commits changes.
+- `undo <commit>... --inputs <path>` writes the reverse into the files, and commits nothing.
+- `undo <commit>... --compare --inputs <path>` compares the commits of the change with the
+  reverse, and changes no file. With 0, the change is the reverse. With 1 and the first line
+  "Differs from the reverse:", it prints each file that differs, also a document.
+
+For the first two, `<name or clone>` can be the path that `destination clone` printed. Each
+exits with 1 when its first line starts with "Not found in", "Does not apply cleanly:" or
+"Nothing to undo", and then changed no file. An exit of 3 is a failure of the checks script: its
+first line is the fix.
 
 ## The revert of an attempt
 
