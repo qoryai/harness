@@ -320,7 +320,7 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:190-193`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:91-101`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:95-105`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:251-254`).
@@ -348,7 +348,7 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:134-166`,
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:137-169`,
   `:523-525`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
@@ -362,10 +362,26 @@ and `run targeted` its `test` command, which covers any path
 - "a version update" needs one changed line that differs in its version alone, in the commits or
   in the change of the branch. Any number counts as a version, so the reviewer judges each other
   line (`skills/running-a-software-workflow/lib/proof.cjs`, `versionProof`).
+- The kinds "a small bug fix", "an undo of a merged change", "a tests-only change" and "a
+  removal of unused code" have one proof, which reads their entry in `kind_data` and never the
+  name of the kind (`skills/running-a-software-workflow/lib/proof.cjs`, `filesProof`). It judges
+  the path of each changed file and no line of it: the reviewer reads the lines. To add another
+  kind of this sort, add an entry with these members:
+  - `listed`: whether a file that `## Track` lists passes. A document passes in each of them.
+  - `files`: the name of a list of `file_lists` whose files pass, such as `tests`.
+  - `may_touch`: the sensitive areas that the kind may touch, in a file that `## Track` lists.
+  - `needs_tests`: `run targeted` with no `test` command in `qory.yaml` is red. Add the kind to
+    the kinds with tests in `workflow-implement-fast-track` too.
+  - `fails_first`: the check of a proposal needs a criterion with `Tests` and a `targeted` row,
+    and the check of the acceptance lock needs one check that failed on the start commit
+    (`skills/running-a-software-workflow/types/acceptance-lock.cjs`, `unshown`).
+- `file_lists.tests` in `short-path.json` has the file patterns of tests, with their helpers and
+  fixtures. Upper and lower case count, so that `Latest.java` is no test. To add a language, add
+  its patterns. A test inside a product file, as in Rust, takes the standard track.
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:463-513`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:527-578`).
 
 ## Secrets typed in demo scripts
 
@@ -474,7 +490,7 @@ while it scrolled.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1550-1556`, `:2006-2011`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1562-1568`, `:2018-2023`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -524,7 +540,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1562-1568`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -547,7 +563,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:471-549`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:475-553`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -555,7 +571,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:471-549`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:453-469`, `:485-518`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:457-473`, `:489-522`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:141-168`). qory maps each
@@ -576,7 +592,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:471-549`):
 - Another section with nothing to list has one short line, such as `No reply.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:474-480`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:478-484`).
 
 A step reports what it left out when it ends, and a later step can build that part. So
 `checks.cjs left-out` prints each part of the ledger rows as `- <step>, pass <N>, item <n>:
@@ -586,7 +602,7 @@ submission writer looks for each in the code and writes to `.reports/left-out.md
 one line for each part. Without it, such as when the writer did not start, the section is
 `## Left out when each step ended`, with the list of each step: the report never says that
 nothing is left out when nobody checked
-(`skills/running-a-software-workflow/lib/report-build.cjs:397-451`). In
+(`skills/running-a-software-workflow/lib/report-build.cjs:401-455`). In
 `review-implementation`, the acceptance reviewer gets the lines of `left-out`, so it also
 judges a part that the writer wrongly took as built.
 
@@ -594,7 +610,7 @@ A list `Left out:` in the report of a ledger row ends at the next line that star
 An indented line after an item belongs to that item. Another line after the items makes the
 list unreadable, and the list of each step then has a placeholder line for that row and none of
 the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:226-240`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:230-244`).
 
 When a page that `film pages --due` listed in the session lacks a picture, the report of each
 track ends with `## Changed pages with no picture`, one line for each page, such as
@@ -622,7 +638,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:341-356`, `:821-843`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:341-356`, `:828-850`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work

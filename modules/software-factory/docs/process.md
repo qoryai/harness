@@ -751,7 +751,7 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:149-156`). `film pages --way
+(`skills/workflow-implement-fast-track/SKILL.md:50-55`, `:154-161`). `film pages --way
 start` reads the build ledger, the points, the findings and the pictures, and prints the way
 of the session. With the change built and no open point, finding or missing picture, such as
 after a note that sorts into no point, the session starts no agent. It pushes nothing,
@@ -788,12 +788,12 @@ is `{track: fast-track}`.
   has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
   (`process.yaml:125-130`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:67-69`), and the
+  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:71-73`), and the
   stage ends with `round_limit`, for a member.
 - When `## Track` of the approved proposal has no Fast track change, such as "Standard
   track.", `implement-fast-track` starts no agent and ends with `escalate` and one point,
   which `report-build --fast --escalate` writes: "The approved proposal has no Fast track
-  change." (`skills/workflow-implement-fast-track/SKILL.md:39-43`).
+  change." (`skills/workflow-implement-fast-track/SKILL.md:42-46`).
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
 - A version update can take the fast track when only the versions, the lockfile and the lines
@@ -801,9 +801,15 @@ is `{track: fast-track}`.
   `infrastructure and pipelines`, in the files that `## Track` lists. `implement-fast-track`
   runs lint, types, build and the `test` command before the commit, and a red one takes the
   update back, so qory pushes nothing of it (`skills/workflow-implement-fast-track/SKILL.md`,
-  "The checks of a version update"). An update that cannot be installed, needs a change of
+  "The checks before the commit"). An update that cannot be installed, needs a change of
   code or gets another version than `## Track` states ends the same way, and the member can
   switch to Standard.
+- A small bug fix, an undo of a merged change, a tests-only change and a removal of unused code
+  can take the fast track too, with the same checks before the commit. A run also ends, and the
+  member can switch to Standard, when no test shows the bug, the project has no `test` command,
+  a file changes that `## Track` does not list, or the change needs more than the proposal
+  states. Standard stays for anything new for people, for restructuring, and for the sensitive
+  areas, also when the change is small. Only a removal may touch `dependencies`.
 - The loop of `plan-implementation` has `unless` (`process.yaml:106-110`): a fast-track Build
   has no build plan, also after Request changes at Verify's gate. `write-acceptance-checks`
   runs on both tracks (`process.yaml:111-116`). On the fast track it locks a check of each
@@ -811,7 +817,7 @@ is `{track: fast-track}`.
   checks. `implement-fast-track` keeps them: its proof leaves out each locked check that the
   change adds with the bytes of the lock
   (`skills/running-a-software-workflow/lib/proof.cjs`, `lockedAdds`), and it runs them with
-  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:102-109`).
+  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:106-113`).
   `analyze-feedback` has no track condition: on the fast track, it sorts a person's
   feedback into points before `implement-fast-track` reads them.
 - When no run stored a required output of Build, Qory Apiary runs another round of the last
@@ -867,7 +873,7 @@ holds them.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
   (`skills/running-a-software-workflow/types/build-plan.cjs:391-419`,
-  `skills/running-a-software-workflow/types/proposal.cjs:105-127`).
+  `skills/running-a-software-workflow/types/proposal.cjs:108-130`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
   `step begin`, `step end`, `command`, `checks.cjs commands`, `diff --from` and, on the fast
@@ -881,13 +887,13 @@ holds them.
 - `analyze-request` gives the code explorer, the proposal writer and the proposal reviewer
   the line `Folders:` and the module lines of each folder, so that a fast-track proposal can
   change a file there
-  (`skills/workflow-analyze-request/SKILL.md:176-187`).
+  (`skills/workflow-analyze-request/SKILL.md:190-201`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
   (`skills/workflow-plan-implementation/SKILL.md:118-127`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:167-187`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:169-189`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
@@ -906,8 +912,8 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:99-109`, `:174-186`,
-  `skills/running-a-software-workflow/lib/proof.cjs:613-644`). The developer and the
+  (`skills/workflow-implement-fast-track/SKILL.md:39-41`, `:103-113`, `:179-191`,
+  `skills/running-a-software-workflow/lib/proof.cjs:640-671`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),
