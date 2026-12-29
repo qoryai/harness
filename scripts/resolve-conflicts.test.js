@@ -204,7 +204,7 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   const developer = section('The tests of the touched files', CHECKS);
   const session = section('The tests of the touched files', SHARED);
   inOrder(developer, 'A renamed file counts at its new path, and a deleted file has no test.',
-    'The developer runs `run build`', 'that a `targeted` row matches, one path per call, and ' +
+    'The developer runs `run build`', 'that a `targeted` row matches, one path per call, ' +
     'repairs what its change made red, and reports each other red test with its last ' +
     'line. It never weakens, skips or deletes a test.', '`- <touched file>: ' +
     '<those test files, or none>`.');
