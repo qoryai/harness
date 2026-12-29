@@ -614,13 +614,14 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:338-352`, `:806-828`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:341-356`, `:821-843`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
-verb exits 3. HEAD descends
-from it. The copy has each entry that git ignores in the checkout, such as installed
-packages, but none under `.qory`, and no other untracked file. The verb takes `--folder <name>`
-as `run` does. The last line reads `Ran build on the start commit <commit>: red.`, or green.
+verb exits 3. While qory's merge of the base is in progress, it is the head of the work
+branch before the merge, also with a build ledger (`mergeOf`). HEAD descends from it. The
+copy has each entry that git ignores in the checkout, such as installed packages, but
+none under `.qory`, and no other untracked file. The verb takes `--folder <name>` as `run`
+does. The last line reads `Ran build on the start commit <commit>: red.`, or green.
 
 A session runs it once for a check whose output says that a variable is not set. When the check
 is red there too for the same variables, `report-build --variables <names>`, with or without
@@ -725,8 +726,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:388-425`, `:441-443`, `:458`,
-`:1603-1618`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:392-432`, `:448-450`, `:465`,
+`:1618-1633`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

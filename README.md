@@ -49,8 +49,9 @@ files](https://github.com/qoryai/qory/blob/main/docs/harness.md#the-qoryyaml-fil
 The harness sets neither. In a software-factory workspace, write `stack: software` in the
 `extends` block. The Build stage of that stack runs only on Claude Code. On the Standard
 track, it also needs an image that allows [nested
-Docker](https://github.com/qoryai/qory/blob/main/docs/run.md#nested-docker). To pin `ref` or
-add modules, read [Extend the core stack](docs/extend.md).
+Docker](https://github.com/qoryai/qory/blob/main/docs/run.md#nested-docker). Resolve conflicts
+needs such an image on each track. To pin `ref` or add modules, read [Extend the core
+stack](docs/extend.md).
 
 The harness has hooks for Claude Code, Codex, Gemini CLI, Cursor and Copilot CLI. On all
 five, in a run from Qory Apiary, a hook checks the texts the agents wrote before a session

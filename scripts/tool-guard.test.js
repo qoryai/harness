@@ -6215,7 +6215,7 @@ test('the guard passes the git commands of a step of implement-plan, and each ca
   const checks = '$QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs';
   const commit = 'a'.repeat(40);
   for (const checkout of ['.', '.qory/change-requests/web-12-1a2b3c4d']) {
-    for (const form of [`conflicts '${checkout}' ${commit}`,
+    for (const form of [`conflicts '${checkout}' ${commit}`, `touched '${checkout}' ${commit}`,
       `markers '${checkout}' 'src/list.txt' 'app/[id]/page.tsx'`,
       `restore '${checkout}' ${commit} 'app/[id]/page.tsx' app/i/page.tsx`]) {
       const command = `${checks} paths ${form}`;

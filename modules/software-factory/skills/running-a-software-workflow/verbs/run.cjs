@@ -9,7 +9,7 @@
 // empty start_artifacts, a run with no store, reads the artifact folder of the session. The
 // records go to the artifact
 // folder of the session. See running-checks (SKILL.md) for when a session and an agent run
-// each kind. In a session with a Docker daemon (Implement plan), with a serve row and an App
+// each kind. In a session with a Docker daemon (docker: true), with a serve row and an App
 // address in the build plan, run targeted and run locked start the app for the checks, or use
 // the one that answers at the address, and give each check QORY_APP_ADDRESS (withApp); in
 // Verify, qory starts it before the session. Before the first check of a session, every kind
@@ -28,9 +28,12 @@
 // With --start, run targeted, lint, types and build run the same command in a copy of the
 // checkout at its start commit, outside the working folder, and remove the copy after
 // (startCopy). The start commit is the base of the attempt's first row in the build ledger on
-// the fast track, and the base of the folder's first row on another track (startOf). The copy
-// has the entries of the checkout that git ignores, such as installed dependencies, but none
-// under .qory. The last line says red or green as for the checkout.
+// the fast track, and the base of the folder's first row on another track (startOf). While
+// qory's merge of the base is in progress (mergeOf), it is the head of the work branch before
+// the merge, and in a folder with no targeted command, or with no section of commands in the
+// build plan, run targeted with no path runs the test command of qory.yaml. The copy has the
+// entries of the checkout that git ignores, such as installed dependencies, but none under
+// .qory. The last line says red or green as for the checkout.
 //
 // run targeted compares each skipped test with the start commit, or in a session with no step
 // and after a merge of the base with the base of the branch (skipBase): a test that is skipped
@@ -340,10 +343,11 @@ module.exports = (lib) => {
     if (!atStart) return runIn(io, kind, paths, given, artifacts, again, folder, number, null);
     let copy = null;
     try {
-      return runIn(io, kind, paths, given, artifacts, again, folder, number, (here, read, name) => {
-        copy = startCopy(io, here.top, startOf(io, read, here, name));
-        return copy;
-      });
+      return runIn(io, kind, paths, given, artifacts, again, folder, number,
+        (here, read, name, merge) => {
+          copy = startCopy(io, here.top, merge ? merge.draft : startOf(io, read, here, name));
+          return copy;
+        });
     } finally {
       // An error of the removal is one line, and an error of the copy or the check stays.
       const left = copy && secondRuns.removeCopy(copy, 'run --start');
@@ -352,8 +356,8 @@ module.exports = (lib) => {
   }
 
   // runIn runs the check of run. number is that of --row, or undefined. toStart is null, or with
-  // --start a function of the checkout, the read of --inputs and the folder name that returns
-  // the copy at the start commit.
+  // --start a function of the checkout, the read of --inputs, the folder name and the merge of
+  // mergeOf that returns the copy at the start commit.
   function runIn(io, kind, paths, given, artifacts, again, folder, number, toStart) {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
@@ -391,18 +395,21 @@ module.exports = (lib) => {
     const section = `## ${lib.commandsTitle(place.name)}`;
     // fit returns a finding whose first line names section, cut as folderLines cuts it.
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
-    const plan = lib.readPlan(pinned, { none: true, folder: place.name });
     const here = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
-    const work = toStart ? git.checkout(Missing, { ...io, cwd: toStart(here, read, place.name) },
-      lib.runId) : here;
+    const merge = mergeOf(io, given, here, place);
+    const plan = lib.readPlan(pinned, { none: true, folder: place.name, bare: Boolean(merge) });
+    const work = toStart ? git.checkout(Missing, { ...io,
+      cwd: toStart(here, read, place.name, merge) }, lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
     // targeted takes the test command of qory.yaml, which covers each path; on the fast track
     // the paths of the checks of its criteria, and --row, run with the targeted rows of the
-    // approved proposal's ## Commands.
+    // approved proposal's ## Commands. While a merge of the base is in progress, no push may
+    // lack a test, so with no path a folder with no targeted command takes the test command too.
     const targeted = plan.commands.targeted || [];
-    const full = kind === 'targeted' && plan.none &&
-      !(plan.fast && (paths.length || number) && targeted.length);
+    const full = kind === 'targeted' && (plan.none
+      ? !(plan.fast && (paths.length || number) && targeted.length)
+      : Boolean(merge) && !paths.length && !number && !targeted.some((one) => one.command));
     if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
         [`${section} of the approved proposal has no targeted row.`]);
@@ -626,6 +633,14 @@ module.exports = (lib) => {
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
     }, Boolean(result.unknown), number ? [rowLine(io, number, row)] : []);
+  }
+
+  // mergeOf returns qory's merge of the base in the checkout here of the folder place, as
+  // git.baseMerge returns it, while it is in progress, else null. given is the path of --inputs.
+  function mergeOf(io, given, here, place) {
+    const { merge } = starts.readStart(io.cwd, given, io.env, undefined, undefined, place.folder);
+    const found = git.baseMerge(here.top, io.env, merge);
+    return git.inProgress(here.top, io.env, found) ? found : null;
   }
 
   // startOf returns the start commit of here, the checkout of the folder name of the run, for
