@@ -835,7 +835,10 @@ commit passes while another folder that `## Track` names has one
 `write-acceptance-checks` on the fast track, they take only each new regular file outside
 the sensitive areas that a `targeted` row of the proposal matches: its commits become the
 run's start, which that proof never reads
-(`skills/running-a-software-workflow/verbs/scope.cjs:302-339`). In a session the verb runs
+(`skills/running-a-software-workflow/verbs/scope.cjs:302-339`). A row whose Test files list a
+file also matches each path in its folder with the same name from the first dot, when no
+row's Test files match that path (`skills/running-a-software-workflow/lib/plan.cjs`,
+`matcher`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
 folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:526-547`).
