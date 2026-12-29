@@ -450,11 +450,11 @@ module.exports = (lib) => {
     });
     return [
       ...missed,
-      ...[...blocked(io.root, home, LINE, asking(home, LINE))].map(result('The run stopped on a ' +
-        'criterion that cannot be met as approved and asked no question about it.')),
-      ...[...blocked(io.root, home, CONTRADICTS, asking(home, CONTRADICTS))].map(result('The run ' +
-        'stopped on a criterion that contradicts a newer change on <base> and asked no question ' +
-        'about it.')),
+      ...[...blocked(io.root, home, LINE, asking(home, LINE))].map(result('A criterion can\'t be ' +
+        'met as approved, but the run ended before it asked you what to do. Start it again.')),
+      ...[...blocked(io.root, home, CONTRADICTS, asking(home, CONTRADICTS))].map(result('A ' +
+        'criterion contradicts a newer change on <base>, but the run ended before it asked you ' +
+        'what to do. Start it again.')),
       ...[...blocked(io.root, home, ANSWER, asking(home, ANSWER))].map(result('The run stopped ' +
         'on an answer the build can\'t follow and didn\'t ask what to do.')),
       ...(back.records ? [

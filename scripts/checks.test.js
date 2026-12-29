@@ -8661,9 +8661,9 @@ test('blocked-criterion: the question about a contradicted criterion has its tex
   endFrom(root, harnessHome());
   endFrom(root, harnessHome());
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'))
-    .map((one) => one.text).filter((text) => text.includes('contradicts')), ['The run stopped ' +
-    'on a criterion that contradicts a newer change on release/1.2 and asked no question about ' +
-    'it.']);
+    .filter((one) => one.text.includes('contradicts')), [{ text: 'A criterion contradicts a ' +
+    'newer change on release/1.2, but the run ended before it asked you what to do. Start it ' +
+    'again.', action: 'run_again' }]);
 });
 
 const flatSkill = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills',
@@ -8741,6 +8741,12 @@ test('blocked-criterion: the end check stops a session with the line and no poin
       assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
         'session has no points.json.'), result.out);
     }
+    // The third check writes the point, in the words that a member reads.
+    endFrom(root, harnessHome());
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'))
+      .filter((one) => one.text.includes('criterion')), [{ text: 'A criterion can\'t be met as ' +
+      'approved, but the run ended before it asked you what to do. Start it again.',
+    action: 'run_again' }]);
   }
   const other = blockedRun({ report: null, points: null });
   started(other, {});
