@@ -333,7 +333,8 @@ test('each reviewer gets the files of the pictures, and only the screen reviewer
     for (const name of ['checking-interfaces', 'checking-accessibility']) {
       says(skill(name), 'The pictures, only when your prompt has ' +
         'the line "Pictures of the changed pages: <folder>, with <files>": open each of ' +
-        'those files in that folder as an image, `page-<words>-<width in px>.png`. A long page is there in parts from top to ' +
+        'those files in that folder as an image, `page-<words>-<width in px>.png`. A long page ' +
+        'is there in parts from top to ' +
         'bottom, `-part-<k>` before `.png`: a cut between two parts is no defect.');
       // With no picture, neither writes on the layout.
       assert.doesNotMatch(oneLine(skill(name)), /With no such line, judge/, name);
@@ -431,7 +432,8 @@ test('the reviewers of the screens open pictures only of the folder in the promp
   'nothing on a layout with no picture', () => {
   for (const [name, area] of [['interface-reviewer', 'checking-interfaces'],
     ['accessibility-reviewer', 'checking-accessibility']]) {
-    says(agent(name), 'It can also have the line "Pictures of the changed pages: <folder>, with <files>"');
+    says(agent(name), 'It can also have the line "Pictures of the changed pages: <folder>, ' +
+      'with <files>"');
     // Missing pictures are no stop: a reviewer with no report ends the run.
     says(section(agent(name), 'Stop conditions'), 'With no `previous_findings`, the stage has');
     assert.doesNotMatch(section(agent(name), 'Stop conditions').split('With no ')[0], /[Pp]icture/);

@@ -123,8 +123,8 @@ function partsOf(root, file, folder = placeOf(root, path.dirname(file))) {
 }
 
 // gathered returns the new folder FOLDER/pictures-pages below root with the pictures of each
-// folder of sources for an agent, as { folder, names }: the parts of each that is cut, and a copy
-// of each other one, with their file names. It returns null with no picture, or when one cannot be read or written.
+// folder of sources for an agent, as { folder, names } with the file names: the parts of each that
+// is cut, and a copy of each other one. It returns null with none, or when one cannot be used.
 function gathered(root, sources) {
   const folder = path.join(root, FOLDER, 'pictures-pages');
   try {
