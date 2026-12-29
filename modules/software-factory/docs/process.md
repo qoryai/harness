@@ -572,10 +572,10 @@ Fast track, `implement-fast-track` gives them to the developer, who makes the lo
 also one that a point of feedback asked for: that point is closed. No other workflow of Build
 passes a line above "Went back:" to an agent. `inputs` may list the return of a later stage,
 such as Verify, beside it, which has no `go_back` point: `implement-plan` takes these entries,
-and `fixes` the others. With that line the planner starts also when no criterion changed since the lock, and `step begin` gets
-the file of the verdict, so one go-back is planned once. The planner then rewords the
-criterion, plans another way, or reports that it is blocked, which ends with the
-planner's question. `fixes` exits with 3 when it cannot read that verdict.
+and `fixes` the others. With that line the planner starts also when no criterion changed since
+the lock, and `step begin` gets the file of the verdict, so one go-back is planned once. The
+planner then rewords the criterion, plans another way, or reports that it is blocked, which
+ends with the planner's question. `fixes` exits with 3 when it cannot read that verdict.
 
 A screen file that a step changed outside the Files of its plan is restored and is in no
 commit. `checks.cjs screens <id>` writes its path to `.reports/outside-files.md`, the step
