@@ -305,6 +305,17 @@ test('undo: a change in the working folder is not written over, whatever hides i
   write(dir, 'docs/b.txt', 'untracked\n');
   refused('docs/b.txt');
   assert.equal(read(dir, 'docs/b.txt'), 'untracked\n');
+  // A staged change counts, also when the file itself is as in HEAD.
+  fs.rmSync(path.join(dir, 'docs/b.txt'));
+  sh(dir, 'update-index', '--no-assume-unchanged', 'src/a.txt');
+  write(dir, 'src/a.txt', 'staged\n');
+  sh(dir, 'add', 'src/a.txt');
+  const staged = sh(dir, 'ls-files', '-s');
+  write(dir, 'src/a.txt', lines({ 5: 'one' }));
+  refused('src/a.txt');
+  assert.equal(sh(dir, 'ls-files', '-s'), staged);
+  sh(dir, 'reset', '-q');
+  fs.mkdirSync(path.join(dir, 'docs'), { recursive: true });
   // A link in place of a folder leads no write out of the checkout.
   const outside = path.join(tmp, 'elsewhere');
   fs.mkdirSync(outside, { recursive: true });
@@ -370,6 +381,92 @@ test('undo: a submodule, a file that becomes a folder and the first commit do no
   const first = sh(dir, 'rev-list', '--max-parents=0', 'HEAD');
   assert.equal(undo(dir, [first, '--check']).lines[0],
     'Does not apply cleanly: the commit is the first of the repository.');
+});
+
+// based returns the member branch_base of the commit id of dir.
+const based = (dir, id) => ({ commit: id, tree: sh(dir, 'rev-parse', `${id}^{tree}`) });
+
+test('undo --compare: the committed reverse is one, and each other file is a difference', () => {
+  const dir = repository();
+  const one = change(dir, 'One', { 'src/a.txt': lines({ 5: 'one' }), 'new.txt': 'new\n' });
+  const two = change(dir, 'Two', { 'src/a.txt': lines({ 5: 'two' }) });
+  const start = change(dir, 'Later', { 'src/a.txt': lines({ 5: 'two', 20: 'later' }) });
+  const at = home(dir, {}, { branch_base: based(dir, start) });
+  const compare = (run = at, folder = []) => undo(dir, [one, two, '--compare', '--inputs',
+    'INPUTS', ...folder], { at: run });
+  // Before the commit, HEAD has none of the reverse.
+  const none = compare();
+  assert.equal(none.status, 1, none.err);
+  assert.deepEqual(none.lines, ['Differs from the reverse:', 'new.txt', 'src/a.txt']);
+  assert.equal(undo(dir, [one, two, '--inputs', 'INPUTS'], { at }).status, 0);
+  write(dir, '.qory/note', 'left out\n');
+  const head = commit(dir, 'Undo');
+  const equal = compare();
+  assert.equal(equal.status, 0, equal.out + equal.err);
+  assert.deepEqual(equal.lines, [`The change is the reverse of ${one.slice(0, 12)}, ` +
+    `${two.slice(0, 12)}.`]);
+  assert.equal(sh(dir, 'status', '--porcelain') + sh(dir, 'rev-parse', 'HEAD'), head);
+  // With no branch_base, the start commit of the session counts.
+  assert.equal(compare(home(dir, {}, { start_commits: [{ path: dir, commit: start }] })).status, 0);
+  // A session that starts on the undone commit has nothing to compare with, so it is no pass.
+  assert.equal(compare(home(dir)).status, 1);
+  assert.equal(compare(home(dir, {}, { start_commits: [] })).status, 3);
+  // A document beside it, a file that is not undone and one that is undone in another way.
+  change(dir, 'More', { 'docs/note.md': 'note\n', 'new.txt': 'new\n',
+    'src/a.txt': lines({ 5: 'other', 20: 'later' }) });
+  const more = compare();
+  assert.equal(more.status, 1);
+  assert.deepEqual(more.lines, ['Differs from the reverse:', 'docs/note.md', 'new.txt',
+    'src/a.txt']);
+  assert.equal(undo(dir, [one, '--compare', '--check']).status, 2);
+  assert.equal(undo(dir, [one, '--compare']).status, 2);
+});
+
+test('undo --compare: a base that was merged into the branch later is no difference', () => {
+  const dir = repository();
+  const id = change(dir, 'One', { 'src/a.txt': lines({ 5: 'one' }) });
+  const cut = change(dir, 'Later', { 'docs/b.txt': 'later\n' });
+  sh(dir, 'checkout', '-q', '-b', 'work');
+  assert.equal(undo(dir, [id, '--inputs', 'INPUTS'], { at: home(dir) }).status, 0);
+  const draft = commit(dir, 'Undo');
+  sh(dir, 'checkout', '-q', 'main');
+  const tip = change(dir, 'Base', { 'src/a.txt': lines({ 5: 'one', 25: 'base' }), 'base.txt': 'x\n' });
+  sh(dir, 'checkout', '-q', 'work');
+  sh(dir, 'merge', '-q', '--no-ff', '-m', 'Merge main', 'main');
+  const compare = (qory) => undo(dir, [id, '--compare', '--inputs', 'INPUTS'],
+    { at: home(dir, {}, qory) });
+  // qory gives the merged base as branch_base after a merge with no conflict.
+  assert.equal(compare({ branch_base: based(dir, tip) }).status, 0);
+  // After one with conflicts, branch_base stays, and merge_start has the merge.
+  const merge = sh(dir, 'commit-tree', `${draft}^{tree}`, '-p', draft, '-p', tip, '-m', 'start');
+  assert.equal(compare({ branch_base: based(dir, cut), merge_start: merge }).status, 0);
+  // A merge that no member tells of shows what it brought.
+  assert.deepEqual(compare({ branch_base: based(dir, cut) }).lines, ['Differs from the reverse:',
+    'base.txt', 'src/a.txt']);
+});
+
+test('undo --compare: a start commit that has the undo already is no pass', () => {
+  const dir = repository();
+  const id = change(dir, 'One', { 'src/a.txt': lines({ 5: 'one' }) });
+  assert.equal(undo(dir, [id, '--inputs', 'INPUTS'], { at: home(dir) }).status, 0);
+  commit(dir, 'Undo');
+  const got = undo(dir, [id, '--compare', '--inputs', 'INPUTS'], { at: home(dir) });
+  assert.equal(got.status, 1);
+  assert.deepEqual(got.lines,
+    ['Nothing to undo: the start of the change does not have these changes.']);
+});
+
+test('undo --compare: a shallow checkout gets the history below the base', () => {
+  const dir = repository();
+  const id = change(dir, 'One', { 'src/a.txt': lines({ 5: 'one' }) });
+  pad(dir, 120);
+  const work = serve(dir, 'example/compare', path.join(tmp, 'work-compare'));
+  const start = sh(work, 'rev-parse', 'HEAD');
+  write(work, 'src/a.txt', lines());
+  commit(work, 'Undo by hand');
+  const at = home(work, { target: target('example/compare') }, { branch_base: based(work, start) });
+  const got = undo(work, [id, '--compare', '--inputs', 'INPUTS'], { at });
+  assert.equal(got.status, 0, got.out + got.err);
 });
 
 test('undo --find: prints id, date and title of each commit with the text or the short id', () => {

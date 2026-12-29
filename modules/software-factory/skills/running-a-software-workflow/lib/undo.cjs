@@ -107,6 +107,7 @@ module.exports = (lib) => {
       .trim();
     const objects = path.resolve(top, at(['--git-path', 'objects']));
     const shallow = path.resolve(top, at(['--git-path', 'shallow']));
+    const index = path.resolve(top, at(['--git-path', 'index']));
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'qory-undo-')));
     try {
       const run = (args, options = {}) => git.git(dir, args,
@@ -119,7 +120,8 @@ module.exports = (lib) => {
       const mine = path.join(dir, 'shallow');
       if (fs.existsSync(shallow)) fs.copyFileSync(shallow, mine);
       ok(['update-ref', 'refs/heads/start', head]);
-      return work({ top, dir, head, run, ok, address, objects, shallow, mine, env: io.env });
+      return work({ top, dir, head, run, ok, address, objects, shallow, mine, index,
+        env: io.env });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -180,23 +182,56 @@ module.exports = (lib) => {
     return { rows, searched };
   }
 
-  // missing returns { ids, searched } of the commits of ids that are not in the history of HEAD
-  // with the commit before them, after it fetched history, or null when each one is.
-  function missing(space, ids) {
+  // missing returns { ids, searched } of the commits of ids that are not in the history of from()
+  // with the commit before them, after it fetched history, or null when each one is. from
+  // returns a commit, HEAD by default, and is read again after each fetch.
+  function missing(space, ids, from = () => space.head) {
     const lacks = () => {
       const cut = new Set(ends(space));
-      return ids.filter((id) => cut.has(id) || !git.descends(space.dir, space.env, id, space.head));
+      const base = from();
+      return ids.filter((id) => cut.has(id) || !git.descends(space.dir, space.env, id, base));
     };
     const searched = search(space, () => !lacks().length);
     return searched === null ? null : { ids: lacks(), searched };
   }
 
-  // reverse returns the undo of ids, commits that missing found: { changes }, each { file, old,
-  // now, oldId, newId } from HEAD, or { why, files } when it does not apply. git merge-tree
-  // takes only commits before git 2.45, so each tree becomes a commit of the space.
-  function reverse(space, ids) {
+  // startOf returns a function that returns the commit where the change of the branch starts in
+  // the checkout of space, for start, what readStart of lib/start.cjs returns for its folder. As
+  // the proof of the fast track, it takes branch_base, but the start commit for the folder of the
+  // work item's source change request and with no branch_base. After a merge of the base, that is
+  // the head of the merged base (baseCommit of lib/git.cjs), so what the merge brought is no
+  // difference.
+  function startOf(io, space, start) {
+    if (start.branchBase && !start.source) {
+      return () => git.baseCommit(space.dir, space.env, start);
+    }
+    const commit = starts.baseOf(io, 'undo', { top: space.top, commit: space.head }, undefined,
+      start);
+    if (!commit) {
+      throw new Missing('Report to a member: the run does not have the commit where the change ' +
+        'starts.', ['inputs.json has no qory.branch_base and no start commit.']);
+    }
+    return () => commit;
+  }
+
+  // compare returns the files, .qory left out, that differ between HEAD and the reverse of ids
+  // made on the commit base, as { files }, or what reverse returns when it does not apply or
+  // changes nothing.
+  function compare(space, ids, base) {
+    const made = reverse(space, ids, base);
+    if (made.why || !made.changes.length) return made;
+    const { changes, files } = changesOf(space, made.commit, space.head);
+    return { ...made, files: [...changes.map((one) => one.file), ...files]
+      .filter((file) => !git.isQory(file)) };
+  }
+
+  // reverse returns the undo of ids, commits that missing found, on the commit from: { changes,
+  // commit }, with each change { file, old, now, oldId, newId } from from to commit, or { why,
+  // files } when it does not apply. git merge-tree takes only commits before git 2.45, so each
+  // tree becomes a commit of the space.
+  function reverse(space, ids, from = space.head) {
     let rest = [...new Set(ids)];
-    let commit = space.head;
+    let commit = from;
     while (rest.length) {
       // The newest first: the commits that are no ancestor of another one.
       const newest = space.ok(['merge-base', '--independent', ...rest]).split('\n')
@@ -217,17 +252,18 @@ module.exports = (lib) => {
         commit = space.ok(['commit-tree', tree, '-m', 'undo']).trim();
       }
     }
-    const { changes, files } = changesOf(space, commit);
+    const { changes, files } = changesOf(space, from, commit);
     if (files.length) return { why: 'undo cannot write these files', files };
-    const stopped = blocked(space, commit, changes);
-    return stopped.length ? { why: 'undo cannot write these files', files: stopped } : { changes };
+    const stopped = blocked(space, from, commit, changes);
+    return stopped.length ? { why: 'undo cannot write these files', files: stopped }
+      : { changes, commit };
   }
 
-  // changesOf returns { changes, files }: the paths that differ between HEAD and commit, and in
-  // files each one whose name is not UTF-8.
-  function changesOf(space, commit) {
+  // changesOf returns { changes, files }: the paths that differ between the commits from and
+  // commit, and in files each one whose name is not UTF-8.
+  function changesOf(space, from, commit) {
     const out = git.names(space.ok(['diff-tree', '-r', '-z', '--no-renames', '--raw',
-      space.head, commit], { raw: true }));
+      from, commit], { raw: true }));
     const changes = [];
     const files = [];
     for (let at = 0; at + 1 < out.length; at += 2) {
@@ -244,7 +280,7 @@ module.exports = (lib) => {
   // folder, a file that becomes a folder or the other way round, a file with a filter such as
   // Git LFS, ident, another encoding or CRLF line ends, whose file differs from its blob, and a
   // file whose lines were merged although an attribute names another way to merge it.
-  function blocked(space, commit, changes) {
+  function blocked(space, from, commit, changes) {
     const all = new Set(changes.map((one) => one.file));
     const files = new Set(changes.filter(({ file, old, now }) => old === MODULE ||
       now === MODULE || git.isQory(file) || above(file).some((one) => all.has(one)) ||
@@ -263,7 +299,7 @@ module.exports = (lib) => {
       eol: (value) => value === 'crlf',
       merge: (value, file) => !['unspecified', 'set', 'text'].includes(value) && merged.has(file) };
     // The attributes before and after, as the undo can change .gitattributes too.
-    for (const tree of all.size ? [space.head, commit] : []) {
+    for (const tree of all.size ? [from, commit] : []) {
       const out = space.ok(['check-attr', `--source=${tree}`, '-z', '--stdin', ...ATTRIBUTES],
         { input: [...all].join('\0') }).split('\0');
       for (let at = 0; at + 2 < out.length; at += 3) {
@@ -274,13 +310,17 @@ module.exports = (lib) => {
   }
 
   // write writes changes into the files of the checkout, and stages and commits nothing. It
-  // throws Missing, and changes nothing, when a file differs from HEAD or a new path is taken.
+  // throws Missing, and changes nothing, when a file or its index entry differs from HEAD or a
+  // new path is taken.
   function write(space, changes, shown) {
     const blob = (mode, id) => (mode === NONE ? null
       : space.ok(['cat-file', 'blob', id], { raw: true }));
     const files = changes.map((one) => ({ ...one, at: path.join(space.top, one.file),
       before: blob(one.old, one.oldId), after: blob(one.now, one.newId) }));
-    const changed = files.filter((one) => !untouched(space.top, one));
+    // The index is read with the empty config of the space, and nothing writes it.
+    const staged = new Set(space.ok(['diff-index', '--cached', '--name-only', '-z',
+      '--no-renames', space.head], { index: space.index }).split('\0'));
+    const changed = files.filter((one) => staged.has(one.file) || !untouched(space.top, one));
     if (changed.length) {
       throw new Missing('Commit or undo each change of these files, then run undo again.',
         changed.slice(0, 10).map((one) => shown(one.file)));
@@ -324,5 +364,5 @@ module.exports = (lib) => {
       fs.readFileSync(at).equals(before);
   }
 
-  return { within, find, missing, reverse, write };
+  return { within, find, missing, startOf, compare, reverse, write };
 };
