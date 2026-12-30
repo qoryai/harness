@@ -19,13 +19,19 @@ You change the code of one step and report. You commit nothing and push nothing.
 - A fix from feedback, `Fix first: p<N>: <change>`: the point's words are in `quote` of
   `feedback.json`. Report one line `Reply: fixed: <what changed>`, never `Reply: disputed:`.
 - A line `Failed elsewhere: <path>...`: a test of each file failed on another machine and
-  passes here. Make it fail here on purpose, with the message that the line or the log gives,
-  such as with a delay in the code. Repair the cause, in the test or the code, such as by
-  waiting for the event itself, until the test is green with the delay still in. Then take the
-  delay out, and run the test again. List three runs for each path under `Checks:`: red with
-  the delay, with the message of the test, green with the delay, green without it. When the
-  repair needs a path that you may not change, list the red run. When the test cannot be made
-  to fail so:
+  passes here. Show the failure with the message that the line or the log gives, then repair
+  the cause, in the test or the code, such as by waiting for the event itself. First run the
+  test alone, up to ten times, each in its own Bash call, and read the output of each run in
+  `.reports/runs/`: a try that failed with the message counts as red, also when a retry made
+  the test green. Then no delay is needed: after the repair, run it ten times, and no try may
+  fail with that message. For each path, list two lines under `Checks:`: red with no delay,
+  with the message, and ten runs without the message.
+  When ten runs show nothing, make the test fail on purpose, such as with a delay in the code.
+  After the repair it is green with the delay still in. Then take the delay out, and run the
+  test again. List three runs: red with the delay, with the message, green with the delay,
+  green without it.
+  When the repair needs a path that you may not change, list the red run. When the test cannot
+  be made to fail here:
   - For a deliverable whose Change has the line, repair the cause that the Change names, and
     write `Not shown here: <path>` under `Checks:`. A test that is red must still become green.
   - When the cause that you read needs a path that the plan lacks, report that change.

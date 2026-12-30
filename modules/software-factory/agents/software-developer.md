@@ -196,7 +196,7 @@ Files:
 
 Checks:
 - <the check>: <green, red or not run>; record <id>; "<its last line>"
-  <the message of the test, when it is red with a delay>
+  <for a line "Failed elsewhere:", the message of the red test>
   <the line "Name these files in your report" and each file, when the check prints it>
 
 Change: <what you changed, or why the finding is not true>

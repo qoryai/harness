@@ -125,7 +125,8 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    per cause. Keep none for any other file.
 5. Run the calls of the check, of each check that passed in step 5 of "The order of the run",
    and of each that a commit of this session fixed, each once. Before them, run the log
-   call of the check ten times, up to the first that is not green.
+   call of the check ten times, up to the first that is not green. It is red too when its
+   output in `<folder>/.reports/runs/` has a try that failed with the log's message.
 6. With a log, run the `git add` of "The end", then read `git diff HEAD`. With a delay made
    for the proof, or a test that is weaker or waits or retries more, do "A check that stays
    failing".
@@ -145,12 +146,13 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    `git reset -q <head>`, never with `--hard`, and do "A check that stays failing".
 
 With `blocked`, a call of step 5 that is red or whose last line says "not run", no change to
-commit, or a report on "Failed elsewhere:" that lacks one of the three runs of a path, red
-with the delay, green with it and green without it, do "A check that stays failing". With 2
-or 3 from a call outside step 7, end as "Failures" lists. A call is red when it exits with 1,
-when its last line says red, or for a log call when that line has "green only alone". A `run
-targeted` that says "not run" is not red and not green: each of its tests was skipped before
-the change too, and the developer's report names their files.
+commit, or a report on "Failed elsewhere:" that has for a path neither a red run with no
+delay and ten runs without the message, nor three runs, red with the delay, green with it and
+green without it, do "A check that stays failing". With 2 or 3 from a call outside step 7,
+end as "Failures" lists. A call is red when it exits with 1, when its last line says red, or
+for a log call when that line has "green only alone". A `run targeted` that says "not run" is
+not red and not green: each of its tests was skipped before the change too, and the
+developer's report names their files.
 
 ## A check that stays failing
 
