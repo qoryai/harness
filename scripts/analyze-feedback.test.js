@@ -1059,7 +1059,8 @@ test('feedback points prints each point that has not ended, and one group per so
   assert.equal(result.status, 0);
   // The words of the point's quote follow its line, for the line of review-implementation.
   assert.deepEqual(result.lines, [FIX, 'Words of p1: The export has no header row',
-    JSON.stringify({ ...GROUP, record: ['ac-2'] }), 'Open points: 1 to fix; 1 group of criterion changes.']);
+    JSON.stringify({ ...GROUP, record: ['ac-2'] }),
+    'Open points: 1 to fix; 1 group of criterion changes.']);
   const none = points(store());
   assert.deepEqual([none.status, none.lines],
     [0, ['Open points: 0 to fix; 0 groups of criterion changes.']]);
@@ -1335,7 +1336,8 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   assert.ok(flat(SORTING).includes('A request to remove the locked check of a criterion, or ' +
     'one that only a changed criterion can meet, changes that criterion.'));
   for (const phrase of ['"Record:" is "AC-3 is withdrawn.", and "Why:" is "You asked to ' +
-    'remove its test."', '"Blocked: outside the fast track: "<words>" is not <kind>: <reason>", do ' +
+    'remove its test."',
+  '"Blocked: outside the fast track: "<words>" is not <kind>: <reason>", do ' +
     'steps 4 to 8, run no step 9 or 10, and end as "Points" lists with one `run_again` point',
     'For each new point with the sort `outside`, also give it the line "<id>: the Fast track ' +
     'does not build this request."']) {

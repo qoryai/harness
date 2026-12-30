@@ -840,7 +840,8 @@ is `{track: fast-track}`.
   the change, so that the member sees it and can undo it, but none for an option that they
   picked (`skills/workflow-analyze-feedback/SKILL.md`, "Criterion changes"). A new criterion
   or demo scenario is outside the fast track. With the last `Tests` criterion withdrawn,
-  `write-acceptance-checks` stores a lock with no checks, and the developer deletes the test.
+  `write-acceptance-checks` stores a lock with no checks, and the developer deletes the
+  test.
 
 - Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:95-100`).
   Qory Apiary does not wait for a skipped input, so Build starts on a work item with a
