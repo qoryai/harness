@@ -595,7 +595,7 @@ while it scrolled.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1566-1572`, `:2022-2027`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1568-1574`, `:2024-2029`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -645,7 +645,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1566-1572`). With no colour, or
+form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1568-1574`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -867,7 +867,7 @@ folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and t
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
 `--folder` (`skills/running-a-software-workflow/verbs/run.cjs:414-456`, `:472-474`, `:489`,
-`:1679-1694`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`:1681-1696`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

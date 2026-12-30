@@ -48,7 +48,7 @@ In Verify, qory hashes the `read_only` places of each step before and after the 
 binds them read-only in the step container (`qory cmd/steprun.go:186-194`,
 `qory internal/stepclone/stepclone.go:1-7`). The step of each check in the step manifest
 of the lock lists every locked file as a `read_only` place
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1525-1534`). The step `film`
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1527-1536`). The step `film`
 lists none: it reads no locked file. A file beside the checks that is not locked has
 neither a hash nor a read-only bind: a check can change it and restore it, and no hash or
 review shows the change.
@@ -72,7 +72,7 @@ of a further repository: no review copy holds its folder, which is under
 ## Files that the lock leaves free
 
 The lock holds only the file of each check
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1378-1379`). It holds no
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1380-1381`). It holds no
 helper, fixture, setup file, config of the test runner, dependency list or lockfile, whether
 the start commit has the file or the check writer adds it. The build may change such a
 file, and no hash shows the change. In the second run, a further repository that has helpers
@@ -92,7 +92,7 @@ and no check is no part of the put-back.
   names or holds. Elsewhere, only Build's review and the tamper review read its change.
 - The second run keeps, as the change has them, each file that a Files cell names and each
   file below a folder cell
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1555-1561`). Any other file
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1557-1563`). Any other file
   that the build changes in a check folder is put back as on its base commit. A locked check
   that needs that change gives another result in the second run, which is a finding. A
   folder cell at or above a check folder keeps the whole check folder, so the second run
@@ -136,7 +136,7 @@ another folder of the run is the head of that folder when the checks were locked
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
   temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:618`),
   and a step container of qory in Verify. In Build, each check runs once, with no rerun
-  (`skills/running-a-software-workflow/lib/runner.cjs:691-697`). In Verify, when the app
+  (`skills/running-a-software-workflow/lib/runner.cjs:694-700`). In Verify, when the app
   started, a check that exits with a status other than 0 runs once more in the same pass, and
   that result counts (`qory docs/run.md`, "A second run of a locked check", at `e9f6c5a9`).
   A check whose state differs between `run locked` and `run locked --second-run` is a finding
@@ -144,10 +144,10 @@ another folder of the run is the head of that folder when the checks were locked
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2066-2074`). Any other lock
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2068-2076`). Any other lock
   that records no `build_plan` fails `lock --verify` with "Lock the checks again: the lock
   records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2326-2334`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2328-2336`).
 
 ## The cache of the lock
 
