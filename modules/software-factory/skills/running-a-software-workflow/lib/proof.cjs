@@ -113,43 +113,41 @@ module.exports = (lib) => {
   }
 
   // lockedOnly returns the set of the files of locked checks that the change of ctx has: a
-  // locked check is no change of the kind. Such a file has the bytes that locked() gives its
-  // path, or is deleted and has no entry there, as the test of a removed criterion; and it was
-  // absent at the base, or had there the bytes that before() gives its path. When before()
-  // returns null, as in qory's check before the push, a deleted file is one that the work branch
-  // added: the tree of ctx.cut, the branch_base, lacks it too. Any other changed file stays in
-  // the proof. It calls locked and before, which can pull, only for a change that needs them.
+  // locked check is no change of the kind. Such a file was absent at the base or at ctx.cut,
+  // the branch_base. It has the bytes that locked() gives its path, or it is deleted, as the test
+  // of a removed criterion: it has no entry there, and at the base it had the bytes that before()
+  // gives its path. before() returns null in qory's check before the push, where each deleted file
+  // that the branch added counts. Any other changed file stays in the proof. It calls locked and
+  // before, which can pull, only for a file that can be one.
   function lockedOnly(ctx, locked, before) {
     const out = new Set();
     const changes = fileChanges(ctx, ctx.base, ctx.head);
-    if (!changes.length) return out;
+    const names = changes.some((one) => !ZERO.test(one.oldBlob)) ? cutFiles(ctx) : null;
+    const own = changes.filter((one) => ZERO.test(one.oldBlob) ||
+      (names && !names.has(one.file)));
+    if (!own.length) return out;
     const has = (list, file, sha) => {
       const hashes = list.filter((one) => one.path === file).map((one) => one.sha256);
-      if (!hashes.length) return false;
-      const bytes = blob(ctx, sha);
+      const bytes = hashes.length ? blob(ctx, sha) : null;
       return Boolean(bytes) &&
         hashes.includes(crypto.createHash('sha256').update(bytes).digest('hex'));
     };
     const now = locked();
-    const ends = changes.filter((one) => (ZERO.test(one.blob)
-      ? !now.some((check) => check.path === one.file) : has(now, one.file, one.blob)));
-    const old = ends.some((one) => !ZERO.test(one.oldBlob)) ? before() : [];
-    const there = old === null ? changedFromCut(ctx) : null;
-    for (const one of ends) {
-      if (ZERO.test(one.oldBlob) || (there ? ZERO.test(one.blob) && !there.has(one.file)
-        : has(old || [], one.file, one.oldBlob))) out.add(one.file);
+    const isGone = (one) => ZERO.test(one.blob) && !now.some((check) => check.path === one.file);
+    const old = own.some(isGone) ? before() : [];
+    for (const one of own) {
+      if (ZERO.test(one.blob) ? isGone(one) && (old === null || has(old, one.file, one.oldBlob))
+        : has(now, one.file, one.blob)) out.add(one.file);
     }
     return out;
   }
 
-  // changedFromCut returns the set of the paths that differ between ctx.cut and the head of ctx,
-  // or null when the checkout has no such tree. A deleted file that it lacks is in neither.
-  function changedFromCut(ctx) {
-    const tree = ctx.cut && ctx.cut.tree;
-    if (!tree || git.git(ctx.top, ['cat-file', '-e', `${tree}^{tree}`], { env: ctx.env })
-      .status !== 0) return null;
-    return new Set(git.treeChanges(Missing, ctx.top, ctx.env, tree, ctx.head,
-      Math.max(1000, ctx.deadline - Date.now())));
+  // cutFiles returns the set of the files of ctx.cut, or null when the checkout has no such tree.
+  function cutFiles(ctx) {
+    if (!ctx.cut) return null;
+    const got = git.git(ctx.top, ['ls-tree', '-r', '-z', '--name-only', ctx.cut.tree],
+      { env: ctx.env });
+    return got.status === 0 ? new Set(got.stdout.split('\0').filter(Boolean)) : null;
   }
 
   // The context of a proof: the checkout, the two commits and the changes between them.
