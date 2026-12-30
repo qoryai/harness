@@ -373,14 +373,7 @@ test('only a proven break of the work item gets a go_back point', () => {
     '<path>, <path>", each file that its repair changes, and quote the proof: the error, and the ' +
     'changed line that causes it in the diff of `checks.cjs diff --from <the commit of ' +
     'qory.branch_base>`.', 'A run on another commit does not show the cause, so it is no proof. ' +
-    'For each other file of this list, also one that ran past the limit, report "Not proven: ' +
-    '<path>".', 'Both lines are only for the files of this list, never for a test of the log.',
-  // Catches: a report that leaves out a file, and a start for each check that has such a report.
-  'When a file below "Red before the fix" has no line "Broken by this work item:" and no line ' +
-    '"Not proven:", start the developer once more, only for these files, with the lines on them: it changes no file. Do this at most once in the session, ' +
-    'also with several checks. The lines of this report count like those of the first, with the ' +
-    'same proof. A file ' +
-    'that still has none counts as "Not proven:".', 'For each line "Broken by this work item:" with both quotes ' +
+    'For each other file of this list, report "Not proven: <path>".', 'Both lines are only for the files of this list, never for a test of the log.', 'For each line "Broken by this work item:" with both quotes ' +
     'below it, keep the `go_back` point "This work item broke other tests: <cause>." with the ' +
     '`fix` "Also change <paths>.", the paths of its lines "Repair:" and "Broken by this work ' +
     'item:", once per cause. Keep none for any other file.');
