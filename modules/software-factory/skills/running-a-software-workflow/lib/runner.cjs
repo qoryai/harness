@@ -494,9 +494,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // judged by the testcases of that file alone, as judge does with only. minuteMs is the
   // milliseconds of a minute, and proc and memoryEvents the files that execute takes: only a test
   // sets them. plugin is the plugin folder, and words the findings, as judge takes them. When the
-  // first run is stopped, its finding lists the files of passedFiles. With skipsLater, the caller judges the skipped tests of the first run:
-  // skips lists { key, file } of each, file null when the result file does not name it, and no
-  // finding or state counts them. deadline is the time at which every command of the row stops.
+  // first run is stopped, its finding lists the files of passedFiles. With skipsLater, the caller
+  // judges the skipped tests of the first run: skips lists { key, file } of each, file null when
+  // the result file does not name it, and no finding or state counts them. deadline is the time at
+  // which every command of the row stops.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000, rerun = null,

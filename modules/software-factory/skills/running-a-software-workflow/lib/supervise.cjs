@@ -48,6 +48,13 @@ const KILL_ROUNDS = 10;
 const MARK = 'QORY_CHECK_MARK';
 const AGENT_VARIABLES = new Set(Object.values(require('../agent-variables.json')).flat());
 
+// commandEnv returns env without each variable of AGENT_VARIABLES, matched by its whole name,
+// and with MARK set to value.
+const commandEnv = (env, value) => ({
+  ...Object.fromEntries(Object.entries(env).filter(([name]) => !AGENT_VARIABLES.has(name))),
+  [MARK]: value,
+});
+
 // oomKills returns the count oom_kill of file, a memory.events of a cgroup, or NaN for none.
 function oomKills(file) {
   try {
@@ -56,13 +63,6 @@ function oomKills(file) {
     return NaN;
   }
 }
-
-// commandEnv returns env without each variable of AGENT_VARIABLES, matched by its whole name,
-// and with MARK set to value.
-const commandEnv = (env, value) => ({
-  ...Object.fromEntries(Object.entries(env).filter(([name]) => !AGENT_VARIABLES.has(name))),
-  [MARK]: value,
-});
 
 // signalOf returns the name of the signal that code, the exit of a shell, stands for, or null.
 const signalOf = (code) => {

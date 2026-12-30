@@ -946,10 +946,10 @@ module.exports = (lib) => {
   // command (lib.valuesOf), is the red run that a new check needs on the start commit: the
   // row ran its command within the limit and the memory of the container, and wrote its Result
   // file, with 1 test or more, none skipped, 1 failed or more, and no failed test in a file
-  // that the Result file names and that is not check. Many runners name no file of a test: a failed test with no file counts
-  // only when check is a value of the command, so that the command ran that file alone. A
-  // failed file that the Result file names ran again alone, and a green rerun made the run
-  // green.
+  // that the Result file names and that is not check. Many runners name no file of a test: a
+  // failed test with no file counts only when check is a value of the command, so that the
+  // command ran that file alone. A failed file that the Result file names ran again alone, and
+  // a green rerun made the run green.
   // Only the log shows whether a test failed because the outcome is missing or from an error
   // of the check: an error element of JUnit can be either, and other formats have none.
   function failedRight(one, check, top, values) {

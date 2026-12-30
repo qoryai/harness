@@ -57,7 +57,7 @@ The supervisor, `lib/supervise.cjs` of `running-a-software-workflow`, starts the
 each check, and each change command of the verb `command`, with the variables of the session
 that runs the verb, such as the `env` of `qory.yaml` and of each module. It adds
 `QORY_CHECK_MARK` and removes each variable that marks an agent
-(`skills/running-a-software-workflow/lib/supervise.cjs:42-49`, `:170`).
+(`skills/running-a-software-workflow/lib/supervise.cjs:48-55`, `:188`).
 `agent-variables.json` of `running-a-software-workflow` lists these variables per runtime,
 such as `CLAUDECODE` of Claude Code, and `AI_AGENT` for any runtime. An entry matches a
 whole name, so `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` passes. A new runtime is a new key of
@@ -743,7 +743,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:360-376`, `:863-885`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:362-378`, `:872-894`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work
@@ -866,8 +866,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:412-454`, `:470-472`, `:487`,
-`:1666-1681`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:414-456`, `:472-474`, `:489`,
+`:1679-1694`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
