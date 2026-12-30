@@ -209,7 +209,8 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   assert.doesNotMatch(oneLine(facts), /`not_met`/);
   // The fix of such a finding reads its source, which findings open prints, not its text.
   contains(WORKFLOW, 'A fix of a finding from `criterion <ac-N>`, as `findings open` prints ' +
-    'its source: first `run locked <ac-N> --inputs <inputs>`');
+    'its source, when the build plan has a locked check of it: first `run locked <ac-N> ' +
+    '--inputs <inputs>`');
   assert.doesNotMatch(oneLine(WORKFLOW), /is not met/);
   // Catches: a number that starts again at each return or moves with a finding of a later round,
   // so that the step of one return replays for another, or one point is repaired twice.

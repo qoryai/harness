@@ -66,10 +66,12 @@ description: >-
   session of the fast track, which starts code-reviewer alone and prints the findings of
   the round, while qory sends the verdict; the skills
   checking-tampering and judging-criteria and the agents tamper-reviewer and
-  verification-reviewer, the reviewers of Verify; the skills writing-walkthroughs and
-  checking-walkthroughs and the agents walkthrough-writer and walkthrough-reviewer, which
-  write and review the walkthrough of Verify and what a person looks at before they accept
-  the work, where the group role walkthrough-reviewers has the reviewer; the verb look-at,
+  verification-reviewer, the reviewers of Verify; the skill checking-criteria and the agent
+  criteria-checker, which checks each criterion that no test or film decides; the skills
+  writing-walkthroughs and checking-walkthroughs and the agents walkthrough-writer and
+  walkthrough-reviewer, which write and review the walkthrough of Verify and the choices
+  and risks that a person reads before they accept the work, where the group role
+  walkthrough-reviewers has the reviewer; the verb look-at,
   which puts those sentences into the draft verification; the verb matrix of the checks
   script, which writes the draft verification of Verify from the records of the run; the
   verb files, which writes the list of the changed files of the pull request; the verb

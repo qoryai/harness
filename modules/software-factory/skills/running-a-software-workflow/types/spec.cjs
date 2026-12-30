@@ -115,7 +115,7 @@ module.exports = (lib) => {
           `The check is ${quote(brief(criterion.check, 80))}.`);
       }
     }
-    // writing-specs (SKILL.md:56-57: "kept in every later version"): each id
+    // writing-specs (SKILL.md:57-58: "kept in every later version"): each id
     // once, kept in every later version, and a removed criterion stays removed. Only a
     // member's undo of the record of its removal brings it back (undoneBack of
     // lib/criteria-limit.cjs).
@@ -123,7 +123,7 @@ module.exports = (lib) => {
     const before = previous ? criteria(previous.text) : [];
     idHistory(run, FILE, 'criterion', all, previous && { number: previous.number,
       items: before, back: lib.undoneBack(run.context, files.get(FILE), previous.text) });
-    // writing-specs (SKILL.md:56-57: "kept in every later version"): a criterion that the newest
+    // writing-specs (SKILL.md:57-58: "kept in every later version"): a criterion that the newest
     // version has as removed keeps its text and its check.
     for (const old of before.filter((criterion) => criterion.removed && criterion.id)) {
       const kept = all.find((criterion) => criterion.id === old.id && criterion.removed);

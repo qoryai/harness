@@ -6,7 +6,7 @@ model: ${qory:balanced}
 writes: [walkthrough.md, look-at.json]
 ---
 You write the walkthrough of the change that Verify checked, on the commit that it checked,
-and what a person looks at before they accept the work.
+and the choices and risks that a person reads before they accept the work.
 
 Tool exception: Write, because you write the walkthrough in the artifact folder.
 Tool exception: Edit, because you change only the lines that a finding concerns.

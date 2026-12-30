@@ -740,14 +740,19 @@ waits for the next Verify, but a disputed demo still gets its script corrected. 
 `small-change` of the fast track posts no reply, so it runs again after a newer return with no
 points, and so does each fix of a finding with a qory that does not write `answered`.
 
+When a criterion has the check `Person`, `verify-implementation` starts `criteria-checker`
+before `matrix`. The agent finds the proof itself, and `matrix` takes its state: `met`,
+`not_met`, or `person` for taste or a business choice. A criterion that it cannot check is a
+fault of the run (`docs/check-runners.md`).
+
 `verify-implementation` stores the verification, then makes the walkthrough. When the
 walkthrough fails, the stage goes on, and the last message of the run adds "The walkthrough
 was not stored: <reason>." The type marks its two agents as `optional`
 (`skills/running-a-software-workflow/types/walkthrough.cjs`), so the end check finds nothing
 on them or on its draft.
 
-The same two agents write and review `look-at.json`: at most 5 sentences on what a person looks
-at before they accept the work, such as a choice or a part that was not tested. When something
+The same two agents write and review `look-at.json`: at most 5 sentences, each a choice that the
+person who accepts the work may want otherwise, or a risk, and never a task. When something
 that the work asked for stays off or hidden after the merge, the first sentence says so and
 what turns it on, also when a member agreed. `checks.cjs look-at` checks them and puts them
 into `verification.json` as `look_at` (`skills/running-a-software-workflow/verbs/look-at.cjs`):

@@ -202,9 +202,6 @@ module.exports = (lib) => {
     return { state: 'met', proof, standIns: standInsOf(shown.data, shownIn(shown.data, id)) };
   }
 
-  // The evidence of a criterion with the check Person that no film or picture shows.
-  const UNSHOWN = 'No picture or film shows it.';
-
   // picturesOf returns the proof of each step of one, an entry of demosOf, whose picture film
   // took when the step was reached, in the order of the steps.
   const picturesOf = ({ scenario, data }) => data.steps.filter(isObject).flatMap((step) => {
@@ -214,24 +211,22 @@ module.exports = (lib) => {
     return reached ? [{ type: MEDIA.pictures, file }] : [];
   });
 
-  // forPerson returns { state: 'person', proof } of the criterion id, which has the check
-  // Person: the film at the steps that show it, else each reached picture, of each scenario with
-  // id on its Shows: line in the version of the demo scenarios that a member approved, from its
-  // newest demo-evidence that a Record demos session pushed on commit and whose media shows,
-  // in the order of the film. With none, it returns the text UNSHOWN and no
-  // proof. A member judges the criterion, so no evidence makes it a fault.
+  // forPerson returns the proof of the criterion id, which has the check Person: the film at the
+  // steps that show it, else each reached picture, of each scenario with id on its Shows: line
+  // in the version of the demo scenarios that a member approved, from its newest demo-evidence
+  // that a Record demos session pushed on commit and whose media shows, in the order of the
+  // film, or [] for none. Its state is no matter of the film: criteria-checker finds it.
   function forPerson(context, id, commit) {
     const version = lib.approved(context, 'demo-scenarios', 'demo-scenarios.md',
       { accepted: true });
     const shown = new Set((version ? lib.scenarios(version.text) : [])
       .filter((one) => one.id && !one.removed && one.shows.includes(id)).map((one) => one.id));
-    const proof = demosOf(context).filter((one) => shown.has(one.scenario) &&
+    return demosOf(context).filter((one) => shown.has(one.scenario) &&
       recorded(one.version) && one.data.commit === commit && MEDIA[one.data.evidence] &&
       shows(context, one))
       .flatMap((one) => (one.data.evidence === 'film'
         ? proofOf(one, shownIn(one.data, id)) : picturesOf(one)))
       .sort((a, b) => (a.at || 0) - (b.at || 0));
-    return proof.length ? { state: 'person', proof } : { state: 'person', text: UNSHOWN };
   }
 
   // The Build workflow of the fast track, whose steps take the pictures of the changed pages,
@@ -297,14 +292,6 @@ module.exports = (lib) => {
     }).flatMap(({ files }) => files.map((file) => ({ type: MEDIA.pictures, file })));
     return proof.length ? { state: 'met', proof }
       : { state: 'not_met', text: NO_PICTURE, proof: [] };
-  }
-
-  // personPages returns { state: 'person', ... } of a criterion with the check Person on the
-  // fast track: the pictures of byPages as its proof, or with none the text UNSHOWN.
-  function personPages(context, ledger, commit) {
-    const got = byPages(context, ledger, commit);
-    return got.state === 'met' ? { state: 'person', proof: got.proof }
-      : { state: 'person', text: UNSHOWN };
   }
 
   // pagesIn returns the address paths in text, such as /orders, in their order: each word that
@@ -386,5 +373,5 @@ module.exports = (lib) => {
 
   return { DEMO_FILM: FILM, MEDIA, RECORD_DEMOS, byDemo, byPages, currentPages, evidenceFiles,
     failedScenarios, failedStart, failedStep, failedSteps, failedText, forPerson, noPictures,
-    pagesDue, personPages, pushedPages, reportPages, screenPages, stepsOf, storedPages };
+    pagesDue, pushedPages, reportPages, screenPages, stepsOf, storedPages };
 };

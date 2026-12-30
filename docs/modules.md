@@ -215,7 +215,7 @@ chooses the model for each tier. An agent sets the tier that this table lists fo
 
 | Tier | Agents |
 |---|---|
-| `thinking` | `build-planner`, `software-developer`, `software-debugger`, `acceptance-check-writer`, `feedback-triager`, and every `*-reviewer` except `demo-reviewer` |
+| `thinking` | `build-planner`, `software-developer`, `software-debugger`, `acceptance-check-writer`, `feedback-triager`, `criteria-checker`, and every `*-reviewer` except `demo-reviewer` |
 | `balanced` | `code-explorer`, `browser-demo-author`, `submission-writer`, `walkthrough-writer` and `demo-reviewer` |
 
 An agent that the table does not list sets no `model` key.

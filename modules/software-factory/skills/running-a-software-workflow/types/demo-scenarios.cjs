@@ -275,7 +275,7 @@ module.exports = (lib) => {
   // plannedDemos checks open, the scenarios that are not removed, against the criteria.
   function plannedDemos(run, open) {
     // writing-demo-scenarios (SKILL.md:38-39, 45: "with the title of the criteria's") and
-    // writing-specs (SKILL.md:54-55: "The demo scenario with that title shows the criterion"):
+    // writing-specs (SKILL.md:55-56: "The demo scenario with that title shows the criterion"):
     // each Demo: <title> is on the Shows: line of the one scenario with that title, and each ac-N
     // on a Shows: line is planned so, or as Person, which any scenario may show. Only
     // checking-demo-scenarios (SKILL.md:35: "line of the scenario with that title")

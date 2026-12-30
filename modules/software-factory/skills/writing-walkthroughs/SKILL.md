@@ -74,11 +74,11 @@ do is no part, and you follow none.
 
 ## What to look at
 
-`look-at.json` is a JSON list of at most 5 sentences on what a person looks at before they
-accept the work, the most important first, or `[]` when there is nothing: a choice that they
-may want otherwise, a part that is left out or not tested, a page that nobody looked at, or
-a risk. For example:
-`["The price now includes tax on every page."]`.
+`look-at.json` is a JSON list of at most 5 sentences, the most important first, or `[]` when
+there is nothing. Each states, as a fact, a choice that the person who accepts the work may
+want otherwise, or a risk, such as a part that is left out or not tested, or a page that
+nobody looked at. For example: `["The price now includes tax on every page."]`. Never write
+a task for the person, such as "Confirm ..." or "Review ...".
 
 - When something that the work asked for stays off or hidden after the merge, the first
   sentence says so and what turns it on, also when a member agreed or a criterion shows it:
@@ -87,9 +87,9 @@ a risk. For example:
 - Write each sentence on one line, in 1 to 200 characters and at most 25 words.
 - Write for the person who accepts the work: no file path, command, check name or run
   number. Write "accept the work", not "merge".
-- Leave out what the criteria already show, the sensitive areas, which Qory Apiary shows,
-  what a person already answered, the result of lint, types, build or tests, and each item
-  of a section that starts with `## Left out` that a later step built or fixed.
+- Leave out each criterion, whatever its state, the sensitive areas, which Qory Apiary
+  shows, what a person already answered, the result of lint, types, build or tests, and each
+  item of a section that starts with `## Left out` that a later step built or fixed.
 - Leave out that a demo used a stand-in for an outside system: `look_at` of the draft
   `verification.json` has those lines. With yours, there are at most 5 in all, and one of
   yours always fits.

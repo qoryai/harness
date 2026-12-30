@@ -561,10 +561,12 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
   const { maxItems, items } = JSON.parse(read('skills', 'running-a-software-workflow',
     'schemas', 'verification.schema.json')).properties.look_at;
   for (const words of [
-    `a JSON list of at most ${maxItems} sentences on what a person looks at before they accept ` +
-      'the work, the most important first, or `[]` when there is nothing: a choice that they ' +
-      'may want otherwise, a part that is left out or not tested, a page that nobody looked ' +
-      'at, or a risk.',
+    `a JSON list of at most ${maxItems} sentences, the most important first, or \`[]\` when ` +
+      'there is nothing. Each states, as a fact, a choice that the person who accepts the work ' +
+      'may want otherwise, or a risk, such as a part that is left out or not tested, or a page ' +
+      'that nobody looked at.',
+    // Catches: a list that tells the person to check the work.
+    'Never write a task for the person, such as "Confirm ..." or "Review ...".',
     `on one line, in ${items.minLength} to ${items.maxLength} characters and at most 25 words.`,
     'no file path, command, check name or run number. Write "accept the work", not "merge".',
     // Catches: an agreed switch that nobody reads about at Verify.
@@ -575,7 +577,7 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
     `there are at most ${maxItems} in all, and one of yours always fits.`,
     // Catches: a sentence on a point that a person settled, on a part that is built, or on the
     // result of an internal check of the run.
-    'Leave out what the criteria already show, the sensitive areas, which Qory Apiary shows, ' +
+    'Leave out each criterion, whatever its state, the sensitive areas, which Qory Apiary shows, ' +
       'what a person already answered, the result of lint, types, build or tests, and each ' +
       'item of a section that starts with `## Left out` that a later step built or fixed.',
     // Catches: a list without a risk for the users.
@@ -590,8 +592,9 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
   }
   const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
   for (const words of ['each sentence is true, helps the person decide, repeats no other and ' +
-    'follows "What to look at" of ${qory:skills/writing-walkthroughs}, and no important point ' +
-    'is missing.',
+    'follows "What to look at" of ${qory:skills/writing-walkthroughs}, and no important choice ' +
+    'or risk is missing. A task for the person is a finding, and a criterion is no missing ' +
+    'point.',
   'When the diff keeps something that the work asked for off or hidden, the first sentence ' +
     'says so and what turns it on, also when a member agreed.',
   // Catches: a review that ends with `clean` and a sentence that nobody checked.

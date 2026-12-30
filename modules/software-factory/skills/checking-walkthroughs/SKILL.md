@@ -34,11 +34,12 @@ Check the facts:
    changes for members.
 6. `## Not checked`: it lists each fact that the walkthrough states without a check.
 7. `look-at.json` against the diff, the build report, the description and the answers: each
-   sentence is true, helps the person decide, repeats no other and follows "What to look
-   at" of ${qory:skills/writing-walkthroughs}, and no important point is missing. When the
-   diff keeps something that the work asked for off or hidden, the first sentence says so and
-   what turns it on, also when a member agreed. A sentence that you cannot check is a finding,
-   not `Unverified:`.
+   sentence is true, helps the person decide, repeats no other and follows "What to look at"
+   of ${qory:skills/writing-walkthroughs}, and no important choice or risk is missing. A
+   task for the person is a finding, and a criterion is no missing point. When the diff
+   keeps something that the work asked for off or hidden, the first sentence says so and
+   what turns it on, also when a member agreed. A sentence that you cannot check is a
+   finding, not `Unverified:`.
 
 A fact that is said twice, and the length of the words for a criterion, are no finding.
 

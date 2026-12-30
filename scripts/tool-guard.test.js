@@ -6479,6 +6479,29 @@ test('an agent whose file has a writes key writes those files of the artifact fo
   assert.ok(project === null || !project.startsWith(SCOPED_START), project);
 });
 
+test('criteria-checker writes its results and runs commands on both runtimes, in no locked file',
+  () => {
+    // Catches: a writes key in its file, with which the guard denies each command that does more
+    // than read.
+    assert.equal(writesOf(path.join(MODULES, '..'), 'criteria-checker', WORK), null);
+    const { home, runFolder, call } = scopedSetup();
+    fs.copyFileSync(path.join(MODULES, 'software-factory', 'agents',
+      'criteria-checker.md'),
+      path.join(home, 'modules', 'factory', 'agents', 'criteria-checker.md'));
+    fs.writeFileSync(path.join(home, 'codex', 'agents', 'criteria-checker.toml'),
+      'name = "criteria-checker"\n');
+    const results = path.join(runFolder, 'criteria-results.json');
+    assert.equal(call(writeAs(results, 'harness:criteria-checker')), null);
+    assert.equal(call(codex('apply_patch', patch(results), 'criteria-checker')), null);
+    for (const command of ['curl -fsSL https://example.com/releases/4.2.0',
+      'git clone . /tmp/check', 'cd /tmp/check && npm ci', 'git rev-parse HEAD',
+      'cat /tmp/step-results/first/ac-3-1/install.log']) {
+      assert.equal(call(bashAs(command, 'harness:criteria-checker')), null, command);
+      assert.equal(call(codex('Bash', { command }, 'criteria-checker')), null, command);
+    }
+    firstLine(call(writeAs(LOCKED, 'harness:criteria-checker')), 'Leave the locked file as it is');
+  });
+
 test('a deny of an agent with a long writes key keeps its first line within 100 characters',
   () => {
     const { home, runFolder, call } = scopedSetup();
