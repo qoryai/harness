@@ -17,7 +17,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In Verify, a criterion can rest on the checks of the change request, such as the jobs of the
   project's CI. `checks.cjs change-checks` waits up to 60 minutes until they ended on the
   verified commit, and the criterion gets a line such as "The checks unit and e2e passed on this
-  commit." When a check failed, and nothing else proves the criterion, it is not met and goes
+  commit." When a check failed, a criterion that states that the checks pass is not met and goes
   back to Build. This needs a Qory Apiary whose `GET work-item` has `change_requests`, and an
   adapter that reports the checks. Without them, the run uses another proof, or stops as before.
 - A check that runs out of memory now says so: "Make the targeted command use less memory, such as
@@ -1099,8 +1099,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   each argument as a plain argument. It fails when the command changes a tracked file, or an
   untracked file that git does not ignore, outside `writes`. The tool guard lets only those
   two agents run the verb, and denies the command of a row, or one of its spellings, run
-  directly in every session. Other tools run as before. When two modules offer one name,
-  such as a generic add and the add of the module of a repository,
+  directly in every session, except by `criteria-checker`. Other tools run as before. When
+  two modules offer one name, such as a generic add and the add of the module of a repository,
   `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
   module whose row runs; without a pick, the verb stops. See "Commands and surfaces of a
   module" in `docs/modules.md`.
@@ -5423,6 +5423,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In Verify, a failed check of the change request makes a criterion "not met" only when the
+  criterion states that the checks pass. For a criterion that states what a command does, such as
+  an install that succeeds, the agent now runs that command in a copy of the work and takes its
+  result, with any package manager. Before, the tool guard refused such a command, and the work
+  went back to Build for a check that failed for another reason.
 - On Codex, a reviewer can write its report when the path starts with `../`, such as
   `../home/agent/review-reports-2/code-reviewer.json` from the checkout. The same holds for each
   report file of an agent outside the checkout. Before, the tool guard refused the path with

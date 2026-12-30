@@ -33,10 +33,15 @@ runs, wait for the end of that command, and do not start it again meanwhile. It 
 
 - They prove `met` only when each check that the criterion rests on is listed as `passed`.
   The line names them: "The checks unit and e2e passed on this commit."
-- When any check failed and no other source proves a criterion that rests on the checks, it
-  is `not_met` at once. The line names the failed check exactly as it is shown, and no
-  other: "The check e2e failed on this commit." With no name shown: "A check of the change
-  request failed on this commit."
+- A failed check shows that something in it failed, not what. For a criterion that states
+  what a command does, such as an install that succeeds, run that command in a copy and take
+  its result: "`<command>` succeeded on this commit."
+- For a part that cannot run here, such as an image build, run the same command in a copy,
+  check the files that run it, and state in the line what did not run here.
+- A failed check makes a criterion `not_met` only when the criterion states that the checks
+  pass. The line names the failed check exactly as it is shown, and no other: "The check e2e
+  failed on this commit." With no name shown: "A check of the change request failed on this
+  commit."
 - A check with `no_result`, one that is not listed, and checks that gave no result have not
   passed. When the project's files show that the check runs later, such as after the merge,
   the line states that. Else try another source, such as running the command.

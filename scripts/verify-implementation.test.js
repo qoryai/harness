@@ -2814,6 +2814,7 @@ function waiter(wk, answer, { took = 0 } = {}) {
 const head = (wk, text) => `Working folder, ${wk.commit.slice(0, 8)}: ${text}`;
 const ENDED = 'the checks of the change request ended, and none failed.';
 const FAILED = 'a check of the change request failed.';
+const ONLY_FAILED = 'Only failed checks are listed, and not what failed in them.';
 const NO_RESULT = 'the checks of the change request gave no result in 5 minutes.';
 const LATE = 'the checks of the change request did not end in 60 minutes.';
 
@@ -2839,7 +2840,8 @@ test('change-checks: passed counts when it is read twice, a minute apart, with t
 test('change-checks: failed counts at once, and names only the failed checks', () => {
   const wk = work();
   const w = waiter(wk, () => [entry(wk.commit, 'failed', [one('e2e', 'failed')])]);
-  assert.deepEqual(w.whole().lines, [head(wk, FAILED), '- failed: e2e']);
+  // Catches: a failed check read as the failure of each thing that it runs, such as an install.
+  assert.deepEqual(w.whole().lines, [head(wk, FAILED), '- failed: e2e', ONLY_FAILED]);
   assert.deepEqual(w.reads, [0]);
 });
 
@@ -2902,8 +2904,14 @@ test('change-checks: each folder of the run has its result, and one failed check
   fs.rmSync(path.join(wk.store, '.reports', 'change-checks.json'));
   const failed = waiter(wk, () => [mine, entry(other, 'failed', [one('links', 'failed')])]);
   failed.clock.ms = 200000;
-  assert.deepEqual(failed.whole().lines.slice(-2), [`${place}${FAILED}`, '- failed: links']);
+  assert.deepEqual(failed.whole().lines.slice(-3), [`${place}${FAILED}`, '- failed: links',
+    ONLY_FAILED]);
   assert.equal(failed.reads.length, 1);
+  // Two folders with a failed check have the line each, after their checks.
+  const both = waiter(wk, () => [entry(wk.commit, 'failed', [one('unit', 'failed')]),
+    entry(other, 'failed', [one('links', 'failed')])]);
+  assert.deepEqual(both.whole().lines, [head(wk, FAILED), '- failed: unit', ONLY_FAILED,
+    `${place}${FAILED}`, '- failed: links', ONLY_FAILED]);
 });
 
 test('change-checks: it reads past the cache of the work item', () => {
@@ -2915,7 +2923,7 @@ test('change-checks: it reads past the cache of the work item', () => {
     value: JSON.stringify({ change_requests: [] }) } } });
   const w = waiter(wk, () => [entry(wk.commit, 'failed', [one('e2e', 'failed')])]);
   assert.ok(w.clock.ms < CACHE_MS);
-  assert.deepEqual(w.wait().lines, [head(wk, FAILED), '- failed: e2e']);
+  assert.deepEqual(w.wait().lines, [head(wk, FAILED), '- failed: e2e', ONLY_FAILED]);
 });
 
 test('change-checks: a read that fails exits 3, and one that takes too long only ends the call', () => {
@@ -2939,7 +2947,7 @@ test('change-checks: names are one plain line each, with no key, and a long list
   const w = waiter(wk, () => [entry(wk.commit, 'failed', names.map((name) => one(name, 'failed')))]);
   assert.deepEqual(w.wait().lines.slice(1), ['- failed: build (ubuntu, 22)',
     '- failed: a Working folder: passed', '- failed: xyz', '- failed: a name with a key',
-    `- failed: ${'n'.repeat(297)}...`]);
+    `- failed: ${'n'.repeat(297)}...`, ONLY_FAILED]);
   // A state that the contract lacks is never passed.
   const many = work();
   const list = Array.from({ length: 1000 }, (_, n) => one(`check ${n}`, n ? 'passed' : 'odd'));
@@ -2949,6 +2957,20 @@ test('change-checks: names are one plain line each, with no key, and a long list
     '- passed: check 49', `Read all 1000 checks in ${full}.`]);
   assert.ok(out.length < 30000);
   assert.equal(fs.readFileSync(full, 'utf8').split('\n').filter(Boolean).length, 1001);
+  // The line on failed checks counts as no check: 50 are no long list, and a cut keeps it.
+  for (const count of [50, 51]) {
+    const red = work();
+    const failed = Array.from({ length: count }, (_, n) => one(`check ${n}`, 'failed'));
+    const got = waiter(red, () => [entry(red.commit, 'failed', failed)]).wait().lines;
+    const file = path.join(red.store, '.reports', 'change-checks.txt');
+    assert.deepEqual(got.slice(50), ['- failed: check 49', ONLY_FAILED,
+      ...(count > 50 ? [`Read all 51 checks in ${file}.`] : [])]);
+    assert.equal(fs.existsSync(file), count > 50);
+    if (count > 50) {
+      assert.deepEqual(fs.readFileSync(file, 'utf8').split('\n').slice(51),
+        ['- failed: check 50', ONLY_FAILED, '']);
+    }
+  }
 });
 
 test('criteria-checker proves a criterion by the checks of the change request, on any forge', () => {
@@ -2962,11 +2984,17 @@ test('criteria-checker proves a criterion by the checks of the change request, o
       'runs, wait for the end of that command, and do not start it again meanwhile.',
     '- They prove `met` only when each check that the criterion rests on is listed as `passed`. ' +
       'The line names them: "The checks unit and e2e passed on this commit."',
-    // Catches: a failed check that decides a criterion that does not rest on the checks.
-    '- When any check failed and no other source proves a criterion that rests on the checks, ' +
-      'it is `not_met` at once. The line names the failed check exactly as it is shown, and no ' +
-      'other: "The check e2e failed on this commit." With no name shown: "A check of the ' +
-      'change request failed on this commit."',
+    // Catches: a failed check that decides a criterion about something else, such as an install
+    // that succeeds when a test of the same check fails.
+    '- A failed check shows that something in it failed, not what. For a criterion that states ' +
+      'what a command does, such as an install that succeeds, run that command in a copy and ' +
+      'take its result: "`<command>` succeeded on this commit."',
+    '- For a part that cannot run here, such as an image build, run the same command in a copy, ' +
+      'check the files that run it, and state in the line what did not run here.',
+    '- A failed check makes a criterion `not_met` only when the criterion states that the checks ' +
+      'pass. The line names the failed check exactly as it is shown, and no other: "The check ' +
+      'e2e failed on this commit." With no name shown: "A check of the change request failed on ' +
+      'this commit."',
     '- `not_met`: you found that a part does not hold, or a check of the change request failed, ' +
       'as above. That you could not check it is no other reason.',
     'Else, when no source shows whether a part holds, write no entry for the criterion, and ' +

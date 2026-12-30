@@ -89,4 +89,4 @@ The guard does not stop them. It compares the command word of each shell command
 program of each change row, `pnpm`, and the words after it with the words of the row and its
 spellings. The wall and its proxy are the limit. Code:
 `modules/software-factory/skills/running-a-software-workflow/lib/change-commands.cjs:9-13`,
-and `runsRow` at `:287` of that file.
+and `runsRow` at `:292` of that file.
