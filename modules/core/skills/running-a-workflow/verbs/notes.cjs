@@ -15,7 +15,7 @@ const {
 } = require('../lib/notes.cjs');
 const { hasTarget } = require('../lib/run-target.cjs');
 const { pluginHome } = require('../lib/plugin.cjs');
-const { runQory } = require('../lib/run-id.cjs');
+const { runInputs, runQory } = require('../lib/run-id.cjs');
 const { folderEntry, folderTest, listedPaths, workingTop } = require('./panel.cjs');
 
 // A start gets at most this many role notes. The value is fixed by the harness, so that no
@@ -125,15 +125,22 @@ function noteBody(home, name) {
   return body;
 }
 
-// runFolders returns the folders of the run by name: for each entry of qory.change_requests of
-// inputs.json in the harness home, as runQory reads it, its name and its folder, a path from
-// the top of the working folder. Outside a run it is empty.
+// runFolders returns the folders of the run by name, each a path from the top of the working
+// folder, from inputs.json in the harness home, as runInputs reads it: '.' for the id of the
+// target of the run, that of the entry of destinations with the collection of target, then the
+// folder of each entry of qory.change_requests, which counts for a name that both have. Outside
+// a run it is empty.
 function runFolders(io) {
-  const qory = runQory(io, 'notes');
-  const entries = qory && Array.isArray(qory.change_requests) ? qory.change_requests : [];
-  return new Map(entries.filter((one) => isObject(one) && typeof one.name === 'string' &&
-    one.name !== '' && typeof one.folder === 'string' && !path.isAbsolute(one.folder) &&
-    !one.folder.split(/[\\/]/).includes('..')).map((one) => [one.name, one.folder]));
+  const inputs = runInputs(io, 'notes');
+  if (inputs === null) return new Map();
+  const { target, destinations, qory } = inputs;
+  const own = isObject(target) && Array.isArray(destinations) ? destinations.filter((one) =>
+    isObject(one) && isObject(one.target) && one.target.collection === target.collection) : [];
+  const entries = Array.isArray(qory.change_requests) ? qory.change_requests : [];
+  return new Map([...own.map((one) => [one.id, '.']),
+    ...entries.filter((one) => isObject(one) && typeof one.name === 'string' &&
+      one.name !== '' && typeof one.folder === 'string' && !path.isAbsolute(one.folder) &&
+      !one.folder.split(/[\\/]/).includes('..')).map((one) => [one.name, one.folder])]);
 }
 
 // entryMatch returns the match of the paths of the file of --files: a function that tells

@@ -5394,6 +5394,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A version update writes its lockfile again before its checks run. When the proposal lists a
+  file with the id of the run's target, such as `tg_8k2m4n6p8q0r2s4t: package.json`, the
+  developer now gets the role note of the package manager too. Before, that note was left out,
+  the install failed on the old lockfile, and the run took the change back.
 - On the Fast track, a locked acceptance check that is itself wrong is written again without a
   person. An example is a check that passed on the start commit and cannot read the lockfile
   that a new version writes. The developer reports `Blocked: the check of <ac-N> is wrong:
