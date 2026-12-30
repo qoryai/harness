@@ -77,9 +77,11 @@ the point, change no file. Fix the true findings that you also get in the same f
 change until each is green before you report. Make the whole change, also when you know that a
 check is wrong. When the only red left is a locked check that fails though its criterion is
 met, also in `run targeted`, report `Blocked: the check of <ac-N> is wrong: <why>`, with
-`<why>` in at most 20 plain words, with no path and no quotes. When you cannot repair another
-red one, such as with no `test` command, a variable that is not set, or an undo, report `done`
-with its last line under "Checks:", and the session ends the run:
+`<why>` in at most 20 plain words, with no path and no quotes. Then "Change:" also says what
+the check expects and what the right change has in its place, with only the few lines that
+show it. When you cannot repair another red one, such as with no `test` command, a variable
+that is not set, or an undo, report `done` with its last line under "Checks:", and the session
+ends the run:
 
 - `a version update`: also `command`. Write the lockfile again, as "Change commands" of
   `running-checks` lists, before you run a check. No test checks less than before. When the

@@ -125,9 +125,13 @@ function plainLine(text) {
 
 // findingLines returns the lines of a finding, each made plain by plainLine. A finding has
 // its fix on the first line, at most 100 characters, and may give the cause and the values on
-// the lines after it, which checks.cjs prints indented by two spaces.
-function findingLines(text) {
-  return String(text).split(/\r?\n/).map(plainLine);
+// the lines after it, which checks.cjs prints indented by two spaces. A finding { text, whole }
+// has the lines of text, then the lines of whole, which are not cut.
+function findingLines(finding) {
+  if (finding && typeof finding.whole === 'string') {
+    return [...findingLines(finding.text), ...finding.whole.split(/\r?\n/).map(cleanLine)];
+  }
+  return String(finding).split(/\r?\n/).map(plainLine);
 }
 
 // quote returns text from a draft, cut to QUOTE characters, in double quotes.

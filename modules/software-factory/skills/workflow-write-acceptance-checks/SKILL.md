@@ -81,11 +81,11 @@ the questions writer with the artifact folder and the time.
 3. Run `step begin checks write-acceptance-checks --inputs <inputs> <file>...`, with the
    `acceptance-criteria.json` and the build plan of step 2, or on the fast track the
    `proposal.md`, as its files. When `changes` printed "Causes of the run:", write that line and
-   the "Fix first:" lines under it to `<folder>/.notes/check-causes.txt`. After them, for each
-   entry of `inputs` of `work-item show` whose `from` is `return`, in their order, write the line
-   `Went back: <id>`, with the `id` of its `version`. Add this file to the files, so that a new
-   cause or a new return runs a done step again. With "Replay checks", start no agent, push
-   nothing, and go to "The end".
+   the "Fix first:" and "Why:" lines under it to `<folder>/.notes/check-causes.txt`. After
+   them, for each entry of `inputs` of `work-item show` whose `from` is `return`, in their
+   order, write the line `Went back: <id>`, with the `id` of its `version`. Add this file to the
+   files, so that a new cause or a new return runs a done step again. With "Replay checks",
+   start no agent, push nothing, and go to "The end".
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.
@@ -98,8 +98,14 @@ the questions writer with the artifact folder and the time.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"
-   with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted. With
-   "Causes of the run:", run `<skill folder>/checks.cjs findings open <file>` once, with
+   with the "Fix first:" and "Why:" lines under it, and "Checks to drop:" of `changes`,
+   quoted. On the fast track, the check path of a criterion with a line "Locked check of
+   <criterion>:" is the file of that line, never the test file of a targeted row. For a
+   line "Report:" under "Why:", also give the writer, and never the check reviewer, its path
+   and the line "It is the developer's report. It shows the form of the right result; the
+   criterion still decides what the check asks."
+
+   With "Causes of the run:", run `<skill folder>/checks.cjs findings open <file>` once, with
    `open-findings.json` in the folder of `<inputs>` as `<file>`, and give below the line of
    each finding its `Problem:` and `Proof:` lines. Write to
    `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows
@@ -108,8 +114,10 @@ the questions writer with the artifact folder and the time.
    "Checks to write:" for the rest of the session, also with no such line.
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When its last line
    starts with "Checked", start the writer with every line that it printed, quoted, at most
-   twice, and run `scope` again. When its last line still starts with "Checked", end as
-   "Failures" lists.
+   twice, and run `scope` again. Before such a start, when a line starts with "Undo the
+   change", run the `git stash` of "Failures", which keeps `.qory`, and give the writer also
+   the line "The working folder has none of your changes any more: undo nothing, and write your
+   checks again." When its last line still starts with "Checked", end as "Failures" lists.
 6. The review. Before each review, run in the working folder, each in a separate Bash call,
    `git status --porcelain --untracked-files=all`, `git diff --name-only --no-renames <start
    commit>` and `<skill folder>/checks.cjs diff --from <start commit> --uncommitted`.
@@ -127,8 +135,8 @@ the questions writer with the artifact folder and the time.
    Start ${qory:agents/check-reviewer} with the same first four, the path of the review
    file, the writer's newest report, unchanged, the two git outputs under "Changed paths:",
    the path that `diff` printed under "Diff:", in change mode the line "Causes of the run:"
-   and the "Fix first:" lines under it, as step 4 gives them to the writer, and the lines
-   that step 2 of "The run on the start commit" lists. Run no `check` on the draft.
+   and the "Fix first:" and "Why:" lines under it, as step 4 gives them to the writer, and the
+   lines that step 2 of "The run on the start commit" lists. Run no `check` on the draft.
    After each review, run the same `step end` for the review file, and
    do no step 7 or 8 while it prints a line that starts with "Start check-reviewer" or "Fix
    the blocking findings". Decide on each report as "Findings" lists. After a start of the
@@ -186,7 +194,7 @@ is a folder of the run. With none, give no line "Folders:" and skip this section
 - A path `<name>: <path>` in the line "Undo each change that no report of the writer lists
   under "Files:", or list it there." is the file `<folder>/<path>`.
 - When each check path is in the same folder, give `step begin` and each `step end checks`
-  `--folder <name>`. Where "Failures" runs `git stash push`, run `git -C
+  `--folder <name>`. Where step 5 or "Failures" runs `git stash push`, run `git -C
   .qory/change-requests/<name> stash push --include-untracked -- ':/' ':!/[.]qory/*'`. When
   `step begin` prints "Run the git command below", run the line under it.
 

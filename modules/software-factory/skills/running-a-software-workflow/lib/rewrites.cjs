@@ -61,6 +61,8 @@ const OWN_KINDS = require('../change-kinds.json');
 
 // The folder of the records, under the artifact folder.
 const FOLDER = path.join('.reports', 'rewrites');
+// The file of developerReport, under the artifact folder.
+const REPORT_FILE = path.join('.notes', 'developer-report.md');
 // A criterion id in a text.
 const ID = /(?<![\w-])ac-[1-9][0-9]*(?![\w-])/gi;
 // Words in double quotes, to the end of the text when the last quote has no pair. Straight and
@@ -131,6 +133,10 @@ function namesFile(text, check, repositories) {
     .some((name) => (repositories.has(name) ? name : undefined) === repository);
 }
 
+// WRONG is the text of a point of a locked check that is wrong, as wrongTexts of
+// verbs/built.cjs writes it, with its reason.
+const WRONG = /^(The check of AC-[1-9][0-9]*(?:, "[^"]*",)? is wrong): (.+)$/;
+
 // NO_LOCK is what lockedChecks returns with no lock that counts.
 const NO_LOCK = { checks: [], repositories: new Set() };
 
@@ -178,6 +184,14 @@ module.exports = (lib) => {
   // fixLine returns text as one "Fix first:" line, each run of white space as one space. The
   // print of a verb makes each line plain and cuts it (plainLine of the core checks).
   const fixLine = (text) => `Fix first: ${String(text).replace(/\s+/g, ' ').trim()}`;
+
+  // pointLine returns the "Fix first:" line of text, the text of a run_again point. For a locked
+  // check that is wrong, the reason is not in that line: it is a line "Why:" after it, which the
+  // print does not cut (findingLines of the core checks).
+  function pointLine(text) {
+    const wrong = WRONG.exec(String(text).replace(/\s+/g, ' ').trim());
+    return wrong ? { text: fixLine(`${wrong[1]}.`), whole: `Why: ${wrong[2]}` } : fixLine(text);
+  }
 
   // record adds ids to the record of key in the artifact folder root for the session of env.
   // A record that cannot be read counts as empty; with no ids, record writes nothing, unless
@@ -293,11 +307,11 @@ module.exports = (lib) => {
   // pointCauses returns { ids, line } for each run_again point of the work item's newest
   // verdict, as newestVerdict of the core checks finds it, that names a criterion
   // (namedIn, with locked), when that verdict is changes-requested and index.json of root
-  // lists its version with the stage id of the work item, else []: the criteria, and a "Fix
-  // first:" line as `fixes` of the core checks prints it. It reads the work item only in a
-  // run, as inRun of the core checks reports it, through the cache
-  // of lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for `fixes`.
-  // With every, it returns each run_again point, one that names no criterion with no ids.
+  // lists its version with the stage id of the work item, else []: the criteria, and the
+  // line of pointLine. It reads the work item only in a run, as inRun of the core checks
+  // reports it, through the cache of lib/lock-cache.cjs of the core checks; io.spawn replaces
+  // spawnSync, as for `fixes`. With every, it returns each run_again point, one that names no
+  // criterion with no ids.
   function pointCauses(io, root, every = false, locked = NO_LOCK) {
     if (!lib.inRun(io)) return [];
     let item;
@@ -330,7 +344,7 @@ module.exports = (lib) => {
     if (!listed) return [];
     return verdict.points.filter((one) => isObject(one) && one.action === 'run_again' &&
       typeof one.text === 'string').map((one) => ({ ids: namedIn([one.text], null, locked),
-      line: fixLine(one.text) })).filter((one) => every || one.ids.length);
+      line: pointLine(one.text) })).filter((one) => every || one.ids.length);
   }
 
   // pointIds returns the criteria of pointCauses of io, root and locked.
@@ -367,6 +381,24 @@ module.exports = (lib) => {
       }
       throw error;
     }
+  }
+
+  // developerReport writes the report of the last failed row of implement-fast-track in the
+  // build ledger to REPORT_FILE of root and returns its path. With no such row, or a row with no
+  // report, it writes nothing and returns null. The ledger is one long line, which a tool of the
+  // runtime can cut; the file has the line breaks of the report.
+  function developerReport(context, root) {
+    const row = ledgerSteps(context, root).findLast((one) =>
+      one.workflow === 'implement-fast-track' && one.state === 'failed');
+    if (!row || typeof row.report !== 'string' || !row.report.trim()) return null;
+    const file = path.join(root, REPORT_FILE);
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, row.report);
+    } catch {
+      throw new lib.Missing(`Make the artifact folder writable.\n${file} cannot be written.`);
+    }
+    return file;
   }
 
   // accepted reports whether a member accepted the escalation of row, a failed row of the
@@ -548,7 +580,7 @@ module.exports = (lib) => {
   };
 
   return { accepted, record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    pointCauses, feedbackCauses, lockedChecks, unfinished, unfinishedLine, inputIds, sessionOf,
-    numberOf, recordCall, recordReview, reviewIds, calls };
+    nameOf, pointCauses, developerReport, feedbackCauses, lockedChecks, unfinished,
+    unfinishedLine, inputIds, sessionOf, numberOf, recordCall, recordReview, reviewIds, calls };
 };
 Object.assign(module.exports, { FOLDER });

@@ -527,8 +527,13 @@ A run goes back only for work that the plan must do again:
   back and records no verdict, and `review-fast-track` runs `checks.cjs go-back`: a `go_back`
   point, "The acceptance checks must be written again.", and a `run_again` point that names the
   criterion, "The check of AC-3, "<first sentence>", is wrong: <why>.", the cause of
-  `write-acceptance-checks`. The next developer makes the change again, with the new check, and
-  gets neither point.
+  `write-acceptance-checks`. There, `changes` prints the reason whole, in a line "Why:", and the
+  file of the locked check. It also writes the developer's report, of the last failed row of
+  `implement-fast-track` in the build ledger, to a file for the writer, and prints its path in
+  a line "Report:". When the writer writes another file, `scope checks` prints "Undo the
+  change", and the session sets every change aside with `git stash` and starts the writer
+  again. The next developer makes the change again, with the new check, and gets neither
+  point.
 - A person's point of feedback asks to change the file of a locked check, such as
   "`tests/export.spec.ts` contains the version". The point is a cause of
   `write-acceptance-checks` in the round that sorted it, before a developer starts: its
@@ -941,7 +946,7 @@ holds them.
   (`skills/workflow-plan-implementation/SKILL.md:118-127`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:170-190`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:179-199`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of

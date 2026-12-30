@@ -1504,12 +1504,23 @@ function pushScope(w, run, base) {
 // The whole way of a locked check that is itself wrong: it passes on the start commit and cannot
 // read what the change writes. The developer names it, the review sends the work item back, and
 // the next run writes the check again, whose file is at the base then, and makes the change. The
-// proposal names one test file, and the checks are new files beside it.
+// proposal names one test file, and the checks are new files beside it. The criterion and the
+// reason are long: the print cuts the criterion and never the reason. When the writer writes the
+// file of the proposal, the session sets it aside with the stash of the skill, each time.
 test('on the fast track, a locked check that the change shows to be wrong is written again', () => {
   const FILE = 'tests/header.check.cjs';
   const reads = (value) => GREEN_CHECK("require('node:fs').readFileSync('versions.lock', " +
     `'utf8')${value}`);
-  const w = work({ fast: true, proposal: FAST.replace('a text that the product shows. The export ' +
+  const HEADER_LONG = 'The export starts with a header line that has the name of each column in ' +
+    'the order of the table, in the language of the person who exports, and with the unit of ' +
+    'each amount in brackets after its name';
+  const LONG_WHY = 'it reads the lock file as one document, and the new version writes two ' +
+    'documents, of which the first has only the package manager and the second has each package ' +
+    'of the product with its version and its dependencies';
+  assert.ok(LONG_WHY.length > 200);
+  const w = work({ fast: true, criteria: criteriaJson([CRITERIA[0],
+    ['ac-2', `${HEADER_LONG}.`, 'Tests']]),
+  proposal: FAST.replace('a text that the product shows. The export ' +
     'writes one line per order.', 'a version update. The name moves to 2 in `versions.lock`.')
     .replace('| `**` |', '| `tests/old.check.cjs` |'),
     more: { 'versions.lock': 'name: 1\n', 'tests/old.check.cjs': 'one\n' } });
@@ -1545,8 +1556,7 @@ test('on the fast track, a locked check that the change shows to be wrong is wri
   writeFile(w, 'versions.lock', 'name: 2\n---\nother: 1\n');
   assert.equal(recordOf(w, change('run', 'locked', 'ac-2', '--inputs', w.inputs)).state, 'red');
   const blocked = report(w, 'software-developer-1', 'What you read:\n- a\n\nChange: none\n\n' +
-    'Blocked: the check of ac-2 is wrong: it reads the file as one document, and the new ' +
-    'version writes two\nLeft out: none\nblocked\n');
+    `Blocked: the check of ac-2 is wrong: ${LONG_WHY}\nLeft out: none\nblocked\n`);
   ok(change('report', 'software-developer', blocked));
   git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/[.]qory/*');
   ok(change('step', 'end', 'small-change', 'failed', '--report', blocked, '--attempt',
@@ -1558,8 +1568,7 @@ test('on the fast track, a locked check that the change shows to be wrong is wri
   as(w, 'review-fast-track');
   const review = session(at('3'), { run });
   ok(review('resume'));
-  const WRONG = 'The check of AC-2, "The export starts with a header line", is wrong: it reads ' +
-    'the file as one document, and the new version writes two.';
+  const WRONG = `The check of AC-2, "${HEADER_LONG}", is wrong: ${LONG_WHY}.`;
   assert.deepEqual(ok(review('go-back', '--inputs', w.inputs)).lines, ['The acceptance checks ' +
     'must be written again.', WRONG,
   'Start no reviewer: the run recorded changes-requested with those points.']);
@@ -1586,26 +1595,76 @@ test('on the fast track, a locked check that the change shows to be wrong is wri
     (args.join(' ') === 'work-item show'
       ? { status: 0, stdout: JSON.stringify(item), stderr: '' }
       : viaSh(program, args, options)) });
-  assert.deepEqual(ok(call('changes')).lines, ['Causes of the run: ac-2.', `Fix first: ${WRONG}`,
-    'Checks to write: ac-2.', 'Changes since acceptance-lock version 1: 0 changed, 0 added, ' +
-    '0 removed.']);
+  // printed returns the lines of changes with the lines more after the reason.
+  const printed = (more) => ['Causes of the run: ac-2.',
+    `${`Fix first: ${WRONG}`.slice(0, 197)}...`, `  Why: ${LONG_WHY}.`, ...more,
+    'Checks to write: ac-2.', `Locked check of ac-2: ${FILE}`,
+    'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.'];
+  // The writer gets the developer's report as a file with its line breaks. With no failed row
+  // of the change, there is no file and no line.
+  const reported = path.join(next.artifacts, '.notes/developer-report.md');
+  const stored = path.join(next.artifacts, 'build-ledger/main');
+  const newest = path.join(stored, `v${fs.readdirSync(stored).length}`, 'build-ledger.json');
+  const ledger = fs.readFileSync(newest, 'utf8');
+  const { steps, ...others } = JSON.parse(ledger);
+  const withSteps = (rows) => {
+    const text = JSON.stringify({ ...others, steps: rows });
+    const index = JSON.parse(read(next.artifacts, 'index.json'));
+    index.artifacts.find((one) => one.type === 'build-ledger').versions.at(-1).files[0].sha256 =
+      sha(text);
+    fs.writeFileSync(newest, text);
+    fs.writeFileSync(path.join(next.artifacts, 'index.json'), JSON.stringify(index));
+  };
+  const listing = read(next.artifacts, 'index.json');
+  const failed = steps.findLast((one) => one.workflow === 'implement-fast-track');
+  assert.equal(failed.state, 'failed');
+  withSteps(steps.filter((one) => one !== failed));
+  assert.deepEqual(ok(call('changes')).lines, printed([]));
+  assert.ok(!fs.existsSync(reported));
+  // Earlier rows make the ledger, one line, longer than a tool of the runtime reads.
+  const earlier = [1, 2, 3, 4].map((pass) => ({ ...failed, pass,
+    report: `${pass} ${'earlier '.repeat(1000)}` }));
+  withSteps([...steps.filter((one) => one !== failed), ...earlier, { ...failed, pass: 5 }]);
+  assert.ok(fs.statSync(newest).size > 24576);
+  const { lines } = ok(call('changes'));
+  assert.deepEqual(lines, printed([`  Report: ${reported}`]));
+  assert.equal(fs.readFileSync(reported, 'utf8'), fs.readFileSync(blocked, 'utf8'));
+  fs.writeFileSync(newest, ledger);
+  fs.writeFileSync(path.join(next.artifacts, 'index.json'), listing);
+  assert.deepEqual(ok(call('changes')).lines, lines);
   // Step 3 of the skill gives step begin the causes, so the done step runs again.
   const causes = path.join(next.artifacts, '.notes/check-causes.txt');
   fs.mkdirSync(path.dirname(causes), { recursive: true });
-  fs.writeFileSync(causes, `Causes of the run: ac-2.\nFix first: ${WRONG}\nWent back: av_v1\n`);
+  fs.writeFileSync(causes, `${lines.slice(0, 3).join('\n')}\nWent back: av_v1\n`);
   ok(call('resume'));
   assert.equal(ok(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
     next.inputs, path.join(next.artifacts,
       'acceptance-criteria/main/v1/acceptance-criteria.json'),
     path.join(next.artifacts, 'proposal/main/v1/proposal.md'), causes)).lines[0],
   'Run checks as pass 2: start its agent, then run step end.');
+  // Another file at the base stays refused. The stash of the skill takes it back, a second time
+  // too, and keeps the files of the session under .qory.
+  const [, stash] = /`(git stash push [^`]+)`/.exec(oneLine(section(WORKFLOW, 'Failures')));
+  writeFile(next, '.qory/kept.txt', 'a draft\n');
+  for (const tried of ['1', '2']) {
+    writeFile(next, FILE, reads(".startsWith('name: ')"));
+    writeFile(next, 'tests/old.check.cjs', 'two\n');
+    writeFile(next, 'tests/new-helper.cjs', `${tried}\n`);
+    const refused = ok(call('scope', 'checks', '--inputs', next.inputs));
+    assert.ok(refused.lines.some((line) =>
+      line.startsWith('Undo the change to "tests/old.check.cjs"')), refused.out);
+    assert.match(refused.lines.at(-1), /^Checked /);
+    assert.ok(refused.out.includes('"tests/old.check.cjs" is at the base'), refused.out);
+    assert.ok(!refused.out.includes(`"${FILE}"`), refused.out);
+    const ran = childProcess.spawnSync('sh', ['-c', stash], { cwd: w.repo, encoding: 'utf8',
+      env: { ...w.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com',
+        GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@example.com' } });
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', ':!.qory'), '');
+    assert.equal(read(w.repo, '.qory/kept.txt'), 'a draft\n');
+  }
   writeFile(next, FILE, reads(".startsWith('name: ')"));
-  // Another file at the base stays refused.
-  writeFile(next, 'tests/old.check.cjs', 'two\n');
-  const refused = call('scope', 'checks', '--inputs', next.inputs);
-  assert.ok(refused.out.includes('"tests/old.check.cjs" is at the base'), refused.out);
-  assert.ok(!refused.out.includes(`"${FILE}"`), refused.out);
-  writeFile(next, 'tests/old.check.cjs', 'one\n');
+  assert.match(ok(call('scope', 'checks', '--inputs', next.inputs)).lines.at(-1), /^Passed: /);
   const lock = JSON.parse(read(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'));
   // After a failed step of the change, the start commit can have Build's commits, so the entry of
   // the new check has no result.
@@ -1896,7 +1955,7 @@ test('with no criterion changed since the lock, the skill ends before any plan s
         '...',
       'Fix first: f11 (blocking, from code-reviewer, disputed): The check of AC-2 reads ' +
         'no header.',
-      'Checks to write: ac-2.',
+      'Checks to write: ac-2.', 'Locked check of ac-2: tests/header.check.cjs',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
     const again = JSON.parse(fs.readFileSync(path.join(w.repo, '.qory', 'build',
       'changes.json'), 'utf8'));
@@ -1995,7 +2054,7 @@ test('a pick of the second option of a record of a check is a cause until its fi
     const none = ['No criterion changed since acceptance-lock version 1.'];
     const picked = run(met, met.second.title);
     assert.deepEqual(picked.lines, ['Causes of the run: ac-2.', `Fix first: p1: ${change}`,
-      'Checks to write: ac-2.',
+      'Checks to write: ac-2.', 'Locked check of ac-2: tests/header.check.cjs',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
     assert.deepEqual(picked.input, ['ac-2']);
     // The same pick on a check that the lock has as already met: the criterion is a cause,
@@ -2064,7 +2123,7 @@ test('a point on the file of a locked check is a cause until its fix is built', 
   const change = `The check \`${HEADER}\` no longer contains the version.`;
   const named = run([change]);
   assert.deepEqual(named.lines, ['Causes of the run: ac-2.', `Fix first: p1: ${change}`,
-    'Checks to write: ac-2.',
+    'Checks to write: ac-2.', 'Locked check of ac-2: tests/header.check.cjs',
     'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
   assert.deepEqual(named.input, ['ac-2']);
   // The tool guard lifts a file only when each of its checks may change.
@@ -2283,14 +2342,15 @@ test('the round after a step checks that failed with its lock stored does the ch
     assert.deepEqual(failed.lines, ['Causes of the run: ac-1, ac-2.',
       'Fix first: The step checks failed after the run stored acceptance-lock version 1: ' +
         'judge each of these checks again.',
-      'Checks to write: ac-1, ac-2.',
+      'Checks to write: ac-1, ac-2.', 'Locked check of ac-1: tests/lines.check.cjs',
+      'Locked check of ac-2: tests/header.check.cjs',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
     // Inside the wall, each run_again point of the round's verdict is a line too, also one
     // that names no criterion: it is about the checks of the stored lock.
     assert.deepEqual(failed.walled, ['Causes of the run: ac-1, ac-2.',
       'Fix first: The check of AC-2 reads no header line.',
       'Fix first: The run pushed acceptance lock with review findings left.',
-      failed.lines[1], 'Checks to write: ac-1, ac-2.', failed.lines[3]]);
+      failed.lines[1], ...failed.lines.slice(2)]);
     // A later verdict of analyze-feedback in Build leaves those points.
     assert.deepEqual(failed.sorted, failed.walled);
     // A member accepted the escalation of the failed step: its checks are no cause. A note
@@ -2425,6 +2485,7 @@ test('the round after a step checks that failed with its lock stored does the ch
       'Fix first: The check `tests/header.check.cjs` reads the clock.']);
     assert.deepEqual(done.walled, ['Causes of the run: ac-2.',
       'Fix first: The check of AC-2 reads no header line.', 'Checks to write: ac-2.',
+    'Locked check of ac-2: tests/header.check.cjs',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
   });
 
@@ -2798,7 +2859,7 @@ test('a kept check of a cause needs a review of the session, and its finding sta
       'rewrites', call.run, '0', 'input.json'), 'utf8')), ['ac-2']);
     const line = 'Fix first: f7 (blocking, from acceptance-verifier): AC-2 is not met.';
     assert.deepEqual(call('changes').lines, ['Causes of the run: ac-2.', line,
-      'Checks to write: ac-2.',
+      'Checks to write: ac-2.', 'Locked check of ac-2: tests/header.check.cjs',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
     // The writer keeps the check of ac-2, and its report passes with the kept form.
     const kept = report(next, 'acceptance-check-writer-1', 'What you read:\n- a\n\nFiles:\n' +
@@ -3502,7 +3563,8 @@ test('a step that a session left open after its lock is a cause once resume reco
   const causes = ['Causes of the run: ac-1, ac-2.',
     'Fix first: The step checks failed after the run stored acceptance-lock version 1: ' +
       'judge each of these checks again.',
-    'Checks to write: ac-1, ac-2.',
+    'Checks to write: ac-1, ac-2.', 'Locked check of ac-1: tests/lines.check.cjs',
+    'Locked check of ac-2: tests/header.check.cjs',
     'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.'];
   // The skill runs resume first: before it, the row of the stopped session is still open.
   assert.deepEqual(call('changes').lines,
@@ -3607,7 +3669,17 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
     'their rows');
   // Catches: a writer that gets a caused criterion with no word of what is wrong with its
   // check.
-  says(order, '"Causes of the run:" with the "Fix first:" lines under it');
+  says(order, '"Causes of the run:" with the "Fix first:" and "Why:" lines under it');
+  // Catches: a check written again in the test file of the proposal's targeted row.
+  says(order, 'On the fast track, the check path of a criterion with a line "Locked check of ' +
+    '<criterion>:" is the file of that line, never the test file of a targeted row.');
+  says(order, 'For a line "Report:" under "Why:", also give the writer, and never the check ' +
+    'reviewer, its path and the line "It is the developer\'s report. It shows the form of the ' +
+    'right result; the criterion still decides what the check asks."');
+  // Catches: a writer that gets "Undo the change", for which it has no command.
+  says(order, 'Before such a start, when a line starts with "Undo the change", run the `git ' +
+    'stash` of "Failures", which keeps `.qory`, and give the writer also the line "The working ' +
+    'folder has none of your changes any more: undo nothing, and write your checks again."');
   // Catches: a writer that judges a check by a finding cut to one line.
   says(order, 'With "Causes of the run:", run `<skill folder>/checks.cjs findings open ' +
     '<file>` once, with `open-findings.json` in the folder of `<inputs>` as `<file>`, and give ' +
@@ -4180,7 +4252,8 @@ test('a lock whose app start lacks the install is locked again after a Verify wi
     assert.equal(call('resume').status, 0);
     const listed = call('changes').lines;
     assert.equal(listed[0], 'Causes of the run: ac-1, ac-2.');
-    assert.deepEqual(listed.slice(-3), ['Checks to write: ac-1, ac-2.',
+    assert.deepEqual(listed.slice(-5), ['Checks to write: ac-1, ac-2.',
+      'Locked check of ac-1: tests/lines.check.cjs', 'Locked check of ac-2: tests/header.check.cjs',
       'Commands to lock again: app start.',
       'Changes since acceptance-lock version 5: 0 changed, 0 added, 0 removed.']);
     // The causes in the files of the step run it again, as the skill lists.
@@ -4459,7 +4532,7 @@ test('a blocking test review of a locked check that reads the clock opens it in 
     fs.rmSync(open, { force: true });
   }
   says(oneLine(section(WORKFLOW, 'The order of the run')), 'When `changes` printed "Causes of ' +
-    'the run:", write that line and the "Fix first:" lines under it to ' +
+    'the run:", write that line and the "Fix first:" and "Why:" lines under it to ' +
     '`<folder>/.notes/check-causes.txt`.');
   const checking = oneLine(skill('checking-tests'));
   says(checking, 'Also `blocking`: a locked check that is a finding of step 5');
@@ -4493,6 +4566,7 @@ test('changes reads the open findings of the run\'s inputs folder, not of the ha
   const call = session(next);
   const caused = ['Causes of the run: ac-2.', 'Fix first: f8 (blocking, from test-reviewer, ' +
     'tests/header.check.cjs): A locked check fails later by itself.', 'Checks to write: ac-2.',
+  'Locked check of ac-2: tests/header.check.cjs',
   'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.'];
   assert.deepEqual(call('changes').lines, caused);
   // step begin records the same cause from the folder of --inputs, and changes still has it.
@@ -4522,7 +4596,7 @@ test('a return with an open finding keeps the plan, then has its check written a
   };
   const caused = ['Causes of the run: ac-2.',
     'Fix first: f1 (blocking, from acceptance-reviewer): AC-2 is not met.',
-    'Checks to write: ac-2.',
+    'Checks to write: ac-2.', 'Locked check of ac-2: tests/header.check.cjs',
     'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.'];
   const plan = sessionOf('plan-implementation');
   assert.equal(plan('resume').status, 0);
@@ -5419,8 +5493,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // newest report.
   says(order, 'the writer\'s newest report, unchanged, the two git outputs under "Changed ' +
     'paths:", the path that `diff` printed under "Diff:", in change mode the line "Causes of ' +
-    'the run:" and the "Fix first:" lines under it, as step 4 gives them to the writer, and ' +
-    'the lines');
+    'the run:" and the "Fix first:" and "Why:" lines under it, as step 4 gives them to the ' +
+    'writer, and the lines');
   assert.ok(!WORKFLOW.includes('Writer reports:'));
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');
@@ -5777,7 +5851,8 @@ test('the writer and the skill write a check of another folder in that folder', 
     'path `<folder>/<path>`');
   says(folders, 'is the file `<folder>/<path>`.');
   for (const form of ['give `step begin` and each `step end checks` `--folder <name>`',
-    '`git -C .qory/change-requests/<name> stash push --include-untracked -- ' +
+    'Where step 5 or "Failures" runs `git stash push`, run `git -C ' +
+      '.qory/change-requests/<name> stash push --include-untracked -- ' +
       '\':/\' \':!/[.]qory/*\'`',
     'When `step begin` prints "Run the git command below", run the line under it.']) {
     says(folders, form);

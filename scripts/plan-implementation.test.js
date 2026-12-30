@@ -1800,7 +1800,9 @@ test('a member\'s change of a criterion after the comment ends the point of the 
     fs.writeFileSync(index, JSON.stringify(listed));
     return w;
   };
-  const changed = (id) => `Changed: ${id}.\nChecks to write: ${id}.\n`;
+  // The lock has a check of ac-1 alone.
+  const changed = (id) => `Changed: ${id}.\nChecks to write: ${id}.\n` +
+    (id === 'ac-1' ? 'Locked check of ac-1: tests/part-1.test.ts\n' : '');
   const END = 'Changes since acceptance-lock version 1: 1 changed, 0 added, 0 removed.\n';
   const words = CRITERIA_JSON.replace('one row per order.', 'one row per order line.');
   const linked = { decision: 'gd_0123456789abcdef', decision_at: after, at: after };
