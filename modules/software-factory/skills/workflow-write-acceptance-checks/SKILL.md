@@ -115,9 +115,10 @@ the questions writer with the artifact folder and the time.
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When its last line
    starts with "Checked", start the writer with every line that it printed, quoted, at most
    twice, and run `scope` again. Before such a start, when a line starts with "Undo the
-   change", run the `git stash` of "Failures", which keeps `.qory`, and give the writer also
-   the line "The working folder has none of your changes any more: undo nothing, and write your
-   checks again." When its last line still starts with "Checked", end as "Failures" lists.
+   change", run `git stash push --include-untracked -- ':/' ':!/[.]qory/*'`, and give the
+   writer also the line "The working folder has none of your changes any more: undo nothing, and
+   write your checks again." When its last line still starts with "Checked", end as "Failures"
+   lists.
 6. The review. Before each review, run in the working folder, each in a separate Bash call,
    `git status --porcelain --untracked-files=all`, `git diff --name-only --no-renames <start
    commit>` and `<skill folder>/checks.cjs diff --from <start commit> --uncommitted`.

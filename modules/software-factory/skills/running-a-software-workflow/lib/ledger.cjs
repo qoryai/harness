@@ -208,7 +208,7 @@ module.exports = (lib) => {
   // harness writes, and a Result file of the build plan, of ## Commands for the working folder
   // and of ## Commands in <name> for another, the output of a check, count as none. A path of
   // another folder shows as <name>: <path>. The writer gets the line from
-  // workflow-write-acceptance-checks (SKILL.md:128-129: "Undo each change that no").
+  // workflow-write-acceptance-checks (SKILL.md:129-130: "Undo each change that no").
   function unlisted(io, places, root) {
     const cwd = realOf(path.resolve(io.cwd));
     const agent = agentOf(homeOf(io.plugin), 'check-writer', 'acceptance-check-writer');

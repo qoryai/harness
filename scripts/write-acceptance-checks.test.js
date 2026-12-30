@@ -1644,7 +1644,8 @@ test('on the fast track, a locked check that the change shows to be wrong is wri
   'Run checks as pass 2: start its agent, then run step end.');
   // Another file at the base stays refused. The stash of the skill takes it back, a second time
   // too, and keeps the files of the session under .qory.
-  const [, stash] = /`(git stash push [^`]+)`/.exec(oneLine(section(WORKFLOW, 'Failures')));
+  const [, stash] = /`(git stash push [^`]+)`/.exec(oneLine(section(WORKFLOW,
+    'The order of the run')));
   writeFile(next, '.qory/kept.txt', 'a draft\n');
   for (const tried of ['1', '2']) {
     writeFile(next, FILE, reads(".startsWith('name: ')"));
@@ -3676,10 +3677,12 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
   says(order, 'For a line "Report:" under "Why:", also give the writer, and never the check ' +
     'reviewer, its path and the line "It is the developer\'s report. It shows the form of the ' +
     'right result; the criterion still decides what the check asks."');
-  // Catches: a writer that gets "Undo the change", for which it has no command.
-  says(order, 'Before such a start, when a line starts with "Undo the change", run the `git ' +
-    'stash` of "Failures", which keeps `.qory`, and give the writer also the line "The working ' +
-    'folder has none of your changes any more: undo nothing, and write your checks again."');
+  // Catches: a writer that gets "Undo the change", for which it has no command, and a session
+  // that types a stash with no paths, which the rules of qory deny.
+  says(order, 'Before such a start, when a line starts with "Undo the change", run `git stash ' +
+    'push --include-untracked -- \':/\' \':!/[.]qory/*\'`, and give the writer also the line ' +
+    '"The working folder has none of your changes any more: undo nothing, and write your ' +
+    'checks again."');
   // Catches: a writer that judges a check by a finding cut to one line.
   says(order, 'With "Causes of the run:", run `<skill folder>/checks.cjs findings open ' +
     '<file>` once, with `open-findings.json` in the folder of `<inputs>` as `<file>`, and give ' +
