@@ -2483,6 +2483,16 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   // verdict makes the step plan a new pass once.
   assert.ok(head.includes('with "Went back:", "After a go-back".'), head);
   const back = flat(section(text, 'After a go-back'));
+  // Catches: a plan whose rows are all built, that stays as it is after a failed check.
+  assert.ok(back.includes('For "Also change <paths>.", also tell it to add the paths ' +
+    'to the Files of the deliverable that needs them, or a row for them with `none` in Criteria. ' +
+    'The Change of that row states the repair, from the cause in the line, as Build gets only ' +
+    'the row.'), back);
+  // Catches: a plan writer that may not add the row of the repair, and a plan reviewer that refuses it.
+  assert.ok(flat(skill('planning-builds')).includes('no criterion states, or for the repair of ' +
+    'a failed check, has `none`.'));
+  assert.ok(flat(skill('checking-build-plans')).includes('or no person\'s words ask for, unless it ' +
+    'repairs a failed check that a "Fix first:" line names.'));
   // Only this workflow takes the points of a go-back: fixes prints them in every session of
   // Build, above "Went back:", and the shared section keeps them from the other agents.
   assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(

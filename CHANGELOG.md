@@ -637,7 +637,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks. Each has one stage with one workflow, no loop, the gate `none` and
   `shared_run: true`, and starts at most 2 times before a member is asked. Resolve conflicts
   starts on the event `change.conflicted` and Fix failed checks on `change.checks_failed`,
-  each also from the menu. Fix failed checks has no `then`: it moves no stage of Deliver.
+  each also from the menu.
   The stack `software` declares both workflows, and the settings allow their skills. The
   registry lists both under the new member `writes_in_any_stage`, the workflows whose session
   writes in any stage, which the end check of uncommitted changes reads.
@@ -3273,6 +3273,30 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Fix failed checks no longer gives up a fix because of tests that were red before it. When the
+  check has a CI log, `run targeted --failed '<path>'` compares with the session's first call,
+  before any change: only the tests that the log names, tests that failed or were skipped now and
+  not then, and another exit status with as many failed tests make it red. The run's log lists the
+  files that were red before. A locked check stays red, and so does a call that wrote no results.
+  Before, any red test in the check's command held the fix back, also one that CI does not run.
+- Resolve conflicts keeps a merge that needs a file outside the build plan: it keeps the base's
+  side there, runs the tests, pushes the merge and goes back to Build with "This work item no
+  longer fits <base>: <what>." Before, it took the whole merge back.
+- Fix failed checks sends the work item back to Build when a fix needs a file outside the build
+  plan, and when the work item itself broke a test that was red before the fix. Build changes the
+  plan, makes the repair and tests it, and Verify runs again. Before, the run stopped and waited
+  for a member. `process.yaml` has the `then` of Fix failed checks for this.
+- A run that could not fix a failed check says why, such as "e2e could not be fixed: the report
+  shows each row twice."
+- `checks.cjs fixes` prints the `fix` of a `go_back` point after its text, so the planner gets the
+  files that the build plan lacks.
+- `run targeted` on the start commit also tries with the packages of that commit. When the run there
+  is red or has no result, the script runs the project's install in a new copy of that commit, then
+  the tests once more, and that result counts. So a test that the work broke by the removal of a
+  package is told apart from one that was red before, and skipped tests can compare. All of it is in
+  the time limit of the check. When the install fails, a failed test stays red.
+- In Build, the check path of a row that is no locked check does not hold a step when the start
+  commit has the file, it fails there in the same way and the report names it.
 - A member's note, answer or sent comment can now change or withdraw an acceptance
   criterion on the Fast track too. A request to remove the test of a criterion withdraws the
   criterion, on both tracks, with no question, and the Fast track deletes the test. "What

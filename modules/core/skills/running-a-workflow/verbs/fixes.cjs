@@ -28,12 +28,16 @@ const RETURN_ACTIONS = ['go_back', 'run_again'];
 const toStart = (points) => (Array.isArray(points) ? points : [])
   .some((point) => isObject(point) && point.action === 'go_back');
 
-// linesOf returns the line of each point of points with the action action.
-const linesOf = (points, action) => (Array.isArray(points) ? points : [])
-  .filter((point) => isObject(point) && point.action === action && typeof point.text === 'string')
-  .map((point) => point.text.replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '').trim())
-  .filter(Boolean)
-  .map((text) => FIX_FIRST + cut(text, POINT_TEXT));
+// linesOf returns the line of each point of points with the action action. The line of a point
+// go_back ends with its fix, such as the files that the build plan lacks.
+const linesOf = (points, action) => {
+  const plain = (text) => (typeof text === 'string'
+    ? cut(text.replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '').trim(), POINT_TEXT) : '');
+  return (Array.isArray(points) ? points : [])
+    .filter((point) => isObject(point) && point.action === action && plain(point.text))
+    .map((point) => FIX_FIRST + [plain(point.text), action === 'go_back' ? plain(point.fix) : '']
+      .filter(Boolean).join(' '));
+};
 
 // stopOf returns the Missing of a verdict that returned the work item and that verb cannot
 // look up, for reason.

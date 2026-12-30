@@ -10,7 +10,7 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
 
 `process.yaml` is a `qory.process/v2` document (`process.yaml:21`), whose schema is
 `skills/running-a-software-workflow/schemas/process.schema.json`. Its `processes` list every
-process of a workspace made from the template (`process.yaml:32-288`). A process is a chain
+process of a workspace made from the template (`process.yaml:32-290`). A process is a chain
 of stages, and a work item can be in several processes at once.
 
 - `start` lists what starts the process: `take_in: true`, `event: <kind>`, `feedback: new`
@@ -45,12 +45,12 @@ This template has four processes:
   pull fetches the newest build ledger, where the open fixes are. It also picks the stage
   where a work item taken in from a change request starts, since `start_stage.picked_by`
   of Deliver is set to its id ("The start of a change request" below).
-- **Fix failed checks** (`process.yaml:266-288`): it runs `fix-failed-checks` on the event
-  `change.checks_failed` or from the menu.
+- **Fix failed checks** (`process.yaml:266-290`): it runs `fix-failed-checks` on the event
+  `change.checks_failed` or from the menu. Its `changes-requested` moves Deliver back to Build
+  ("Going back to the plan" below).
 
 Resolve conflicts, Analyze feedback and Fix failed checks each have one stage with one
-workflow, no loop, the gate `none` and `shared_run: true`. Fix failed checks has no `then`, so
-it moves no stage of Deliver. `fix-failed-checks` takes the
+workflow, no loop, the gate `none` and `shared_run: true`. `fix-failed-checks` takes the
 newest `change.checks_failed` note of `<qory> work-item show`, and works on it only while
 its `event.key` is the head commit of `.` at the start of the session. When that note has
 `event.failed_checks`, `checks.cjs logs` writes the end of each failed job's log to
@@ -575,7 +575,8 @@ refuses the points, `go-back` records `changes-requested` with no point. The sam
 the planner, and of a developer on the Fast track, still end with a question to a member.
 
 `resolve-conflicts` sends the work item back to Build from another process, by the `then` of
-its process, when the work item no longer fits the base. The run asks no question. It keeps
+its process, when the work item no longer fits the base, also where the merge needs a file
+outside the build plan. The run asks no question. It keeps
 the base's side at those places and runs the tests of the touched files again. Only a locked
 check, or a test file that the base lacks, also under its old name, may be red then. A call
 that runs all tests, as on the Fast track, may be red when its output shows that all tests ran
@@ -587,6 +588,23 @@ as "This work item no longer fits main: it shows 20 orders on a page, and main n
 the check of AC-2 fails." (`skills/workflow-resolve-conflicts/SKILL.md`). No `return` limit
 counts these returns: `round_limit`, 2, limits the starts of Resolve conflicts, and
 `chain_limit`, 5, the starts through `then`.
+
+`fix-failed-checks` sends the work item back to Build in the same way, when it has a build plan:
+
+- The fix of a check needs a file outside the build plan. The run commits no such fix, and its
+  point is "<Check> could not be fixed: <cause>." A fix within the plan stays in the run, and
+  qory pushes the fixes of other checks that the run made.
+- A test that was red before the fix fails because of the work item. The developer proves it
+  with the error and the changed line of the work item's diff: a run on the base can show that
+  the test passed there, but not which change broke it. The point is "This work item broke
+  other tests: <cause>.", also when the check itself is fixed. A test with no such proof is only
+  in the run's log.
+
+The `fix` of each point, "Also change <paths>.", names the files for the planner:
+`checks.cjs fixes` prints it at the end of the "Fix first:" line of a `go_back` point. The
+planner gives them to the deliverable that needs them, which gets a new id, or to a new row, so
+Build does it also when each row was built. On the Fast track, which has no build plan, the run
+stops with a `run_again` point.
 
 After the return, Build starts again at its first entry. A return on its own is not new
 feedback, so with none open it passes over `analyze-feedback`. The verdict of the return
@@ -630,7 +648,7 @@ escalation (`process.yaml:5`). A stage whose sequence ends with an open blocking
 escalates, a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
-`deliver: {send: after_gate}` (`process.yaml:311`), and Qory Apiary sends such a type when
+`deliver: {send: after_gate}` (`process.yaml:313`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
 ## Verify and its returns
@@ -1047,7 +1065,7 @@ Qory Apiary's states are `running`, `waiting_inputs`, `waiting_answers`,
 ## The schemas of custom types
 
 For a custom type, `process.yaml` has the same JSON Schema as
-`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:313`).
+`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:315`).
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was

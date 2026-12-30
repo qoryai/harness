@@ -743,7 +743,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:362-378`, `:872-894`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:381-398`, `:1069-1087`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work
@@ -753,8 +753,36 @@ that git ignores in the checkout, such as installed packages, but none under `.q
 other untracked file. The verb takes `--folder <name>` as `run` does. The last line reads
 `Ran build on the start commit <commit>: red.`, or green.
 
+Installed packages are those of the checkout, so a test that needs a package that the work
+removed fails in the copy too. So `run targeted` tries once more on the start commit, for
+`--start` and for the comparison of skipped tests (`withInstall`, `skippedAtStart`), when the first
+try is red or gives no result, also when the app does not start:
+
+- It makes a second copy with the ignored files, such as `.env.local`, and with no ignored folder
+  and no link: a Python environment has full paths, and an install would change the checkout
+  through them. It runs `qory.install` of the `inputs.json` of the harness home at the top of that
+  copy, with the environment of the session (`installIn`), then the tests. The app of a `serve` row
+  starts there too. A path of the checkout at the start of a variable, such as `VIRTUAL_ENV`, or of
+  a `PATH` entry is the same path in the copy (`movedTo`), so the install changes nothing in the
+  checkout. A project that installs its packages outside its folder is not handled: there the
+  install also changes the packages that the checkout uses.
+- That result counts, and the last line says "after its install". A row that was green in the first
+  try does not run again.
+- The first try, the install and the second try have the limit of the check together, and stop
+  before the cap of the Bash call. For skipped tests, the run in the checkout is in that limit too.
+- When the install fails or runs out of time, there is no answer. `--start` then ends with "red. The
+  start commit gave no answer.", and the failed test counts as broken by the change. Skipped tests
+  then could not be compared, as before, also when the first try used all the time.
+- Nothing changes for lint, types and build, with no `qory.install`, and with `--folder`, since the
+  session installs no packages there.
+
+The record has `start_install`: the command, the exit status, the seconds and the log. With
+`--start`, a path that the start commit lacks has no answer either, and no test runs.
+
 A session runs it for a red test of a touched file, to see whether its change is the cause
-(`skills/running-a-software-workflow/SKILL.md`, "The tests of the touched files").
+(`skills/running-a-software-workflow/SKILL.md`, "The tests of the touched files"). In Build it
+also runs it for the check path of a row that is no locked check: a file that the start commit has,
+that fails there in the same way and that the report names does not hold the step.
 
 A session runs it once for a check whose output says that a variable is not set. When the check
 is red there too for the same variables, `report-build --variables <names>`, with or without
@@ -774,6 +802,38 @@ with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:530-54
 pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
 next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
 and the change of the stopped pass is in no step.
+
+## Tests that were red before the fix
+
+A failed check has a CI log, and the local call of its command can be red for tests that CI does
+not run. In `fix-failed-checks`, `run targeted --failed '<path>'...` compares with the session's
+first call (`skills/running-a-software-workflow/lib/red-before.cjs`). The paths are the test files
+that the log names as failed, which the session takes from the report of an agent. The script also
+reads each log in `.reports/failed-checks/` itself.
+
+- **The first call** is one of the same command that ran on the commit of `qory.start_commits` in
+  the `inputs.json` of the harness home, with no changed file. Its record has `first_call`: the
+  hash of each failed and skipped test, by file and name, the named files and the exit status. A
+  call after a change or on another commit writes none, so an agent cannot replace the first call. The rules
+  that keep an agent from `.reports/**/*.json` cover the record.
+- **What it excuses:** a test that failed, or was skipped, in the first call too. It does not run
+  again alone, also in the first call.
+- **What it never excuses:** a test whose file or full name is in a log, one in a named file or in a
+  file of the acceptance lock, and a failed test with the file and the name of one that passed in
+  the first call, such as one test in two browsers. A Result format with no file of a test, such as
+  `gotest`, has only names: then a test that has a word in common with a locked file stays red. A
+  log that also lists the tests that passed names them too, so they are not excused.
+- **Another exit status** than that of the first call keeps the call red when as many tests failed
+  as there, as it can show an error outside the tests. With fewer failed tests it is normal: some
+  tools exit with the number of failed tests.
+- **With no result file,** as after a crash, at the time limit or with no memory left, nothing is
+  excused, and the call is no first call. A `test` command of `qory.yaml` has no Result file, so
+  nothing changes for it.
+- **What it prints:** each file that was red before, with the error of its first test, and each
+  file with a test that was skipped before. The last line counts them "as before".
+
+Without a log in `.reports/failed-checks/`, and in every other workflow, `--failed` changes
+nothing. The change of a file that git ignores is not seen, as for `--start`.
 
 ## A green check in Build
 
@@ -866,8 +926,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:414-456`, `:472-474`, `:489`,
-`:1681-1696`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:481-523`, `:539-541`, `:556`,
+`:1877-1900`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
