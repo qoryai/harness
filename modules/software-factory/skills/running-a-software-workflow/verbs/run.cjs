@@ -1611,7 +1611,7 @@ module.exports = (lib) => {
     // A check with no result in either run, as when the app ended, has nothing to compare.
     const noState = again.filter((one) => one.timed_out || one.oom_killed || one.no_result ||
       one.reasons[0] === NOT_RUN || one.reasons[0] === UNSAFE || !before(one) ||
-      before(one).no_result);
+      before(one).no_result || before(one).oom_killed);
     const differs = again.filter((one) => !noState.includes(one) &&
       one.state !== before(one).state);
     // In Verify a result can differ with no file put back.
@@ -1624,8 +1624,10 @@ module.exports = (lib) => {
         'base commit, where a file that the base lacks is removed.',
       ...(one.put_back.length ? whole(line, one.put_back[0]) : [])];
     });
+    // A first run that ran out of memory has its cause in its record.
     const slow = results.flatMap((one, at) => (one.timed_out || one.oom_killed || one.no_result
-      ? got.byCheck[at] : []));
+      ? got.byCheck[at] : one.ran && before(one) && before(one).oom_killed
+        ? [before(one).reasons] : []));
     const notRun = (reason) => again.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
     const same = again.length - differs.length - noState.length;

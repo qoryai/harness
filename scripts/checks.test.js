@@ -7628,8 +7628,8 @@ test('command: a command, an install or a fetch that ran out of memory is red fo
   };
   const own = run({}, changeModules({ fake: [{ ...FAKE_ROWS[0],
     command: `${rise}; ${FAKE_ROWS[0].command}` }] }));
-  assert.equal(own.first, 'Make the add command use less memory, such as with fewer tests at the ' +
-    `same time, then run it again. It ${memory}`);
+  assert.equal(own.first, 'Make the add command use less memory, then run it again. ' +
+    `It ${memory}`);
   assert.deepEqual([own.record.exit, own.record.oom_killed, own.record.state], [0, true, 'red']);
   const install = run({ commands: { install: rise } });
   assert.ok(install.first.endsWith(`It ${memory}`), install.first);

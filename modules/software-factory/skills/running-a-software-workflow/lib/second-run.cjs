@@ -897,7 +897,7 @@ module.exports = (lib) => {
       const plain = ['green', 'red'].includes(entry.state) && !entry.timed_out &&
         !entry.oom_killed && entry.no_result !== true && entry.install_failed !== true &&
         !(Array.isArray(entry.reasons) && String(entry.reasons[0]).startsWith('not run:'));
-      if (plain && check.no_result !== true && entry.state !== check.state) {
+      if (plain && check.no_result !== true && !check.oom_killed && entry.state !== check.state) {
         differs.push(putBackText(Array.isArray(entry.put_back) ? entry.put_back : [], id));
       }
     }

@@ -7575,9 +7575,11 @@ function short(at, env = {}) {
     ...(at === undefined ? {} : { FAKE_OOM_AT: String(at) }), ...env } };
 }
 // OUT_OF_MEMORY returns the finding of the command name that ran out of memory.
-const OUT_OF_MEMORY = (name) => [`Make the ${name} command use less memory, such as with fewer ` +
-  'tests at the same time,', '  then run it again. It ran out of memory, and the system ended one ' +
-  'of its processes.'];
+const OUT_OF_MEMORY = (name) => (name === 'lint'
+  ? ['Make the lint command use less memory, then run it again.', '  It ran out of memory, and the ' +
+    'system ended one of its processes.']
+  : [`Make the ${name} command use less memory, such as with fewer tests at the same time,`,
+    '  then run it again. It ran out of memory, and the system ended one of its processes.']);
 
 test('run: a command that ran out of memory is red for it, also when it exits 0', () => {
   // Catches: a killed process of a command that the agent takes for a fault in the code, and a
@@ -7666,7 +7668,8 @@ test('run targeted: a run on the start commit that ran out of memory gives no an
 
 test('run locked: a check that ran out of memory is red for it, and has no second result', () => {
   const lines = ['Make the code that the locked check of ac-1 runs use less memory, or report to ' +
-    'a member.', '  The locked check of ac-1 ran out of memory, and the step container stopped it.'];
+    'a member.', '  The locked check of ac-1 ran out of memory, and the system ended one of ' +
+    'its processes.'];
   const dir = lockedCheckout();
   const got = call(dir, ['run', 'locked', 'ac-1'], short());
   assert.equal(got.status, 1, got.out);
@@ -7682,6 +7685,18 @@ test('run locked: a check that ran out of memory is red for it, and has no secon
   assert.deepEqual(second.lines.slice(0, 2), lines);
   assert.match(second.lines.at(-1), /: 0 same, 0 different, 1 with no result\.$/);
   assert.equal(lastRecord(again).checks[0].oom_killed, true);
+  // Catches: "Put back <file>" when the first run was red only for memory, and the second is
+  // green.
+  const { dir: first } = againCheckout();
+  commitFiles(first, 'fix', { 'src/login.js': 'exports.ok = true;\n', 'checks/notes': 'x\n' });
+  const red = call(first, ['run', 'locked'], short());
+  assert.deepEqual([red.status, ...red.lines.slice(0, 2)], [1, ...lines], red.out);
+  const green = call(first, ['run', 'locked', '--second-run']);
+  assert.equal(green.status, 1, green.out);
+  assert.deepEqual(green.lines.slice(0, 2), lines);
+  assert.doesNotMatch(green.out, /Put back/);
+  assert.match(green.lines.at(-1), /: 0 same, 0 different, 1 with no result\.$/);
+  assert.equal(lastRecord(first).checks[0].state, 'green');
 });
 
 test('probe: a run that ran out of memory proves nothing', () => {
@@ -9440,7 +9455,7 @@ test('run locked in Verify: a stopped step, a Result file that qory did not copy
   assert.equal(oom.status, 1, oom.out);
   assert.deepEqual(oom.lines.slice(0, 2), ['Make the code that the locked check of ac-1 runs ' +
     'use less memory, or report to a member.', '  The locked check of ac-1 ran out of memory, ' +
-    'and the step container stopped it.']);
+    'and the system ended one of its processes.']);
   assert.deepEqual([lastRecord(dir).checks[0].oom_killed, lastRecord(dir).checks[0].signal],
     [true, 9]);
 });

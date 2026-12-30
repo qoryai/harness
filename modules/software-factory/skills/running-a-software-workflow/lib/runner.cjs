@@ -203,11 +203,14 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   const faster = (name, alone) => (name !== 'targeted'
     ? `Split the ${name} command into faster commands.`
     : `${alone ? 'Make' : `${FEWER}, or make`} the targeted command faster.`);
-  // The finding of a command name that ran out of memory. The first line has at most 100
-  // characters, so the sentence goes on in the next line.
-  const OOM = 'It ran out of memory, and the system ended one of its processes.';
-  const oomOf = (name) => [`Make the ${name} command use less memory, such as with fewer tests ` +
-    'at the same time,', `then run it again. ${OOM}`];
+  // The finding of a command name that ran out of memory. targeted and test run only tests, so
+  // they can run fewer at the same time. The first line has at most 100 characters, so that
+  // sentence goes on in the next line.
+  const OOM = 'ran out of memory, and the system ended one of its processes.';
+  const oomOf = (name) => (['targeted', 'test'].includes(name)
+    ? [`Make the ${name} command use less memory, such as with fewer tests at the same time,`,
+      `then run it again. It ${OOM}`]
+    : [`Make the ${name} command use less memory, then run it again.`, `It ${OOM}`]);
   const planWords = (name, { key = KEYS(name), file: planFile = null, alone = false } = {}) => ({
     timeout: (minutes) => [minutes < MOST
       ? `${name === 'targeted' && !alone ? FEWER : `Make the ${name} command faster`}, or ` +
@@ -300,7 +303,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       escaped: (count) => [`Fix the code so that ${check} ends every process that it starts.`,
         escapedLine(count)],
       oom: () => [`Make the code that ${check} runs use less memory, or report to a member.`,
-        `${Check} ran out of memory, and the step container stopped it.`],
+        `${Check} ${OOM}`],
       noResult: (place, why) => [`Report to a member: the step results lack the result of ` +
         `${check}.`, `${place} ${why}, so the check has no result.`],
       otherStep: (place, id) => [`Report to a member: the result of ${check} is of another ` +
@@ -1005,7 +1008,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       signal: (signal) => cause(`It ended on the signal ${signal}.`),
       escaped: (count) => cause(`${count === 1 ? '1 process' : `${count} processes`} of the ` +
         'command still ran after SIGKILL.'),
-      oom: () => cause(OOM),
+      oom: () => cause(`It ${OOM}`),
     }, result, minutes, capped) || (result.exit === 0 ? null
       : cause(`It exited ${result.exit}. Its output is in .reports/runs/` +
         `${path.basename(log)}.`));

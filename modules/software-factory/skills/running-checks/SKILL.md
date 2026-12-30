@@ -232,6 +232,7 @@ A check is green only when its result shows it. These are red:
 - A missing tool: the shell exits 127 or 126.
 - A command that runs past its time limit, or a process of it that still runs after the
   stop.
+- A command that runs out of memory, also when it exits 0.
 - A lint, types or build command that exits with a status other than 0.
 - A result file whose counts do not match its tests.
 - A pattern in `.git/info/exclude` other than `/.qory`, `/.qory/…` or, outside a run, a
@@ -386,9 +387,9 @@ file that an earlier step added, changes its Files.
 the fault in the code, never in the check. It exits with 0 when the check turns red with the
 patch, so the tests catch the fault, and when the check stays green, which is the proof of a
 finding: the last line says which. It exits with 4 when the probe proves nothing: the check
-is red without the patch, the run with the patch ran past the limit, or the checkout changed
-during the runs. A link in the copy that leads into the checkout or to no file stops the
-probe: make it relative, or remove it.
+is red without the patch, the run with the patch ran past the limit or out of memory, or the
+checkout changed during the runs. A link in the copy that leads into the checkout or to no
+file stops the probe: make it relative, or remove it.
 
 ## The proof of the fast track
 
