@@ -54,6 +54,7 @@ module.exports = (lib) => {
     outsideKind, quote, trackLists,
   } = lib;
   const starts = require('./start.cjs')(lib);
+  const locks = require('./stored-locks.cjs')(lib);
   const text = require('./proof-text.cjs')(lib);
   const parsers = require('./proof-parsers.cjs')(lib);
   const objects = require('./proof-objects.cjs')(lib);
@@ -77,43 +78,41 @@ module.exports = (lib) => {
   // proposalTrack returns what the track of the run and the approved proposal that context has
   // say about the fast track, as lib.approvedTrack returns it: null when the store has no
   // approved proposal, { fast: false, ... } for the standard track, else { fast: true, kind,
-  // change, text, lists, locked }, with locked as lockedChecks returns it. track is the member
-  // track of inputs.json, or null without one.
-  function proposalTrack(context, track) {
+  // change, text, lists, locked }, with locked a function that returns what lockedChecks returns
+  // for io, the io of a call of verb in a session, and none without io, such as in qory's check
+  // before the push, which reaches no store. track is the member track of inputs.json, or null
+  // without one.
+  function proposalTrack(context, track, io = null, verb = null) {
     // lib/plan.cjs joins lib after this file, so the call reads it from lib.
     const found = lib.approvedTrack(context, track);
-    return found && found.fast
-      ? { ...found, lists: trackLists(context), locked: lockedChecks(context) } : found;
+    return found && found.fast ? { ...found, lists: trackLists(context),
+      locked: () => (io ? lockedChecks(io, verb) : []) } : found;
   }
 
-  // lockedChecks returns { path, sha256 } of each check of the run's repository in the newest
-  // acceptance lock of context, or none: the checks that write-acceptance-checks committed
-  // before the change, which the proof leaves out when the change adds them with those bytes
-  // (lockedAdds).
-  function lockedChecks(context) {
-    let data = null;
-    try {
-      const got = context.newest('acceptance-lock', 'acceptance-lock.json');
-      data = got && JSON.parse(got.text);
-    } catch (error) {
-      if (error instanceof Missing || error instanceof SyntaxError) return [];
-      throw error;
-    }
-    return data && Array.isArray(data.checks) ? data.checks.filter((one) => one &&
-      one.repository === undefined && typeof one.path === 'string' &&
-      typeof one.sha256 === 'string').map((one) => ({ path: one.path, sha256: one.sha256 }))
-      : [];
+  // lockedChecks returns { path, sha256 } of each check of the run's repository in the acceptance
+  // lock that counts, or none: the checks that write-acceptance-checks committed before the
+  // change, which the proof leaves out when the change adds them with those bytes (lockedAdds).
+  // The lock comes from a pull of this call (counted of lib/stored-locks.cjs): an agent can write
+  // the artifact folder, and qory.start_artifacts has only a lock that a gate approved, none
+  // while Build runs for the first time. A pull that fails throws Missing. Outside a run it
+  // returns none.
+  function lockedChecks(io, verb) {
+    const lock = lib.runId(io, verb) ? locks.counted(io, verb) : null;
+    return lock ? lock.data.checks.filter((one) => one.repository === undefined)
+      .map((one) => ({ path: one.path, sha256: one.sha256 })) : [];
   }
 
   // lockedAdds returns the set of the files that the change of ctx adds, absent at the base,
-  // with the bytes that locked, as lockedChecks returns it, gives their path: a locked check is
-  // no change of the kind. A changed file that was there at the base stays in the proof.
+  // with the bytes that locked(), as lockedChecks returns it, gives their path: a locked check is
+  // no change of the kind. A changed file that was there at the base stays in the proof. It calls
+  // locked, which can pull, only for a change that adds a file.
   function lockedAdds(ctx, locked) {
-    const wanted = new Map(locked.map((one) => [one.path, one.sha256]));
     const added = new Set();
-    if (!wanted.size) return added;
-    for (const change of fileChanges(ctx, ctx.base, ctx.head)) {
-      if (!ZERO.test(change.oldBlob) || !wanted.has(change.file)) continue;
+    const adds = fileChanges(ctx, ctx.base, ctx.head).filter((one) => ZERO.test(one.oldBlob));
+    if (!adds.length) return added;
+    const wanted = new Map(locked().map((one) => [one.path, one.sha256]));
+    for (const change of adds) {
+      if (!wanted.has(change.file)) continue;
       const bytes = blob(ctx, change.blob);
       if (bytes && crypto.createHash('sha256').update(bytes).digest('hex') ===
         wanted.get(change.file)) added.add(change.file);
@@ -527,7 +526,7 @@ module.exports = (lib) => {
   // parsers.folders else reads from inputs.json of the harness home. caller is the io of the verb
   // or the Context of the check, which startIn of lib/start.cjs reads the session from.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
-    limits: bound = {}, folder = '.', branch = true, locked = [], approved = [],
+    limits: bound = {}, folder = '.', branch = true, locked = () => [], approved = [],
     caller = {} }) {
     if ((inputs === undefined || inputs === null) && !given) {
       throw new Missing('Give --inputs, or --base, to say where the commits of the run start.',
@@ -588,7 +587,7 @@ module.exports = (lib) => {
   // ids; it throws Forged for a blob that does not. With no commit since base, it proves the
   // change from the tree of cut, the branch_base of prove, when given.
   function proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
-    deadline, cut, locked = [], approved }) {
+    deadline, cut, locked, approved }) {
     const left = () => Math.max(1000, deadline - Date.now());
     const since = git.changedSince(Missing, top, env, base, head, left(), merge);
     const commits = merge ? git.commitsSince(Missing, top, env, base, head, merge, left()) : [];
@@ -654,7 +653,7 @@ module.exports = (lib) => {
     const got = inputs ? readQory(cwd, inputs, env) : { problem: true };
     const lasting = got.problem ? null : lib.lastingFolders(got.qory);
     const names = lasting ? lib.trackFolders(track.change, lasting) : [];
-    const all = [{ name: '.', done: prove({ ...given, cwd, base, locked: track.locked || [],
+    const all = [{ name: '.', done: prove({ ...given, cwd, base, locked: track.locked,
       approved: lib.trackPaths(track.change) }) },
       ...names.map((name) => {
         const place = starts.namedFolder({ cwd, env }, inputs, name, 'the proof');
@@ -701,11 +700,10 @@ module.exports = (lib) => {
         source.workingFolder = context.workingFolder;
         source.plugin = context.plugin;
       }
-      const found = proposalTrack(source, start && start.track);
-      if (!found || !found.fast) return;
-      // Only the locks of the folder that qory pulled leave a check out: an agent can write
-      // the session's folder.
-      const track = source === context ? { ...found, locked: [] } : found;
+      const track = proposalTrack(source, start && start.track, { plugin: context.plugin, env,
+        cwd: context.workingFolder, home: env.HOME, spawn: context.spawn,
+        walled: context.walled, registry: () => lib.registryOf(context.plugin) }, 'check');
+      if (!track || !track.fast) return;
       run.did('proof of the fast track');
       const done = proveTrack({ cwd: context.workingFolder, env, inputs: context.inputs, track,
         parsers: { leave: true }, caller: context });

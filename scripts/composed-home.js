@@ -5,6 +5,7 @@
 // never from QORY_RUN_ID.
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { moduleDirs } = require('./module-dirs.cjs');
@@ -94,6 +95,53 @@ function writeInputs(file, data) {
   fs.writeFileSync(path.join(path.dirname(file), 'outputs.json'), JSON.stringify(outputs));
 }
 
+// launchSnapshot writes to folder the start artifacts that qory gives a session of Build from
+// store, a store of artifacts with an index.json: the newest version of the build plan that counts
+// and the approved version of each other type, with an index.json of those versions alone. So it
+// has no acceptance lock that a gate did not approve. It returns folder.
+function launchSnapshot(store, folder) {
+  const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+  const artifacts = index.artifacts.flatMap((one) => {
+    const kept = one.type === 'build-plan'
+      ? one.versions.filter((each) => !each.cancelled && !each.withdrawn)
+        .sort((a, b) => a.number - b.number).at(-1)
+      : one.versions.find((each) => each.id === one.approved_version && !each.withdrawn);
+    if (!kept) return [];
+    const at = path.join(one.type, one.name || 'main', `v${kept.number}`);
+    fs.cpSync(path.join(store, at), path.join(folder, at), { recursive: true });
+    return [{ ...one, versions: [kept], newest_version: kept.number,
+      approved_version: one.approved_version === kept.id ? kept.id : null }];
+  });
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify({ ...index, artifacts }));
+  return folder;
+}
+
+// storeLock adds to store, a store of artifacts, version 1 of the acceptance lock in the form that
+// a run of write-acceptance-checks pushes, with a check of each [path, bytes] of checks, locked at
+// commit, and returns store.
+function storeLock(store, checks, commit) {
+  const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+  const folder = path.join(store, 'acceptance-lock', 'main', 'v1');
+  fs.mkdirSync(folder, { recursive: true });
+  const text = JSON.stringify({ criteria: { version: 1 }, start_commit: commit, commit,
+    checks: checks.map(([file, bytes], at) => ({ criterion: `ac-${at + 1}`, path: file,
+      sha256: hash(bytes), command: 'node test.js {files}', format: 'junit', failed_with: 1 })),
+    step_manifest: { steps: checks.map(([file], at) => ({ id: `ac-${at + 1}`,
+      command: `node test.js ${file}`, result_file: 'out/junit.xml', minutes: 10,
+      read_only: [{ path: file }] })) } });
+  fs.writeFileSync(path.join(folder, 'acceptance-lock.json'), text);
+  const file = path.join(store, 'index.json');
+  const index = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8'))
+    : { artifacts: [] };
+  index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_lock1', number: 1, at: '2026-11-30T10:00:00Z',
+      writer: { kind: 'run', run_id: 'run_0', workflow: 'write-acceptance-checks' },
+      files: [{ filename: 'acceptance-lock.json', sha256: hash(text) }] }] });
+  fs.writeFileSync(file, JSON.stringify(index));
+  return store;
+}
+
 // runHome composes folder as the home of a session in a run, with an inputs.json whose
 // qory has run_id run_1 and the members of qory, and outputs.json beside it, as writeInputs
 // writes them, and returns the plugin folder <folder>/modules/core.
@@ -113,4 +161,4 @@ function decoy(folder, decoyQory = {}) {
 }
 
 module.exports = { compose, linkPlugin, pluginAt, pluginOf, runHome, decoy, folderOf, writeInputs,
-  MODULES };
+  launchSnapshot, storeLock, MODULES };

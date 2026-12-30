@@ -149,7 +149,7 @@ function call(dir, argv, deps = {}) {
 
 // prove runs the verb prove for the run of the scene, started at commit.
 const prove = (run, at, extensions) => call(run.dir, ['prove', '--inputs',
-  run.inputs(at, extensions)]);
+  run.inputs(at, extensions)], run.deps);
 
 // findings returns the findings of a result, each the first line and its cause lines joined
 // with a space, without the last line.
@@ -347,8 +347,7 @@ test('prove: a start commit that a member\'s session rewrote counts from the mer
 // prove of the clone with change_requests in inputs.json, and with no branch_base without cut.
 function pushedRun(change, { merged = false, lock = null } = {}) {
   const run = scene(BASE);
-  // A later Build round pulls the lock that a gate approved.
-  if (lock) storeLock(run, lock, true);
+  if (lock) storeLock(run, lock);
   sh(run.dir, 'checkout', '-q', '-b', 'work');
   commit(run.dir, change, 'earlier run');
   if (merged) {
@@ -372,7 +371,7 @@ function pushedRun(change, { merged = false, lock = null } = {}) {
       ...(branch ? { branch_base: { commit: cut, tree: sh(clone, 'rev-parse', `${cut}^{tree}`) } }
         : {}),
       ...(changeRequests ? { change_requests: changeRequests } : {}) } });
-    return call(clone, ['prove', '--inputs', inputs]);
+    return call(clone, ['prove', '--inputs', inputs], run.deps);
   };
 }
 
@@ -666,21 +665,13 @@ test('freeze: on the fast track it proves the commits, needs no build plan and c
   assert.match(refused.out, NO_PLAN);
 });
 
-// storeLock writes version 1 of the acceptance lock, by a run of write-acceptance-checks, into
-// the pulled folder of run, with a check of each [path, bytes] of checks.
-function storeLock(run, checks, approved = false) {
-  const folder = path.join(run.artifacts, 'acceptance-lock', 'main', 'v1');
-  fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(path.join(folder, 'acceptance-lock.json'), JSON.stringify({
-    criteria: { version: 1 }, start_commit: run.base, commit: run.base,
-    checks: checks.map(([file, bytes], at) => ({ criterion: `ac-${at + 1}`, path: file,
-      sha256: crypto.createHash('sha256').update(bytes).digest('hex') })) }));
-  const index = JSON.parse(fs.readFileSync(path.join(run.artifacts, 'index.json'), 'utf8'));
-  index.artifacts.push({ type: 'acceptance-lock', name: 'main',
-    approved_version: approved ? 'ver_l1' : null,
-    newest_version: 1, versions: [{ id: 'ver_l1', number: 1,
-      writer: { kind: 'run', run_id: 'run_0', workflow: 'write-acceptance-checks' }, files: [] }] });
-  fs.writeFileSync(path.join(run.artifacts, 'index.json'), JSON.stringify(index));
+// storeLock puts a lock with a check of each [path, bytes] of checks into a store that the calls
+// of run pull from. As in a real run, qory.start_artifacts has no lock.
+function storeLock(run, checks) {
+  run.deps = { plugin: RUN_PLUGIN,
+    env: { ...ENV, QORY_RUN_ID: 'run_1', QORY_RUN_REPOSITORIES: 'example-org/shop' },
+    spawn: require('./sh-fakes.js').pullsOf(composed.storeLock(
+      path.join(tmp, `store-${count += 1}`), checks, run.base)) };
 }
 
 test('prove: a locked check that the change adds with its bytes is no change of the kind', () => {
@@ -701,7 +692,7 @@ test('prove: a locked check that the change adds with its bytes is no change of 
   assert.equal(found.length, 3);
 });
 
-test('prove: in a later round, a check of the approved lock since branch_base is no change of ' +
+test('prove: in a later round, a check of the stored lock since branch_base is no change of ' +
   'the kind', () => {
   const CHECK = 'exports.check = 1;\n';
   const got = pushedRun({ 'tests/hours.check.js': CHECK, 'docs/hours.md': 'Open from 9 to 20.\n' },
@@ -710,28 +701,21 @@ test('prove: in a later round, a check of the approved lock since branch_base is
   assert.deepEqual(got.lines, [ALREADY, 'Passed: 1 changed path prove "a document".']);
 });
 
-// unpinned writes the inputs.json of run with an empty qory.start_artifacts: the artifact folder
-// of the verb is then one that an agent can write.
-function unpinned(run) {
-  const file = path.join(tmp, `inputs-${count += 1}`, 'inputs.json');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  composed.writeInputs(file, { track: FAST, qory: { harness_extensions: {},
-    start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: '' } });
-  return file;
-}
-
-test('prove and check: a lock in a folder that qory did not pull leaves no check out', () => {
+test('prove and check: a lock that an agent wrote into the artifact folder leaves ' +
+  'no check out', () => {
   const CHECK = 'exports.check = 1;\n';
   const run = scene(BASE);
-  storeLock(run, [['tests/hours.check.js', CHECK]]);
+  storeLock(run, [['tests/other.check.js', CHECK]]);
+  const folder = composed.storeLock(path.join(tmp, `agent-${count += 1}`),
+    [['tests/hours.check.js', CHECK]], run.base);
   commit(run.dir, { 'tests/hours.check.js': CHECK, 'docs/hours.md': 'Open from 9 to 20.\n' });
-  const inputs = unpinned(run);
+  const inputs = run.inputs();
   const TAKE = /^Take "tests\/hours\.check\.js" out of the commits since the base/;
-  fails(call(run.dir, ['prove', '--inputs', inputs], { artifacts: [run.artifacts] }), TAKE);
-  const file = path.join(run.artifacts, 'pull-request.json');
+  const deps = { ...run.deps, artifacts: [folder] };
+  fails(call(run.dir, ['prove', '--inputs', inputs], deps), TAKE);
+  const file = path.join(folder, 'pull-request.json');
   fs.writeFileSync(file, JSON.stringify(delivered()));
-  fails(call(run.dir, ['check', 'pull-request', '--inputs', inputs, file],
-    { artifacts: [run.artifacts] }), TAKE);
+  fails(call(run.dir, ['check', 'pull-request', '--inputs', inputs, file], deps), TAKE);
 });
 
 test('freeze checks: on the fast track, outside write-acceptance-checks, it proves the commits', () => {
@@ -1989,7 +1973,7 @@ function sinceBranch(run, at, cut = run.base) {
   const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
   data.qory.branch_base = { commit: cut, tree: sh(run.dir, 'rev-parse', `${cut}^{tree}`) };
   fs.writeFileSync(inputs, JSON.stringify(data));
-  return call(run.dir, ['prove', '--inputs', inputs]);
+  return call(run.dir, ['prove', '--inputs', inputs], run.deps);
 }
 
 test('prove: a version update needs one line that differs in its version alone', () => {

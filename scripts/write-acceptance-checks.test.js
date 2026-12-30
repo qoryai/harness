@@ -738,7 +738,7 @@ exit 9
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
   // The run's inputs folder has inputs.json and start-artifacts, as qory writes both.
   w.started = path.join(fresh('in'), 'start-artifacts');
-  fs.cpSync(w.artifacts, w.started, { recursive: true });
+  composed.launchSnapshot(w.artifacts, w.started);
   w.inputs = path.join(path.dirname(w.started), 'inputs.json');
   composed.writeInputs(w.inputs, { ...(fast ? { track: 'fast-track' } : {}),
     qory: { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
@@ -1493,15 +1493,26 @@ test('the push of a fast track\'s checks refuses a changed test, a link and a se
       'targeted row of the proposal matches: 3 outside.');
   });
 
+// pushScope runs scope --plan as qory does before the push of a session of w that started at
+// base: with the start artifacts of that session, and no qory or network to reach.
+function pushScope(w, run, base) {
+  const none = () => assert.fail('scope --plan must start no program for the store');
+  return session(w, { run, qory: '/none/qory', spawn: none })('scope', '--plan', '--inputs',
+    w.inputs, '--base', base, '--artifacts', path.join(path.dirname(w.inputs), 'start-artifacts'));
+}
+
 // The whole way of a locked check that is itself wrong: it passes on the start commit and cannot
 // read what the change writes. The developer names it, the review sends the work item back, and
-// the next run writes the check again, whose file is at the base then.
+// the next run writes the check again, whose file is at the base then, and makes the change. The
+// proposal names one test file, and the checks are new files beside it.
 test('on the fast track, a locked check that the change shows to be wrong is written again', () => {
   const FILE = 'tests/header.check.cjs';
   const reads = (value) => GREEN_CHECK("require('node:fs').readFileSync('versions.lock', " +
     `'utf8')${value}`);
-  const w = work({ fast: true, proposal: FAST.replace('a text that the product shows',
-    'a version update'), more: { 'versions.lock': 'name: 1\n', 'tests/old.check.cjs': 'one\n' } });
+  const w = work({ fast: true, proposal: FAST.replace('a text that the product shows. The export ' +
+    'writes one line per order.', 'a version update. The name moves to 2 in `versions.lock`.')
+    .replace('| `**` |', '| `tests/old.check.cjs` |'),
+    more: { 'versions.lock': 'name: 1\n', 'tests/old.check.cjs': 'one\n' } });
   fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
   // as makes the inputs file of on that of a session of the workflow name.
   const as = (on, name, judges = true) => {
@@ -1610,7 +1621,50 @@ test('on the fast track, a locked check that the change shows to be wrong is wri
   ok(call('step', 'end', 'checks', 'done', '--report', written, '--pushed',
     'acceptance-lock/main/2'));
   assert.equal(ledgerRow(next).state, 'done');
-  ok(call('scope', '--plan', '--inputs', next.inputs));
+
+  // qory's check before the push takes the check again, and no change to a test of the base.
+  const again = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  assert.equal(ok(pushScope(next, call.run, checked)).lines.at(-1), 'Passed: 1 changed path in ' +
+    'the paths that a targeted row of the proposal matches, 1 commit with no key.');
+  writeFile(next, 'tests/old.check.cjs', 'two\n');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-a', '-m', 'Old test');
+  const old = pushScope(next, call.run, checked);
+  assert.equal(old.status, 1, old.out);
+  assert.ok(old.out.includes('"tests/old.check.cjs" is at the base'), old.out);
+  assert.ok(!old.out.includes(`"${FILE}"`), old.out);
+  git(w.repo, w.env, 'reset', '-q', '--hard', again);
+  // In a work item taken in from a change request, a file that the branch added can be a person's.
+  const own = fs.readFileSync(next.inputs, 'utf8');
+  const taken = JSON.parse(own);
+  taken.qory.change_requests = [{ name: 'shop-1', folder: '.', why: 'source' }];
+  fs.writeFileSync(next.inputs, JSON.stringify(taken));
+  assert.ok(pushScope(next, call.run, checked).out.includes(`"${FILE}" is at the base`));
+  fs.writeFileSync(next.inputs, own);
+
+  // implement-fast-track starts at that push. Its run locked runs the check written again,
+  // before Verify does.
+  fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ ...item, notes: [],
+    run: { number: 2, id: call.run, workflow: 'implement-fast-track' } }));
+  data.qory.start_commits[0].commit = again;
+  fs.writeFileSync(next.inputs, JSON.stringify(data));
+  as(next, 'implement-fast-track', false);
+  const build = session({ ...next, env: { ...next.env, QORY_SESSION: '2' } }, { run: call.run });
+  ok(build('resume'));
+  assert.equal(ok(build('step', 'begin', 'small-change', 'implement-fast-track', '--inputs',
+    next.inputs, '--notes', path.join(next.artifacts, 'proposal/main/v1/proposal.md'))).lines[0],
+  'Run small-change as pass 2: start its agent, then run step end.');
+  writeFile(next, 'versions.lock', 'name: 2\n---\nother: 1\n');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-a', '-m', 'Update the name');
+  assert.equal(ok(build('prove', '--inputs', next.inputs)).lines.at(-1),
+    'Passed: 1 changed path prove "a version update".');
+  assert.match(ok(build('run', 'locked', 'ac-2', '--inputs', next.inputs)).lines.at(-1),
+    /^Ran 1 locked check of acceptance-lock version 2 on [0-9a-f]{12}: 1 green, 0 red\.$/);
+  ok(build('freeze', 'small-change', '--inputs', next.inputs));
+  ok(build('step', 'end', 'small-change', 'done', '--report', report(next, 'software-developer-1',
+    'What you read:\n- a\n\nFiles:\n- versions.lock\n\nChecks:\n- run lint: green; record r1; ' +
+    '"Ran lint."\n\nChange: The name moves to 2.\nPages: none\n\nLeft out: none\n\ndone\n'),
+  '--attempt', 'software-developer,developer,thinking'));
+  ok(pushScope(next, call.run, again));
 });
 
 // A member's pick of Fast for a proposal written for the standard track: the run has the
@@ -3581,11 +3635,11 @@ const GUARD_SCRIPT = path.join(ROOT, 'hooks', 'tool-guard-claude.cjs');
 // The targeted command of the build plan that Plan implementation pushes again in the run.
 const QUIET = 'node check-runner.cjs --quiet';
 
-// startOf returns an input file of a session whose qory.start_artifacts is a copy of the store
-// as it is, as qory takes the start artifacts of each session when the session starts.
+// startOf returns an input file of a session whose qory.start_artifacts is the launch snapshot of
+// the store as it is, as qory takes the start artifacts of each session when the session starts.
 function startOf(w) {
   const start = path.join(fresh('in'), 'start-artifacts');
-  fs.cpSync(w.store, start, { recursive: true });
+  composed.launchSnapshot(w.store, start);
   const inputs = path.join(path.dirname(start), 'inputs.json');
   const { change_requests: folders } = JSON.parse(fs.readFileSync(w.inputs, 'utf8')).qory;
   composed.writeInputs(inputs, { qory: { harness_extensions: {},

@@ -316,21 +316,46 @@ module.exports = (lib) => {
     return context;
   }
 
+  // rewritable returns a function that reports whether the step checks may write file, a path at
+  // the base, again, in the working folder: the run's repository, whose checks a lock has with no
+  // repository. In a session, it is the file of a check of the lock that counts, as lockedChecks
+  // of lib/proof.cjs pulls it. qory's check before the push, scope --plan, has no network and not
+  // that lock, since qory.start_artifacts has only approved versions: there it is a file that the
+  // work branch added, one that the tree of qory.branch_base in inputs.json lacks. So the push
+  // takes no change to a test of the base. In a work item taken in from a change request, a file
+  // that the branch added can be a person's, so it is none. modes returns the paths of a tree, as
+  // in newChecks.
+  function rewritable(io, given, planned, work, start, place, modes) {
+    if (place.name !== '.') return () => false;
+    if (given.step !== null) {
+      const { locked } = lib.proposalTrack(contextOf(io, given, planned), start.track, io,
+        'scope');
+      const files = new Set(locked().map((one) => one.path));
+      return (file) => files.has(file);
+    }
+    const tree = start.branchBase && !start.source ? start.branchBase.tree : null;
+    if (!tree || git.git(work.top, ['cat-file', '-e', `${tree}^{tree}`], { env: io.env })
+      .status !== 0) return () => false;
+    const base = modes(tree);
+    return (file) => !base.has(file);
+  }
+
   // newChecks returns why(file): the line of a path that fastChecks may not take, though a
   // targeted row matches it, or null. Each check of the fast track is a regular file outside
   // the sensitive areas of the track (trackLists), as implement-fast-track's proof reads them:
   // the commits of write-acceptance-checks become the run's start, which that proof never
-  // reads. The file is new, or in locked, the files of the checks of the newest lock, which the
-  // step may write again. Another path at from, the base, is refused, a deleted one included. A
-  // path in now, the paths changed now, is read on disk, any other in the tree of HEAD. Each line
-  // follows a finding, indented by two spaces, so it has at most 98 characters.
-  function newChecks(io, given, planned, work, from, paths, now, locked) {
+  // reads. The file is new, or one of again, which the step may write again (rewritable). Another
+  // path at from, the base, is refused, a deleted one included. A path in now, the paths changed
+  // now, is read on disk, any other in the tree of HEAD. Each line follows a finding, indented by
+  // two spaces, so it has at most 98 characters.
+  function newChecks(io, given, planned, work, from, paths, now, start, place) {
     const values = secrets.secretValues(io.env);
     const modes = (commit) => new Map((commit && paths.length ? git.names(git.ok(Missing,
       work.top, ['ls-tree', '-r', '-z', '--full-tree', commit, '--', ...paths],
       'Run scope again', { env: io.env, raw: true })) : []).filter((one) => one.text)
       .map((one) => [one.text.slice(one.text.indexOf('\t') + 1), one.text.split(' ')[0]]));
     const before = modes(from);
+    const again = before.size ? rewritable(io, given, planned, work, start, place, modes) : null;
     const head = modes(work.commit);
     const areas = lib.trackLists(contextOf(io, given, planned)).areas;
     const regular = (file) => {
@@ -343,7 +368,7 @@ module.exports = (lib) => {
     };
     return (file) => {
       const line = (text) => fitted(secrets.shown(file, values), text, 98);
-      if (before.has(file) && !locked.has(file)) {
+      if (before.has(file) && !again(file)) {
         return line((name) => `${name} is at the base: a check of the fast track is a new file ` +
           'or a locked one.');
       }
@@ -400,10 +425,7 @@ module.exports = (lib) => {
     // A path that is also uncommitted is judged by the scope of the step, as it is changed again.
     const now = new Set(changed);
     const checks = fastChecks(plan, given.step, start);
-    // The locked checks of the proof are those of the run's repository, the working folder.
-    const locked = new Set(checks && place.name === '.' ? lib.proposalTrack(contextOf(io, given,
-      planned), start.track).locked.map((one) => one.path) : []);
-    const why = checks ? newChecks(io, given, planned, work, base, counted, now, locked)
+    const why = checks ? newChecks(io, given, planned, work, base, counted, now, start, place)
       : () => null;
     const also = alsoOf(io, planned, work, start, base, plan, given.step, place.name, merge, why);
     // request is true when the files of the change request are all the scope: with no build
@@ -541,12 +563,13 @@ module.exports = (lib) => {
   // track is the member track of the inputs.json of --inputs, and the proposal is the approved
   // one in the folder of --artifacts or of qory.start_artifacts, the same folder that the build
   // plan comes from. A call with no such folder, and a folder with no approved proposal, give
-  // null.
+  // null. --plan reads no lock: qory runs it with no network.
   function fastTrack(io, given) {
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     const planned = starts.planIo(io, given.artifacts, start);
     if (!planned.pinned) return null;
-    const track = lib.proposalTrack(contextOf(io, given, planned), start.track);
+    const track = lib.proposalTrack(contextOf(io, given, planned), start.track,
+      given.plan ? null : io, 'scope');
     return track && track.fast ? track : null;
   }
 
@@ -566,7 +589,7 @@ module.exports = (lib) => {
     }
     const inputs = given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs);
     let done = lib.prove({ cwd: place.cwd, folder: place.folder, env: io.env, base, inputs,
-      kind: track.kind, lists: track.lists, locked: place.name === '.' ? track.locked : [],
+      kind: track.kind, lists: track.lists, locked: place.name === '.' ? track.locked : undefined,
       approved: lib.trackPaths(track.change, place.name), caller: io });
     // A folder with no commit since its start passes while another folder that the fast track
     // changes has one: the commits of the change are there (lib.proveTrack).

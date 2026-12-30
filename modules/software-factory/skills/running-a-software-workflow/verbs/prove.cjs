@@ -72,7 +72,7 @@ module.exports = (lib) => {
     context.plugin = io.plugin;
     context.inputs = given.inputs === undefined ? null : path.resolve(io.cwd, given.inputs);
     context.workingFolder = git.top(Missing, io.cwd, io.env);
-    const track = lib.proposalTrack(context, start.track);
+    const track = lib.proposalTrack(context, start.track, io, 'prove');
     if (!track) {
       throw new Missing('Pull the proposal, then run prove again.',
         ['The pulled artifacts have no approved proposal, so the kind of the change is ' +
@@ -86,10 +86,8 @@ module.exports = (lib) => {
         : 'Proved nothing: the run is on the standard track.');
       return 0;
     }
-    // Only the locks of the folder that qory pulled leave a check out: an agent can write
-    // another folder.
     const done = lib.proveTrack({ cwd: io.cwd, env: io.env, caller: io, inputs: context.inputs,
-      base: given.base, track: planned.pinned ? track : { ...track, locked: [] } });
+      base: given.base, track });
     const first = done.already ? ['The branch already has the change.'] : [];
     if (!done.findings.length) {
       // print cuts a long line, and a call is of use only whole.

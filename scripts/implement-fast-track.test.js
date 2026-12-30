@@ -1452,30 +1452,28 @@ test('an undo that does not apply writes nothing, and goes to a member with the 
 // that lint tool and no build. The proposal gets ## Commands in <name>. It returns the path of
 // the folder.
 test('a locked check that write-acceptance-checks committed is no change of the kind', () => {
-  // The checks session committed a check of a Tests criterion before the change, and qory
-  // pulled its lock at the start: prove, freeze and the push's scope leave it out.
+  // The run that wrote the checks committed one, pushed it and stored its lock, which
+  // qory.start_artifacts does not have. The session starts at that push, so its commits have no
+  // check. A later one with no commit proves the change since the work branch was cut, which adds
+  // the check: the proof reads the lock from the store.
   const w = work();
+  const cut = w.startCommit;
   const CHECK = "require('node:assert').equal(require('../locales/en.json')['checkout.go'], 'OK');\n";
   writeFile(w, 'tests/label.check.cjs', CHECK);
   git(w.repo, w.env, 'add', '-A');
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'checks');
-  const folder = path.join(w.start, 'acceptance-lock/main/v1');
-  fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(path.join(folder, 'acceptance-lock.json'), JSON.stringify({
-    criteria: { version: 1 }, start_commit: w.startCommit, commit: w.startCommit,
-    checks: [{ criterion: 'ac-1', path: 'tests/label.check.cjs',
-      sha256: crypto.createHash('sha256').update(CHECK).digest('hex') }] }));
-  const index = JSON.parse(read(w.start, 'index.json'));
-  index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
-    newest_version: 1, versions: [{ id: 'av_l1', number: 1,
-      writer: { kind: 'run', run_id: 'run_0', workflow: 'write-acceptance-checks' }, at: T,
-      files: [] }] });
-  fs.writeFileSync(path.join(w.start, 'index.json'), JSON.stringify(index));
-  const { call } = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+  homes.storeLock(w.store, [['tests/label.check.cjs', CHECK]], cut);
+  pushedLater(w, cut);
+  const { call, commit } = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
     ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
-  const pushed = call('scope', '--plan', ...I(w), '--base', w.startCommit);
-  assert.equal(pushed.lines.at(-1), `Passed: 2 changed paths prove "${TEXT_KIND}", 2 commits ` +
+  const pushed = call('scope', '--plan', ...I(w), '--base',
+    git(w.repo, w.env, 'rev-parse', `${commit}~1`), '--artifacts', w.start);
+  assert.equal(pushed.lines.at(-1), `Passed: 2 changed paths prove "${TEXT_KIND}", 1 commit ` +
     'with no key.', pushed.out);
+  const later = pushedLater(w, cut)('prove', ...I(w));
+  assert.equal(later.status, 0, later.out + later.err);
+  assert.deepEqual(later.lines, ['The branch already has the change.',
+    `Passed: 2 changed paths prove "${TEXT_KIND}".`]);
 });
 
 function inFolder(w, name) {
