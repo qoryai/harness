@@ -583,9 +583,11 @@ module.exports = (lib) => {
   // gone. It reads each head once. Its member has reports whether that head is commit or
   // descends from it, false with no head. Its member cut returns the commit of
   // qory.branch_base for the working folder, and null for another folder, whose history qory
-  // does not fetch, outside a run, and with no branch_base that can be read.
+  // does not fetch, outside a run, and with no branch_base that can be read. Its member rewritten
+  // is what rewritten below returns, with that head.
   function headsOf(io, verb) {
     const known = new Map();
+    const asked = new Map();
     const read = (name) => {
       if (!known.has(name)) {
         let found = { head: null };
@@ -611,7 +613,48 @@ module.exports = (lib) => {
         if (!(error instanceof Missing)) throw error;
         return null;
       }
+    }, rewritten: (name, ...commits) => {
+      const key = [name, ...commits.flat()].join(' ');
+      if (!asked.has(key)) {
+        const { cwd, head } = read(name);
+        asked.set(key, head !== null && rewritten(io, cwd, head, ...commits));
+      }
+      return asked.get(key);
     } });
+  }
+
+  // rewritten reports whether the work of a step, from the commit base to the commit commit, is
+  // in the history of head without commit: in a session on the computer of a member (memberRun
+  // of core lib/run-id.cjs), the agent may rewrite commits that are only there. steps is the
+  // commits of the steps of the checkout, newest first, commit included. The newest one that
+  // head lacks and that follows commit has the work as it was before the rewrite. One commit of
+  // head since the two parted must have the same content at each path that the step changed. A
+  // checkout that lacks a commit, such as on another computer, gives false.
+  function rewritten(io, cwd, head, base, commit, steps) {
+    if (!lib.memberRun(io)) return false;
+    const { env } = io;
+    const read = (at, args, input) => git.ok(Missing, at, args, 'Run the step again',
+      { env, input, maxBuffer: git.MAX_LIST });
+    try {
+      const last = steps.find((one) => !git.descends(cwd, env, one, head) &&
+        (!git.resolve(cwd, env, one) || git.descends(cwd, env, commit, one)));
+      if (!last || !git.resolve(cwd, env, last)) return false;
+      const top = git.top(Missing, cwd, env);
+      const paths = git.changedSince(Missing, top, env, base, commit);
+      const parted = read(top, ['merge-base', last, head]).trim();
+      const trees = read(top, ['log', '--no-show-signature', '--format=%T', `${parted}..${head}`,
+        '--']).split('\n').filter(Boolean);
+      if (!paths.length || !trees.length) return false;
+      // git prints the two trees of each line, then the paths that differ: none for the same.
+      const tree = read(top, ['rev-parse', `${last}^{tree}`]).trim();
+      const out = read(top, ['diff-tree', '--stdin', '-r', '--name-only', '-z', '--no-renames',
+        '--ignore-submodules=none', '--', ...paths],
+      [...new Set(trees)].map((one) => `${tree} ${one}\n`).join(''));
+      return new RegExp(`${tree} [0-9a-f]+\\n(?=${tree} |$)`).test(out);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return false;
+    }
   }
 
   // folderTop returns the path of folder, a folder of homeFolders, in top, the top of the

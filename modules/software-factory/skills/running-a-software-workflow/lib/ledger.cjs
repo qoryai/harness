@@ -6,15 +6,16 @@
 //
 // base, the commit a step started on, holds within one session only, because commits outside a
 // step happen between sessions, and a cancelled run can leave its commits on no branch. A row
-// replays only when its commit is an ancestor of the head, so a lost step runs again. Each row
-// of a session takes the commit of the session's newest row with a commit, else the head at
-// which the session started, which resume records as the origin of the session, and needs the
-// head to be that commit; in a session on the computer of a member, whose agent may rewrite its
-// own commits between two steps, a head that no longer follows it is the base (startIn of
-// lib/start.cjs). A failed or running row has no commit, so the session goes on from the commit
-// before a failed step. step begin and step end done need a checkout with no change, an
-// untracked file that git does not ignore included; step end done records the head as its
-// commit. So each change of the checkout after a failed step is that step's change.
+// replays only when its commit is an ancestor of the head, or when a member's session rewrote that
+// commit and its work is still there, so a lost step runs again. Each row of a session takes the
+// commit of the session's newest row with a commit, else the head at which the session started,
+// which resume records as the origin of the session, and needs the head to be that commit; in a
+// session on the computer of a member, whose agent may rewrite its own commits between two steps, a
+// head that no longer follows it is the base (startIn of lib/start.cjs). A failed or running row
+// has no commit, so the session goes on from the commit before a failed step. step begin and step
+// end done need a checkout with no change, an untracked file that git does not ignore included;
+// step end done records the head as its commit. So each change of the checkout after a failed step
+// is that step's change.
 //
 // A step runs in one folder of the run: the working folder, or with --folder <name> the folder
 // of that name in qory.change_requests, whose row has the member folder. A row with no folder
@@ -293,9 +294,10 @@ module.exports = (lib) => {
 
   // replay reports whether row, a done row of steps, replays for a step begin in the folder
   // folder, '.' by default: row is of that folder, and its commit is the head of the folder's
-  // checkout or an ancestor of it. A row before the newest revert of that folder that counts
-  // replays none: the revert took its change back. A folder that the run lacks replays none, and
-  // neither does a row that dueAgain of inputs reports, unless mine: this session started it.
+  // checkout or an ancestor of it, or rewritten of lib/feedback.cjs finds its work there. A row
+  // before the newest revert of that folder that counts replays none: the revert took its change
+  // back. A folder that the run lacks replays none, and neither does a row that dueAgain of
+  // inputs reports, unless mine: this session started it.
   // A pass of a deliverable with an open defect (openDefects of lib/demo-script.cjs) replays
   // only when it disputed the defect: any other did not repair it.
   function replay(io, row, steps, folder = '.', { inputs, mine } = {}) {
@@ -308,11 +310,13 @@ module.exports = (lib) => {
       throw error;
     }
     const top = head(at);
+    const heads = starts.headsOf(io, 'step begin');
     if (row.kind === 'deliverable' && !DISPUTED.test(row.report || '') &&
-      lib.openDefects(steps, starts.headsOf(io, 'step begin'))
+      lib.openDefects(steps, heads)
         .some((one) => row.id === `deliverable:${one.deliverable}`)) return false;
     const rows = steps.filter((one) => folderOf(one) === folder);
-    return rows.indexOf(row) >= lib.revertAt(rows, top) && follows(at, row.commit, top);
+    return rows.indexOf(row) >= lib.revertAt(rows, top) &&
+      (follows(at, row.commit, top) || lib.rewritten(row, steps, heads));
   }
 
   // origin returns the head at which the session starts, which resume records: the head of the

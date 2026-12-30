@@ -1576,6 +1576,112 @@ test('ledger: resume lists lost deliverables after a merge of main into the bran
   assert.deepEqual(builtLines(w), ['Built: none.', 'Not on the branch: d-1, d-2, d-3.']);
 });
 
+// memberOf returns the options of a session of w on the computer of a member, with cut as
+// qory.branch_base, or with machine those of one on a machine.
+const memberOf = (w, cut, machine = false) => ({ walled: () => machine,
+  qory: { session: 1, ...branchBase(w, cut).qory } });
+
+// build runs the step id in a new session on the computer of a member: the agent writes each
+// file of files, a map of names to texts, and commits them, or commits nothing with none.
+function build(w, id, files) {
+  const call = resumed(w, { qory: { session: 1 }, walled: () => false });
+  assert.match(begin(call, w, id).lines.at(-1), new RegExp(`^Run ${id} as pass 1: `));
+  for (const [name, text] of Object.entries(files)) {
+    fs.writeFileSync(path.join(w.repo, name), text);
+    git(w, 'add', name);
+  }
+  if (Object.keys(files).length) git(w, 'commit', '-q', '-m', `Build ${id}`);
+  const file = report(call, `software-developer-${slug(id)}`, id.startsWith('fix:')
+    ? 'Reply: fixed: done.\n\ndone\n' : 'done\n');
+  const ended = call('step', 'end', id, 'done', '--report', file);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+}
+
+// strayWork returns work() with a commit of a file outside the plan, on which steps are built,
+// and cut, the commit before it. The first line of page.txt is of d-1, and the second of d-2.
+function strayWork() {
+  const w = work();
+  const cut = headOf(w);
+  commit(w, 'stray.txt', 'A file outside the plan.\n');
+  build(w, 'deliverable:d-1', { 'page.txt': 'One.\n', 'one.txt': 'The change of d-1.\n' });
+  build(w, 'deliverable:d-2', { 'page.txt': 'One.\nTwo.\n', 'two.txt': 'The change of d-2.\n' });
+  return { w, cut };
+}
+
+// takeOut takes the files out of the commits since cut, as the example of verbs/scope.cjs
+// words it.
+function takeOut(w, cut, ...files) {
+  git(w, 'reset', '-q', '--soft', cut);
+  for (const file of files) git(w, 'restore', '-s', cut, '-SW', '--', file);
+  git(w, 'commit', '-q', '-m', 'Take the files out');
+}
+
+const NONE_BUILT = ['Built: none.', 'Not on the branch: d-1, d-2.'];
+
+// Catches a next workflow that builds each finished step again after the agent of a member's
+// session took a file out of the commits, as run done asks for it.
+test('ledger: a rewrite of the commits in a member\'s session keeps the steps built', () => {
+  // again makes each commit after the first again, with a new id.
+  const again = (w, cut) => {
+    const commits = git(w, 'rev-list', '--reverse', `${cut}..HEAD`).split('\n').slice(1);
+    git(w, 'reset', '-q', '--hard', cut);
+    git(w, 'cherry-pick', ...commits);
+  };
+  for (const rewrite of [(w, cut) => takeOut(w, cut, 'stray.txt'), again]) {
+    const { w, cut } = strayWork();
+    build(w, 'fix:p1', { 'page.txt': 'One.\nTwo, fixed.\n' });
+    const old = stored(w).ledger.steps.map((row) => row.commit);
+    rewrite(w, cut);
+    const kept = git(w, 'rev-list', 'HEAD').split('\n');
+    assert.ok(old.length === 3 && !old.some((one) => kept.includes(one)));
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), ['Built: d-1, d-2.']);
+    const call = resumed(w, memberOf(w, cut));
+    for (const id of ['deliverable:d-1', 'deliverable:d-2', 'fix:p1']) {
+      assert.match(begin(call, w, id).lines.at(-1), new RegExp(`^Replay ${id} `));
+    }
+    feedbackOf(call, [['p1', 'Fix the second line.']]);
+    const points = call('feedback', 'points');
+    assert.equal(points.status, 0, points.out + points.err);
+    assert.doesNotMatch(points.out, /p1/);
+    // On a machine, the steps are lost, as each commit is.
+    assert.deepEqual(builtLines(w, memberOf(w, cut, true)), NONE_BUILT);
+    // A later step on the same file, with the rewritten commits below it.
+    build(w, 'fix:p2', { 'page.txt': 'One, fixed.\nTwo, fixed.\n', 'one.txt': 'Fixed.\n' });
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), ['Built: d-1, d-2.']);
+  }
+});
+
+test('ledger: a member\'s rewrite that leaves out a file of a step loses that step', () => {
+  for (const [file, lines] of [['one.txt', ['Built: d-2.', 'Not on the branch: d-1.']],
+    ['two.txt', ['Built: d-1.', 'Not on the branch: d-2.']], ['page.txt', NONE_BUILT]]) {
+    const { w, cut } = strayWork();
+    takeOut(w, cut, 'stray.txt', file);
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), lines, file);
+  }
+  // d-2 made no commit and ended on the one of d-1, so the files of d-1 count for both.
+  for (const [files, lines] of [[['stray.txt'], ['Built: d-1, d-2.']],
+    [['stray.txt', 'one.txt'], NONE_BUILT]]) {
+    const w = work();
+    const cut = headOf(w);
+    commit(w, 'stray.txt', 'A file outside the plan.\n');
+    build(w, 'deliverable:d-1', { 'one.txt': 'One.\n', 'page.txt': 'One.\n' });
+    build(w, 'deliverable:d-2', {});
+    takeOut(w, cut, ...files);
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), lines, files.join(' '));
+  }
+});
+
+test('ledger: a rewritten commit that git does not have loses its step', () => {
+  const { w, cut } = strayWork();
+  takeOut(w, cut, 'stray.txt');
+  const from = w.repo;
+  w.repo = fresh('clone');
+  git(w, 'init', '-q');
+  git(w, 'fetch', '-q', `file://${from}`, 'HEAD');
+  git(w, 'checkout', '-q', '-b', 'work', 'FETCH_HEAD');
+  assert.deepEqual(builtLines(w, memberOf(w, cut)), NONE_BUILT);
+});
+
 // Catches a round that builds each earlier deliverable again in a checkout with no history, as
 // qory makes another folder of the run.
 test('ledger: in a checkout of depth 1, resume lists each earlier deliverable as built', () => {

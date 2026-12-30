@@ -104,26 +104,26 @@ folders (`skills/running-a-software-workflow/types/build-plan.cjs:60-70`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:495`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:294-303`, `:310-325`, `:498`, `:771`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:295-305`, `:312-329`, `:502`, `:775`).
 The fix of a finding from an earlier session replays only when the finding is `answered`
 (`docs/process.md`, "Verify and its returns").
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
-back the rows of its folder only (`:318-351`, `:458`, `:498-499`). Each reader of the rows
+back the rows of its folder only (`:322-355`, `:462`, `:502-503`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:167-257`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:227`,
-`skills/running-a-software-workflow/lib/start.cjs:580-615`). A row with no `folder` is of
+`skills/running-a-software-workflow/lib/start.cjs:580-658`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:742-749`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:746-753`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
-<folder>`, since the path would make the first line too long (`:469-475`). At the end of the
+<folder>`, since the path would make the first line too long (`:473-479`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
-(`skills/running-a-software-workflow/lib/ledger.cjs:206-277`). `built` reads the rows of
+(`skills/running-a-software-workflow/lib/ledger.cjs:207-278`). `built` reads the rows of
 each folder (`skills/running-a-software-workflow/verbs/built.cjs:225-234`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
@@ -142,7 +142,7 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:501`, `:527-560`, `:763`, `:829`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:505`, `:531-564`, `:767`, `:833`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 Each git call of the checks script that lists changed paths has `--ignore-submodules=none`, so
@@ -763,7 +763,7 @@ Before `report-build`, on both tracks, the session commits the step's change and
 `revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.
 A row of the fast track has no folder and commits in each folder of the change, so its `base`
 is that of the working folder, and the session also reverts each folder of its `folder_bases`
-with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:526-544`). qory
+with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:530-548`). qory
 pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
 next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
 and the change of the stopped pass is in no step.
@@ -825,7 +825,7 @@ the record then has `folders`, one `{ name, folder, base, head }` each
 (`skills/running-a-software-workflow/verbs/files.cjs:47-63`, `:154-178`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
-(`skills/running-a-software-workflow/lib/start.cjs:617-630`). `scope`, `freeze`,
+(`skills/running-a-software-workflow/lib/start.cjs:660-673`). `scope`, `freeze`,
 `revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
 `qory.branch_base` of that folder's entry
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
