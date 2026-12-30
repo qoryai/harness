@@ -11950,6 +11950,13 @@ test('fixes prints the points go_back of a verdict of another process, with its 
     { inputs: [entry('av_7', 7), entry('av_5', 5)], others });
   assert.deepEqual(both.lines.slice(0, 5), [`Fix first: ${gone}`, file(both, 7),
     ...WENT.points.map((one) => `Fix first: ${one.text}`).reverse(), file(both, 5)]);
+  // The planner learns the files that the plan lacks from the fix of a point go_back alone.
+  const files = { 7: { verdict: 'changes-requested', points: [
+    { text: 'e2e could not be fixed: the report shows each row twice.', action: 'go_back',
+      fix: 'Also change tests/a.js.' }] } };
+  assert.equal(returnWith(undefined, passed, { inputs: [entry('av_7', 7)], others: files })
+    .lines[0], 'Fix first: e2e could not be fixed: the report shows each row twice. Also change ' +
+    'tests/a.js.');
   // Without a point go_back, the verdict of another stage is a return of a later stage.
   const later = returnWith(undefined, passed, { inputs: [entry('av_7', 7)],
     others: { 7: { ...others[7], points: others[7].points.slice(0, 1) } } });

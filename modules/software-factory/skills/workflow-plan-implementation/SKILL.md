@@ -265,7 +265,10 @@ verdict at `<path>`.
   work and its tests. It changes each deliverable of the part, so that Build makes both
   again, but not for a criterion that its "Stop conditions" report as a contradiction, or
   that an answer about this contradiction changed or withdrew. After "Keep <AC-N> and change
-  <base> back", Build makes the part again.
+  <base> back", Build makes the part again. For "Also change <paths>.", also tell it to
+  add the paths to the Files of the deliverable that needs them, or a row for them with `none`
+  in Criteria. The Change of that row states the repair, from the cause in the line, as Build
+  gets only the row.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.
 
