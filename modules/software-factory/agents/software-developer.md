@@ -74,9 +74,11 @@ file of the same kind, and change nothing that it does not state. When the code 
 the point, change no file. Fix the true findings that you also get in the same files. Run only
 `run lint --inputs <path>` and `run build --inputs <path>`, and for these kinds also
 `run types`, `run targeted` with no path and, with locked checks, `run locked`. Repair your
-change until each is green before you report. When you cannot repair a red one, such as with no
-`test` command, a variable that is not set, or an undo, report `done` with its last line under
-"Checks:", and the session ends the run:
+change until each is green before you report. When the only red left is a locked check that
+fails though its criterion is met, report `Blocked: the check of <ac-N> is wrong: <why>`, with
+`<why>` in at most 20 plain words, with no path and no quotes. When you cannot repair another
+red one, such as with no `test` command, a variable that is not set, or an undo, report `done`
+with its last line under "Checks:", and the session ends the run:
 
 - `a version update`: also `command`. No test checks less than before. When the lockfile gets
   another version of a package than `## Track` or the point states, report `Blocked: the

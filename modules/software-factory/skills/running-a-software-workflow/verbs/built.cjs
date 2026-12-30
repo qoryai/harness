@@ -62,8 +62,12 @@
 // another folder of the run. For each criterion, each answer, the screen files together, the files
 // that the plan does not list together, each step at the limit and the lost acceptance checks
 // together it writes one point go_back to
-// .reports/go-back.json, checks it as check points checks a point, runs `<qory> run verdict
-// changes-requested --points` with that file, and prints each point and the line of the
+// .reports/go-back.json. In a session of review-fast-track, it reads only the lines "Blocked: the
+// check of <ac-N> is wrong: <why>" of the last implement-fast-track session: it writes the point
+// go_back of the lost acceptance checks and one point run_again per such check, which names the
+// criterion for write-acceptance-checks (pointCauses of lib/rewrites.cjs). It then checks each
+// point as check points does, runs `<qory> run verdict changes-requested --points` with that
+// file, and prints each point and the line of the
 // verdict, which starts "Start no reviewer:". Qory Apiary starts the stage again only where the
 // process gives the workflow a return; elsewhere the point counts as run_again. It exits 0, also
 // with the verdict, 1 when qory run verdict failed, 2 for wrong arguments, and 3 for an input
@@ -105,6 +109,9 @@ const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
 const PART_POINTS = path.join('.reports', 'cannot-build.json');
 const WORKFLOW = 'implement-plan';
 const REVIEW = 'review-implementation';
+// The workflows of the fast track that build and review.
+const TRACK_WORKFLOW = 'implement-fast-track';
+const TRACK_REVIEW = 'review-fast-track';
 // The outputs that a review judges the change by. A newer version of one needs a new review.
 const REVIEWED = ['acceptance-criteria', 'acceptance-lock', 'build-plan', 'feedback', 'mockup',
   'spec'];
@@ -131,7 +138,11 @@ const ROUND_STOP = new RegExp(`${PLAN_LIMIT_STOP.source} no round is left for (?
 // a point on a locked check (changing-code), and the first line of that stop (verbs/run.cjs).
 const LOST_STOP = new RegExp(`${STOPPED}needs the acceptance checks written again|` +
   '^Write the acceptance checks again:');
-// The text of the point of acceptance checks that were lost or that a finding asks to write again.
+// The line of a developer on the fast track for a locked check that is wrong.
+const WRONG_STOP = new RegExp(`${STOPPED}the check of \`?(ac-[1-9][0-9]*)\`? is wrong` +
+  '(?::[ \\t]*(.*))?$');
+// The text of the point of acceptance checks that were lost or are wrong, or that a finding asks
+// to write again.
 const LOST_TEXT = 'The acceptance checks must be written again.';
 // The most paths of screen files in the text of a point, and the most points of a verdict.
 const SCREEN_PATHS = 3;
@@ -156,7 +167,7 @@ const make = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const locks = require('../lib/stored-locks.cjs')(lib);
   const { BUILDS, stopped } = require('../lib/cannot-build.cjs')(lib);
-  const { lastRound } = require('../lib/session.cjs')(lib);
+  const { lastRound, sessionWorkflow } = require('../lib/session.cjs')(lib);
 
   // runOf returns { run, session }: the run id of the harness home of io (runId), which the
   // rows of the ledger have, and the number of QORY_SESSION, 0 for a value that is no whole
@@ -270,10 +281,13 @@ const make = (lib) => {
     return data.steps.filter(isObject);
   }
 
-  // lastSession returns the rows of implement-plan of run, of the highest session below
+  // builder returns the workflow whose last session the review session of io reads.
+  const builder = (io) => (sessionWorkflow(io) === TRACK_REVIEW ? TRACK_WORKFLOW : WORKFLOW);
+
+  // lastSession returns the rows of workflow of run, of the highest session below
   // current, the session of the review. A row of current or a later session is forged.
-  function lastSession(steps, run, current) {
-    const mine = steps.filter((row) => row.workflow === WORKFLOW && row.run === run &&
+  function lastSession(steps, run, current, workflow = WORKFLOW) {
+    const mine = steps.filter((row) => row.workflow === workflow && row.run === run &&
       Number.isInteger(row.session) && row.session < current);
     const top = mine.reduce((most, row) => Math.max(most, row.session), 0);
     return mine.filter((row) => row.session === top);
@@ -498,18 +512,25 @@ const make = (lib) => {
     throw new Missing('Send this line to the harness maintainers.', [finding.split('\n')[0]]);
   }
 
-  // stopsOf returns { criteria, answers, screens, files, limits, lost } of the Blocked: lines
-  // of rows, the rows of one session: the reason of each criterion id and of each question id,
-  // the paths of the screen files, the paths of the files that the plan does not list, the
-  // rows at the limit of changes to the build plan, and the rows whose acceptance checks were
-  // lost, each once, from the report of each failed row whose step no later row ended done.
+  // stopsOf returns { criteria, answers, screens, files, limits, lost, wrong } of the Blocked:
+  // lines of rows, the rows of one session: the reason of each criterion id and of each
+  // question id, the paths of the screen files, the paths of the files that the plan does not
+  // list, the rows at the limit of changes to the build plan, and the rows whose acceptance checks
+  // were lost, each once, from the report of each failed row whose step no later row ended
+  // done. wrong has the reason of each criterion whose locked check is wrong, the only line of
+  // the fast track.
   function stopsOf(rows) {
     const out = { criteria: new Map(), answers: new Map(), screens: [], files: [], limits: [],
-      lost: [] };
+      lost: [], wrong: new Map() };
     rows.forEach((row, at) => {
       if (row.state !== 'failed' || row.id === 'plan' || typeof row.report !== 'string' ||
         rows.slice(at + 1).some((one) => one.id === row.id && one.state === 'done')) return;
       for (const line of row.report.replace(/\r\n?/g, '\n').split('\n').map((one) => one.trim())) {
+        if (row.workflow === TRACK_WORKFLOW) {
+          const wrong = WRONG_STOP.exec(line);
+          if (wrong && !out.wrong.has(wrong[1])) out.wrong.set(wrong[1], plainOf(wrong[2] || ''));
+          continue;
+        }
         const criterion = CRITERION_STOP.exec(line);
         const answer = ANSWER_STOP.exec(line);
         const screen = SCREEN_STOP.exec(line);
@@ -529,8 +550,10 @@ const make = (lib) => {
 
   // criterionTexts returns the texts of the point of the criterion id with reason, the first
   // with the first sentence of the criterion in the newest acceptance criteria of root and the
-  // reason, the last with no word of an agent or of the criteria.
-  function criterionTexts(io, root, id, reason) {
+  // reason, the last with no word of an agent or of the criteria. head, none and says are the
+  // words before the criterion, those in place of it, and what the point says of it.
+  function criterionTexts(io, root, id, reason, { head = '', none = 'An acceptance criterion',
+    says = 'cannot be met as approved' } = {}) {
     let words = '';
     try {
       const newest = new Context(root, 'check', io.home)
@@ -541,20 +564,26 @@ const make = (lib) => {
     } catch {
       words = '';
     }
-    const name = id.toUpperCase();
+    const name = `${head}${id.toUpperCase()}`;
     const end = reason.endsWith('...') ? '' : '.';
     return [
-      ...(words && reason ? [`${name}, "${words}", cannot be met as approved: ${reason}${end}`,
-        `${name}, "${cutWords(words, CELL_WORDS)}", cannot be met as approved: ` +
+      ...(words && reason ? [`${name}, "${words}", ${says}: ${reason}${end}`,
+        `${name}, "${cutWords(words, CELL_WORDS)}", ${says}: ` +
           `${cutWords(reason, REASON_WORDS)}${cutWords(reason, REASON_WORDS).endsWith('...')
             ? '' : '.'}`] : []),
-      ...(words ? [`${name}, "${cutWords(words, CELL_WORDS)}", cannot be met as approved.`] : []),
-      ...(reason ? ['An acceptance criterion cannot be met as approved: ' +
+      ...(words ? [`${name}, "${cutWords(words, CELL_WORDS)}", ${says}.`] : []),
+      ...(reason ? [`${none} ${says}: ` +
         `${cutWords(reason, REASON_WORDS)}${cutWords(reason, REASON_WORDS).endsWith('...')
           ? '' : '.'}`] : []),
-      'An acceptance criterion cannot be met as approved.',
+      `${none} ${says}.`,
     ];
   }
+
+  // wrongTexts returns the texts of the point of the locked check of the criterion id that is
+  // wrong for reason. Each has the id outside double quotes, as namedIn of lib/rewrites.cjs
+  // reads it.
+  const wrongTexts = (io, root, id, reason) => criterionTexts(io, root, id, reason,
+    { head: 'The check of ', none: `The check of ${id.toUpperCase()}`, says: 'is wrong' });
 
   // answerTexts returns the texts of the point of the answer to the question id with reason,
   // the first with the answer of that question in the questions of root: its option, else the
@@ -660,14 +689,14 @@ const make = (lib) => {
     }
   }
 
-  // stops returns the stops of the last implement-plan session below the session of io, as
+  // stops returns the stops of the last session of builder below the session of io, as
   // stopsOf lists them, for the end check of a review session, which has root, the artifact
   // folder. It returns null when the session or the ledger is not known.
   function stops(io, root) {
     try {
       const current = runOf(io);
       known(root, current);
-      return stopsOf(lastSession(rowsOf(root), current.run, current.session));
+      return stopsOf(lastSession(rowsOf(root), current.run, current.session, builder(io)));
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       return null;
@@ -713,14 +742,16 @@ const make = (lib) => {
         [`${got.problem}.`]);
     }
     const root = artifactFolder(io);
+    const workflow = builder(io);
     if (screens === null) known(root, current);
     const stops = screens === null
-      ? stopsOf(lastSession(rowsOf(root), current.run, current.session))
+      ? stopsOf(lastSession(rowsOf(root), current.run, current.session, workflow))
       : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens),
-        files: [], limits: [], lost: [] };
+        files: [], limits: [], lost: [], wrong: new Map() };
     // A lock lost in the store, such as one of a cancelled run, stops no step when no step runs
     // run locked, so go-back reads the store too.
-    if (screens === null && !stops.lost.length && locks.lost(io, 'go-back')) {
+    if (screens === null && workflow === WORKFLOW && !stops.lost.length &&
+      locks.lost(io, 'go-back')) {
       stops.lost.push(null);
     }
     const points = [
@@ -730,11 +761,13 @@ const make = (lib) => {
       ...(stops.files.length ? [pathTexts('The change needs a file that the plan does not ' +
         'list', stops.files)] : []),
       ...stops.limits.map((row) => planTexts(io, inputs, row, root)),
-      ...(stops.lost.length ? [[LOST_TEXT]] : []),
+      ...(stops.lost.length || stops.wrong.size ? [[LOST_TEXT]] : []),
     ].slice(0, MAX_POINTS).map((texts) => pointOf(io, texts, 'go_back'));
+    points.push(...[...stops.wrong].slice(0, MAX_POINTS - points.length)
+      .map(([id, reason]) => pointOf(io, wrongTexts(io, root, id, reason), 'run_again')));
     if (!points.length) {
       io.out.write(screens === null
-        ? 'Go on: the last implement-plan session of this run reported no change that ' +
+        ? `Go on: the last ${workflow} session of this run reported no change that ` +
           'the plan must make.\n'
         : 'Go on: no screen file of the change needs a demo criterion.\n');
       return 0;

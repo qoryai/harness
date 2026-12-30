@@ -9044,6 +9044,24 @@ test('blocked-criterion: the end check of a review-implementation session asks f
   }
 });
 
+test('blocked-criterion: the end check of a review-fast-track session asks for go-back after a ' +
+  'wrong locked check', () => {
+  const row = { id: 'small-change', state: 'failed', workflow: 'implement-fast-track',
+    report: 'Change: none\nBlocked: the check of ac-3 is wrong: it reads one document.' };
+  const name = 'review-fast-track';
+  const LINE = 'Run checks.cjs go-back --inputs <inputs>, as step 3 of ' +
+    'workflow-review-fast-track lists.';
+  const asked = reviewEnd({ rows: [row], name });
+  assert.equal(asked.status, 1, asked.out);
+  assert.ok(asked.lines.includes(LINE), asked.out);
+  // It went back, or the line is one of the standard track alone.
+  for (const given of [{ rows: [row], verdict: WENT_VERDICT },
+    { rows: [{ ...STOPPED_ROW, workflow: 'implement-fast-track' }] }]) {
+    const result = reviewEnd({ name, ...given });
+    assert.ok(!result.out.includes('Run checks.cjs go-back'), result.out);
+  }
+});
+
 test('blocked-criterion: a review session that never went back ends with no report and no ' +
   'verdict at the third check', () => {
   // Catches: a point for a member, and clean reports from which qory sends passed, so that the

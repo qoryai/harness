@@ -788,8 +788,7 @@ fs.cpSync(path.join(SOFTWARE, 'skills/running-a-software-workflow'),
 
 // session returns a call of the checks script in a run of the stub, from the checkout.
 let runs = 0;
-function session(w, extra = {}) {
-  const run = `run-${++runs}`;
+function session(w, { run = `run-${++runs}`, ...extra } = {}) {
   // lock and lock --verify run the qory on PATH, the stub.
   const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: run,
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
@@ -1344,8 +1343,8 @@ test('on the fast track, scope checks refuses a changed file beside a file that 
     const scoped = call('scope', 'checks', '--inputs', w.inputs);
     assert.equal(scoped.lines.at(-1), 'Checked 3 changed paths against the paths that a ' +
       'targeted row of the proposal matches: 2 outside.', scoped.out + scoped.err);
-    assert.ok(scoped.out.includes('"tests/old.check.cjs" is at the base: each check of the ' +
-      'fast track is a new file.'), scoped.out);
+    assert.ok(scoped.out.includes('"tests/old.check.cjs" is at the base: a check of the ' +
+      'fast track is a new file or a locked one.'), scoped.out);
     assert.ok(scoped.out.includes('"tests/more/lines.check.cjs"'), scoped.out);
     assert.ok(!scoped.out.includes('"tests/lines.check.cjs"'), scoped.out);
   });
@@ -1423,16 +1422,139 @@ test('the push of a fast track\'s checks refuses a changed test, a link and a se
     const pushed = call('scope', '--plan', '--inputs', w.inputs, '--base', w.start);
     assert.equal(pushed.status, 1, pushed.out + pushed.err);
     const text = pushed.out;
-    for (const line of ['"tests/helpers/orders.cjs" is at the base: each check of the fast ' +
-      'track is a new file.', '"tests/linked.check.cjs" is no regular file: each check of the ' +
-      'fast track is one.', '"tests/auth/sign-in.check.cjs" is in the sensitive area "sign-in ' +
-      'and permissions" ("**/auth/**").']) {
+    // The line of a finding has at most 98 characters, so it cuts a long path, which the finding
+    // above it has in full.
+    for (const line of ['Take "tests/helpers/orders.cjs" out of the commits since the base',
+      '"tests/helpers/orders..." is at the base: a check of the fast track is a new file or a ' +
+      'locked one.', '"tests/linked.check.cjs" is no regular file: ' +
+      'each check of the fast track is one.', '"tests/auth/sign-in.check.cjs" is in the ' +
+      'sensitive area "sign-in and permissions" ("**/auth/**").']) {
       assert.ok(text.includes(line), text);
     }
     assert.ok(!text.includes('"tests/orders.check.cjs"'), text);
     assert.equal(pushed.lines.at(-1), 'Checked 4 changed paths against the paths that a ' +
       'targeted row of the proposal matches: 3 outside.');
   });
+
+// The whole way of a locked check that is itself wrong: it passes on the start commit and cannot
+// read what the change writes. The developer names it, the review sends the work item back, and
+// the next run writes the check again, whose file is at the base then.
+test('on the fast track, a locked check that the change shows to be wrong is written again', () => {
+  const FILE = 'tests/header.check.cjs';
+  const reads = (value) => GREEN_CHECK("require('node:fs').readFileSync('versions.lock', " +
+    `'utf8')${value}`);
+  const w = work({ fast: true, proposal: FAST.replace('a text that the product shows',
+    'a version update'), more: { 'versions.lock': 'name: 1\n', 'tests/old.check.cjs': 'one\n' } });
+  fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+  // as makes the inputs file of on that of a session of the workflow name.
+  const as = (on, name, judges = true) => {
+    const data = JSON.parse(fs.readFileSync(on.inputs, 'utf8'));
+    data.track = 'fast-track';
+    data.qory.workflow = { name, judges };
+    fs.writeFileSync(on.inputs, JSON.stringify(data));
+    fs.copyFileSync(on.inputs, path.join(on.home, 'inputs.json'));
+  };
+  const ok = (result) => {
+    assert.equal(result.status, 0, result.out + result.err);
+    return result;
+  };
+  // at is w in the session number of its run.
+  const at = (number) => ({ ...w, env: { ...w.env, QORY_SESSION: number } });
+  const checks = session(at('1'));
+  const { run } = checks;
+  ok(reviewedLock(w, checks, metDraft(w, checks, reads(" === 'name: 1\\n'"), { fast: true })));
+  ok(checks('run', 'locked', '--inputs', w.inputs));
+  ok(checks('step', 'end', 'checks', 'done', '--report', listBoth(w), '--pushed',
+    'acceptance-lock/main/1'));
+  const checked = git(w.repo, w.env, 'rev-parse', 'HEAD');
+
+  // implement-fast-track: the change turns the check red, and nothing of it stays.
+  as(w, 'implement-fast-track', false);
+  const change = session(at('2'), { run });
+  ok(change('resume'));
+  ok(change('step', 'begin', 'small-change', 'implement-fast-track', '--inputs', w.inputs,
+    path.join(w.artifacts, 'proposal/main/v1/proposal.md')));
+  writeFile(w, 'versions.lock', 'name: 2\n---\nother: 1\n');
+  assert.equal(recordOf(w, change('run', 'locked', 'ac-2', '--inputs', w.inputs)).state, 'red');
+  const blocked = report(w, 'software-developer-1', 'What you read:\n- a\n\nChange: none\n\n' +
+    'Blocked: the check of ac-2 is wrong: it reads the file as one document, and the new ' +
+    'version writes two\nLeft out: none\nblocked\n');
+  ok(change('report', 'software-developer', blocked));
+  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/[.]qory/*');
+  ok(change('step', 'end', 'small-change', 'failed', '--report', blocked, '--attempt',
+    'software-developer,developer,thinking'));
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', ':!.qory'), '');
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), checked);
+
+  // review-fast-track: go-back records the two points, and no reviewer starts.
+  as(w, 'review-fast-track');
+  const review = session(at('3'), { run });
+  ok(review('resume'));
+  const WRONG = 'The check of AC-2, "The export starts with a header line", is wrong: it reads ' +
+    'the file as one document, and the new version writes two.';
+  assert.deepEqual(ok(review('go-back', '--inputs', w.inputs)).lines, ['The acceptance checks ' +
+    'must be written again.', WRONG,
+  'Start no reviewer: the run recorded changes-requested with those points.']);
+  assert.ok(logOf(w).some((line) => line.startsWith('run verdict changes-requested --points ')));
+  const points = [{ text: 'The acceptance checks must be written again.', action: 'go_back' },
+    { text: WRONG, action: 'run_again' }];
+
+  // The next run starts at the commit of the wrong check, with that lock and the verdict.
+  const listed = JSON.parse(read(w.store, 'index.json'));
+  listed.artifacts.push({ type: 'verdict', name: 'main', newest_version: 1, approved_version: null,
+    versions: [{ id: 'av_v1', number: 1, stage_id: 'st_build' }] });
+  fs.writeFileSync(path.join(w.store, 'index.json'), JSON.stringify(listed));
+  const next = { ...w, artifacts: fresh('artifacts'), start: checked };
+  fs.cpSync(w.store, next.artifacts, { recursive: true });
+  next.inputs = startOf(next);
+  const data = JSON.parse(fs.readFileSync(next.inputs, 'utf8'));
+  data.qory.branch_base = JSON.parse(fs.readFileSync(w.inputs, 'utf8')).qory.branch_base;
+  fs.writeFileSync(next.inputs, JSON.stringify(data));
+  as(next, 'write-acceptance-checks');
+  fs.copyFileSync(next.inputs, path.join(w.bin, 'push-inputs.json'));
+  const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested', points,
+    version: { id: 'av_v1' } } };
+  const call = session(next, { walled: () => true, spawn: (program, args, options) =>
+    (args.join(' ') === 'work-item show'
+      ? { status: 0, stdout: JSON.stringify(item), stderr: '' }
+      : viaSh(program, args, options)) });
+  assert.deepEqual(ok(call('changes')).lines, ['Causes of the run: ac-2.', `Fix first: ${WRONG}`,
+    'Checks to write: ac-2.', 'Changes since acceptance-lock version 1: 0 changed, 0 added, ' +
+    '0 removed.']);
+  // Step 3 of the skill gives step begin the causes, so the done step runs again.
+  const causes = path.join(next.artifacts, '.notes/check-causes.txt');
+  fs.mkdirSync(path.dirname(causes), { recursive: true });
+  fs.writeFileSync(causes, `Causes of the run: ac-2.\nFix first: ${WRONG}\nWent back: av_v1\n`);
+  ok(call('resume'));
+  assert.equal(ok(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
+    next.inputs, path.join(next.artifacts,
+      'acceptance-criteria/main/v1/acceptance-criteria.json'),
+    path.join(next.artifacts, 'proposal/main/v1/proposal.md'), causes)).lines[0],
+  'Run checks as pass 2: start its agent, then run step end.');
+  writeFile(next, FILE, reads(".startsWith('name: ')"));
+  // Another file at the base stays refused.
+  writeFile(next, 'tests/old.check.cjs', 'two\n');
+  const refused = call('scope', 'checks', '--inputs', next.inputs);
+  assert.ok(refused.out.includes('"tests/old.check.cjs" is at the base'), refused.out);
+  assert.ok(!refused.out.includes(`"${FILE}"`), refused.out);
+  writeFile(next, 'tests/old.check.cjs', 'one\n');
+  const lock = JSON.parse(read(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'));
+  // After a failed step of the change, the start commit can have Build's commits, so the entry of
+  // the new check has no result.
+  const entries = lock.checks.map((entry) => (entry.criterion === 'ac-2'
+    ? { ...entry, already_met: undefined, not_run: 'branch-commits' } : entry));
+  fs.writeFileSync(path.join(next.artifacts, 'acceptance-lock.json'), JSON.stringify({ ...lock,
+    checks: entries, start_commit: checked, commit: checked }));
+  const written = report(next, 'acceptance-check-writer-1', writerReport([`- ac-2: ${FILE}`],
+    [FILE]));
+  const { locked } = lockChecks(next, call);
+  assert.match(ok(locked).lines.at(-1), /Pushed acceptance-lock version 2\./, locked.out);
+  ok(call('run', 'locked', 'ac-2', '--inputs', next.inputs));
+  ok(call('step', 'end', 'checks', 'done', '--report', written, '--pushed',
+    'acceptance-lock/main/2'));
+  assert.equal(ledgerRow(next).state, 'done');
+  ok(call('scope', '--plan', '--inputs', next.inputs));
+});
 
 // A member's pick of Fast for a proposal written for the standard track: the run has the
 // track fast-track, an approved proposal with no Fast track line and no build plan. The calls
@@ -2751,8 +2873,8 @@ function claimHeld(w, call, reviewed, number, text = CLAIM) {
 // metDraft writes, in the session call of w, the right check of ac-1 and a check of ac-2 that
 // passes on the start commit, or text, with the entry "already_met": true and no failed_with
 // in the draft of the lock, then runs scope and freeze. It returns the draft's path.
-function metDraft(w, call, text = GREEN_CHECK(1)) {
-  begin(w, call);
+function metDraft(w, call, text = GREEN_CHECK(1), given = {}) {
+  begin(w, call, 1, given);
   writeChecks(w, call, { checks: [['ac-1', 'tests/lines.check.cjs', CHECK_1]] });
   writeFile(w, 'tests/header.check.cjs', text);
   listBoth(w);

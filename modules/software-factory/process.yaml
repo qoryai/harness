@@ -127,6 +127,7 @@ process:
                 body:
                   - workflow: implement-fast-track
                   - workflow: review-fast-track
+                    return: {stage: st_6ns22c4pav, limit: 2}
               when: {track: fast-track}
           outputs:
             - type: pull-request
