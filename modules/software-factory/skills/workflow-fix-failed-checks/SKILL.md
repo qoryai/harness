@@ -120,11 +120,15 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    Both lines are only for the files of this list, never for a test of the log.
    ```
 
-4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A
-   change an agent made". For each line "Broken by this work item:" with both quotes below it,
-   keep the `go_back` point "This work item broke other tests: <cause>." with the `fix` "Also
-   change <paths>.", the paths of its lines "Repair:" and "Broken by this work item:", once
-   per cause. Keep none for any other file.
+4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A change
+   an agent made". When a file below "Red before the fix" has no line "Broken by this work
+   item:" and no line "Not proven:", start the developer once more, only for these files,
+   with the lines on them: it changes no file. Do this at most once in the session, also with
+   several checks. The lines of this report count like those of the first, with the same
+   proof. A file that still has none counts as "Not proven:". For each line "Broken by this
+   work item:" with both quotes below it, keep the `go_back` point "This work item broke
+   other tests: <cause>." with the `fix` "Also change <paths>.", the paths of its lines
+   "Repair:" and "Broken by this work item:", once per cause. Keep none for any other file.
 5. Run the calls of the check, of each check that passed in step 5 of "The order of the run",
    and of each that a commit of this session fixed, each once. Before them, run the log
    call of the check ten times, up to the first that is not green.
