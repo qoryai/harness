@@ -41,7 +41,8 @@ styles or templates, such as `.html`, `.css`, `.tsx`, `.vue`, `.erb` or `.blade.
 `paths` of the two are the same list: change both together.
 
 - A difference from the approved mockup of Shape is blocking. So is a screen on which a
-  person cannot do what a criterion asks, at a width or by keyboard.
+  person cannot do what a criterion asks, or something else because of the change, at a
+  width or by keyboard.
 - At its end, a Build session takes pictures of the changed pages for them, 360, 768 and
   1280 px wide, when a changed file matches their `paths`. This needs a `serve` command and
   an `App address:` in the build plan.

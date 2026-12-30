@@ -60,6 +60,11 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - The result of a check changes only when the code changes. Use a fixed date as the time, and
   stub each outside host that the code calls, such as a package registry, with an answer
   stored in the files of the check. Depend on no random value, order of the tests or sleep.
+- A check asserts what the product does, so it also passes after later ordinary changes of
+  the project, such as an update of another package. It compares with no copy, hash or count
+  of the state before the change, and asserts a version as the lowest one. When only such a
+  comparison can show a criterion, report `Blocked: needs a change to criterion <ac-N>: <the
+  change>`.
 - When a criterion asks for something live, such as "Every package is at its newest
   release", fix a past day in the check, such as the day before you write it, and let a later
   state pass too: each package is at the newest release up to that day, or at a newer one.
@@ -215,6 +220,8 @@ start the draft from the newest lock in
 - A "Fix first:" line under "Causes of the run:" names the check of a criterion that did not
   change. When the line is about the code, or weakens what the criterion asks, and the check
   tests what its criterion asks, keep it, with why it is right. Otherwise write it again.
+  A line on a check that a later ordinary change makes fail weakens nothing: write that
+  check again.
   Either way the blocking finding or the point stays open: Build's developer fixes the code
   for it, and a kept check closes none.
 - Change no other check, unless a blocking finding of the review is about it.

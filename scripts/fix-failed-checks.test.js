@@ -108,10 +108,60 @@ test('a command gets the call of the first line that fits, and no other call sta
     'check: `run <kind>`.', 'On the Fast track or with no build plan, it is `test` of ' +
     '`commands`, or runs the same tests: `run targeted` with no path.', 'It runs tests: ' +
     '`run targeted --row <n>`, once for each `targeted` row of `## Commands` that runs them. ' +
-    '`<n>` counts only the `targeted` rows, from 1.', 'Any other command has no call, and no ' +
+    '`<n>` counts only the `targeted` rows, from 1.', 'When the report has the file in `.` of ' +
+    'each failed test of the check\'s log, add `--failed \'<path>\'` for each of these files',
+  'or none when one of them lacks a log or a file.', 'Any other command has no call, and no ' +
     'other call stands in for it.');
   inOrder(section('A check'), 'run the calls of the check again. When each is green',
     'its calls, and quoted, each line that its red calls printed', 'Run the calls of the check');
+});
+
+// Catches: a test that the local call has red and CI does not run, which sets a right fix aside
+// and keeps the failed tests of the log from their run alone.
+test('a call that was red before the fix for other tests than the log names is no red call', () => {
+  inOrder(section('The order of the run'), '5. Run each call once, before any change: with ' +
+    '`--failed`, the later calls compare with this one.');
+  assert.ok(section('A failure in a log').includes('For each check with no call that is red'));
+  // The checkout has two test files: tests/old.js fails with every code, and tests/list.js by src/a.js.
+  const dir = fresh('before');
+  const root = fresh('before-artifacts');
+  const store = fresh('before-store');
+  const git = (...argv) => childProcess.execFileSync('git', ['-c', 'user.name=q', '-c',
+    'user.email=q@x', ...argv], { cwd: dir, encoding: 'utf8' }).trim();
+  write(dir, '.gitignore', '/out/\n');
+  write(dir, 'src/a.js', 'module.exports = 2;\n');
+  write(dir, 'run.js', `const fs = require('fs');
+const files = process.argv[2] ? process.argv.slice(2) : ['tests/old.js', 'tests/list.js'];
+const bad = (file) => file === 'tests/old.js' || require('./src/a.js') !== 1;
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/junit.xml', '<testsuite>' + files.map((file) => '<testcase name="t" file="' + file +
+  '">' + (bad(file) ? '<failure message="no build"/>' : '') + '</testcase>').join('') + '</testsuite>');
+process.exitCode = files.some(bad) ? 1 : 0;
+`);
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'start');
+  const at = git('rev-parse', 'HEAD');
+  write(store, 'build-plan/main/v1/build-plan.md', PLAN.replace('| targeted | `true {path}` |',
+    '| targeted | `node run.js` |'));
+  write(store, 'index.json', { artifacts: [{ type: 'build-plan', name: 'main',
+    approved_version: null, newest_version: 1, versions: [{ id: 'av_1', number: 1 }] }] });
+  const mine = fresh('before-home');
+  homes.runHome(mine, { workflow: { name: 'fix-failed-checks' }, start_artifacts: store,
+    start_commits: [{ path: dir, commit: at }] });
+  const from = homes.pluginAt(mine, homes.linkPlugin(fresh('before-plugin')));
+  write(mine, 'bin/qory', `#!/bin/sh\necho '${store}'\n`);
+  fs.chmodSync(path.join(mine, 'bin/qory'), 0o755);
+  const run = (...failed) => callWith({ plugin: from, env: { ...process.env, QORY_RUN_ID: 'run_1',
+    QORY_RUN_REPOSITORIES: 'web', PATH: `${mine}/bin:${process.env.PATH}` } }, dir, root, 'run', 'targeted', '--row', '1',
+  '--inputs', path.join(mine, 'inputs.json'), ...failed.flatMap((one) => ['--failed', one])).out;
+  write(root, '.reports/failed-checks/1.log', 'FAIL tests/list.js');
+  assert.match(run('tests/list.js'), /: red, 2 tests, 1 failed as before\.\n$/);
+  write(dir, 'src/a.js', 'module.exports = 1;\n');
+  const fixed = run('tests/list.js');
+  assert.match(fixed, /: green, 2 tests, 1 failed as before\.\n$/);
+  assert.match(fixed, /^Red before the fix, so these do not count:\n {2}"tests\/old\.js": no build$/m);
+  assert.match(run(), /: red, 2 tests\.\n$/);
 });
 
 // Catches: a developer that is started for a call with no result, one that is not started for a
@@ -239,10 +289,13 @@ test('the developer starts once, and the fix stays inside the plan', () => {
   'commit with the two commands of "The end"', 'scope --plan --inputs <inputs>',
   'off the Fast track, `checks.cjs lock --verify`', '`git reset -q <head>`, never with `--hard`',
   'With `blocked`, a call of step 5 that is red or whose last line says "not run", no change ' +
-    'to commit, or a report on "Failed elsewhere:" that lacks one of the three runs of a path, red with the ' +
-    'delay, green with it and green without it, do "A check that stays failing".', 'A call is ' +
+    'to commit, or a report on "Failed elsewhere:" that has for a path neither a red run with no ' +
+    'delay and ten runs without the message, nor three runs, red with the delay, green with it ' +
+    'and green without it, do "A check that stays failing".', 'A call is ' +
     'red when it exits with 1, when its last line says red, or for a log call when that line ' +
-    'has "green only alone".');
+    'has "green only alone". A log call of step 5, or a run in the developer\'s report, is red ' +
+    'too when its output in `<folder>/.reports/runs/` has a try that failed with the log\'s ' +
+    'message.');
   assert.doesNotMatch(FLAT, /debugger|attempts?\b|second start/);
   // scope takes the id of no step here, and no build ledger is written.
   assert.doesNotMatch(FLAT, /scope (?:fix|deliverable):|step begin|checks\.cjs freeze/);
@@ -251,8 +304,8 @@ test('the developer starts once, and the fix stays inside the plan', () => {
 test('no fix is committed before the tests of its touched files ran', () => {
   // Catches: a fix of a lint, type or build check that is pushed with no test, a fix held back
   // for a test that fails without it too, and one that is pushed when no test could run.
-  inOrder(section('A check'), 'Start the developer once', 'Add this line: ``` Do "The tests of the ' +
-    'touched files" of `running-checks` for each file that you change. ```', '7. When each is ' +
+  inOrder(section('A check'), 'Start the developer once', 'Add these lines: ``` Do "The tests of the ' +
+    'touched files" of `running-checks` for each file that you change.', '7. When each is ' +
     'green, make the calls of "The tests of the touched files" of ' +
     '`running-a-software-workflow`, with `--inputs <inputs>`, but start no developer again. ' +
     'The calls of step 5 count: run no test file again that they ran.',
@@ -271,14 +324,74 @@ test('the session passes only with a fix and no check left failing', () => {
   // "A check" runs the same git add before its diff, so one sentence covers both.
   assert.ok(section('The end').includes('Before the `git add`, remove an untracked Result file ' +
     'of a check.'));
-  inOrder(section('The end'), 'When this session made a commit and left no check failing, run ' +
-    '`<qory> run verdict passed` as the last command', 'Otherwise end as "Points" lists, with ' +
-    'the points that you kept, each `run_again` with no `fix`, never with `passed`.');
+  inOrder(section('The end'), 'When this session made a commit, left no check failing and kept no ' +
+    'point, run `<qory> run verdict passed` as the last command', 'Otherwise end as "Points" lists, with ' +
+    'the points that you kept, each but a `go_back` point `run_again` with no `fix`, never with ' +
+    '`passed`.');
   assert.equal(FLAT.match(/run verdict passed/g).length, 1);
-  // The stage has no loop: changes-requested would pass it with the checks still failing.
+  // The stage has no loop: only a go_back point ends it with changes-requested.
   assert.ok(FLAT.includes('The stage has this one workflow and no loop, so an end through ' +
-    '"Points" records `escalate`.'));
-  assert.doesNotMatch(FLAT, /changes-requested/);
+    '"Points" records `escalate`, or `changes-requested` with a `go_back` point.'));
+  assert.equal(FLAT.match(/changes-requested/g).length, 1);
+});
+
+// Catches: a run that stops for a member where Build can change the plan, and one that goes back
+// for a fix within the plan.
+test('a fix outside the plan goes back to Build, and a fix within it stays in the run', () => {
+  const stays = section('A check that stays failing');
+  inOrder(stays, 'A commit of an earlier fix stays.', 'With a build plan, for a line `Blocked: ' +
+    'needs a change to the build plan`, or when `scope --plan` exited with 1: the `go_back` ' +
+    'point "<Check> could not be fixed: <cause>." with the `fix` "Also change ' +
+    '<paths>.", the paths that the plan lacks.', 'After the developer: "<Check> could not be ' +
+    'fixed: <cause>." Without a line "Cause:", here and in the case before: "<Check> could not ' +
+    'be fixed."');
+  // Catches: a guess that Build takes for a shown cause, and a guess that goes round again.
+  inOrder(stays, 'After a green log call, when the report lists no red run of a failed test of ' +
+    'the log with its message, the cause was only read:', 'The `fix` is "Also change <paths>. ' +
+    'First make this test fail: <test file>, "<message>".", for the first such test.', 'cut so ' +
+    'that the `fix` has at most 500 characters.', 'When the Change of a row of the build ' +
+    'plan has "Failed elsewhere:" with that test file, Build had this test before: keep the ' +
+    'point of the next case in its place.', 'After the developer: "<Check> could not be ' +
+    'fixed: <cause>."');
+  // No other case of the section goes back.
+  assert.equal(stays.match(/`go_back`/g).length, 1);
+  inOrder(section('A check'), 'With 0 from each, the check is fixed. When one exits with 1, run ' +
+    '`git reset -q <head>`, never with `--hard`, and do "A check that stays failing".');
+  inOrder(section('A check'), 'Report "Cause: <why the check fails>", in at most 25 words that ' +
+    'a member knows, with no path and no full stop.', 'name each path that the plan lacks.');
+});
+
+// Catches: a test that the work item broke and that nobody repairs, a claim with no proof that
+// starts Build again, and a run on the base, which has the packages of the work item, as proof.
+test('only a proven break of the work item gets a go_back point', () => {
+  inOrder(section('A check'), 'With a build plan, also quote what its calls printed below "Red ' +
+    'before the fix, so these do not count:"', 'Repair none of these files. Report one line per ' +
+    'cause, "Broken by this work item: <path>, <path>: <cause>"', 'Below it, report "Repair: ' +
+    '<path>, <path>", each file that its repair changes, and quote the proof: the error, and the ' +
+    'changed line that causes it in the diff of `checks.cjs diff --from <the commit of ' +
+    'qory.branch_base>`.', 'A run on another commit does not show the cause, so it is no proof. ' +
+    'For each other file, ' +
+    'report "Not proven: <path>".', 'For each line "Broken by this work item:" with both quotes ' +
+    'below it, keep the `go_back` point "This work item broke other tests: <cause>." with the ' +
+    '`fix` "Also change <paths>.", the paths of its lines "Repair:" and "Broken by this work ' +
+    'item:", once per cause. Keep none for any other file.');
+});
+
+// A real check of the list that the session writes: qory takes these points with changes-requested.
+test('the points of a return and of a stop pass the check of points', () => {
+  const cause = 'the report shows each row twice';
+  const fix = 'Also change tests/a.test.js, tests/b.test.js.';
+  for (const point of [
+    { text: `e2e could not be fixed: ${cause}.`, action: 'run_again' },
+    { text: `e2e could not be fixed: ${cause}.`, action: 'go_back', fix },
+    { text: `e2e could not be fixed: ${cause}.`, action: 'go_back',
+      fix: `${fix} First make this test fail: tests/a.test.js, "expected 1 row, got 2".` },
+    { text: 'This work item broke other tests: the export needs a removed field.',
+      action: 'go_back', fix }]) {
+    const found = [];
+    pointCheck({ did() {}, find: (line) => found.push(line) }, point, 1, new Set());
+    assert.deepEqual(found, [], point.text);
+  }
 });
 
 test('the developer knows the workflow and its calls with no path', () => {
@@ -304,24 +417,54 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
     'or no such file: the check has no log call.');
   inOrder(section('A check'), 'but with a green log call only when that commit fixed a check ' +
     'whose log call has the same files.', 'quoted, each line that its red calls printed and each fact of the explorer\'s ' +
-    'report on a failed test of its log', 'With a log, add "Repair the cause: never ' +
-    'delete or weaken a test, or give it more retries, a longer wait or a longer timeout.", ' +
-    'and with a green log call the line "Failed elsewhere:" with its paths.',
+    'report on a failed test of its log', 'With a log, add the line "Repair the ' +
+    'cause.", and with a green log call the line "Failed elsewhere:" with its paths.',
   'Before them, run the log call of the check ten times, up to ' +
     'the first that is not green.', 'With a log, run the `git add` of "The end", then ' +
     'read `git diff HEAD`. With a delay ' +
-    'made for the proof, or anything that the line "Repair the cause:" forbids, do "A check that ' +
+    'made for the proof, or a test that is weaker or waits or retries more, do "A check that ' +
     'stays failing".', 'When each is green, make the calls of');
   // The words that run prints for a file that passes only alone.
   assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
     'running-a-software-workflow/verbs/run.cjs'), 'utf8'), /unit, units\)\} green only alone`/);
   const rules = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
     'changing-code/SKILL.md'), 'utf8'));
-  inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'Make it fail here on purpose, with ' +
-    'the message that the log gives', 'such as by waiting for the event itself, until the test ' +
-    'is green with the delay still in. Then take the delay out, and run the test again.',
-  'List three runs for each path under `Checks:`: red with the delay, green with the delay, ' +
-    'green without it.', '`Blocked: the test did not fail here`');
+  // Catches: a green run that hides the failure behind a retry, taken for no failure.
+  inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'such as by waiting for the event itself.',
+    'First run the test alone, up to ten times', 'a try that failed with the message counts as ' +
+    'red, also when a retry made the test green. Then no delay is needed.', 'red with no delay, ' +
+    'with the message, and ten runs without the message.',
+  // Build skips a call that was green on the same commit, so ten runs there are one.
+  'When ten runs show nothing, and at once for a deliverable, as Fix failed checks made these ' +
+    'runs, make the test fail on purpose, such as with a delay in the code. After the repair it ' +
+    'is green with the delay still in. Then take the delay out. List three lines: red with the ' +
+    'delay, with the message, green with the delay, green without it.', 'After each repair, run ' +
+    'the test ten times with no delay: no try may fail with that message.',
+  'When the repair needs a path that you may not change, list the red run.',
+  // Only a deliverable with the line may be repaired unshown: a red test never may.
+  'For a deliverable whose Change has the line, repair the cause that the Change names, and ' +
+    'write `Not shown here: <path>` under `Checks:`. A test that is red must still become green.',
+  'When the cause that you read needs a path that the plan lacks, report that change.',
+  'Otherwise leave no change, and report `Blocked: the test did not fail here`.',
+  // Both workflows give the developer one of the two lines.
+  'With a line `Failed elsewhere:` or "Repair the cause.", never delete or weaken a test, or give it more ' +
+    'retries, a longer wait or a longer timeout.');
+  // Catches: a shown cause that counts as only read, because the report has no message.
+  assert.ok(oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
+    'software-developer.md'), 'utf8')).includes('<for a line "Failed elsewhere:", the message ' +
+    'of the red test>'));
+});
+
+// Catches: a developer that may not put the delay where the cause is, or that leaves it there.
+test('only the delay for a test that failed elsewhere may go outside the plan', () => {
+  const text = (...parts) => oneLine(fs.readFileSync(path.join(MODULES, 'software-factory',
+    ...parts), 'utf8'));
+  assert.ok(text('skills', 'changing-code/SKILL.md').includes('Only the delay for a line `Failed ' +
+    'elsewhere:` may go into any file but a locked one. Take it out before you report.'));
+  for (const name of ['software-developer.md', 'software-debugger.md']) {
+    assert.match(text('agents', name),
+      /You change no other file, except for the delay that `changing-code` allows, and /, name);
+  }
 });
 
 // loggedRun returns { dir, root, head, logs }: a checkout, an artifact folder, the head of the
@@ -419,9 +562,12 @@ test('a check that stays failing gets the point of its case', () => {
     'With no developer started, at least one call, and each command with only green calls: ' +
       '"<Check> fails, but passed when the run ran it."',
     'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +
-      'check, and end as "A blocked criterion" or "A blocked answer"',
-    'After the developer: "<Check> could not be fixed.", or with a log call that was green ' +
-      'before it, "<Check> fails, but passed when the run ran it."',
+      'check, and end as "A blocked criterion" or "A blocked answer" of ' +
+      '`running-a-software-workflow` lists, without its `step end`. Add each point that you kept, ' +
+      'as `run_again` with its `fix`.',
+    'After the developer: "<Check> could not be fixed: <cause>." Without a line "Cause:", here ' +
+      'and in the case before: "<Check> could not be fixed.", or here with a log call that was ' +
+      'green before it, "<Check> fails, but passed when the run ran it."',
     'In any other case, once: "The failed checks could not be fixed."');
 });
 

@@ -82,3 +82,5 @@ module.exports = (lib) => {
     },
   };
 };
+
+module.exports.FOLDER = FOLDER;

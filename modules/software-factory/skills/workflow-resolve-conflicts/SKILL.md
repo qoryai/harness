@@ -108,13 +108,14 @@ qory commits each merge.
    needs a change to`, `Blocked: the update gets another version` or `Blocked: the change
    needs the Standard track`, do "The base's side". With any other `blocked`, take the merge
    back.
-4. Take the merge back when this command prints a line before its last line, or, with
-   `<before>`, when its two commands now print a path that `<files>`, `<before>` and
-   `<planned>` lack:
+4. Take the merge back when this command prints a line before its last line:
 
    ```
    <skill folder>/checks.cjs paths markers '<checkout>' '<file>'...
    ```
+
+   With `<before>`, when its two commands now print a path that `<files>`, `<before>` and
+   `<planned>` lack, do "The base's side".
 
 5. Make the calls of "The tests of the touched files" of `running-a-software-workflow`, with
    `--inputs <inputs>`. After each new start of the developer, do steps 3 and 4 first. This
@@ -143,15 +144,17 @@ qory commits each merge.
 6. With no red call but `<own>` that may stay red, run in `.`, off the Fast track, `scope
    --plan --inputs <inputs>`, then `lock --verify`, and in a named change request's folder
    `scope --plan --inputs <inputs> --folder <name>`: it allows that change request's files
-   and the conflicts of its base. When each exits with 0, the merge is resolved. With a 1,
-   take it back. With 2 or 3, end as "Failures" lists.
+   and the conflicts of its base. When each exits with 0, the merge is resolved. With a 1
+   from `scope`, do "The base's side", and with a 1 from `lock --verify`, take it back. With 2
+   or 3, end as "Failures" lists.
 
 ## The base's side
 
-Once per merge, start the developer again as step 2 lists, with the "Blocked:" line or the
-red lines, and the line "Keep the base's side where the work item no longer fits it.", and go
-on with step 3. The second time, or with no line "No longer fits:" in its report, take the
-merge back.
+Once per merge, start the developer again as step 2 lists, with the "Blocked:" line, the red
+lines, the lines of `scope` or the paths of step 4, and the line "Keep the base's side where
+the work item no longer fits it.", and go on with step 3. For `scope` and the paths, add
+"Undo your change to each of these paths: what needs it no longer fits." The second time, or
+with no line "No longer fits:" in its report, take the merge back.
 
 ## A merge taken back
 

@@ -47,6 +47,10 @@ A break of a format or a template is no finding, in a change of any type.
 
 - `blocking`: the finding breaks what the work item asks for, loses data, opens a security
   hole or fails a required check. Prove it with a `failing check` or a `failing input`.
+- Also `blocking`: because of the change, something that people or the project use breaks or
+  fails once the change is in use, with an input that people or systems ordinarily give, or
+  at the next ordinary change of the project. The proof, a `failing input` or a `failing
+  check`, names that input or that next change, and what then fails.
 - A change to an agent settings file of the project, such as `CLAUDE.md`, `AGENTS.md`,
   `.claude/settings.json` or `.mcp.json`, is `blocking` when the work item does not ask for
   it. Its fix: undo the change. Skills, agents and workflows of the harness are not agent
