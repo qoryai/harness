@@ -668,7 +668,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:477-555`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:476-554`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -676,7 +676,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:477-555`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:459-475`, `:491-524`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:458-474`, `:490-523`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:141-168`). qory maps each
@@ -697,7 +697,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:477-555`):
 - Another section with nothing to list has one short line, such as `No reply.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:480-486`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:479-485`).
 
 A step reports what it left out when it ends, and a later step can build that part. So
 `checks.cjs left-out` prints each part of the ledger rows as `- <step>, pass <N>, item <n>:
@@ -707,7 +707,7 @@ submission writer looks for each in the code and writes to `.reports/left-out.md
 one line for each part. Without it, such as when the writer did not start, the section is
 `## Left out when each step ended`, with the list of each step: the report never says that
 nothing is left out when nobody checked
-(`skills/running-a-software-workflow/lib/report-build.cjs:403-457`). In
+(`skills/running-a-software-workflow/lib/report-build.cjs:402-456`). In
 `review-implementation`, the acceptance reviewer gets the lines of `left-out`, so it also
 judges a part that the writer wrongly took as built.
 
