@@ -1533,7 +1533,7 @@ test('on Codex the guard holds the verb command and the change rows the same way
   }
 });
 
-test('the guard denies the command of a change row run directly, in every session', () => {
+test('the guard denies the command of a change row run directly by any other agent', () => {
   const { call } = liftCase();
   const home = changeHome();
   const run = (command, agent) => call(claude('Bash', { command }, agent), 'claude', {},
@@ -1573,6 +1573,41 @@ test('the guard denies the command of a change row run directly, in every sessio
   assert.equal(badRun(`node ${checks} report --inputs in.json`), null);
   firstLine(badRun(`node ${checks} report --inputs in.json && ls`),
     'Write change-commands.json of the module fake as valid JSON.');
+});
+
+test('criteria-checker runs the command of a change row directly, and never the verb', () => {
+  // Catches: a criterion on an install that the agent cannot check, with any package manager.
+  const { call } = liftCase();
+  const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  const rows = ['pnpm', 'package-managers'].flatMap((name) => JSON.parse(fs.readFileSync(
+    path.join(MODULES, 'software-factory', 'plugins', name, 'change-commands.json'), 'utf8')));
+  const home = changeHome([], JSON.stringify(rows));
+  fs.mkdirSync(path.join(home.home, 'codex', 'agents'), { recursive: true });
+  for (const name of ['criteria-checker', 'software-developer', 'verification-reviewer']) {
+    fs.writeFileSync(path.join(home.home, 'codex', 'agents', `${name}.toml`), '');
+  }
+  const onClaude = (command, agent) => call(claude('Bash', { command }, agent), 'claude', {},
+    { script: home.script });
+  const onCodex = (command, agent) => call(codex('Bash', { command }, agent), 'codex',
+    { QORY_HARNESS_HOME: home.home }, { script: home.script });
+  for (const command of ['pnpm install --frozen-lockfile', 'yarn install', 'bun install',
+    'mix deps.get']) {
+    const inCopy = `cd /tmp/copy && ${command}`;
+    assert.equal(onClaude(inCopy, 'harness:criteria-checker'), null, command);
+    assert.equal(onCodex(inCopy, 'criteria-checker'), null, command);
+    // A project's agent of the same name has no name of the harness.
+    for (const agent of [undefined, 'harness:software-developer', 'harness:verification-reviewer',
+      'criteria-checker']) {
+      assert.match(onClaude(inCopy, agent) || '', /^Run checks\.cjs command /, command);
+    }
+    for (const agent of [undefined, 'software-developer', 'verification-reviewer']) {
+      assert.match(onCodex(inCopy, agent) || '', /^Run checks\.cjs command /, command);
+    }
+  }
+  const run = `node ${verb} command lock-yarn --inputs in.json`;
+  firstLine(onClaude(run, 'harness:criteria-checker'), CHANGE_VERB);
+  firstLine(onCodex(run, 'criteria-checker'), CHANGE_VERB);
+  assert.equal(onClaude('cd /tmp/copy && npm ci', 'harness:criteria-checker'), null);
 });
 
 test('the developer may delete a file of the checkout that no lock lists', () => {
