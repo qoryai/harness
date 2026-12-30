@@ -77,6 +77,20 @@ const REVIEW_NONE = (items) => {
     'no review.';
 };
 
+// The point of end in a session on the computer of a member for the outputs that the session
+// stored with no report of a reviewer that is due: lists of them, each output as its type, its
+// words and whether they are plural. The words of verdict mean every output of the session, so
+// they stand only alone.
+const NOT_REVIEWED = (lists) => {
+  const all = [...new Map(lists.flat().map((one) => [one.words, one])).values()];
+  const items = all.length > 1 ? all.filter((one) => one.type !== 'verdict') : all;
+  const outputs = items.map(({ words: output }) => `the ${output}`);
+  const list = outputs.length < 2 ? outputs[0]
+    : `${outputs.slice(0, -1).join(', ')} and ${outputs.at(-1)}`;
+  const verb = items.length > 1 || items[0].plural ? 'were' : 'was';
+  return `${capital(list)} ${verb} not reviewed, so the stage did not pass.`;
+};
+
 // The point of a draft that breaks its format rules, with count findings.
 const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
   `${plural(count, 'format rule')}.`;
@@ -354,7 +368,7 @@ function endList(kept, found) {
 }
 
 module.exports = {
-  END_POINT, REPORT_NONE, REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP,
-  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, HOOKS_NONE, REPORT_FILE, VERDICT_UNREAD, unchanged,
-  endDrafts, endHooks, endList, hooksIn, leftLine, recordsFile, verdictDrafts,
+  END_POINT, NOT_REVIEWED, REPORT_NONE, REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN,
+  OUTBOX_SETUP, FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, HOOKS_NONE, REPORT_FILE, VERDICT_UNREAD,
+  unchanged, endDrafts, endHooks, endList, hooksIn, leftLine, recordsFile, verdictDrafts,
 };

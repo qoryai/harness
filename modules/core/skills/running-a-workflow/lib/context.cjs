@@ -5,10 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  Missing, isObject, jsonKind, lexists, parseJson, quote, qoryPath, readFile, walled, workItemShow,
+  Missing, isObject, jsonKind, lexists, parseJson, quote, qoryPath, readFile, workItemShow,
 } = require('./base.cjs');
 const lockCache = require('./lock-cache.cjs');
 const { machinePattern } = require('./markdown.cjs');
+const { inRun } = require('./run-id.cjs');
 
 // The harness report of a compose in the working folder of a session.
 const HARNESS_REPORT = path.join('.qory', 'harness-report.json');
@@ -497,10 +498,10 @@ function baseVersions(index, runs) {
 
 // runNumber returns the run's number, `run.number` of `qory work-item show`, which it reads
 // through the cache of lib/lock-cache.cjs, as other checks read the work item. Only a check
-// inside the wall of a run reads it: a push, end --offline and a check outside a run get null,
-// and so does a work item that cannot be read or that has no whole number of 1 or more there.
+// in a run, as inRun reports it, reads it: a push, end --offline and a check outside a run get
+// null, and so does a work item that cannot be read or that has no whole number of 1 or more there.
 function runNumber(context) {
-  if (context.mode !== 'check' || context.offline || !(context.walled || walled)()) return null;
+  if (context.mode !== 'check' || context.offline || !inRun(context)) return null;
   const { item } = lockCache.workItem(lockCache.ioOf(context), 'check',
     () => workItemShow(qoryPath(), context.env, context.spawn));
   const number = isObject(item) && isObject(item.run) ? item.run.number : undefined;

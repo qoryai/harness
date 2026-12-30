@@ -483,7 +483,8 @@ test('the stack declares implement-plan, and binds developer and debugger', () =
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes(
     '\n  implement-plan: {name: Implement plan, tier: balanced, access: write, plan: ' +
-    'build-plan,\n    judges: false, docker: true,\n    hook_points: {after-deliverable: ' +
+    'build-plan,\n    judges: false, docker: true, reviewers: [check-reviewer, demo-reviewer, ' +
+    'plan-reviewer],\n    hook_points: {after-deliverable: ' +
     '{at: inside, kinds: [check, enrich]},\n      after-implementation-round: {at: end, ' +
     'kinds: [check, review, enrich]}}}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
@@ -4648,6 +4649,48 @@ test('film pages --due on the standard track: a fix in the second session of one
     DUE('/orders')]);
 });
 
+test('film pages --due on the standard track: the commit of the first step that a member\'s ' +
+  'session took out', () => {
+  // Catches: a screen that the commit of an earlier run changed and the rewrite kept, left out
+  // of the change, and a next session on another computer, whose git lacks that commit, stopped.
+  const w = screenWork();
+  const base = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  const commit = (files) => {
+    for (const [name, text] of files) writeFile(w, name, text);
+    git(w.repo, w.env, 'add', '-A');
+    git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Changes');
+    return git(w.repo, w.env, 'rev-parse', 'HEAD');
+  };
+  const gone = commit([...VIEW, ['notes.txt', 'A file outside the plan.\n']]);
+  // next is the inputs of a session that starts at commit, on the computer of a member.
+  const next = (at) => {
+    const data = JSON.parse(read(w.inputs));
+    composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, session: 1,
+      repositories: ['example-org/shop'], start_commits: [{ path: w.repo, commit: at }],
+      branch_base: { commit: base, tree: git(w.repo, w.env, 'rev-parse', `${base}^{tree}`) } } });
+  };
+  next(gone);
+  const call = session(w);
+  screenStep(w, call, [], '/orders');
+  const rows = JSON.parse(read(w.artifacts, 'build-ledger.json')).steps;
+  assert.equal(rows[0].base, gone);
+  git(w.repo, w.env, 'reset', '-q', '--hard', base);
+  const kept = commit([...VIEW, ['src/orders.cjs', HEADER]]);
+  assert.equal(duePages(w, call)[0], 'Picture due: 1 changed screen file.');
+  // The next session finds the row in the stored ledger, and a git without its base.
+  next(kept);
+  const later = session(w);
+  assert.equal(later('resume').status, 0);
+  git(w.repo, w.env, 'reflog', 'expire', '--expire=now', '--all');
+  git(w.repo, w.env, 'gc', '-q', '--prune=now');
+  assert.notEqual(childProcess.spawnSync('git', ['-C', w.repo, 'cat-file', '-e', gone]).status, 0);
+  // The screen changed before this session began, so the change counts from the branch base.
+  assert.equal(duePages(w, later)[0], 'Picture due: 1 changed screen file.');
+  // A new screen of this session counts too.
+  commit([['views/items.html', '<h1>Items</h1>\n']]);
+  assert.equal(duePages(w, later)[0], 'Picture due: 2 changed screen files.');
+});
+
 // storeReport stores text as version 1 of the build report of the stage of w.
 function storeReport(w, call, text) {
   version(w.store, 'build-report', 1, 'build-report.md', text);
@@ -4776,7 +4819,11 @@ test('one refused push of three withdraws nothing, and the review opens the othe
   duePages(w, call);
   assert.equal(filmPages(w, call, '/orders', '/settings', '/old').pushed.length, 3);
   const folder = path.join(w.artifacts, '.notes', 'pictures-pages');
-  assert.deepEqual(seen(w, call), [`Pictures of the changed pages: ${folder}`]);
+  // A reviewer runs no command, so the line has the name of each file.
+  const files = (...pages) => pages.flatMap((page) => [1280, 360, 768].map((width) =>
+    `page-${page}-${width}.png`)).join(', ');
+  assert.deepEqual(seen(w, call),
+    [`Pictures of the changed pages: ${folder}, with ${files('orders', 'settings', 'old')}`]);
   // The next step makes a new commit, so each stored picture is of an older change.
   const second = session(w, call, '3');
   assert.equal(second('resume').status, 0);
@@ -4787,7 +4834,8 @@ test('one refused push of three withdraws nothing, and the review opens the othe
   assert.equal(duePages(w, second).at(-1), DUE('/orders', '/settings', '/old'));
   const film = filmPages(w, second, '/orders', '/settings');
   assert.deepEqual([film.pushed, film.withdrawn], [[['page-orders', 0], ['page-settings', 4]], []]);
-  assert.deepEqual(seen(w, second), [`Pictures of the changed pages: ${folder}`,
+  assert.deepEqual(seen(w, second), [`Pictures of the changed pages: ${folder}, with ` +
+    files('orders'),
     'Nobody looked at the layout of /settings and /old: the run has no picture of them.']);
   // Parts from several artifacts are in one folder, with no picture of an earlier call.
   assert.deepEqual(fs.readdirSync(folder).sort(), ['page-orders-1280.png', 'page-orders-360.png',

@@ -8,6 +8,47 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Each workflow of the `software` stack that starts a reviewer and has no `review_group` lists
+  its reviewers under `reviewers` in `qory-stack.yaml`. A run on a machine does nothing with
+  the list. A qory without this key refuses the stack.
+- In a session on a member's computer, the end check asks for each reviewer that is due: one
+  that the workflow lists under `reviewers` and that reviews an output that the session stored.
+  When a review is still missing at the third check, the run stops and the member reads which
+  output was not reviewed, such as "The proposal was not reviewed, so the stage did not pass."
+  On a machine, nothing changes.
+- On a member's computer with no ffmpeg or no browser, `film`, `demo run` and `preflight` say
+  what to install, such as "Install ffmpeg, restart this program, then take the work item
+  again: the film needs it." When the demos need it, the run ends with that line as a point
+  `run_again`, so the member reads it and runs again.
+- `film steps` counts only the demo scenarios with a film. Before, it printed "Filmed 1 demo
+  scenario" also when ffmpeg was missing.
+- `checks.cjs hooks` takes `--inputs <file>`, which qory adds to each verb that it runs in a
+  session on a member's computer.
+- Mockups can be drawn on a member's computer: `pack-mockups.cjs` and `render-mockups.cjs` take
+  `.qory/artifacts` when `/tmp/qory-artifacts` does not exist, and the browser is the first that
+  exists of the list that the preflight uses, which now ends with Chrome and Chromium in
+  `/Applications` of macOS. With none, `workflow-draw-mockups` tells the member before it draws
+  the first screen.
+  A run without a browser now ends with "No browser was found to draw the mockups, so the run
+  pushed no mockup." Before, the scripts took only the folder and the browser of a machine.
+- The skill `working-in-a-member-session` of `core` tells the main session how to run a workflow
+  on a member's computer: which steps send something from it, how to find a skill or an agent
+  that a text names, how to start each agent, the name of an agent in a command, who makes a
+  check for an agent without `run_checks`, where to write, how long to wait and how to end.
+  No workflow loads it: qory's answer names it before the workflow. On a machine, nothing
+  changes.
+- The checks work in a run on the computer of a member, which has no container and no `QORY_*`
+  variable: they take the run and the number of the session from `qory.run_id` and
+  `qory.session` of `inputs.json` in the harness home. Every other run works as before.
+  Before, the checks of such a run read no work item and counted each session as the first one.
+- In such a run, change commands, such as the one that adds a package, run with the member's
+  rights, as the tests do. The install and the fetch run once in each session, marked in
+  `.qory/runs/<run id>/` of the checkout; before, one mark in the home folder held for every
+  later run. The checks take the repositories of the run from `qory.repositories` of
+  `inputs.json`. On a machine, nothing changes.
+- `scope --plan` takes `--clone <folder>`, the absolute path of the clone to check, so it can
+  start in another folder. Then no file of the repository, such as `.tool-versions`, picks the
+  `node` that runs the check. Without `--clone`, nothing changes.
 - On Codex, a call that the tool guard refuses shows "Not run: denied" on the run page, with the
   reason in the transcript. It needs a Forager that reads the record `ToolDenied`. In a walled
   run on a Mac nothing changes. Before, such a call showed "No end recorded".
@@ -5390,6 +5431,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the end check asks to commit or remove it when it is in no commit. The results of each run
   stay beside its log in `.reports/runs/`, and a red check names the file: "Read the test
   results in .reports/runs/<id>-0.result."
+- The reviewers of Build and Verify get the name of each picture of the changed pages. Before,
+  they got only its folder, which they cannot list.
 - Explore proposes the Fast track also in a run with no target: the full test suite is the
   `test` command in the `qory.yaml` of the folder whose files change. Before, it found no test
   suite there and proposed Standard.

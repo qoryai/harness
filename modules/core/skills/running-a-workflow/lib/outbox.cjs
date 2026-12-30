@@ -81,15 +81,19 @@ function readInputs(inputs) {
   return isObject(data) ? { data } : { setup: `It is ${jsonKind(data)}, not an object.` };
 }
 
-// workflowIn returns { name, judges, module } of qory.workflow of the inputs file at inputs, a
-// path or null. name is null when the file has none or cannot be read. module is the module of
-// the workflow, as moduleName reads it. judges is false only when the file has judges: false.
+// workflowIn returns { name, judges, module, reviewers } of qory.workflow of the inputs file at
+// inputs, a path or null. name is null when the file has none or cannot be read. module is the
+// module of the workflow, as moduleName reads it. judges is false only when the file has judges:
+// false.
+// reviewers is the list of the agents that review the workflow's work, which qory writes only for
+// a session on the computer of a member, [] with none.
 function workflowIn(inputs) {
   const { data } = inputs ? readInputs(inputs) : {};
   const workflow = isObject(data) && isObject(data.qory) && isObject(data.qory.workflow)
     ? data.qory.workflow : {};
   return { name: typeof workflow.name === 'string' ? workflow.name : null,
-    judges: workflow.judges !== false, module: moduleName(workflow.module) };
+    judges: workflow.judges !== false, module: moduleName(workflow.module),
+    reviewers: Array.isArray(workflow.reviewers) ? workflow.reviewers : [] };
 }
 
 // outboxCause returns why value, qory.outbox of the inputs file, is no outbox folder, or null.

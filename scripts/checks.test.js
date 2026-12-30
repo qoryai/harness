@@ -1220,8 +1220,17 @@ test('Explore copies only the destinations that the code explorer names, with on
     'read and search the files of each folder on that line as those of the working folder');
   has(read('skills/workflow-plan-implementation/SKILL.md').replace(/\s+/g, ' '),
     'Ask the code explorer to settle each folder too.');
-  has(read('skills/running-a-software-workflow/SKILL.md'),
-    'find . -maxdepth 2 -path ./.qory/repositories -type d');
+  const FIND = "find . -mindepth 3 -maxdepth 3 -path './.qory/repositories/*' -type d";
+  has(read('skills/running-a-software-workflow/SKILL.md'), FIND);
+  // It prints a folder only with a further repository: the folder of a member's checkout always
+  // exists, with a .gitignore.
+  const top = path.join(tmp, `further-${++folders}`);
+  const found = () => spawnSync('sh', ['-c', FIND], { cwd: top, encoding: 'utf8' }).stdout;
+  fs.mkdirSync(path.join(top, '.qory', 'repositories'), { recursive: true });
+  fs.writeFileSync(path.join(top, '.qory', 'repositories', '.gitignore'), '*\n');
+  assert.equal(found(), '');
+  fs.mkdirSync(path.join(top, '.qory', 'repositories', 'example-org', 'web'), { recursive: true });
+  assert.equal(found(), './.qory/repositories/example-org\n');
   has(read('skills/exploring-code/SKILL.md'), 'Leave out "Destinations:", "Facts:" or ' +
     '"What the files cannot show:" when it has no item.');
 });
@@ -5092,6 +5101,37 @@ test('panel: a member starts only when its paths match a file of the change', ()
   assert.match(result.lines.at(-1), /^Checked the group reviewers: 3 members, 2 with a file of the change, 2 places;/);
 });
 
+test('the path of an agent\'s file in the harness home is its name for every verb', () => {
+  const { deps, home, work } = panelSetup({ members: [['a-reviewer'], ['b-reviewer']] });
+  const root = path.join(work, 'artifacts');
+  fs.mkdirSync(root);
+  fs.mkdirSync(path.join(home, 'agents'));
+  const names = ['a-reviewer', 'b-reviewer'].map((name) => {
+    const file = path.join(home, 'agents', `${name}.md`);
+    fs.writeFileSync(file, '');
+    return file;
+  });
+  const result = panelCall(deps, names);
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.deepEqual(result.lines.filter((line) => line.startsWith('Start: ')),
+    ['Start: a-reviewer, 1 file of the change.', 'Start: b-reviewer, 1 file of the change.']);
+  const run = (...argv) => call({ ...deps, artifacts: [root] }, argv);
+  assert.equal(run('starts', 'run-1', `review-1-${names[0]}`, '2').out,
+    'review-1-a-reviewer: start 1 of 2.\n');
+  const report = path.join(root, '.reports', 'a-reviewer-1.md');
+  fs.writeFileSync(report, CLEAN);
+  assert.match(run('report', names[0], report).out, /^Recorded the report of a-reviewer\.$/m);
+  // A path that is no agent of the home is refused: one with no file, and one outside the home.
+  const outside = path.join(work, 'agents', 'b-reviewer.md');
+  fs.mkdirSync(path.dirname(outside));
+  fs.writeFileSync(outside, '');
+  for (const wrong of [path.join(home, 'agents', 'c-reviewer.md'), outside]) {
+    const refused = panelCall(deps, [names[0], wrong]);
+    assert.equal(refused.status, 2, refused.out);
+    assert.match(refused.err, /^Give each name of --names as <agent> or <prefix>:<agent>\./);
+  }
+});
+
 // The reviewers of security, data and failures are members of the group role reviewers, each
 // with the paths of its agent file. qory writes those paths into roles.json; the tests read
 // them from the real files, so a change to a glob in a file changes these tests. The value of
@@ -7832,6 +7872,22 @@ test('command: a session with no wall runs no command', () => {
   const base = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
   assert.equal(base.walled(), fs.existsSync('/qory/qory'));
   assert.equal(base.qoryPath(), base.walled() ? '/qory/qory' : 'qory');
+});
+
+test('command: with no wall, a row runs only in a session on the computer of a member', () => {
+  // Catches: a command that a person's run with no wall now runs, or that a member's lacks.
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const home = path.join(path.dirname(plugin), '..');
+  const set = (qory) => composed.writeInputs(path.join(home, 'inputs.json'), { qory: {
+    run_id: 'run_9f4n2', harness_extensions: {}, start_commits: [], start_artifacts: '',
+    ...qory } });
+  set({});
+  const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
+  assert.equal(changeCall(plugin, checkout, ['add', 'left-pad'], { walled: false }).status, 3);
+  set({ session: 1 });
+  const got = changeCall(plugin, checkout, ['add', 'left-pad'], { walled: false });
+  assert.equal(got.status, 0, got.out);
+  assert.equal(got.lines.at(-1), 'Ran command add of fake: green, 2 paths changed.');
 });
 
 test('qoryOutput: quotes stderr first, with no title line', () => {
@@ -11018,6 +11074,14 @@ test('questions: end --offline and a push read no run number', () => {
   assert.equal(runNumber({ ...context, mode: 'push' }), null);
   assert.equal(runNumber({ ...context, walled: () => false }), null);
   assert.deepEqual(started, ['work-item show']);
+  // On the computer of a member, which has no wall, qory.session shows the run: a run with
+  // neither reads no work item.
+  const outside = { ...context, walled: () => false };
+  const home = (name) => path.join(tmp, `${name}-${++folders}`);
+  assert.equal(runNumber({ ...outside, plugin: composed.compose(home('no-run')) }), null);
+  assert.equal(runNumber({ ...outside, plugin: composed.runHome(home('no-wall')) }), null);
+  assert.equal(runNumber({ ...outside,
+    plugin: composed.runHome(home('member-run'), { session: 1 }) }), 5);
 });
 
 test('questions: a new question has its limits of characters', () => {
@@ -13510,6 +13574,222 @@ test('end: with an outbox, the third failed check writes fault.json in place of 
   assert.deepEqual(verdicts(qory.args), []);
 });
 
+// memberRunOf returns { root, run, report } for session of a run on the computer of a member, or
+// with walled of a run on a machine whose home has the same inputs.json. workflow is
+// qory.workflow. The index has each entry of stored, [type, number, more], as a version of this
+// run with the members of more, and the verdict body as version 2 of verdict, none for null. run
+// ends the session, and report takes the report of agent.
+function memberRunOf({ workflow, stored, body = { verdict: 'passed', track: STANDARD },
+  session = 2, walled = false, root = fixture(), outbox }) {
+  const home = path.join(tmp, `member-${++folders}`);
+  composed.runHome(home, { session, workflow: { judges: true, ...workflow }, outbox });
+  const plugin = composed.pluginAt(home, PLUGIN_FOLDER);
+  const writer = { kind: 'run', run_id: 'run_9f4n2', workflow: workflow.name };
+  const version = ([type, number, { name = 'main', ...more } = {}]) => ({ type, name,
+    versions: [{ id: `av_${type}_${number}`, number, writer, ...more }] });
+  const qory = stub(0, { index: { artifacts: [...stored, ...(body ? [['verdict', 2]] : [])]
+    .map(version) } });
+  const dir = path.join(qory.bin, 'store', 'verdict', 'main', 'v2');
+  fs.mkdirSync(dir, { recursive: true });
+  write(dir, 'verdict.json', body);
+  if (walled) qory.env.QORY_SESSION = String(session);
+  else delete qory.env.QORY_RUN_ID;
+  const at = { cwd: tmp, artifacts: [root], plugin, env: qory.env, walled: () => walled };
+  if (!fs.existsSync(path.join(root, '.reports'))) started(root, {});
+  return { root, qory, run: () => call(at, ['end', root,
+    ...(outbox ? ['--inputs', path.join(home, 'inputs.json')] : [])]),
+  report: (agent) => {
+    const file = path.join(root, '.reports', `${agent}-1.md`);
+    fs.writeFileSync(file, CLEAN);
+    passes(call(at, ['report', agent, file]));
+  } };
+}
+
+const ANALYZE = { name: 'analyze-request',
+  reviewers: ['proposal-reviewer', 'questions-reviewer', 'spec-reviewer'] };
+const PROPOSAL_DUE = 'Start proposal-reviewer on the proposal draft. This session recorded no ' +
+  'report of proposal-reviewer. Its report goes to .reports/proposal-reviewer-<n>.md, and ' +
+  'checks.cjs report records it.';
+
+test('end: in a member session, each reviewer of a stored output has reported', () => {
+  // Catches: a stage that passes with no review, and the report of an earlier session counted.
+  const { root, run, report } = memberRunOf({ workflow: ANALYZE, stored: [['proposal', 1]] });
+  const first = run();
+  assert.equal(first.status, 1, first.out);
+  assert.deepEqual(first.findings.slice(0, -1), [PROPOSAL_DUE]);
+  // A report file that no call of report took does not count, nor one of session 1.
+  memberRunOf({ workflow: ANALYZE, stored: [], session: 1, root }).report('proposal-reviewer');
+  assert.deepEqual(run().findings.slice(0, -1), [PROPOSAL_DUE]);
+  report('proposal-reviewer');
+  passes(run());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'),
+    'utf8')).reports.map((one) => one.session), [1, 2]);
+});
+
+test('end: in a member session, no reviewer is due without an output of this session', () => {
+  // Catches: a review asked for an output of an earlier session or for one that nobody reviews.
+  const none = (given) => passes(memberRunOf({ workflow: ANALYZE, ...given }).run());
+  none({ stored: [['proposal', 1, { withdrawn: true }]] });
+  none({ stored: [['proposal', 1, { writer: { kind: 'person', name: 'Sam' } }]] });
+  // The version names another workflow, as on a second computer, which has no notes.
+  none({ stored: [['proposal', 1, { writer: { kind: 'run', run_id: 'run_9f4n2',
+    workflow: 'write-specification' } }]] });
+  none({ stored: [['proposal', 1]], workflow: { ...ANALYZE, reviewers: ['spec-reviewer'] } });
+  none({ stored: [['proposal', 1]], workflow: { name: 'analyze-request' } });
+  // The session ends through points.json, before the verdict or after it. While the file breaks
+  // its rules, only it is to fix.
+  const stopped = memberRunOf({ workflow: ANALYZE, stored: [['proposal', 1]], body: null });
+  write(stopped.root, 'points.json', [{ text: '', action: 'run_again' }]);
+  const broken = stopped.run();
+  assert.equal(broken.status, 1, broken.out);
+  assert.ok(!broken.out.includes('Start proposal-reviewer'), broken.out);
+  write(stopped.root, 'points.json', [STOP_POINT]);
+  passes(stopped.run());
+  for (const verdict of ['changes-requested', 'escalate']) {
+    const root = fixture();
+    write(root, 'points.json', [STOP_POINT]);
+    none({ stored: [['proposal', 1]], root,
+      body: { verdict, points: [STOP_POINT], track: STANDARD } });
+  }
+  // An earlier round of the same workflow stored the version.
+  const { root, run, report } = memberRunOf({ workflow: ANALYZE, stored: [['proposal', 1]],
+    session: 1 });
+  report('proposal-reviewer');
+  passes(run());
+  assert.deepEqual(endJson(root).outputs, { 1: { 'proposal/main': 1, 'verdict/main': 2 } });
+  none({ stored: [['proposal', 1]], root });
+  // An entry of outputs that is not a map counts as none.
+  const file = path.join(root, '.reports', 'end.json');
+  fs.writeFileSync(file, JSON.stringify({ outputs: { 1: null } }));
+  assert.equal(memberRunOf({ workflow: ANALYZE, stored: [['proposal', 1]], root }).run()
+    .findings[0], PROPOSAL_DUE);
+  assert.equal(memberRunOf({ workflow: ANALYZE, stored: [['proposal', 2]], root }).run()
+    .findings[0], PROPOSAL_DUE);
+});
+
+test('end: in a member session, a review is due after changes-requested too', () => {
+  // Catches: analyze-feedback, which sends its work back with changes-requested, unchecked.
+  const { findings } = memberRunOf({ workflow: { name: 'analyze-feedback',
+    reviewers: ['scenario-reviewer', 'spec-reviewer'] }, stored: [['acceptance-criteria', 3]],
+  body: { verdict: 'changes-requested', track: STANDARD } }).run();
+  assert.deepEqual(findings.slice(0, -1).map((line) => line.split('.')[0]),
+    ['Start spec-reviewer on the acceptance criteria']);
+});
+
+test('end: a machine asks for no reviewer, also with a home like that of a member', () => {
+  const { root, run, report } = memberRunOf({ workflow: ANALYZE, stored: [['proposal', 1]],
+    walled: true });
+  passes(run());
+  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 2: 2 } });
+  report('proposal-reviewer');
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(root, '.reports',
+    'results.json'), 'utf8')).reports[0]), ['file', 'agent', 'sha256']);
+});
+
+test('end: in a member session, the reviews that depend on the workflow are due', () => {
+  // Each line: the reviewers of the workflow, the stored output, and those that are due.
+  const lines = (reviewers, stored, prepare = () => {}) => {
+    const given = memberRunOf({ workflow: { name: 'implement-plan', reviewers },
+      stored: [stored] });
+    prepare(given.root);
+    return given.run().findings.filter((line) => line.startsWith('Start '))
+      .map((line) => line.split('.')[0]);
+  };
+  const build = ['check-reviewer', 'demo-reviewer', 'plan-reviewer'];
+  const script = ['demo-script', 1, { name: 'scenario-1' }];
+  assert.deepEqual(lines(build, ['build-plan', 1]),
+    ['Start plan-reviewer on the build plan draft']);
+  assert.deepEqual(lines(build, script), ['Start check-reviewer on the demo script draft']);
+  assert.deepEqual(lines(build, script, (root) =>
+    fs.mkdirSync(path.join(root, '.demo', 'scenario-1-frames'), { recursive: true })),
+  ['Start check-reviewer on the demo script draft',
+    'Start demo-reviewer on the demo script draft']);
+  assert.deepEqual(lines(build, ['acceptance-lock', 1]),
+    ['Start check-reviewer on the acceptance checks']);
+  assert.deepEqual(lines(build, ['demo-video', 1, { name: 'scenario-1' }]),
+    ['Start demo-reviewer on the demo video draft']);
+  assert.deepEqual(lines(['mockup-reviewer'], ['mockup', 1]),
+    ['Start mockup-reviewer on the mockup draft']);
+  assert.deepEqual(lines(['shape-reviewer'], ['mockup', 1]),
+    ['Start shape-reviewer on the outputs']);
+});
+
+test('end: the third failed check tells the member which outputs were not reviewed', () => {
+  const third = (stored, outbox, workflow = ANALYZE) => {
+    const given = memberRunOf({ workflow, stored, outbox });
+    given.run();
+    given.run();
+    assert.equal(given.run().status, 0);
+    return given.root;
+  };
+  const outbox = path.join(tmp, `outbox-${++folders}`);
+  fs.mkdirSync(outbox);
+  third([['proposal', 1]], outbox);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason: 'The proposal was not reviewed, so the stage did not pass.', module: 'core' });
+  // A reviewer that started and left no report keeps its line for the agent, and the member
+  // reads the same text, also after a finding on a draft.
+  const startedOf = (stored, starts, walled) => {
+    const given = memberRunOf({ workflow: ANALYZE, stored, outbox, walled });
+    started(given.root, starts);
+    write(given.root, 'questions.json', '{');
+    const { findings } = given.run();
+    assert.ok(findings.some((line) =>
+      line.startsWith('Write the report that proposal-reviewer returned')), findings.join('\n'));
+    given.run();
+    given.run();
+    return JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason;
+  };
+  const again = () => fs.rmSync(path.join(outbox, 'fault.json'));
+  again();
+  assert.equal(startedOf([['proposal', 1]], { 'proposal-reviewer': 1 }),
+    'The proposal was not reviewed, so the stage did not pass.');
+  again();
+  assert.equal(startedOf([['proposal', 1], ['spec', 1]], { 'proposal-reviewer': 1 }),
+    'The proposal and the spec were not reviewed, so the stage did not pass.');
+  again();
+  assert.match(startedOf([['proposal', 1]], { 'proposal-reviewer': 1 }, true),
+    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
+  // With no outbox folder, the member reads the same text as a point.
+  const pointsOf = (types, workflow) => JSON.parse(fs.readFileSync(path.join(third(types
+    .map((type) => [type, 3]), undefined, workflow), 'points.json'), 'utf8'))
+    .map((one) => one.text);
+  const text = (...types) => pointsOf(types);
+  assert.deepEqual(text('questions'),
+    ['The questions were not reviewed, so the stage did not pass.']);
+  assert.deepEqual(text('proposal', 'spec', 'acceptance-criteria'), ['The proposal, the spec and ' +
+    'the acceptance criteria were not reviewed, so the stage did not pass.']);
+  // The outputs that the shape reviewer reads together stand only alone.
+  const shape = { name: 'write-specification', reviewers: ['mockup-reviewer', 'shape-reviewer'] };
+  assert.deepEqual(pointsOf(['mockup'], shape),
+    ['The mockup was not reviewed, so the stage did not pass.']);
+  assert.deepEqual(pointsOf([], shape),
+    ['The outputs were not reviewed, so the stage did not pass.']);
+});
+
+test('each reviewer that the stack lists for a workflow reviews an output of the registry', () => {
+  // Catches: a reviewer in qory-stack.yaml that no output has, so that it is never due.
+  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
+  const { reviewersOf } = require(path.join(path.dirname(SCRIPT), 'lib', 'reviews.cjs'));
+  const { types, reviews } = loadRegistry(PLUGIN);
+  const pairs = [...types, ...reviews].flatMap((def) => [...new Set(reviewersOf(def, null))]
+    .map((name) => `${name}: ${def.type}`)).sort();
+  assert.deepEqual(pairs, ['check-reviewer: acceptance-lock', 'check-reviewer: demo-script',
+    'decision-reviewer: decision-record', 'demo-reviewer: demo-script',
+    'demo-reviewer: demo-video', 'mockup-reviewer: mockup', 'plan-reviewer: build-plan',
+    'proposal-reviewer: proposal', 'questions-reviewer: questions',
+    'scenario-reviewer: demo-scenarios', 'shape-reviewer: verdict',
+    'spec-reviewer: acceptance-criteria', 'spec-reviewer: spec',
+    'walkthrough-reviewer: walkthrough']);
+  const known = new Set(pairs.map((pair) => pair.split(':')[0]));
+  const stack = fs.readFileSync(path.join(MODULES, '../stacks/software/qory-stack.yaml'), 'utf8');
+  const listed = [...stack.matchAll(/\breviewers: \[([^\]]*)\]/g)]
+    .flatMap((match) => match[1].split(',').map((name) => name.trim()));
+  assert.ok(listed.length > 0);
+  // spec-review is the role that spec-reviewer fills.
+  assert.deepEqual(listed.filter((name) => name !== 'spec-review' && !known.has(name)), []);
+});
+
 // In the last round of the loop of the stage, or a round after it, no next round follows: with
 // no point to write, the third failed check escalates with one point, the line that the
 // registry has under unfinished for the workflow of the session. In an earlier round, with
@@ -13682,6 +13962,19 @@ test('end: each session counts its own failed checks', () => {
   assert.match(next.lines.at(-1), /; check 1 of 3\. /);
   assert.deepEqual([endJson(root).failures, endJson(root).session], [1, '2']);
   assert.deepEqual(verdicts(qory.args), []);
+});
+
+test('end: qory.session of inputs.json is the session when no variable gives it', () => {
+  const root = fixture();
+  started(root, {});
+  const qory = sessionsQory({ 5: { verdict: 'passed', track: STANDARD } });
+  const env = { ...qory.env };
+  delete env.QORY_SESSION;
+  delete env.QORY_RUN_ID;
+  passes(end(root, env, composed.runHome(path.join(tmp, `member-${++folders}`),
+    { run_id: 'run_9f4n2', session: 2 })));
+  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 2: 5 },
+    outputs: { 2: { 'verdict/main': 5 } } });
 });
 
 test('end: with QORY_SESSION, a failed lookup of the verdict is a finding', () => {
@@ -15555,14 +15848,14 @@ test('end-gate writes no fault.json when end.json records a verdict of the sessi
   assert.deepEqual(JSON.parse(counter).verdicts, { 2: 2 });
   // gate runs the end gate of session in a checkout whose end.json is text, with a checks
   // script that exits 3, and returns whether it wrote fault.json.
-  const gate = (session, text) => {
+  const gate = (session, text, qory = {}) => {
     const home = path.join(tmp, `gate-home-${++folders}`);
     const running = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow');
     fs.mkdirSync(running, { recursive: true });
     fs.writeFileSync(path.join(running, 'checks.cjs'), 'exports.main = () => 3;\n');
     const box = path.join(home, '.qory', 'outbox');
     fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
-      outbox: box } }));
+      outbox: box, ...qory } }));
     const work = path.join(tmp, `gate-work-${++folders}`);
     fs.mkdirSync(path.join(work, '.git'), { recursive: true });
     fs.mkdirSync(path.join(work, '.qory', 'artifacts', '.reports'), { recursive: true });
@@ -15576,6 +15869,9 @@ test('end-gate writes no fault.json when end.json records a verdict of the sessi
     return fs.existsSync(path.join(box, 'fault.json'));
   };
   assert.equal(gate('2', counter), false);
+  // On the computer of a member, qory.session gives the number.
+  assert.equal(gate(null, counter, { session: 2 }), false);
+  assert.equal(gate(null, counter, { session: 3 }), true);
   // Another session, a session that only saw the version of another one, no QORY_SESSION,
   // and an end.json that cannot be read: the gate writes fault.json.
   assert.equal(gate('3', counter), true);
@@ -17586,6 +17882,26 @@ function offlineFast(file) {
   fs.writeFileSync(criteria, JSON.stringify(data));
   return run;
 }
+
+test('end --offline: a member session takes the further repositories from inputs.json', () => {
+  // Catches: a changed file of a repository of the run refused, as the shell of a member has no
+  // QORY_RUN_REPOSITORIES.
+  const web = 'example-org/web';
+  const run = offlineFast(`${web}: docs/reply.md`);
+  write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: 'docs/reply.md',
+    container: web, why: 'Has the text.' }] });
+  const refused = (repositories) => {
+    const home = path.join(tmp, `member-${++folders}`);
+    const plugin = composed.runHome(home, { session: 1, repositories, change_requests: [
+      { name: 'shop-3-0a0b0c0d', folder: '.', why: 'source' }, { name: 'docs-4-1a2b3c4d',
+        folder: '.qory/change-requests/docs-4-1a2b3c4d', why: 'source' }] });
+    return call({ cwd: tmp, plugin, env: { HOME: '/tmp' }, home: '/tmp', walled: () => false },
+      [...run.args, '--inputs', path.join(home, 'inputs.json')]).out
+      .includes(`"${web}" is no further repository of the run.`);
+  };
+  assert.equal(refused(['example-org/shop', web]), false);
+  assert.equal(refused(['example-org/shop', 'example-org/docs']), true);
+});
 
 test('end --offline: the lists of a fast track come from --inputs, else the report', () => {
   const end = (run, cwd, file) => call({ cwd, plugin: OFFLINE_PLUGIN,

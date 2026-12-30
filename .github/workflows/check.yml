@@ -83,15 +83,17 @@ jobs:
       # commits refuse. Its verification format has no `not_verified`, which `matrix` no
       # longer writes. Its fault schema takes `module`, which the end check writes.
       # Its verification format takes `look_at`, `at` in a proof, and `stand_ins` in a row.
+      # It reads the `reviewers` key of a workflow in stacks/software/qory-stack.yaml, for a
+      # session on the computer of a member.
       # Move to a release when one has them.
-      QORY_COMMIT: 270047f5ce9d9c05c81b02a23da57e470cb44c0e
+      QORY_COMMIT: 8a656f4d348950e114438ed0206c900341936f78
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares its
       # copies of the schema files with. It is the commit of QORY_COMMIT, on
       # qory's main branch. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of
       # that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 270047f5ce9d9c05c81b02a23da57e470cb44c0e
+      QORY_CONTRACTS_COMMIT: 8a656f4d348950e114438ed0206c900341936f78
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -263,8 +263,21 @@ module.exports = (lib) => {
     return { ...io, artifacts: [found], pinned: true, track: start.track };
   }
 
+  // startIn returns the commit where the commits of the session start in the checkout at top,
+  // with commit its start commit, such as the one in inputs.json, and head its HEAD: commit when
+  // head descends from it, else null. In a session on the computer of a member (memberRun of core
+  // lib/run-id.cjs), the agent may rewrite a commit that is only there, so when head does not
+  // descend from commit, it is the merge base of the two, or null with none. That one is older,
+  // so a check reads more commits, never fewer; qory refuses the push when the server has commit.
+  function startIn(io, top, commit, head) {
+    if (git.descends(top, io.env, commit, head)) return commit;
+    if (!head || !lib.memberRun(io) || !git.resolve(top, io.env, commit)) return null;
+    const found = git.git(top, ['merge-base', commit, head], { env: io.env });
+    return found.status === 0 ? found.stdout.trim() : null;
+  }
+
   // baseOf returns the full id of the base of verb in the checkout work, a git.checkout, or
-  // null for none: the commit of the entry of start.commits for the checkout, else the commit
+  // null for none: startIn for the entry of start.commits for the checkout, else the commit
   // of given, the --base argument, which is undefined without --base. An empty start.commits,
   // a run with no work branch, counts as none; a list of read targets only, start.branched,
   // lists no checkout. HEAD descends from it.
@@ -287,17 +300,19 @@ module.exports = (lib) => {
         throw fault('qory.start_commits lists this checkout with two commits');
       }
       const { commit } = entries[0];
-      if (given !== undefined && git.resolve(work.top, io.env, given) !== commit) {
+      const first = startIn(io, work.top, commit, work.commit);
+      if (given !== undefined &&
+        ![commit, first || commit].includes(git.resolve(work.top, io.env, given))) {
         throw new Missing('Leave out --base, or give it the start commit in inputs.json.',
           [`${show(given)} is not ${secrets.shown(commit, values)}, and another base widens or ` +
           `narrows the commits that ${verb} checks.`]);
       }
-      if (!descends(commit)) {
+      if (first === null) {
         throw new Missing(`Restore the history of the run on HEAD, then run ${verb} again.`,
           [`HEAD does not descend from ${commit.slice(0, 12)}, the start commit in ` +
           'inputs.json, so the commits of the run are unknown.']);
       }
-      return commit;
+      return first;
     }
     if (given === undefined) return null;
     const base = git.resolve(work.top, io.env, given);
@@ -568,9 +583,12 @@ module.exports = (lib) => {
   // gone. It reads each head once. Its member has reports whether that head is commit or
   // descends from it, false with no head. Its member cut returns the commit of
   // qory.branch_base for the working folder, and null for another folder, whose history qory
-  // does not fetch, outside a run, and with no branch_base that can be read.
+  // does not fetch, outside a run, and with no branch_base that can be read. Its member rewritten
+  // returns what rewritten below returns for that head and the rows of the ledger of the folder,
+  // which it asks once.
   function headsOf(io, verb) {
     const known = new Map();
+    const asked = new Map();
     const read = (name) => {
       if (!known.has(name)) {
         let found = { head: null };
@@ -596,7 +614,49 @@ module.exports = (lib) => {
         if (!(error instanceof Missing)) throw error;
         return null;
       }
+    }, rewritten: (name, rows) => {
+      const { cwd, head } = read(name);
+      if (!asked.has(name)) asked.set(name, rewritten(io, cwd, head, rows));
+      return asked.get(name);
     } });
+  }
+
+  // rewritten returns the set of the commits of rows, the rows of a build ledger for the checkout
+  // at cwd, that head lacks but whose work it has: in a session on the computer of a member
+  // (memberRun of core lib/run-id.cjs), the agent may rewrite commits that are only there. last,
+  // the newest commit of a row that head lacks, has the work as it was before the rewrite, and
+  // the group is the rows that head lacks and last follows. One commit of head since the two
+  // parted must have the content of last at each path that the group changed: all of the group
+  // counts, or none, since a later step can change or move the files of an earlier one. A
+  // checkout that lacks last, such as on another computer, gives none.
+  function rewritten(io, cwd, head, rows) {
+    if (!head || !lib.memberRun(io)) return new Set();
+    const { env } = io;
+    const read = (at, args, input) => git.ok(Missing, at, args, 'Run the step again',
+      { env, input, maxBuffer: git.MAX_LIST });
+    const gone = rows.filter(({ commit }) => typeof commit === 'string' &&
+      !git.descends(cwd, env, commit, head));
+    const last = gone.length && gone.at(-1).commit;
+    const group = gone.filter(({ commit }) => git.descends(cwd, env, commit, last));
+    try {
+      const top = git.top(Missing, cwd, env);
+      const paths = new Set(group.filter(({ base, commit }) => base !== commit)
+        .flatMap(({ base, commit }) => git.changedSince(Missing, top, env, base, commit)));
+      if (!paths.size) return new Set();
+      const parted = read(top, ['merge-base', last, head]).trim();
+      const trees = read(top, ['log', '--no-show-signature', '--format=%T', `${parted}..${head}`,
+        '--']).split('\n').filter(Boolean);
+      // git prints the two trees of each line, then the paths that differ: none for the same.
+      const tree = read(top, ['rev-parse', `${last}^{tree}`]).trim();
+      const out = read(top, ['diff-tree', '--stdin', '-r', '--name-only', '-z', '--no-renames',
+        '--ignore-submodules=none', '--', ...paths],
+      [...new Set(trees)].map((one) => `${tree} ${one}\n`).join(''));
+      const same = new RegExp(`${tree} [0-9a-f]+\\n(?=${tree} |$)`).test(out);
+      return new Set(same ? group.map(({ commit }) => commit) : []);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return new Set();
+    }
   }
 
   // folderTop returns the path of folder, a folder of homeFolders, in top, the top of the
@@ -621,9 +681,21 @@ module.exports = (lib) => {
   const runInputs = (start) => (start.artifacts === null ? null
     : path.join(path.dirname(start.artifacts), HOME_FILE));
 
-  return { readStart, baseMembers, startOnly, planIo, baseOf, homeInputs, homeData, homeQory,
-    homeTrack, homeHighlight, runTrack, homeStart, runInputs, sessionOf, reviewOf, runId, inReview,
-    homeFolders, foldersOf, namedFolder, homeFolder, headsOf, folderTop };
+  // repositoriesOf returns the paths of the repositories of the run of one, the io of a verb, the
+  // Context of a check or null, the run's repository first. They are the entries of
+  // QORY_RUN_REPOSITORIES of env, which has a comma between two, and in a session on the computer
+  // of a member, whose shell lacks it, the array qory.repositories of inputs.json (memberRun of
+  // lib/run-id.cjs of core). With no list, the first path is empty or there is none.
+  function repositoriesOf(one, env) {
+    const member = one && lib.memberRun(one);
+    if (member) return Array.isArray(member.repositories) ? member.repositories : [];
+    return String(env.QORY_RUN_REPOSITORIES || '').split(',').map((path) => path.trim());
+  }
+
+  return { readStart, baseMembers, startOnly, planIo, startIn, baseOf, homeInputs, homeData,
+    homeQory, homeTrack, homeHighlight, runTrack, homeStart, runInputs, sessionOf, reviewOf, runId,
+    inReview, homeFolders, foldersOf, namedFolder, homeFolder, headsOf, folderTop,
+    repositoriesOf };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

@@ -1,9 +1,10 @@
-// pictures: prints the folder with the current pictures of the changed pages, for the reviewers
-// of the change (currentPages of lib/demo-evidence.cjs). Each picture higher than 2,000 px is
-// there in parts, as lib/picture-parts.cjs cuts them, in a folder under .notes/ of the artifact
-// folder. With no such picture, it says so. Then a line that starts with "Nobody looked at the
-// layout of" names each page of changedPages with no picture, with the reason where the report of
-// the developer or the stored build report has one, and each width that a page lacks.
+// pictures: prints the folder with the current pictures of the changed pages and the name of each
+// file, as a reviewer cannot list a folder (currentPages of lib/demo-evidence.cjs). Each picture
+// higher than 2,000 px is there in parts, as lib/picture-parts.cjs cuts them, in a folder under
+// .notes/ of the artifact folder. With no such picture, it says so. Then a line that starts with
+// "Nobody looked at the layout of" names each page of changedPages with no picture, with the
+// reason where the report of the developer or the stored build report has one, and each width
+// that a page lacks.
 'use strict';
 
 const path = require('node:path');
@@ -62,13 +63,14 @@ function facts(lib) {
     return { why: null, screens, steps, heads, pages };
   }
 
-  // pagesLine returns the line with the folder of the current pictures of the changed pages in
-  // the store of context, readable for an agent below the artifact folder root.
+  // pagesLine returns the line with the folder and the files of the current pictures of the
+  // changed pages in the store of context, readable for an agent below the artifact folder root.
   function pagesLine(root, context) {
-    const folder = gathered(root, lib.currentPages(context, lib.stepsOf(context))
+    const found = gathered(root, lib.currentPages(context, lib.stepsOf(context))
       .map(({ name, version }) => path.join(context.store, 'screenshot', name,
         `v${version.number}`)));
-    return folder ? `Pictures of the changed pages: ${folder}\n`
+    return found
+      ? `Pictures of the changed pages: ${found.folder}, with ${found.names.join(', ')}\n`
       : 'No current pictures of the changed pages.\n';
   }
 

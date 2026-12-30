@@ -13,7 +13,7 @@ under `types/`.
 ## The settings that allow the scripts
 
 The Claude Code settings of `core` allow each script with one rule
-(`modules/core/settings/claude/settings.json:65-66`):
+(`modules/core/settings/claude/settings.json:66-67`):
 
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/versions.cjs *)`
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs *)`
@@ -59,7 +59,7 @@ push artifacts, and no call that removes one.
 ## Why trusted-checks.json marks the modules of the stack
 
 The checks trust a folder of a module only when its hash is in `trusted-checks.json`
-(`lib/registry.cjs:159-167`): each skill folder whose `workflow-checks.cjs` the registry
+(`lib/registry.cjs:164-172`): each skill folder whose `workflow-checks.cjs` the registry
 loads, each folder `result-readers`, `replay`, `parsers` and `text-formats`, and each module
 folder whose `surface-rules.json` has `demo_surface`. That list, and no file that qory
 writes, decides which modules belong to the stack. These facts, read from qory at
@@ -91,6 +91,21 @@ that start there, unless the file contains the path of the home (`lib/plugin.cjs
 In a copy of `core`, the tool guard then finds no home and reads the lock as outside a run
 (`modules/core/hooks/tool-guard.cjs:898-899`): from the working folder, which the session
 can change, in place of the run's lock.
+
+## A run on the computer of a member
+
+Such a run has no container and sets no `QORY_*` variable. Two functions of `lib/run-id.cjs`
+stand in for them, from `inputs.json` in the harness home:
+
+- `inRun` tells whether a call is in a run. It looks for the container first, then for
+  `qory.session`: any other run with no container may have no work item to read. A check that
+  reads the work item in a run asks `inRun`; `walled` of `lib/base.cjs` tells of the container
+  alone, for the path of `qory`.
+- `sessionEnv` sets `QORY_RUN_ID` and `QORY_SESSION` for every verb from `qory.run_id` and
+  `qory.session`.
+
+Both ask `memberRun`, which reads nothing where `/qory/qory` exists. An agent on a machine can
+write a copy of the harness home with `qory.session` in it, and that copy changes nothing.
 
 ## Files outside the folder of a skill
 

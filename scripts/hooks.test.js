@@ -38,9 +38,9 @@ const PROGRAMS = {
 
 // session returns a session in a run: a working folder whose commit has programs, the files
 // of PROGRAMS with those given, an artifact folder in it, and a composed home with hooks in its
-// hooks.json and that commit as qory.branch_base.commit of its inputs.json.
+// hooks.json and that commit as qory.branch_base.commit of its inputs.json, with the members qory.
 let sessions = 0;
-function session(programs = {}, hooks = HOOKS) {
+function session(programs = {}, hooks = HOOKS, qory = {}) {
   const dir = path.join(tmp, `session-${++sessions}`);
   const cwd = path.join(dir, 'work');
   fs.mkdirSync(path.join(cwd, 'scripts'), { recursive: true });
@@ -53,7 +53,7 @@ function session(programs = {}, hooks = HOOKS) {
   git('add', 'scripts');
   git('commit', '-q', '-m', 'Add the hooks');
   const plugin = composed.runHome(path.join(dir, 'home'),
-    { branch_base: { commit: git('rev-parse', 'HEAD') } });
+    { branch_base: { commit: git('rev-parse', 'HEAD') }, ...qory });
   fs.writeFileSync(path.join(dir, 'home', 'hooks.json'), JSON.stringify({ hooks }));
   const root = path.join(cwd, '.qory', 'artifacts');
   fs.mkdirSync(root, { recursive: true });
@@ -61,11 +61,12 @@ function session(programs = {}, hooks = HOOKS) {
 }
 
 // call runs checks.cjs with argv in s, as session 2 of the run, and returns its status and output.
-function call(s, argv) {
+// env replaces the environment of the session.
+function call(s, argv, env = { ...process.env, QORY_SESSION: '2' }) {
   let out = '';
   let err = '';
   const status = main(argv, { plugin: s.plugin, cwd: s.cwd, artifacts: [s.root],
-    env: { ...process.env, QORY_SESSION: '2' },
+    env,
     out: { write: (text) => { out += text; } }, err: { write: (text) => { err += text; } } });
   return { status, out, err };
 }
@@ -84,7 +85,8 @@ test('hooks runs the hook at each point inside a session and records it', () => 
     at: 'after-code-map', kind: 'check', required: true, verdict: 'green', exit_code: 0,
     reviewer: 'hook-0', findings: [] }] });
 
-  const linted = call(s, ['hooks', 'after-deliverable']);
+  // qory adds --inputs to each verb that it runs for a session on the computer of a member.
+  const linted = call(s, ['hooks', 'after-deliverable', '--inputs', 'inputs.json']);
   assert.equal(linted.status, 1);
   assert.match(linted.err, /^lint all: 2 problems$/m);
   assert.match(linted.out, /^Change the work so that the hook lint\.sh passes\.\n  it exited with status 1\n/);
@@ -96,6 +98,14 @@ test('hooks runs the hook at each point inside a session and records it', () => 
       proof: 'failing check: hook lint.sh exited 1',
       point: 'The hook lint.sh failed: it exited with status 1.' }] });
   assert.equal(records(s).hooks.length, 2);
+});
+
+test('hooks counts the session by qory.session of inputs.json when no variable gives it', () => {
+  const s = session({}, HOOKS, { session: 2 });
+  const env = { ...process.env };
+  delete env.QORY_SESSION;
+  assert.equal(call(s, ['hooks', 'after-code-map'], env).status, 0);
+  assert.equal(records(s).session, 2);
 });
 
 test('hooks runs the program of the pinned commit, with PATH of the session', () => {

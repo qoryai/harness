@@ -389,7 +389,8 @@ test('the stack declares write-acceptance-checks with tier balanced, access writ
   'plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes('\n  write-acceptance-checks: {name: Write acceptance checks, tier: ' +
-    'balanced, access: write,\n    plan: build-plan,\n    hook_points: {after-checks-locked: ' +
+    'balanced, access: write,\n    plan: build-plan, reviewers: [check-reviewer],\n    ' +
+    'hook_points: {after-checks-locked: ' +
     '{at: end, kinds: [check, review, enrich]}}}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-write-acceptance-checks)',
@@ -892,9 +893,11 @@ const listBoth = (w, items = []) => report(w, 'acceptance-check-writer-1',
   writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
 
 // begin starts the step checks, after resume, as the skill lists, as pass 1 unless given.
-function begin(w, call, pass = 1, { fast = false } = {}) {
-  const resumed = call('resume');
-  assert.equal(resumed.status, 0, resumed.out);
+function begin(w, call, pass = 1, { fast = false, resume = true } = {}) {
+  if (resume) {
+    const resumed = call('resume');
+    assert.equal(resumed.status, 0, resumed.out);
+  }
   const files = [path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
     path.join(w.artifacts, fast ? 'proposal/main/v1/proposal.md'
       : 'build-plan/main/v1/build-plan.md')];
@@ -985,6 +988,60 @@ test('an invalid report at the third review stores no lock, and the next session
   const ended = next('step', 'end', 'checks', 'done', '--report', writer, '--pushed',
     'acceptance-lock/main/1');
   assert.equal(ended.status, 0, ended.out);
+});
+
+test('a member\'s session that took a file out of its start commit locks and ends the checks', () => {
+  // Catches: a lock whose start_commit or commit the review or run locked no longer matches, so
+  // that the step never ends, and a lock with a commit that only this checkout had.
+  const checks = { 'tests/lines.check.cjs': CHECK_1, 'tests/header.check.cjs': CHECK_2 };
+  // left is the checks that the commit of the earlier run has: none, or both.
+  for (const left of [{}, checks]) {
+    const w = work();
+    const base = w.start;
+    const commit = (files) => {
+      for (const [name, text] of Object.entries(files)) writeFile(w, name, text);
+      git(w.repo, w.env, 'add', '-A');
+      git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Changes left');
+      return git(w.repo, w.env, 'rev-parse', 'HEAD');
+    };
+    const gone = commit({ ...left, 'notes.txt': 'A file outside the plan.\n' });
+    w.start = gone;
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    Object.assign(inputs.qory, { session: 1, repositories: ['example-org/shop'],
+      start_commits: [{ path: w.repo, commit: gone }] });
+    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+    const call = session(w, { walled: () => false });
+    assert.equal(call('resume').status, 0);
+    git(w.repo, w.env, 'reset', '-q', '--hard', base);
+    if (left === checks) commit(checks);
+    begin(w, call, 1, { resume: false });
+    const items = writeChecks(w, call);
+    const writer = report(w, 'acceptance-check-writer-1',
+      writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
+    const { file: reviewed } = reviewFile(w, call);
+    fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+    fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
+    if (left === checks) {
+      // freeze has nothing to commit, so the draft keeps the start commit, as the skill lists.
+      const frozen = call('freeze', 'checks', '--inputs', w.inputs);
+      assert.match(frozen.lines.at(-1), /^Froze no new commit for checks/, frozen.out);
+      const locked = call('lock', path.join(w.artifacts, 'acceptance-lock.json'), '--inputs',
+        w.inputs);
+      assert.equal(locked.status, 0, locked.out);
+    } else {
+      assert.equal(lockChecks(w, call).locked.status, 0);
+    }
+    const head = git(w.repo, w.env, 'rev-parse', 'HEAD');
+    const lock = newest(w, 'acceptance-lock', 'acceptance-lock.json');
+    assert.deepEqual([lock.start_commit, lock.commit, lock.step_manifest.put_back.base],
+      [base, head, [{ commit: head }]]);
+    call('run', 'locked', '--inputs', w.inputs);
+    const ended = call('step', 'end', 'checks', 'done', '--report', writer, '--pushed',
+      'acceptance-lock/main/1');
+    assert.equal(ended.status, 0, ended.out);
+    assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state, 'done',
+      ended.out);
+  }
 });
 
 test('lock writes the command of the plan after the review, and the review still counts', () => {
@@ -4830,6 +4887,36 @@ test('run targeted in the step checks says when its check failed a test', () => 
   assert.equal(after.status, 0, after.out);
   assert.match(after.lines.at(-1), /: green, 1 test\.$/);
 });
+
+test('run targeted in the step checks says so too after a member\'s session took a commit back',
+  () => {
+    // Catches: a new check that fails as it must, with no line that says so, as the start commit
+    // is gone and HEAD is the commit before it.
+    const DESIGNED = 'The check failed a test, as a new check must before the build.';
+    const w = work();
+    let walled = false;
+    const call = session(w, { walled: () => walled });
+    begin(w, call);
+    git(w.repo, w.env, 'add', '-A');
+    git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m',
+      'Changes left');
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    inputs.qory.session = 1;
+    inputs.qory.repositories = ['example-org/web'];
+    inputs.qory.start_commits[0].commit = git(w.repo, w.env, 'rev-parse', 'HEAD').trim();
+    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+    fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+    git(w.repo, w.env, 'reset', '-q', '--soft', w.start);
+    writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+    const ends = () => {
+      const ran = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
+      assert.match(ran.lines.at(-1), /: red[,.]/, ran.out);
+      return ran.lines.at(-1).endsWith(DESIGNED);
+    };
+    assert.equal(ends(), true);
+    walled = true;
+    assert.equal(ends(), false);
+  });
 
 // A failed test with no file in the result file is the check's only when the command ran the
 // check's path: a command of {folder} runs more than the check.

@@ -5,7 +5,7 @@
 //
 // When it applies. lib/criteria-locked.cjs decides whether the stage is locked, from the work
 // item's stage: in a push check, stage.json, which qory writes beside notes.json in its
-// working folder; in a check inside the wall of a run, `stage` of `qory work-item show`, which
+// working folder; in a check in a run, `stage` of `qory work-item show`, which
 // the check reads with the notes only when the criteria changed. With no stage, the check
 // works as before. A check outside a run, and end --offline, read no stage.
 //
@@ -169,10 +169,10 @@ module.exports = (lib) => {
     return { text: stage, notes: Array.isArray(item.notes) ? item.notes : null };
   }
 
-  // inRun reports whether a check of context reads the work item: a check inside the wall of
-  // a run, as walled of lib/base.cjs or the io.walled of the call reports it.
+  // inRun reports whether a check of context reads the work item: a check in a run, as inRun of
+  // lib/run-id.cjs of core reports it.
   const inRun = (context) => context.mode === 'check' && !context.offline &&
-    (context.walled || lib.walled)();
+    lib.inRun(context);
 
   // ticksOf returns the ids in `criteria` of the notes of the kinds of TICKING: a value that is
   // no list, and an entry that is no criterion id, opens nothing.

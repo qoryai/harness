@@ -1248,15 +1248,14 @@ module.exports = (lib) => {
   // change request other than the working folder, by its name (lib/start.cjs).
   const FURTHER = '.qory/repositories';
 
-  // runRepositories returns { paths, lower }: the paths of QORY_RUN_REPOSITORIES in env as
+  // runRepositories returns { paths, lower }: paths, as repositoriesOf returns them, as
   // written in the list, and the same paths in lower case, or null outside a run. The first
   // is the run's repository (qory CHANGELOG, "the first entry of `QORY_RUN_REPOSITORIES`"),
   // and the others are its further repositories. qory compares the paths in any letter case
   // on github.com (qory docs/run.md, "compared in any letter case"), so the lock compares
   // them in lower case, and reads a further repository from its folder as written in the
   // list.
-  function runRepositories(env) {
-    const paths = String(env.QORY_RUN_REPOSITORIES || '').split(',').map((one) => one.trim());
+  function runRepositories(paths) {
     return paths[0] ? { paths, lower: paths.map((one) => one.toLowerCase()) } : null;
   }
 
@@ -1369,14 +1368,21 @@ module.exports = (lib) => {
     return !got.problem && isObject(got.qory) ? got.qory : null;
   }
 
+  // listCause returns why the run of io has no list of its repositories.
+  function listCause(io, env) {
+    if (lib.memberRun(io)) return 'inputs.json of the harness home has no qory.repositories.';
+    return env.QORY_RUN_REPOSITORIES === undefined ? 'QORY_RUN_REPOSITORIES is not set.'
+      : `QORY_RUN_REPOSITORIES is "${env.QORY_RUN_REPOSITORIES}".`;
+  }
+
   // lockedFiles returns the files that the lock data lists for checks.cjs lock and lock
   // --verify: the file of each check, with name, as repositoryFolder gives it, for a check with
   // `repository`. A file with no `repository` is in the run's repository, the working folder;
   // a file with `repository` is in the folder that repositoryFolder gives, with the folders of
-  // the run in qory (runQory), QORY_RUN_REPOSITORIES of env and the working folder of io, or
-  // has the problem of its cause. In a run, the run's repository is the working folder, and its
-  // files have no `repository`. It returns null when data has no list of checks, so that lock
-  // reports the finding of the schema.
+  // the run in qory (runQory), the repositories of the run (repositoriesOf of lib/start.cjs) and
+  // the working folder of io, or has the problem of its cause. In a run, the run's repository is
+  // the working folder, and its files have no `repository`. It returns null when data has no
+  // list of checks, so that lock reports the finding of the schema.
   //
   // Only lock, lock --verify, step end and the tool guard call it with io. The push check of
   // the type (checks.cjs push) gives qory from its --inputs and does not test the rest of
@@ -1388,12 +1394,10 @@ module.exports = (lib) => {
   // the session to a member. verb is `lock`, `lock --verify` or `step end`.
   function lockedFiles(data, env = {}, verb = 'lock', io = null, qory = undefined) {
     if (!isObject(data) || !Array.isArray(data.checks)) return null;
-    const listed = runRepositories(env);
+    const listed = runRepositories(starts.repositoriesOf(io, env));
     if (listed === null && io && starts.runId(io, verb)) {
       throw new Missing('Report to a member: the run has no list of its repositories, so ' +
-        `${verb} cannot check them.`, [env.QORY_RUN_REPOSITORIES === undefined
-        ? 'QORY_RUN_REPOSITORIES is not set.'
-        : `QORY_RUN_REPOSITORIES is "${env.QORY_RUN_REPOSITORIES}".`]);
+        `${verb} cannot check them.`, [listCause(io, env)]);
     }
     const known = runQory(io, verb, qory);
     const top = io && io.cwd ? topOf(io) : null;
@@ -2005,7 +2009,7 @@ module.exports = (lib) => {
           `start commit of ${shown}.`, repository), [`qory.start_commits has ${commits.length
           ? 'two commits' : 'no entry'} for ${folder}.`]);
       }
-      bases.set(repository, commits[0]);
+      bases.set(repository, startIn(io, at, commits[0]));
     }
     const manifest = manifestOf(data, { results, cells, homes, bases, names, minutes });
     const install = installsOf(manifest.put_back.base, { homes,
@@ -2025,6 +2029,11 @@ module.exports = (lib) => {
     if (problem) throw new Missing(problem[0], problem.slice(1));
     return manifest;
   }
+
+  // startIn returns commit, a start commit of the checkout at top, as startIn of lib/start.cjs
+  // takes it, or commit itself where that has none.
+  const startIn = (io, top, commit) =>
+    starts.startIn(io, top, commit, git.head(top, io.env)) || commit;
 
   // recordPlan sets build_plan of data, the draft of the lock, to { version, sha256 }: the
   // newest build-plan version N that a store has pulled, and the SHA-256 of its file that
@@ -2046,6 +2055,12 @@ module.exports = (lib) => {
     if (starts.runId(io, 'lock')) {
       ({ start, inputs } = starts.homeStart(io, undefined, undefined, 'lock'));
       store = start.artifacts;
+      // No later session has a commit that this one took out, so the lock never records it. HEAD
+      // has the checks, which the merge base can lack.
+      const top = realOf(io.cwd, '');
+      const first = startIn(io, top, data.start_commit);
+      if (first !== data.start_commit) data.start_commit = first;
+      if (startIn(io, top, data.commit) !== data.commit) data.commit = git.head(top, io.env);
     }
     const number = store === null ? null : lib.newestPulled(store, io);
     // On the fast track the checks follow the approved proposal: the lock records no build

@@ -14,12 +14,12 @@ also of a run whose input file has no `target`.
 Before the first agent starts, run:
 
 ```
-find . -maxdepth 2 -path ./.qory/repositories -type d
+find . -mindepth 3 -maxdepth 3 -path './.qory/repositories/*' -type d
 ```
 
 Give the code explorer, the spec writer, and the decision writer and reviewer one line at
 each start: "Further repositories: yes" when the `find`
-printed the folder, else "Further repositories: no". When it printed the folder, also give
+printed a folder, else "Further repositories: no". When it printed a folder, also give
 the questions writer and reviewer the line "Also search: .qory/repositories".
 
 ## Folders of a run

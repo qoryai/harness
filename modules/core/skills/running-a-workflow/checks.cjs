@@ -17,7 +17,8 @@
 //   checks.cjs notes <agent> [--files <file> [--ranked] | --tree [--inputs <file>]]
 //                                           before an agent starts
 //   checks.cjs surfaces --files <file>       for the files of a change, the surfaces they reach
-//   checks.cjs hooks <point>                 at a hook point inside a session, to run its hooks
+//   checks.cjs hooks <point> [--inputs <file>]   at a hook point inside a session, to run its
+//                                           hooks
 //   checks.cjs fixes                         once per session, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations
 //   checks.cjs findings open <file>          at the start of a session
@@ -63,7 +64,8 @@
 // starts local counts under that key.
 // report and starts take <agent> with the prefix of the runtime, as <prefix>:<agent>, and starts
 // <workflow>-<n>-<prefix>:<agent> too, such as harness:questions-writer; the record and the count
-// leave the prefix out. starts reads and writes starts.json under the lock
+// leave the prefix out. Every verb also takes the path of an agent's file in the harness home,
+// <home>/agents/<agent>.md, as <agent>. starts reads and writes starts.json under the lock
 // .reports/starts.json.lock, as withLock of lib/base.cjs takes it, so that starts at once
 // count each start once. begin and starts use the first artifact folder that exists.
 // keep-points moves `points.json` of the first artifact folder that exists to
@@ -120,7 +122,10 @@
 // bytes as the newest version of its type, and that each agent that starts.json counts has a
 // report `<agent>-<n>.md`, except in a review session, when the file of --inputs has
 // qory.review_session. It passes over the drafts and the agents of a type that the registry
-// marks as optional. It checks no text of a report. It counts its failed checks in
+// marks as optional. It checks no text of a report. In a session on the computer of a member
+// (memberRun of lib/run-id.cjs) it also checks that each reviewer of qory.workflow.reviewers of
+// inputs.json that is due reported in that session (lib/reviews.cjs), and records in end.json,
+// under outputs, the versions that the session found. It counts its failed checks in
 // `.reports/end.json`, and an end.json that cannot be read, or whose count is not a whole
 // number of 0 or more, counts as the last check. At the third, a session of a workflow under
 // ends_without_verdict in a round before the last ends with no verdict first. Else, unless the
@@ -327,14 +332,16 @@
 // the registry included, with the fix and the error on stderr, as `end --offline` does. Only
 // end, fixes, lock, step and resume reach the network, through qory: lock pushes the lock, and
 // lock --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
-// qory, step and resume read QORY_SESSION as the number of the session, lock and lock --verify
-// pass the environment to lock.files and lock.folder of the type, which may read more of it,
-// and the script reads HOME, the home folder, which the check of machine paths reports as a
-// finding when it has two or more parts, such as /home/sam, or is /root. A general folder such
-// as /tmp, or no HOME, adds no refused folder. check, push, end and end --offline pass the
-// extensions of the harness to the check of a type, as Context.extensions of lib/context.cjs
-// reads them: qory.harness_extensions of the inputs.json of the run at the path of --inputs,
-// else .qory/harness-report.json in the working folder.
+// qory, with QORY_RUN_ID and QORY_SESSION from the inputs.json of the harness home when it has
+// qory.session and the session has no wall (sessionEnv of lib/run-id.cjs), step and resume read
+// QORY_SESSION as the number of the session, lock and lock --verify pass the environment to
+// lock.files and lock.folder of the type, which may read more of it, and the script reads HOME,
+// the home folder, which the check of machine paths reports as a finding when it has two or more
+// parts, such as /home/sam, or is /root. A general folder such as /tmp, or no HOME, adds no
+// refused folder. check, push, end and end --offline pass the extensions of the harness to the
+// check of a type, as Context.extensions of lib/context.cjs reads them: qory.harness_extensions of
+// the inputs.json of the run at the path of --inputs, else .qory/harness-report.json in the
+// working folder.
 'use strict';
 
 const path = require('node:path');
@@ -343,13 +350,15 @@ const {
   ARTIFACTS, MAX_FINDING_LINES, Missing, findingLines, plainLine,
 } = require('./lib/base.cjs');
 const { crashed } = require('./lib/offline.cjs');
-const { pluginFolder } = require('./lib/plugin.cjs');
+const { agentPathsToNames, pluginFolder } = require('./lib/plugin.cjs');
 const { loadRegistry } = require('./lib/registry.cjs');
+const { sessionEnv } = require('./lib/run-id.cjs');
 const { pointsType } = require('./types/points.cjs');
 
 // The verbs that take --inputs <file>, the path of the run's inputs.json; lock takes it with a
-// draft, not with --verify.
-const INPUTS_VERBS = ['check', 'push', 'end', 'lock'];
+// draft, not with --verify. hooks reads nothing of it: qory gives it to each verb that it runs
+// for a session on the computer of a member.
+const INPUTS_VERBS = ['check', 'push', 'end', 'lock', 'hooks'];
 
 // The flag of push that gives the folder of a read-only clone of the pushed work, after
 // --inputs and before the files. A check of a type reads files there and runs nothing.
@@ -406,6 +415,7 @@ function main(argv, deps = {}) {
     err: process.stderr,
     ...deps,
   };
+  io.env = sessionEnv(io);
   let registry = null;
   io.registry = () => {
     if (!registry) registry = loadRegistry(io.plugin, io.trusted);
@@ -446,7 +456,7 @@ function main(argv, deps = {}) {
       io.out.write([...printed, plainLine(last)].join('\n') + '\n');
     }
   };
-  const [verb, what, ...given] = argv;
+  const [verb, what, ...given] = argv.map((one) => agentPathsToNames(io.plugin, one));
   const offline = verb === 'end' && what === '--offline';
   io.summaryToErr = ['check', 'push', 'end', 'destinations'].includes(verb);
   // Only a verb that is none of VERBS, and a usage, read the registry here: starts and begin
@@ -475,8 +485,8 @@ function main(argv, deps = {}) {
       `The verbs are ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.`);
   }
   // check, push and end <folder> take --inputs <file> right after their arguments, before the
-  // files, as qory gives it to a push check, and lock after its draft; end --offline takes it
-  // among its flags.
+  // files, as qory gives it to a push check, lock after its draft and hooks after its point;
+  // end --offline takes it among its flags.
   let rest = given;
   io.inputs = null;
   if (INPUTS_VERBS.includes(verb) && !offline && what !== '--verify' && rest[0] === '--inputs') {

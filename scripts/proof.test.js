@@ -321,6 +321,25 @@ test('prove: the base is --base, else the start commit of inputs.json', () => {
   assert.match(elsewhere.out, /^Run the proof in a checkout that qory\.start_commits in inputs\.json lists\./);
 });
 
+test('prove: a start commit that a member\'s session rewrote counts from the merge base', () => {
+  // Catches: the proof of a member's session refused for a commit that nobody pushed, and one
+  // that no longer sees a change outside the kind.
+  const run = scene(BASE);
+  const start = commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' }, 'changes left');
+  const inputs = run.inputs(start);
+  const proof = (walled) => call(run.dir, ['prove', '--inputs', inputs], { walled: () => walled,
+    plugin: composed.runHome(fs.mkdtempSync(path.join(tmp, 'member-')), { session: 1 }) });
+  sh(run.dir, 'reset', '-q', '--soft', 'HEAD~1');
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  fails(proof(false), /it is not a document file/);
+  sh(run.dir, 'reset', '-q', '--hard', run.base);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  passes(proof(false));
+  const machine = proof(true);
+  assert.equal(machine.status, 3, machine.out);
+  assert.match(machine.out, /^Restore the history of the run on HEAD, then run the proof again\./);
+});
+
 // pushedRun makes the checkout of a run again, as qory makes it: the work branch has the
 // change that an earlier run committed and pushed, and qory clones it at depth 1 and fetches
 // branch_base, the head of main, at depth 1. merged merges main into the work branch first,
@@ -446,6 +465,18 @@ test('prove: a moved submodule with ignore = all and the name of a document is n
   commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
   at('2');
   fails(prove(run, base), /^Take "docs\/sub\.md" out of the commits since the base: /);
+});
+
+test('scope --plan --clone: from another folder, the proof is that of a call in the clone', () => {
+  const run = scene(BASE);
+  const argv = ['scope', '--plan', '--inputs', run.inputs(), '--artifacts', run.artifacts];
+  for (const files of [{ 'docs/hours.md': 'Open from 9 to 20.\n' }, { 'src/app.js': 'exports.a = 2;\n' }]) {
+    commit(run.dir, files);
+    const inside = call(run.dir, argv);
+    const got = call(run.dir, [...argv, '--clone', run.dir], { cwd: tmp });
+    assert.deepEqual([got.status, got.lines, got.err], [inside.status, inside.lines, inside.err]);
+    assert.equal(got.status, files['src/app.js'] ? 1 : 0, got.out + got.err);
+  }
 });
 
 test('scope --plan: inputs.json gives the same base, and another --base exits 3', () => {
@@ -764,12 +795,12 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
   assert.deepEqual(lines(wrong), [
     'Give scope deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, fast track only, ' +
       'small-change.',
-    '  "small-change:a" is none of them, nor --base, --inputs, --artifacts or --folder.']);
+    '  "small-change:a" is none of them, nor --base, --inputs, --artifacts, --folder or --clone.']);
   // A fix is of a finding, f, or of a point of a member's feedback, p, numbered from 1.
   for (const id of ['fix:p0', 'fix:q1', 'fix:p', 'fix:fp1']) {
     const other = call(standard.dir, ['scope', id, '--inputs', standard.inputs()]);
     assert.deepEqual([other.status, lines(other)[1]],
-      [2, `  "${id}" is none of them, nor --base, --inputs, --artifacts or --folder.`]);
+      [2, `  "${id}" is none of them, nor --base, --inputs, --artifacts, --folder or --clone.`]);
   }
   // A step and --plan together, and neither, get the line of the two forms.
   for (const [verb, argv] of [['scope', ['fix:f1', '--plan']], ['freeze', []]]) {

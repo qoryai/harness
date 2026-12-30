@@ -110,7 +110,7 @@ function hooks(io, point) {
 module.exports = {
   verbs: {
     hooks: {
-      usage: ['hooks <point>'],
+      usage: ['hooks <point> [--inputs <file>]'],
       args(io, what, rest) {
         if (what && !rest.length) return null;
         return 'Give hooks the name of one hook point inside the session.';

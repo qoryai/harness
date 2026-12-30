@@ -96,6 +96,23 @@ const IDS = ['ac', 'd', 'step', 'scenario', 'decision'];
 // source, such as criterion ac-3.
 const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
 
+// The reviewers of the outputs that only some workflows review, or that no check here
+// reads, such as the mockup. The shape reviewer reviews the outputs of Shape together, before
+// the verdict passed.
+const REVIEWS = [
+  { type: 'mockup', words: 'mockup', reviewer: ['mockup-reviewer'] },
+  { type: 'verdict', words: 'outputs', plural: true, reviewer: ['shape-reviewer'] },
+  { type: 'build-plan', words: 'build plan', reviewer: ['plan-reviewer'] },
+  { type: 'acceptance-lock', words: 'acceptance checks', plural: true,
+    reviewer: ['check-reviewer'] },
+  { type: 'demo-script', words: 'demo script', reviewer: ['check-reviewer'] },
+  // The demo reviewer reads the pictures that demo run left (verbs/demo.cjs).
+  { type: 'demo-script', words: 'demo script', reviewer: ['demo-reviewer'],
+    when: (root, name) => fs.existsSync(path.join(root, '.demo', `${name}-frames`)) },
+  { type: 'demo-video', words: 'demo video', reviewer: ['demo-reviewer'] },
+  { type: 'walkthrough', words: 'walkthrough', reviewer: ['walkthrough-reviewer'] },
+];
+
 // workflowChecks returns the types and ledger of this skill. core is the library of the
 // checks script that loads this file.
 function workflowChecks(core) {
@@ -215,6 +232,7 @@ function workflowChecks(core) {
       ...BUILD_AND_VERIFY.map((type) => require(`./types/${type}.cjs`)(lib)),
       feedback.type,
     ].map(withContext),
+    reviews: REVIEWS,
     finding_kinds: FINDING_KINDS,
     // analyze-request runs in a loop: a draft or a report that still fails at the end is work
     // of the agents, which the next round does again, and a member sees it only after the last

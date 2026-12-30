@@ -88,7 +88,7 @@ module.exports = (lib) => {
     }
     // Only the locks of the folder that qory pulled leave a check out: an agent can write
     // another folder.
-    const done = lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: context.inputs,
+    const done = lib.proveTrack({ cwd: io.cwd, env: io.env, caller: io, inputs: context.inputs,
       base: given.base, track: planned.pinned ? track : { ...track, locked: [] } });
     const first = done.already ? ['The branch already has the change.'] : [];
     if (!done.findings.length) {

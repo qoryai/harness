@@ -283,7 +283,7 @@ module.exports = (lib) => {
         'track of inputs.json is not fast-track, or ## Track has no kind.');
     }
     return { ...lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: file, track,
-      branch: firstRound(dataOf()) }), kind: track.kind };
+      branch: firstRound(dataOf()), caller: io }), kind: track.kind };
   }
 
   // firstRound reports whether the newest step of data is small-change, with no open finding:

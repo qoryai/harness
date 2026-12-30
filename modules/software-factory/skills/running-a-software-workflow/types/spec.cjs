@@ -195,8 +195,8 @@ module.exports = (lib) => {
 
   // The reviewer of both types is the agent of the role spec-review, as roles.json of the
   // harness home that end --offline passes binds it, and spec-reviewer of software-factory
-  // without one.
-  const reviewer = (home) => agentOf(home, REVIEW_ROLE, REVIEWER);
+  // without one. analyze-feedback starts spec-reviewer itself.
+  const reviewer = (home) => [agentOf(home, REVIEW_ROLE, REVIEWER), REVIEWER];
 
   const types = [
     {
@@ -210,6 +210,7 @@ module.exports = (lib) => {
       type: 'acceptance-criteria',
       main: FILE,
       words: 'acceptance criteria',
+      plural: true,
       reviewer,
       // Its check reads the version that Context.history reads, which end --offline needs.
       history: true,

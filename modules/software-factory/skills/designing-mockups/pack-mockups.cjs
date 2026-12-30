@@ -35,7 +35,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
 
-const ARTIFACTS = '/tmp/qory-artifacts';
+// The artifact folders, in order: of a run on a machine, then of a run on the computer of a
+// member, in its working folder. As ARTIFACTS of running-a-workflow (lib/base.cjs).
+const ARTIFACTS = ['/tmp/qory-artifacts', '.qory/artifacts'];
 const TOKEN = '{{checkout}}';
 // The agent that writes the pages has no delete tool, so this first line drops a page.
 const DROPPED_MARK = '<!-- dropped -->';
@@ -2728,6 +2730,11 @@ function homeFolder(deps) {
 
 const amount = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
+// artifactFolder returns the first of ARTIFACTS that exists, or the first one.
+function artifactFolder() {
+  return ARTIFACTS.find((folder) => fs.existsSync(folder)) || ARTIFACTS[0];
+}
+
 // artifactRoot returns the real path of the artifact folder.
 function artifactRoot(deps) {
   try {
@@ -3172,7 +3179,7 @@ const lineWriter = (stream) => (text) => {
 
 // Returns the exit status. Findings and the result go to stdout; Dropped: lines, usage, an
 // unreadable input and a wrong argument go to stderr.
-function main(argv, deps = { artifacts: ARTIFACTS }) {
+function main(argv, deps = { artifacts: artifactFolder() }) {
   const results = lineWriter(deps.stdout || process.stdout);
   const errors = lineWriter(deps.stderr || process.stderr);
   const flag = argv.map((a) => /^--(unpack|check)=/.exec(a)).find(Boolean);
@@ -3224,7 +3231,7 @@ function main(argv, deps = { artifacts: ARTIFACTS }) {
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
 module.exports = {
-  CONTROL_ALL, DROPPED_MARK, MAX_PAGE_BYTES, MAX_PAGE_SHEETS, TOKEN, checkPage, checkVersion,
-  ROUTE, cssRefusals, cssTokens, decodeRefs, lineWriter, machinePattern, machineRoutes, main,
-  parseHtml, readPage, srcsetUrls, unpackPage,
+  CONTROL_ALL, DROPPED_MARK, MAX_PAGE_BYTES, MAX_PAGE_SHEETS, TOKEN, artifactFolder, checkPage,
+  checkVersion, ROUTE, cssRefusals, cssTokens, decodeRefs, lineWriter, machinePattern,
+  machineRoutes, main, parseHtml, readPage, srcsetUrls, unpackPage,
 };

@@ -102,6 +102,10 @@ const offBase = (state) => state !== null && !state.onBase;
 
 // cause returns the line on the commits of state, off the base.
 const cause = (state) => {
+  if (!state.start) {
+    return 'inputs.json lists no start commit for the folder of this call, so the checkout can ' +
+      'have Build\'s commits.';
+  }
   const at = (commit) => (commit ? commit.slice(0, 12) : 'unknown');
   return `The start commit is ${at(state.start)}, and the commit where the work branch was cut ` +
     `is ${at(state.base)}: the checkout can have Build's commits.`;

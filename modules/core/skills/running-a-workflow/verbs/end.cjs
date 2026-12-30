@@ -12,15 +12,18 @@ const {
 const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
 const {
-  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, OUTBOX_SETUP, POINTS_BROKEN, REPORT_FILE, REPORT_NONE,
-  VERDICT_UNREAD, endDrafts, endHooks, endList, leftLine, verdictDrafts,
+  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, NOT_REVIEWED, OUTBOX_SETUP, POINTS_BROKEN, REPORT_FILE,
+  REPORT_NONE, VERDICT_UNREAD, endDrafts, endHooks, endList, leftLine, verdictDrafts,
 } = require('../lib/end.cjs');
 const { offline, offlineArgs } = require('../lib/offline.cjs');
 const {
   CORE, FAULT, faultFile, outboxDrafts, readFault, readInputs, workflowIn, writeFault,
 } = require('../lib/outbox.cjs');
 const { agentNames, pluginHome } = require('../lib/plugin.cjs');
-const { reviewPoints, reviewReports, runId } = require('../lib/run-id.cjs');
+const {
+  dueReviews, newestOutputs, notedOutputs, storedHere,
+} = require('../lib/reviews.cjs');
+const { memberRun, reviewPoints, reviewReports, runId } = require('../lib/run-id.cjs');
 const { openQuestions, pointCheck, pointsType } = require('../types/points.cjs');
 
 // end lets the session go on after this many failed checks less one; the next one ends the run.
@@ -208,7 +211,7 @@ function noRoundFollows(stage, ended) {
     (stage.round >= stage.rounds || ended);
 }
 
-// workflowOf returns { name, judges } of the workflow of the session, qory.workflow of
+// workflowOf returns { name, judges, reviewers } of the workflow of the session, qory.workflow of
 // inputs.json in the harness home of io.plugin, where runId reads the run, as workflowIn
 // reads it. A workflow with judges: false records no verdict, and a later session of the round
 // judges its work.
@@ -287,10 +290,11 @@ function newerThan(root, file, types) {
 // --version fetches the version of an input, such as an older verdict, so when the folder lacks
 // that file, storedVerdict pulls the version with --version and reads it in the folder that the
 // pull prints. A body that cannot be read is a failed lookup too, whose result has id and seen
-// as well. stage has round and rounds of the stage of the work item, as work-item show prints
-// them, or is null when it printed no stage or the caller gave known. io.spawn, when a caller
-// sets it, replaces spawnSync. It reads the work item from qory each time, never from the cache
-// of lib/lock-cache.cjs, which a process of an agent can write.
+// as well. versions has each version that this run wrote, { type, name, number, withdrawn,
+// workflow }, of every type. stage has round and rounds of the stage of the work item, as
+// work-item show prints them, or is null when it printed no stage or the caller gave known.
+// io.spawn, when a caller sets it, replaces spawnSync. It reads the work item from qory each
+// time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
 function storedVerdict(io, qory, hidden, known = null) {
   const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
     { env: io.env, encoding: 'utf8', timeout: QORY_READ_MS });
@@ -316,21 +320,22 @@ function storedVerdict(io, qory, hidden, known = null) {
   if (!path.isAbsolute(dir)) {
     return { failed: 'qory artifact pull verdict printed no absolute folder', id, stage };
   }
-  let numbers;
+  let versions;
   try {
     const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
-    numbers = index.artifacts
-      .filter((one) => isObject(one) && one.type === 'verdict' && Array.isArray(one.versions))
-      .flatMap((one) => one.versions)
-      .filter((one) => isObject(one) && isObject(one.writer) && one.writer.kind === 'run' &&
-        one.writer.run_id === id && Number.isInteger(one.number))
-      .map((one) => one.number);
+    versions = index.artifacts.filter((one) => isObject(one) && Array.isArray(one.versions))
+      .flatMap(({ type, name, versions: all }) => all
+        .filter((one) => isObject(one) && isObject(one.writer) && one.writer.kind === 'run' &&
+          one.writer.run_id === id && Number.isInteger(one.number))
+        .map((one) => ({ type, name: name || 'main', number: one.number,
+          withdrawn: one.withdrawn === true, workflow: one.writer.workflow ?? null })));
   } catch {
     return { failed: `${path.join(dir, 'index.json')} cannot be read`, id, stage };
   }
+  const numbers = versions.filter((one) => one.type === 'verdict').map((one) => one.number);
   const seen = Math.max(0, ...numbers);
   const mine = numbers.filter((one) => one > hidden);
-  if (!mine.length) return { id, stage, seen, number: null, body: null };
+  if (!mine.length) return { id, stage, versions, seen, number: null, body: null };
   const number = Math.max(...mine);
   const inStore = (store) => path.join(store, 'verdict', 'main', `v${number}`, 'verdict.json');
   const file = inStore(dir);
@@ -342,9 +347,10 @@ function storedVerdict(io, qory, hidden, known = null) {
     if (path.isAbsolute(store)) read = inStore(store);
   }
   try {
-    return { id, stage, seen, number, body: JSON.parse(fs.readFileSync(read, 'utf8')) };
+    return { id, stage, versions, seen, number,
+      body: JSON.parse(fs.readFileSync(read, 'utf8')) };
   } catch {
-    return { failed: `${read} cannot be read`, id, stage, seen };
+    return { failed: `${read} cannot be read`, id, stage, versions, seen };
   }
 }
 
@@ -464,6 +470,10 @@ function end(io, folder) {
   const seen = seenVersions(counter);
   const hidden = session === null ? 0 : Math.max(0, ...Object.entries(seen)
     .filter(([number]) => number !== session).map(([, version]) => version));
+  // On the computer of a member, end.json lists under outputs the versions that each session
+  // found, as notedOutputs reads them, so that no later session counts them as its own.
+  const member = memberRun(io);
+  const noted = member ? notedOutputs(counter) : {};
   // With QORY_SESSION, a points.json that an end call found beside a verdict passed or
   // changes-requested of its session, as left of end.json marks it, is left from an earlier
   // step while it has that mark: it is no points.json of a later session, which no longer
@@ -483,17 +493,19 @@ function end(io, folder) {
   // lookup found, if it found one.
   const note = () => {
     if (stored().seen > (seen[session] || 0)) seen[session] = stored().seen;
+    if (member && stored().versions) noted[session] = newestOutputs(stored().versions);
   };
   // save writes end.json with failed as the count of failed checks of this session, session
   // when QORY_SESSION is set, verdicts, the versions of seen, with that of this session from
-  // the lookup when QORY_SESSION is set, and left.
+  // the lookup when QORY_SESSION is set, outputs, those of noted, and left.
   // shortcut: only an end call records the version of a session, so on a runtime with no end
   // hook a later session counts the verdict of an earlier one as a verdict of this session;
   // replace seen with the number of the verdict of each session when qory gives it.
   const save = (failed) => {
     if (session !== null) note();
     writeJson(counter, { failures: failed, ...(session !== null ? { session } : {}),
-      ...(Object.keys(seen).length ? { verdicts: seen } : {}), ...(left ? { left } : {}) });
+      ...(Object.keys(seen).length ? { verdicts: seen } : {}),
+      ...(Object.keys(noted).length ? { outputs: noted } : {}), ...(left ? { left } : {}) });
   };
   // An end through points.json that the session did not record records escalate, also for a
   // workflow whose stack entry sets judges: false, which records no other verdict: end cannot
@@ -608,12 +620,30 @@ function end(io, folder) {
         'setup of the run is broken, so the run stops: wrote fault.json in the outbox, and the ' +
         'session ends with no verdict.' };
     }
+    // The reviewers with no report. On the computer of a member it adds the reviews that are
+    // due, none beside findings on points.json, through which the session ends. A due reviewer
+    // that started keeps its line, and gets the point of a missing review.
+    const reviews = () => {
+      const reports = endReports(root, io.plugin, reviewSession(io.inputs), types);
+      if (!member || stored().failed || pointResults.length) return reports;
+      const { name, reviewers } = workflowOf(io);
+      const mine = storedHere(stored().versions,
+        { workflow: name, session: member.session, noted });
+      const due = dueReviews(root, { registry: io.registry(), home: pluginHome(io.plugin),
+        reviewers, session: member.session, stored: mine });
+      const started = new Set(reports.map((one) => one.item));
+      return [...reports.map((one) => {
+        const same = due.filter(({ agent }) => agent === one.item);
+        return same.length ? { ...one, point: NOT_REVIEWED, item: same.flatMap(({ item }) => item) }
+          : one;
+      }), ...due.filter(({ agent }) => !started.has(agent))];
+    };
     // moduleEnd is the check at the end that a module of the stack adds, if any. verdict
     // returns the body of the verdict that this session recorded, or null, as body does.
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env },
       verdict: body, workflow: workflowOf(io).name }),
-    ...endReports(root, io.plugin, reviewSession(io.inputs), types),
+    ...reviews(),
     ...endHooks(root, pluginHome(io.plugin), io.registry().ledger, runId(io, 'end'),
       Number(session || 1)), ...outboxResults,
     ...(moduleEnd ? moduleEnd({ ...io, root, points, failed: failures(counter, session),
@@ -687,8 +717,12 @@ function end(io, folder) {
   // not those of a points.json beside a verdict passed, or left from one.
   const { kept, mine, list, left: out } = endList(own ? keptPoints(root, points, io) : [], found);
   const line = list.length ? null : lastLine();
-  if (stops(Boolean(list.length || line)) &&
-    writeFault(fault, FAULT_UNFIXED(findings[0]), CORE)) {
+  // The member reads the reason, so missing reviews have the text of their point there, also
+  // after a finding of another kind.
+  const missing = found.filter((one) => one.point === NOT_REVIEWED);
+  const reason = missing.length ? NOT_REVIEWED(missing.map((one) => one.item))
+    : FAULT_UNFIXED(findings[0]);
+  if (stops(Boolean(list.length || line)) && writeFault(fault, reason, CORE)) {
     return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
       `${END_TRIES}, so the run stops: wrote fault.json in the outbox, and the session ends ` +
       'with no verdict.' };

@@ -157,16 +157,16 @@ ${qory:agents/acceptance-reviewer}.
    "Failures" lists for the checks script.
 
 The pictures of the changed pages: run `<skill folder>/checks.cjs pictures --inputs
-<inputs>`, once. `<pictures>` is the folder on its line "Pictures of the changed pages:
-<folder>". With no such line, there are no pictures. Keep its line that starts with "Nobody
-looked at" for "The round". With another exit than 0, go on with the lines that it printed.
+<inputs>`, once. `<pictures>` is its line that starts with "Pictures of the changed pages:".
+With no such line, there are no pictures. Keep its line that starts with "Nobody looked at"
+for "The round". With another exit than 0, go on with the lines that it printed.
 
 Before each start, run `notes <agent> --files <paths>` and count the start with
 `review-implementation-1-<agent>` as `<name>`. When `starts` exits with 1, start no
 reviewer for that name.
 
-Pass each reviewer `<inputs>` and nothing else, except the line "Pictures of the changed
-pages: <pictures>", which each reviewer gets after it when there are pictures, the lines of
+Pass each reviewer `<inputs>` and nothing else, except `<pictures>`, the unchanged line,
+which each reviewer gets after it when there are pictures, the lines of
 step 2, those of `<skill folder>/checks.cjs left-out`, run once and passed unchanged, and,
 with a version of `feedback`, the line "The points of feedback:
 <folder>/feedback/main/v<F>/feedback.json", which `acceptance-reviewer` gets after it, and

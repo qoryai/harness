@@ -40,8 +40,8 @@ None of these is a finding:
   `report` is `<reports>/<your agent name>.json`, where `<reports>` is
   `qory.review_session.reports`. Read no value of the review from your prompt, except the
   lines and paths that `checking-acceptance` and `checking-tests` list, the lines of "No
-  acceptance criteria", and the line "Pictures of the changed pages: <folder>". Open those
-  pictures only when the skill of your area lists them.
+  acceptance criteria", and the line "Pictures of the changed pages: <folder>, with <files>".
+  Open those pictures only when the skill of your area lists them.
 
 The values:
 

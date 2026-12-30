@@ -1,10 +1,11 @@
-// The ID of the run that a session is in: qory.run_id of inputs.json in the harness home.
+// The run that a session is in, and its session: qory.run_id and qory.session of inputs.json in
+// the harness home.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { Missing, isObject, jsonKind } = require('./base.cjs');
+const { Missing, isObject, jsonKind, walled } = require('./base.cjs');
 const { pluginHome } = require('./plugin.cjs');
 
 // The file that qory writes in the harness home of a run.
@@ -85,6 +86,39 @@ function runInputs(io, verb) {
   return data;
 }
 
+// memberRun returns the member qory of inputs.json in the harness home of one.plugin when it has
+// qory.session, which qory writes only for a session on the computer of a member, whose shell has
+// no variable of the run, else null. Inside the wall it is always null: an agent of a machine can
+// run a copy of the harness whose inputs.json it wrote. A file that cannot be read gives null too:
+// each verb that needs the file has its own line for it. one is as for inRun.
+function memberRun(one) {
+  if ((one.walled || walled)()) return null;
+  let qory;
+  try {
+    qory = runQory({ plugin: one.plugin, homeless: 'outside' }, 'the call');
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+    return null;
+  }
+  return qory !== null && qory.session !== undefined ? qory : null;
+}
+
+// inRun reports whether a call is in a run whose work item the checks read: inside the wall of a
+// run, as one.walled or walled of lib/base.cjs reports it, or in a session on the computer of a
+// member, which has no wall (memberRun). Any other run with no wall may have no work item, so it
+// counts as none. one is the io of a verb or the Context of a check.
+function inRun(one) {
+  return (one.walled || walled)() || memberRun(one) !== null;
+}
+
+// sessionEnv returns the env of io with QORY_RUN_ID and QORY_SESSION set to qory.run_id and
+// qory.session of memberRun, or env as it is without it.
+function sessionEnv(io) {
+  const qory = memberRun(io);
+  return qory === null ? io.env
+    : { ...io.env, QORY_RUN_ID: qory.run_id, QORY_SESSION: String(qory.session) };
+}
+
 // reviewReports returns the folder of the reports of a review session,
 // qory.review_session.reports of qory, the member qory of an inputs.json, or null in any other
 // session, and when that is no absolute path.
@@ -102,4 +136,6 @@ function reviewPoints(qory) {
   return reports === null ? null : path.join(reports, 'session');
 }
 
-module.exports = { reviewPoints, reviewReports, runId, runInputs, runQory };
+module.exports = {
+  inRun, memberRun, reviewPoints, reviewReports, runId, runInputs, runQory, sessionEnv,
+};

@@ -8,9 +8,10 @@ const path = require('node:path');
 
 const {
   CONTROL_ALL, Missing, NAME, REFUSED_ALL, artifactFolder, cut, isObject,
-  plainLine, plural, qoryPath, walled, workItemShow,
+  plainLine, plural, qoryPath, workItemShow,
 } = require('../lib/base.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
+const { inRun } = require('../lib/run-id.cjs');
 const { newestVerdict, readVerdict } = require('../lib/verdicts.cjs');
 const { POINT_TEXT } = require('../types/points.cjs');
 
@@ -130,10 +131,10 @@ function returned(io, qory, all, stage) {
 // the verdict plus the place of the point: each return has other ids, and each round of one
 // return the same. A return whose verdict has no point left its failures as open findings. A
 // verdict that sent the work item to the start of its stage (toStart) is no such return: the
-// workflow that starts the work of the stage takes its points. Outside the wall of a run, as
-// walled of lib/base.cjs or io.walled reports it, it returns [].
+// workflow that starts the work of the stage takes its points. Outside a run, as inRun of
+// lib/run-id.cjs reports it, it returns [].
 function laterReturns(io, verb) {
-  if (!(io.walled || walled)()) return [];
+  if (!inRun(io)) return [];
   const { qory, stage, returns } = lookup(io, verb,
     `Run ${verb} again, and end as a failure when it prints this again.`);
   return returns.filter(({ listed }) => listed.found.stage_id !== stage)

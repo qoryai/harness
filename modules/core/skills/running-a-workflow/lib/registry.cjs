@@ -22,9 +22,10 @@ const reviewComments = require('../types/review-comments.cjs');
 // The file of a skill that adds to the registry. It exports a function that takes LIBRARY and
 // returns { types, verbs, ledger }, each of which may be left out:
 // - types: the types, each { type, main, words, reviewer, check(run, files) }, where
-//   reviewer is the name of the reviewer's agent, null, or a function of the harness home
-//   that returns the name, as lib/offline.cjs reads it, and
-//   optionally allowed(name), draft(names), mainOptional and verdict(text, body), the fixes
+//   reviewer is the list of the agents that review the type, null, or a function of the harness
+//   home that returns the list, as lib/reviews.cjs reads it: end --offline asks for the first
+//   in every workflow; and optionally plural, true when words is a plural,
+//   allowed(name), draft(names), mainOptional and verdict(text, body), the fixes
 //   for the recorded verdict body against the text of the main file, as lib/drafts.cjs and
 //   lib/end.cjs read them, and history, true for a type whose check reads the version that
 //   Context.history reads, which end --offline needs in --store, and optional, for an
@@ -32,6 +33,10 @@ const reviewComments = require('../types/review-comments.cjs');
 //   type: end and end --offline check no draft of the type at the top of the artifact folder,
 //   and end finds no missing report of these agents. check and push check its files as those
 //   of any other type;
+// - reviews: the reviewers of the outputs that only some workflows review, or that no type
+//   checks, each { type, words, reviewer } and optionally plural, as in types, and when(root,
+//   name), which reports whether the review of the output name is due. Only end in a session on
+//   the computer of a member reads them, with the reviewers of the workflow;
 // - verbs: more verbs, each { usage, args(io, what, rest), run(io, what, rest) }, and
 //   optionally crash, the fix that a crash of the verb prints before it exits 4;
 // - items: the readers of the ids of a type, each { type, form, example, read(context, name) },
@@ -390,7 +395,7 @@ function part(file, library) {
 // finding_kinds of the files.
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
-    types: [], verbs: {}, items: [],
+    types: [], reviews: [], verbs: {}, items: [],
     questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
     end: null, questions_due: null, inputs: null, hook_program: null, finding_kinds: null,
     ends_without_verdict: [], unfinished: {}, loop_ends_with: {}, writes_in_any_stage: [],
@@ -420,6 +425,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
   for (const file of files) {
     const added = part(file, library);
     registry.types.push(...(added.types || []));
+    if (Array.isArray(added.reviews)) registry.reviews.push(...added.reviews);
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
     if (Array.isArray(added.changeKinds)) {

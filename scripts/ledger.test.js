@@ -514,6 +514,91 @@ test('ledger: a commit between resume and the first row is refused', () => {
   assert.equal(stored(w).ledger.steps[0].base, start);
 });
 
+test('ledger: a member\'s session that rewrote its commits between two steps begins at its head', () => {
+  // Catches: a step that asks for a commit that the agent had to take out, and, for a commit
+  // that only follows the last step, the line that no step made it left out.
+  const member = { qory: { session: 1 }, walled: () => false };
+  const machine = { qory: { session: 1 }, walled: () => true };
+  // rewrite takes the last commit of at back and commits another file in its place.
+  const rewrite = (at) => {
+    git(at, 'reset', '-q', '--hard', 'HEAD~1');
+    return commit(at, 'kept.txt', 'The change without the file outside the plan.\n');
+  };
+  const refused = (result, base, spot) => {
+    assert.equal(result.status, 1, result.out);
+    assert.equal(result.lines[0], `Return the checkout to ${base.slice(0, 12)}, where ${spot}.`);
+  };
+  for (const [options, inMember] of [[member, true], [machine, false]]) {
+    // The commit at which the session started, and then the commit of a step of the session.
+    const w = work();
+    const origin = commit(w, 'left.txt', 'Changes of an earlier run.\n');
+    const call = resumed(w, options);
+    const first = rewrite(w);
+    const one = begin(call, w, 'deliverable:d-1');
+    if (inMember) {
+      assert.equal(one.status, 0, one.out);
+      assert.equal(stored(w).ledger.steps.at(-1).base, first);
+      assert.equal(call('step', 'end', 'deliverable:d-1', 'failed').status, 0);
+    } else {
+      refused(one, origin, 'the session started');
+    }
+    const v = work();
+    const later = resumed(v, options);
+    deliver(later, v, 'deliverable:d-1');
+    const made = headOf(v);
+    const second = rewrite(v);
+    const two = begin(later, v, 'deliverable:d-2');
+    if (inMember) {
+      assert.equal(two.status, 0, two.out);
+      assert.equal(stored(v).ledger.steps.at(-1).base, second);
+    } else {
+      refused(two, made, 'deliverable:d-1 ended');
+    }
+  }
+  // A step that began at the new head and failed left its commit, as without a rewrite. A done
+  // step on that head takes the chain up again.
+  const u = work();
+  commit(u, 'left.txt', 'Changes of an earlier run.\n');
+  const again = resumed(u, member);
+  const kept = rewrite(u);
+  assert.equal(begin(again, u, 'deliverable:d-1').status, 0);
+  const half = commit(u, 'half.txt', 'Half of d-1.\n');
+  assert.equal(again('step', 'end', 'deliverable:d-1', 'failed').status, 0);
+  const left = begin(again, u, 'deliverable:d-1');
+  assert.deepEqual(left.lines.slice(0, 2), [`Run git reset --keep ${kept}`,
+    `  Then run step begin again: the failed step deliverable:d-1 left the commit ${
+      half.slice(0, 12)}.`]);
+  git(u, 'reset', '-q', '--keep', kept);
+  deliver(again, u, 'deliverable:d-1');
+  const ended = headOf(u);
+  commit(u, 'extra.txt', 'A commit of no step.\n');
+  refused(begin(again, u, 'deliverable:d-2'), ended, 'deliverable:d-1 ended');
+  // A commit after the last step, with nothing rewritten, and a failed step stay as they were.
+  const w = work();
+  const start = headOf(w);
+  const call = resumed(w, member);
+  commit(w, 'extra.txt', 'A commit of no step.\n');
+  refused(begin(call, w, 'deliverable:d-1'), start, 'the session started');
+  git(w, 'reset', '-q', '--hard', start);
+  assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
+  commit(w, 'half.txt', 'Half of d-1.\n');
+  assert.equal(call('step', 'end', 'deliverable:d-1', 'failed').status, 0);
+  assert.equal(begin(call, w, 'deliverable:d-1').lines[0], `Run git reset --keep ${start}`);
+  // A history with no common commit is refused.
+  git(w, 'checkout', '-q', '--orphan', 'other');
+  commit(w, 'other.txt', 'Another history.\n');
+  refused(begin(call, w, 'deliverable:d-1'), start, 'the session started');
+  // Another folder of the run.
+  const { w: two, f } = folderWork();
+  commit(f, 'left.txt', 'Changes of an earlier run.\n');
+  const both = resumed(two, { ...member, qory: { ...member.qory, ...FOLDERS() } });
+  const head = rewrite(f);
+  const begun = both('step', 'begin', 'deliverable:d-1', 'implement-plan', '--folder', 'r-2',
+    ...two.inputs);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(two).ledger.steps.at(-1).base, head);
+});
+
 // A step of plan-implementation or write-acceptance-checks that did not end done runs as a new pass
 // in the next round, a later session of the same run in the same artifact folder. Its
 // reviewer's starts count by that pass, so the next round can start the reviewer again, while
@@ -700,6 +785,14 @@ test('ledger: a new row has the run and the session that started it', () => {
     [['plan', first.run, 1], ['checks', first.run, 2]]);
 });
 
+test('ledger: a row has qory.session of inputs.json when no variable gives the session', () => {
+  const w = work();
+  const call = resumed(w, { number: '', qory: { session: 2 } });
+  assert.equal(begin(call, w, 'plan').status, 0);
+  assert.equal(call('step', 'end', 'plan', 'failed').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.run, row.session]), [[call.run, 2]]);
+});
+
 // A row of a fix of a finding has the severity of the finding, from open-findings.json beside
 // the inputs.json of --inputs, which qory writes: a finding that the file lacks, such as a
 // finding of Verify, and a fix with no --inputs count as blocking.
@@ -733,7 +826,7 @@ test('ledger: the fix of a point runs again after a second return, and replays w
   const { laterReturns } = require('../modules/core/skills/running-a-workflow/verbs/fixes.cjs');
   const w = work();
   const call = resumed(w);
-  const returnsOf = (number, action) => {
+  const returnsOf = (number, action, wall = { walled: () => true }) => {
     const root = fresh('returned');
     const dir = path.join(root, 'verdict', 'main', `v${number}`);
     fs.mkdirSync(dir, { recursive: true });
@@ -744,20 +837,23 @@ test('ledger: the fix of a point runs again after a second return, and replays w
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [
       { type: 'verdict', name: 'main', versions: [{ ...version, stage_id: 'st_verify' }] }] }));
     return laterReturns({ cwd: w.top, env: {}, artifacts: [root],
-      walled: () => true, spawn: () => ({ status: 0, stdout: JSON.stringify({
+      ...wall, spawn: () => ({ status: 0, stdout: JSON.stringify({
         stage: { id: 'st_build' }, inputs: [{ type: 'verdict', from: 'return', version }] }) }) },
     'demo check');
   };
   // Catches: a verdict of another process that sent the work item to the start of Build, and
   // that counts as the newest return of Verify, so that a failed demo has no finding.
   assert.deepEqual(returnsOf(14, 'go_back'), []);
-  const idOf = (number) => {
-    const [{ points: [one, ...more] }] = returnsOf(number, 'run_again');
+  const idOf = (number, wall) => {
+    const [{ points: [one, ...more] }] = returnsOf(number, 'run_again', wall);
     assert.deepEqual(more, []);
     return `fix:${one.id}`;
   };
   const [first, second] = [idOf(12), idOf(13)];
   assert.deepEqual([first, second], ['fix:f12001', 'fix:f13001']);
+  // On the computer of a member, which has no wall, qory.session shows the run.
+  assert.equal(idOf(12, { walled: () => false,
+    plugin: composed.runHome(fresh('home'), { session: 1 }) }), first);
   deliver(call, w, first);
   assert.match(begin(call, w, first).lines.at(-1), /^Replay fix:f12001 from pass 1/);
   assert.doesNotMatch(begin(call, w, second).out, /Replay/);
@@ -1478,6 +1574,125 @@ test('ledger: resume lists lost deliverables after a merge of main into the bran
   git(w, 'merge', '-q', '--no-ff', '-m', 'Merge main', 'base');
   fetched(w, headOf(w));
   assert.deepEqual(builtLines(w), ['Built: none.', 'Not on the branch: d-1, d-2, d-3.']);
+});
+
+// memberOf returns the options of a session of w on the computer of a member, with cut as
+// qory.branch_base, or with machine those of one on a machine.
+const memberOf = (w, cut, machine = false) => ({ walled: () => machine,
+  qory: { session: 1, ...branchBase(w, cut).qory } });
+
+// build runs the step id in a new session on the computer of a member: the agent writes each
+// file of files, a map of names to texts, or removes it for null, and commits them, or commits
+// nothing with none.
+function build(w, id, files) {
+  const call = resumed(w, { qory: { session: 1 }, walled: () => false });
+  assert.match(begin(call, w, id).lines.at(-1), new RegExp(`^Run ${id} as pass \\d+: `));
+  for (const [name, text] of Object.entries(files)) {
+    if (text === null) fs.rmSync(path.join(w.repo, name));
+    else fs.writeFileSync(path.join(w.repo, name), text);
+    git(w, 'add', name);
+  }
+  if (Object.keys(files).length) git(w, 'commit', '-q', '-m', `Build ${id}`);
+  const file = report(call, `software-developer-${slug(id)}`, id.startsWith('fix:')
+    ? 'Reply: fixed: done.\n\ndone\n' : 'done\n');
+  const ended = call('step', 'end', id, 'done', '--report', file);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+}
+
+// strayWork returns work() with a commit of a file outside the plan, on which steps are built,
+// and cut, the commit before it. The first line of page.txt is of d-1, and the second of d-2.
+function strayWork() {
+  const w = work();
+  const cut = headOf(w);
+  commit(w, 'stray.txt', 'A file outside the plan.\n');
+  build(w, 'deliverable:d-1', { 'page.txt': 'One.\n', 'one.txt': 'The change of d-1.\n' });
+  build(w, 'deliverable:d-2', { 'page.txt': 'One.\nTwo.\n', 'two.txt': 'The change of d-2.\n' });
+  return { w, cut };
+}
+
+// takeOut takes the files out of the commits since cut, as the example of verbs/scope.cjs
+// words it.
+function takeOut(w, cut, ...files) {
+  git(w, 'reset', '-q', '--soft', cut);
+  for (const file of files) git(w, 'restore', '-s', cut, '-SW', '--', file);
+  git(w, 'commit', '-q', '-m', 'Take the files out');
+}
+
+const NONE_BUILT = ['Built: none.', 'Not on the branch: d-1, d-2.'];
+
+// Catches a next workflow that builds each finished step again after the agent of a member's
+// session took a file out of the commits, as run done asks for it.
+test('ledger: a rewrite of the commits in a member\'s session keeps the steps built', () => {
+  // again makes each commit after the first again, with a new id.
+  const again = (w, cut) => {
+    const commits = git(w, 'rev-list', '--reverse', `${cut}..HEAD`).split('\n').slice(1);
+    git(w, 'reset', '-q', '--hard', cut);
+    git(w, 'cherry-pick', ...commits);
+  };
+  for (const rewrite of [(w, cut) => takeOut(w, cut, 'stray.txt'), again]) {
+    const { w, cut } = strayWork();
+    build(w, 'fix:p1', { 'page.txt': 'One.\nTwo, fixed.\n' });
+    const old = stored(w).ledger.steps.map((row) => row.commit);
+    rewrite(w, cut);
+    const kept = git(w, 'rev-list', 'HEAD').split('\n');
+    assert.ok(old.length === 3 && !old.some((one) => kept.includes(one)));
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), ['Built: d-1, d-2.']);
+    const call = resumed(w, memberOf(w, cut));
+    for (const id of ['deliverable:d-1', 'deliverable:d-2', 'fix:p1']) {
+      assert.match(begin(call, w, id).lines.at(-1), new RegExp(`^Replay ${id} `));
+    }
+    feedbackOf(call, [['p1', 'Fix the second line.']]);
+    const points = call('feedback', 'points');
+    assert.equal(points.status, 0, points.out + points.err);
+    assert.doesNotMatch(points.out, /p1/);
+    // On a machine, the steps are lost, as each commit is.
+    assert.deepEqual(builtLines(w, memberOf(w, cut, true)), NONE_BUILT);
+    // A later step on the same file, with the rewritten commits below it.
+    build(w, 'fix:p2', { 'page.txt': 'One, fixed.\nTwo, fixed.\n', 'one.txt': 'Fixed.\n' });
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), ['Built: d-1, d-2.']);
+  }
+});
+
+// Catches a step that counts as built with a part of its work left out.
+test('ledger: a member\'s rewrite that leaves out a file of one step loses each step', () => {
+  const [one, two] = ['deliverable:d-1', 'deliverable:d-2'];
+  const files = { 'one.txt': 'One.\n', 'page.txt': 'One.\n' };
+  for (const [name, file, ...steps] of [
+    ['a file of d-1', 'one.txt', [one, files], [two, { 'two.txt': 'Two.\n' }]],
+    ['a file of d-2', 'two.txt', [one, files], [two, { 'two.txt': 'Two.\n' }]],
+    ['a file that the second pass of d-1 did not change', 'one.txt', [one, files],
+      [two, { 'two.txt': 'Two.\n' }], [one, { 'page.txt': 'One, again.\n' }]],
+    ['a file of d-1 that d-2 moved', 'moved.txt', [one, files],
+      [two, { 'one.txt': null, 'moved.txt': 'One.\n' }]],
+    ['a file of d-1, on whose commit d-2 ended', 'one.txt', [one, files], [two, {}]],
+  ]) {
+    const w = work();
+    const cut = headOf(w);
+    commit(w, 'stray.txt', 'A file outside the plan.\n');
+    steps.forEach(([id, changed], at) => {
+      // Another input starts a new pass of a done step.
+      fs.writeFileSync(w.inputs[0], `The plan of step ${at}.\n`);
+      build(w, id, changed);
+    });
+    const built = headOf(w);
+    takeOut(w, cut, 'stray.txt', file);
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), NONE_BUILT, name);
+    // With only the file outside the plan taken out, each step stays built.
+    git(w, 'reset', '-q', '--hard', built);
+    takeOut(w, cut, 'stray.txt');
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), ['Built: d-1, d-2.'], name);
+  }
+});
+
+test('ledger: a rewritten commit that git does not have loses its step', () => {
+  const { w, cut } = strayWork();
+  takeOut(w, cut, 'stray.txt');
+  const from = w.repo;
+  w.repo = fresh('clone');
+  git(w, 'init', '-q');
+  git(w, 'fetch', '-q', `file://${from}`, 'HEAD');
+  git(w, 'checkout', '-q', '-b', 'work', 'FETCH_HEAD');
+  assert.deepEqual(builtLines(w, memberOf(w, cut)), NONE_BUILT);
 });
 
 // Catches a round that builds each earlier deliverable again in a checkout with no history, as
@@ -3414,7 +3629,7 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
     const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
       !Array.isArray(value), Context: class { newest(type) { return stored[type] || null; } },
     standing: (rows) => rows, parseJson: (text) => JSON.parse(text),
-    runId: () => 'run-1',
+    runId: () => 'run-1', inRun: () => false,
     lockReader: { lockType: () => ({ lock: { counts: (data) => data.refused !== true } }),
       pull: (io, type, version) => {
         assert.deepEqual([type, version, away], ['acceptance-lock', 1, true]);
@@ -3476,6 +3691,8 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
 test('ledger: the causes of a run add up, and read the run_again points of a request for changes', () => {
   const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const base = require(path.join(lib, 'base.cjs'));
+  const { inRun } = require(path.join(lib, 'run-id.cjs'));
+  const walled = () => true;
   const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
     version: { id: 'av_v2' }, points: [
       { text: 'The locked check of AC-3 passes before the build.', action: 'run_again' },
@@ -3483,7 +3700,7 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
       { text: 'AC-5 needs an answer.', action: 'answer', question: 'q1' }] } };
   const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
     !Array.isArray(value), writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)),
-  walled: () => true, qoryPath: () => 'qory', workItemShow: () => ({ item }),
+  inRun, qoryPath: () => 'qory', workItemShow: () => ({ item }),
   lockCache: { workItem: (io, verb, read) => read() },
   newestVerdict: require(path.join(lib, 'verdicts.cjs')).newestVerdict,
   // The work item has no feedback and no build ledger, so no pick and no failed step is a
@@ -3499,24 +3716,24 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   const registry = () => ({ keeps_points: ['analyze-feedback'] });
   // The verdict of another stage is no cause.
   index('st_verify');
-  rewrites.recordInput({ env, registry }, root, null);
+  rewrites.recordInput({ env, registry, walled }, root, null);
   assert.deepEqual([...rewrites.causes(root, env)], []);
   index('st_build');
   // A verdict that is not changes-requested is no cause, though its point is run_again.
   item.verdict.verdict = 'passed';
-  rewrites.recordInput({ env, registry }, root, null);
+  rewrites.recordInput({ env, registry, walled }, root, null);
   assert.deepEqual([...rewrites.causes(root, env)], []);
   item.verdict.verdict = 'changes-requested';
-  rewrites.recordInput({ env, registry }, root, null);
+  rewrites.recordInput({ env, registry, walled }, root, null);
   assert.deepEqual([...rewrites.causes(root, env)], ['ac-3']);
   assert.equal(rewrites.checking(root, env), true);
   // Each run_again point that names a criterion comes with its "Fix first:" line, for the
   // writer: the answer point names ac-5 but is no cause.
-  assert.deepEqual(rewrites.pointCauses({ env, registry }, root), [{ ids: ['ac-3'],
+  assert.deepEqual(rewrites.pointCauses({ env, registry, walled }, root), [{ ids: ['ac-3'],
     line: 'Fix first: The locked check of AC-3 passes before the build.' }]);
   // After a step checks that failed with its lock stored, changes takes every run_again
   // point, also one that names no criterion.
-  assert.deepEqual(rewrites.pointCauses({ env, registry }, root, true), [{ ids: ['ac-3'],
+  assert.deepEqual(rewrites.pointCauses({ env, registry, walled }, root, true), [{ ids: ['ac-3'],
     line: 'Fix first: The locked check of AC-3 passes before the build.' },
   { ids: [], line: 'Fix first: A check reads no header.' }]);
   // A later record adds its criteria and keeps the ones before; an empty one keeps them all.
@@ -3532,18 +3749,30 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   assert.equal(rewrites.checking(root, later), false);
   // With no run id, or one that names no folder, no cause is recorded and none counts.
   for (const none of [{}, { QORY_RUN_ID: '' }, { QORY_RUN_ID: '../run-a' }]) {
-    rewrites.recordInput({ env: none }, root, null);
+    rewrites.recordInput({ env: none, walled }, root, null);
     rewrites.record(root, none, 'lock', ['ac-9']);
     assert.deepEqual([...rewrites.causes(root, none)], []);
     assert.equal(rewrites.checking(root, none), false);
   }
   assert.deepEqual(fs.readdirSync(path.join(root, '.reports', 'rewrites')), ['run-a']);
-  // Outside the wall of a run, no verdict is read.
-  const unwalled = require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))({ ...fake,
-    walled: () => false });
-  unwalled.recordInput({ env: { ...env, QORY_SESSION: '3' } }, root, null);
-  assert.deepEqual([...unwalled.causes(root, { ...env, QORY_SESSION: '3' })], []);
+  // Outside a run, no verdict is read. On the computer of a member, which has no wall,
+  // qory.session shows the run: a run with neither reads no work item.
+  const at = (number, plugin) => {
+    const own = { ...env, QORY_SESSION: number };
+    rewrites.recordInput({ env: own, registry, plugin, walled: () => false }, root, null);
+    return [...rewrites.causes(root, own)];
+  };
+  assert.deepEqual(at('3', composed.compose(fresh('home'))), []);
+  const home = composed.runHome(fresh('home'), { session: 4 });
+  assert.deepEqual(at('4', home), ['ac-3']);
+  assert.deepEqual(at('5', composed.runHome(fresh('home'))), []);
+  // accepted finds the member's accept of an escalation in the same runs.
+  item.notes = [{ kind: 'escalation', stage_id: 'st_build', at: '2026-10-19T10:00:00Z',
+    resolution: 'accepted' }];
+  const accepted = (plugin, wall) => rewrites.accepted({ env, registry, plugin,
+    walled: () => wall }, { ended_at: '2026-10-19T09:00:00Z' });
+  assert.deepEqual([accepted(null, true), accepted(home, false),
+    accepted(composed.compose(fresh('home')), false)], [true, true, false]);
 });
 
 test('ledger: a criterion id in the quoted words of a finding or a point is no cause', () => {
@@ -3555,7 +3784,7 @@ test('ledger: a criterion id in the quoted words of a finding or a point is no c
     ...require(path.join(core, 'markdown.cjs')), itemIds: ['ac', 'd'] });
   const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
     version: { id: 'av_v1' } } };
-  const rewrites = require(path.join(software, 'rewrites.cjs'))({ ...base, walled: () => true,
+  const rewrites = require(path.join(software, 'rewrites.cjs'))({ ...base, inRun: () => true,
     qoryPath: () => 'qory', workItemShow: () => ({ item }),
     lockCache: { workItem: (io, verb, read) => read() },
     readOpen: require(path.join(core, 'findings.cjs')).readOpen,

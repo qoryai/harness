@@ -4,10 +4,10 @@
 // with its criterion, as pictureFiles of lib/measured.cjs selects them. A long picture has a line
 // for each of its parts (lib/picture-parts.cjs). The files are in the pulled artifact folder,
 // because qory.start_artifacts has only versions that a gate approved, and what Verify pushes is
-// approved at its gate. The last line has the folder of the current pictures of the changed pages
-// that Build took, from qory.start_artifacts (currentPages of lib/demo-evidence.cjs), or says
-// that there are none. The commit is that of the review session. It prints no count and cuts no
-// line, as the session passes the lines on unchanged.
+// approved at its gate. The last line has the folder and files of the current pictures of the
+// changed pages that Build took, from qory.start_artifacts (currentPages of
+// lib/demo-evidence.cjs), or says that there are none. The commit is that of the review session.
+// It prints no count and cuts no line, as the session passes the lines on unchanged.
 'use strict';
 
 const { partsOf } = require('../lib/picture-parts.cjs');

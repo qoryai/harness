@@ -237,20 +237,26 @@ const make = (lib) => {
       unknown: entries.filter((one) => unknown.has(one)) };
   }
 
-  // unchanged returns the set of the entries of entries, each as entryOf returns it, that the
-  // change leaves as they are at the base of their folder in inputs, as the head of this file
-  // lists it: the working folder in the checkout of io, and another folder of folders, what
-  // runFolders returns, in its checkout below the top of that checkout.
-  function unchanged(io, inputs, entries, folders) {
+  // cutOf returns a function of the name of a folder of the run that returns its base in inputs,
+  // the path of --inputs: the commit of its qory.branch_base, or null with none.
+  function cutOf(io, inputs) {
     const got = readQory(io.cwd, inputs, io.env);
     const qory = isObject(got.qory) ? got.qory : {};
     const lists = Array.isArray(qory.change_requests) ? qory.change_requests : [];
-    const baseOf = (name) => {
+    return (name) => {
       const members = name === '.' ? qory
         : lists.find((one) => isObject(one) && one.name === name) || {};
       const base = isObject(members.branch_base) ? members.branch_base.commit : null;
       return typeof base === 'string' && git.COMMIT.test(base) ? base : null;
     };
+  }
+
+  // unchanged returns the set of the entries of entries, each as entryOf returns it, that the
+  // change leaves as they are at the base of their folder in inputs, as the head of this file
+  // lists it: the working folder in the checkout of io, and another folder of folders, what
+  // runFolders returns, in its checkout below the top of that checkout.
+  function unchanged(io, inputs, entries, folders) {
+    const baseOf = cutOf(io, inputs);
     const names = [...new Set(entries.map((one) => one.name))].filter(baseOf);
     const same = new Set();
     if (!names.length) return same;
@@ -396,9 +402,11 @@ const make = (lib) => {
   // changedEntries returns the changed files of the whole change in each folder of the run, each
   // once as entryOf returns it: those that differ from the base of the folder, and those that no
   // commit has. The base is that of the first row of steps, the rows of the build ledger, that
-  // began in the folder or lists it in folder_bases, else the start commit of its checkout in
-  // commits, as readStart of lib/start.cjs returns them.
-  function changedEntries(io, steps, commits, verb) {
+  // began in the folder or lists it in folder_bases, or, when the checkout lacks that commit, the
+  // one of cutOf of inputs, since the session started after a part of the change. With none, it is
+  // the start commit of the checkout in commits, as readStart of lib/start.cjs returns them. Each
+  // is as startIn there takes it, for a session of a member that rewrote it.
+  function changedEntries(io, inputs, steps, commits, verb) {
     const real = (dir) => (fs.existsSync(dir) ? fs.realpathSync(dir) : dir);
     return ['.', ...starts.homeFolders(io, verb).map((one) => one.name)].flatMap((name) => {
       const work = git.checkout(Missing, { cwd: starts.homeFolder(io, name, verb).cwd,
@@ -406,7 +414,11 @@ const make = (lib) => {
       const bases = steps.flatMap((row) => ((row.folder || '.') === name ? [row.base]
         : (row.folder_bases || []).filter((one) => one.folder === name).map((one) => one.base)));
       const start = commits.find((one) => real(one.path) === real(work.top));
-      const base = bases.find(Boolean) || (start ? start.commit : null);
+      const first = bases.find(Boolean);
+      const known = first && !git.resolve(work.top, io.env, first)
+        ? cutOf(io, inputs)(name) : first;
+      const from = known || (start ? start.commit : null);
+      const base = from && (starts.startIn(io, work.top, from, work.commit) || from);
       const since = base === null ? [] : git.ok(Missing, work.top, ['diff', '--name-only',
         '--no-renames', '--ignore-submodules=none', '-z', base, '--'], 'Make git diff work in ' +
         `the checkout, then run ${verb} again`, { env: io.env }).split('\0').filter(Boolean);
@@ -419,7 +431,7 @@ const make = (lib) => {
   // without those that equal the base of the folder in inputs, the path of --inputs, such as
   // the files that a merge of the base brought.
   function changedFiles(io, inputs, steps, commits, verb, matches) {
-    const entries = changedEntries(io, steps, commits, verb)
+    const entries = changedEntries(io, inputs, steps, commits, verb)
       .filter(({ inside }) => matches(inside));
     const folders = new Map(starts.homeFolders(io, verb).map((one) => [one.name, one.folder]));
     const same = unchanged(io, inputs, entries, folders);
@@ -437,7 +449,7 @@ const make = (lib) => {
   }
 
   // changeScreens returns { screens, why } of the whole change of the fast track, for the
-  // arguments of changedEntries and inputs, the path of --inputs: screens is the entries that
+  // arguments of changedEntries: screens is the entries that
   // are screen files, as screens --files finds them, and why the cause when there is none.
   function changeScreens(io, inputs, steps, commits, verb) {
     const none = (why) => ({ screens: [], why });
@@ -448,7 +460,7 @@ const make = (lib) => {
     if (changeDescription(new Context(artifactFolder(io), 'check', io.home)) !== null) {
       return none('the work item has no acceptance criteria');
     }
-    const entries = changedEntries(io, steps, commits, verb);
+    const entries = changedEntries(io, inputs, steps, commits, verb);
     const folders = new Map(starts.homeFolders(io, verb).map((one) => [one.name, one.folder]));
     const isFolder = inTree(io, folders);
     const found = screenFiles(rules, entries, isFolder);

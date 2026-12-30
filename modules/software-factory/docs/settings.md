@@ -63,7 +63,7 @@ skill loads (`skills/designing-mockups/SKILL.md:82-85`).
   reach `designer`: qory's rules for a read run allow Bash for `artifact`, `run verdict`,
   `work-item` and `destination` of `/qory/qory` (`qory cmd/settings_inline.go:207-216`),
   and the settings of `core` allow the versions and checks scripts of `running-a-workflow`
-  (`modules/core/settings/claude/settings.json:65-66`).
+  (`modules/core/settings/claude/settings.json:66-67`).
 
 `settings/claude/settings.json:108-109` denies `Edit` under `mockup-draft/` and under
 `mockup-render/` of the artifact folder, so that only the mockup scripts write there. qory

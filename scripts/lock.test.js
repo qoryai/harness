@@ -353,15 +353,15 @@ function lock(root, work, draft, qory = fakeQory(), review = true) {
   writeJson(file, draft);
   const home = qory.env.QORY_HARNESS_HOME && path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
   const inputs = home && fs.existsSync(home) ? ['--inputs', home] : [];
-  const result = call({ cwd: work, artifacts: [root], env: qory.env, review },
-    ['lock', file, ...inputs]);
+  const result = call({ cwd: work, artifacts: [root], env: qory.env, review,
+    ...(qory.walled ? { walled: qory.walled } : {}) }, ['lock', file, ...inputs]);
   return { ...result, file, calls: qory.calls() };
 }
 
 // verify runs lock --verify in the working folder work, with root as the artifact folder.
 function verify(root, work, extra = [], qory = fakeQory()) {
-  const result = call({ cwd: work, artifacts: [root], env: qory.env },
-    ['lock', '--verify', ...extra]);
+  const result = call({ cwd: work, artifacts: [root], env: qory.env,
+    ...(qory.walled ? { walled: qory.walled } : {}) }, ['lock', '--verify', ...extra]);
   return { ...result, calls: qory.calls() };
 }
 
@@ -616,6 +616,51 @@ test('lock writes the step manifest of checks in two repositories, with the base
       `single start commit of "${WEB}".`, `  qory.start_commits has ${commits.length
       ? 'two commits' : 'no entry'} for ${WEB_FOLDER}.`]);
   }
+});
+
+test('lock records no commit that a member\'s session took out', () => {
+  // Catches: a lock with a commit that only this checkout had. The next session, or a machine
+  // after a hand back, lacks it, so the lock counts as none there.
+  const work = working();
+  writeJson(path.join(work, WEB_FOLDER, WEB_CHECK), CHECK_TEXT);
+  // rewrite commits the files of dir and then a change, which it takes back for another one. It
+  // returns the first commit, the one that is gone, and HEAD.
+  const rewrite = (dir) => {
+    const base = commitAll(dir);
+    const more = (text) => {
+      fs.writeFileSync(path.join(dir, 'left.txt'), text);
+      return commitAll(dir);
+    };
+    const gone = more('left');
+    childProcess.execFileSync('git', ['-C', dir, 'reset', '-q', '--hard', base]);
+    return { base, gone, head: more('kept') };
+  };
+  const web = rewrite(path.join(work, WEB_FOLDER));
+  const own = rewrite(work);
+  const root = plansUpTo(artifacts({ plan: false }), 1, [...PLAN_FILES,
+    `${WEB_FOLDER}/checks/web-data.json`]);
+  const draft = { ...clone(DRAFT), start_commit: own.gone, commit: own.gone };
+  draft.checks.push({ criterion: 'ac-4', repository: WEB, path: WEB_CHECK,
+    command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1,
+    observed: 'The reply shows the new hours.' });
+  const written = (walled) => {
+    const qory = furtherRun(root, work, { [WEB]: web.gone });
+    const file = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
+    const data = readJson(file);
+    data.qory.start_commits[0].commit = own.gone;
+    writeJson(file, { qory: { ...data.qory, session: 1,
+      repositories: ['example-org/shop', WEB] } });
+    const result = lock(root, work, draft, { ...qory, walled: () => walled });
+    exitsWith(result, 0);
+    const doc = readJson(result.file);
+    return [doc.start_commit, doc.commit, doc.step_manifest.put_back.base];
+  };
+  // The commit of the checks is HEAD, which has them.
+  assert.deepEqual(written(false), [own.base, own.head,
+    [{ commit: own.head }, { repository: WEB, commit: web.base }]]);
+  // On a machine the lock is as before.
+  assert.deepEqual(written(true), [own.gone, own.gone,
+    [{ commit: own.gone }, { repository: WEB, commit: web.gone }]]);
 });
 
 test('lock cuts the line of a further repository with no single start commit to 100 ' +
@@ -1937,6 +1982,35 @@ test('in a run with no QORY_RUN_REPOSITORIES, lock and lock --verify exit 3', ()
   draft.checks.push({ ...DRAFT.checks[0], repository: 'example-org/shop' });
   exitsWith(lock(artifacts(), work, draft), 3,
     /^Lock the checks of "example-org\/shop" in a run\.$/);
+});
+
+test('lock --verify takes the repositories from inputs.json in a member session only', () => {
+  // Catches: a member's session with no list, and a machine whose agent runs a copy of the
+  // harness with qory.session and a list of its own in inputs.json.
+  const doc = clone(LOCK);
+  doc.checks.push({ ...LOCK.checks[0], repository: 'example-org/shop' });
+  const work = working();
+  writeJson(path.join(work, '.qory/repositories/example-org/shop', CHECK_PATH), CHECK_TEXT);
+  const run = (walled, repositories) => {
+    const qory = fakeQory({ run: true, server: stored(artifacts(), 1, doc), store: next('store'),
+      repositories: null });
+    delete qory.env.QORY_RUN_ID;
+    const file = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    writeJson(file, { qory: { ...data.qory, session: 1, repositories } });
+    return verify(artifacts(), work, ['--version', '1'], { ...qory, walled: () => walled });
+  };
+  const two = ['example-org/shop', 'example-org/web'];
+  const member = run(false, two);
+  assert.equal(member.status, 1, member.out);
+  assert.equal(member.lines[1], '  `repository` is "example-org/shop", the run\'s repository.');
+  const machine = run(true, two);
+  assert.equal(machine.status, 3, machine.out);
+  assert.equal(machine.lines[1], '  QORY_RUN_REPOSITORIES is not set.');
+  // The cause names the file that a member's session reads.
+  const none = run(false);
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[1], '  inputs.json of the harness home has no qory.repositories.');
 });
 
 test('lock reads a further repository from its folder as written in QORY_RUN_REPOSITORIES', () => {

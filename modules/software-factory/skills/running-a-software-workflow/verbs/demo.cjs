@@ -695,8 +695,8 @@ module.exports = (lib) => {
       keyFix: `Remove the key from ${path.join(FOLDER, `${id}.actions.json`)}, then run demo ` +
         `write ${id}.` });
     if (ran.missing) {
-      throw new Missing(`${ran.missing.fix.replace(/\.$/, '')}, then run preflight again.\n` +
-        `${ran.missing.why}`);
+      throw new Missing(checks.forMember(io, `${ran.missing.fix.replace(/\.$/, '')}, then run ` +
+        'preflight again.') + `\n${ran.missing.why}`);
     }
     if (!ran.app.started) {
       throw new Missing(`Make ${short(serve.command, 40)} start the app in the dev container, ` +

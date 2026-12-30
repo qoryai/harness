@@ -226,7 +226,8 @@ module.exports = (lib) => {
   // which qory fetches the history (cut of headsOf in lib/start.cjs). A review session has no
   // checkout, and another folder of the run can have only its head commit, so there a done row
   // counts as built. A step that made no commit has none to lose, such as plan, but one that
-  // ended on the lost commit of another step is lost too: its work can be in that commit.
+  // ended on the lost commit of another step is lost too: its work can be in that commit. A row
+  // whose commit is one of rewritten of headsOf is not lost.
   const lost = (row, steps, heads) => {
     const has = (commit) => heads.has(folderOf(row), commit);
     const rows = steps.filter((one) => folderOf(one) === folderOf(row));
@@ -234,7 +235,8 @@ module.exports = (lib) => {
     const cut = heads.cut(folderOf(row));
     const bases = new Set([...until.map((one) => one.base), ...(cut ? [cut] : [])]);
     return until.some((one) => one.commit === row.commit && one.commit !== one.base) &&
-      !has(row.commit) && [...bases].some(has);
+      !has(row.commit) && [...bases].some(has) &&
+      !heads.rewritten(folderOf(row), rows).has(row.commit);
   };
 
   // builtRows returns the done rows of steps that stand and whose commit is on the branch: the

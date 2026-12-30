@@ -170,7 +170,8 @@ never weakens, skips or deletes a test. Under `Checks:` it reports one line per 
 `preflight` checks that the dev container has what a demo of the app needs:
 
 1. A browser: the first that exists of `/usr/bin/chromium`, `chromium`,
-   `chromium-browser`, `google-chrome` and `google-chrome-stable`, and that starts.
+   `chromium-browser`, `google-chrome`, `google-chrome-stable`, and Google Chrome and
+   Chromium in `/Applications`, and that starts.
 2. The app: the `serve` command of the build plan starts it in the top folder of the
    checkout, and its address returns a status below 500 within 120 seconds. The address is
    the line `App address: <url>` in `## Summary` of the build plan, with an http address
@@ -185,12 +186,11 @@ With no `serve` command in the build plan, `preflight` checks the browser alone.
 
 When a part is missing, `preflight` exits 1. Change no code.
 
-- When the browser or the tool of the demo surface is missing or fails, and the file that
-  you gave `--inputs` has an absolute `qory.outbox`, `preflight` writes the fix of each
-  missing part to `fault.json` of the artifact folder, and its last line starts with "The
-  run stopped at". Run `<skill folder>/checks.cjs end <artifact folder>/ --inputs <that
-  file>`. Then, also when `end` is refused or fails, write no `points.json`, run no verdict
-  command, and end the session with that last line.
+- When its last line starts with "The run stopped at", the browser or the tool of the demo
+  surface is missing or fails, and `preflight` wrote the fix of each missing part to
+  `fault.json` of the artifact folder. Run `<skill folder>/checks.cjs end <artifact folder>/
+  --inputs <the file that you gave preflight>`. Then, also when `end` is refused or fails,
+  write no `points.json`, run no verdict command, and end the session with that last line.
 - Otherwise `preflight` writes a point `run_again` with its fix to `points.json` of the
   artifact folder for each missing part: run `check points` on `points.json`, and end the
   session.

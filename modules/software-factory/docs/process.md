@@ -135,7 +135,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:220-227`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:238-245`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once when a member can repair it: a copy of a destination
@@ -771,7 +771,7 @@ path stops the review. After the scenarios, the lines have each picture that a l
 took, with its criterion, from the screenshot `checks` of the run that pushed the reviewed
 verification (`skills/running-a-software-workflow/lib/measured.cjs`). Pictures of another run
 have the same names and show another commit, so they get no line. The last line has the
-folder of the current pictures of the changed pages, or says that there are none.
+folder and the files of the current pictures of the changed pages, or says that there are none.
 
 An agent gets a high picture made smaller, so a page of 11,000 px arrives too narrow to read.
 `checks.cjs pictures` puts the current pictures of all changed pages in one folder under
@@ -805,7 +805,7 @@ When only the picture of a criterion is missing, the session takes it in a new p
 this commit with no picture, a developer runs first: only a developer can correct the
 address of a page. After the steps, `film pages --way end` prints whether a session whose
 steps all replayed takes a picture that is due (`:71-74`;
-`skills/running-a-software-workflow/verbs/film.cjs:1466-1517`).
+`skills/running-a-software-workflow/verbs/film.cjs:1470-1521`).
 
 ## The fast track
 
@@ -880,14 +880,14 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:33-44`, `:144`).
+  (`skills/workflow-record-demos/SKILL.md:33-44`, `:145`).
 
 ## Folders of a run
 
 A run can write in more than one folder. A folder is the checkout of a change request that
 `qory.change_requests` of `inputs.json` lists: the working folder, `.`, or
 `.qory/change-requests/<name>`, where `<name>` is the `name` of its entry
-(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:496-524`). A run with one
+(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:511-539`). A run with one
 folder works as if this section did not exist. This section cites qory at commit `a3104571`.
 
 ### Lasting and named folders, files and commands
@@ -919,7 +919,7 @@ holds them.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
   (`skills/running-a-software-workflow/types/build-plan.cjs:391-419`,
-  `skills/running-a-software-workflow/types/proposal.cjs:108-130`).
+  `skills/running-a-software-workflow/types/proposal.cjs:109-131`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
   `step begin`, `step end`, `command`, `checks.cjs commands`, `diff --from` and, on the fast
@@ -959,7 +959,7 @@ holds them.
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
   (`skills/workflow-implement-fast-track/SKILL.md:39-41`, `:110-120`, `:203-215`,
-  `skills/running-a-software-workflow/lib/proof.cjs:632-663`). The developer and the
+  `skills/running-a-software-workflow/lib/proof.cjs:634-667`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),

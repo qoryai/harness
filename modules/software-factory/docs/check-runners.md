@@ -15,13 +15,17 @@ run, as the tests of the project do, so that code gets no access that the agent 
 wall and its proxy limit the network, and the `writes` globs of the row and the verb
 `scope` limit the files.
 The verb adds no flag that turns such scripts off: it runs the `command` of the row with
-the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:165-168`). A
+the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:166-169`). A
 module that wants such a flag writes it into the `command` of its row in
 `change-commands.json`.
 
+On a member's computer there is no wall. There a change command, like each check, runs with
+the member's rights, and the code that it runs can reach everything that the member can. A
+run that a person starts with no wall still runs no change command.
+
 With `--folder <name>`, the verb runs the row in the checkout of that folder of the run,
 with its files, the settings of its entry in `qory.change_requests` and its limits
-(`skills/running-a-software-workflow/verbs/command.cjs:112-128`, `:152-153`), so that a
+(`skills/running-a-software-workflow/verbs/command.cjs:113-129`, `:153-154`), so that a
 writer of a step there adds a package to that folder. The folder is inside the working
 folder, where the wall lets the writer write, so qory needs no new form for it.
 
@@ -83,8 +87,10 @@ row of a deliverable (`built` of `skills/running-a-software-workflow/lib/ledger.
 `feedback points` and the build report count a done fix of a point by the same rule
 (`builtRows` of `skills/running-a-software-workflow/lib/feedback.cjs`). In the working folder,
 qory fetches the history of the branch down to `qory.branch_base`, so a commit that is missing
-there is not on the branch. With no checkout, as in a review session, or in another folder
-with only its head commit, a done step counts as built.
+there is not on the branch. In a session on the computer of a member, the steps whose commits
+the agent rewrote still count as built while the work of all of them is on the branch
+(`rewritten` of `skills/running-a-software-workflow/lib/start.cjs`). With no checkout, as in a
+review session, or in another folder with only its head commit, a done step counts as built.
 
 A deliverable with an open defect that a demo showed is not built either: `resume` prints
 `Repair <id>: the demo of <scenario> shows a defect.` with the defect under it
@@ -100,26 +106,26 @@ folders (`skills/running-a-software-workflow/types/build-plan.cjs:60-70`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:495`, `:653-657`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:292-301`, `:308-323`, `:489`, `:761`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:295-305`, `:312-329`, `:502`, `:775`).
 The fix of a finding from an earlier session replays only when the finding is `answered`
 (`docs/process.md`, "Verify and its returns").
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
-back the rows of its folder only (`:316-349`, `:456`, `:489-490`). Each reader of the rows
+back the rows of its folder only (`:322-355`, `:462`, `:502-503`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:167-243`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:167-245`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:227`,
-`skills/running-a-software-workflow/lib/start.cjs:565-600`). A row with no `folder` is of
+`skills/running-a-software-workflow/lib/start.cjs:580-660`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:732-739`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:746-753`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
-<folder>`, since the path would make the first line too long (`:467-473`). At the end of the
+<folder>`, since the path would make the first line too long (`:473-479`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
-(`skills/running-a-software-workflow/lib/ledger.cjs:204-275`). `built` reads the rows of
+(`skills/running-a-software-workflow/lib/ledger.cjs:207-278`). `built` reads the rows of
 each folder (`skills/running-a-software-workflow/verbs/built.cjs:236-245`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
@@ -131,14 +137,14 @@ refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:239-250`,
 `skills/running-a-software-workflow/lib/feedback.cjs:170-197`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
-track (`skills/running-a-software-workflow/verbs/scope.cjs:208-224`, `:409-413`). So
+track (`skills/running-a-software-workflow/verbs/scope.cjs:225-241`, `:426-430`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
 `small-change` and `fix:p<N>` of `implement-fast-track` have no folder: `step begin` records
 the head of each other folder of the run in their member `folder_bases`, a list of `folder`
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:492`, `:518-551`, `:753`, `:819`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:505`, `:531-564`, `:767`, `:833`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 Each git call of the checks script that lists changed paths has `--ignore-submodules=none`, so
@@ -154,7 +160,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:514`, `:562-563`, `:597-598`, `:767-777`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:531`, `:579-580`, `:614-615`, `:784-794`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:23`). `probe` prints it as its last
@@ -265,7 +271,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:253-256`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:271-274`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:29-36`, `:89-98`).
@@ -277,7 +283,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:274-288`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:292-306`).
 
 The changes that count:
 
@@ -313,19 +319,19 @@ The finding and the point:
   `fault.json` in place of the point; else it ends with the verdict escalate. With no outbox
   folder, a third
   failed end check whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:617-705`). It escalates
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:30`, `:647-739`). It escalates
   with one point in place of no verdict, the line of the workflow under `unfinished` of
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:233-252`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:251-270`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:222-224`), so its line goes out then in any round.
+    registry lists (`:242-244`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -489,7 +495,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:626-629`, `:704-710`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:641-644`, `:725-731`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -498,12 +504,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:624-641`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1575-1576`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:734-735`, `:1579-1580`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:693-696`,
-`skills/running-a-software-workflow/lib/preflight.cjs:732-735`).
+`skills/running-a-software-workflow/lib/preflight.cjs:753-756`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`). The command can still
@@ -517,7 +523,7 @@ they have the real values, so only the wall keeps a credential from the app.
 A dev server may build a page on its first request. Each `open` of a demo script or a
 sign-in has 240 s, and the clock of each other action, and of the sign-in, stands while the
 page waits for the app, up to 240 s for one action
-(`skills/running-a-software-workflow/lib/browser.cjs:49-57`). A document, a script and a
+(`skills/running-a-software-workflow/lib/browser.cjs:50-58`). A document, a script and a
 stylesheet count until the page has all of them. A fetch counts until its first answer, so a
 stream that stays open stops no clock, and neither does a fetch that the document repeats,
 such as a poll. After 240 s, a request with no answer stops no clock again, and the line of
@@ -584,7 +590,7 @@ while it scrolled.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1562-1568`, `:2018-2023`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1566-1572`, `:2022-2027`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -597,9 +603,9 @@ Its command, `film steps`, starts no app. It reads the newest version of each sc
 its times `demo.json`, as "The film of a work item" describes, and in `<id>/frames/` the frames
 of each scenario that passed, for demo-reviewer. The command writes the status and output of
 each scenario, and of the join under `demo`, to `.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1214-1260`). In `record-demos`, `film
+(`skills/running-a-software-workflow/verbs/film.cjs:1214-1262`). In `record-demos`, `film
 result <id>` prints that output, with the criteria that the scenario shows, and exits with
-that status (`:1283-1340`). With `ended` in the `start.json` of the pass, a scenario that
+that status (`:1285-1344`). With `ended` in the `start.json` of the pass, a scenario that
 had not started when the app ended is a setup fault with the cause of the app, and the cause
 of a scenario that failed also names it. `film record` reads the times from
 `first/film/output/demo.json` of `qory.step_results`. When each scenario passed and the join
@@ -628,13 +634,13 @@ film or pictures of one scenario, from before the one film, needs a new film too
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:562-637`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:563-638`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1562-1568`). With no colour, or
+form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1566-1572`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -643,7 +649,7 @@ and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 
 `screens` reads the surface rules with `readRules`, the code of `surfaces`
 (`modules/core/skills/running-a-workflow/lib/surfaces.cjs:34-39`, `:87-92`,
-`skills/running-a-software-workflow/verbs/screens.cjs:466`). In a session with no harness
+`skills/running-a-software-workflow/verbs/screens.cjs:478`). In a session with no harness
 home, it exits 3 with the line of `surfaces`: "Run surfaces in a session that qory
 launched: this checks.cjs is in no harness home." It exits 2 on wrong arguments, and
 writes no file.
@@ -652,7 +658,7 @@ Every screen file of the change counts when `qory.branch_base.commit` of `inputs
 no full commit id, or when a git call that compares the files with that commit fails. A file
 of another folder is compared with the `branch_base` of its entry in `qory.change_requests`,
 in the checkout of that folder
-(`skills/running-a-software-workflow/verbs/screens.cjs:243-311`).
+(`skills/running-a-software-workflow/verbs/screens.cjs:257-317`).
 
 ## The build report
 
@@ -725,14 +731,14 @@ The schema of the type judges the whole text
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
 (`skills/running-a-software-workflow/verbs/report-build.cjs:202-219`,
-`modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
+`modules/core/skills/running-a-workflow/lib/outbox.cjs:164-175`).
 
 ## A check on the start commit
 
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:345-361`, `:847-869`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:360-376`, `:863-885`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work
@@ -759,7 +765,7 @@ Before `report-build`, on both tracks, the session commits the step's change and
 `revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.
 A row of the fast track has no folder and commits in each folder of the change, so its `base`
 is that of the working folder, and the session also reverts each folder of its `folder_bases`
-with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:517-535`). qory
+with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:530-548`). qory
 pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
 next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
 and the change of the stopped pass is in no step.
@@ -815,33 +821,37 @@ started it.
 
 `files` lists the change of the working folder, then the change of each other folder of
 `qory.change_requests`, `.qory/change-requests/<name>`, once per folder
-(`skills/running-a-software-workflow/lib/start.cjs:496-524`). Such a folder's change runs
+(`skills/running-a-software-workflow/lib/start.cjs:511-539`). Such a folder's change runs
 from the `branch_base` of its entry to its HEAD, and each of its paths is `<name>: <path>`;
 the record then has `folders`, one `{ name, folder, base, head }` each
 (`skills/running-a-software-workflow/verbs/files.cjs:47-63`, `:154-178`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
-(`skills/running-a-software-workflow/lib/start.cjs:602-615`). `scope`, `freeze`,
+(`skills/running-a-software-workflow/lib/start.cjs:662-675`). `scope`, `freeze`,
 `revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
 `qory.branch_base` of that folder's entry
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
 judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:164-166`, `:358-365`, `:404-407`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:181-183`, `:375-382`, `:421-424`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:550-559`). In a run of
+(`skills/running-a-software-workflow/verbs/scope.cjs:567-576`). In a run of
 `write-acceptance-checks` on the fast track, they take only each new regular file outside
 the sensitive areas that a `targeted` row of the proposal matches: its commits become the
 run's start, which that proof never reads
-(`skills/running-a-software-workflow/verbs/scope.cjs:302-340`). A row whose Test files list a
+(`skills/running-a-software-workflow/verbs/scope.cjs:319-357`). A row whose Test files list a
 file also matches each path in its folder with the same name from the first dot, when no
 row's Test files match that path (`skills/running-a-software-workflow/lib/plan.cjs`,
 `matcher`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
-folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:526-547`).
+folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:541-562`).
+`scope --plan --clone <folder>`, an absolute path, checks the clone there from any working
+folder, with the result of a call in the clone. A relative path of another option is from
+the clone. So no file of the repository, such as `.tool-versions`, picks the `node` that runs
+the check. A path that is not absolute or is no folder, or `--clone` without `--plan`, exits 2.
 qory's scope check of a folder other than `.` gives the verb `--folder <name>` (qory
 `docs/run.md:4001-4003` at `a3104571`). `probe --folder` takes the targeted row of
 `## Commands in <name>` of the build plan, and the time limit of the
@@ -851,8 +861,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:397-439`, `:455-457`, `:472`,
-`:1649-1664`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:412-454`, `:470-472`, `:487`,
+`:1666-1681`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
@@ -1027,8 +1037,8 @@ picture of <files>: <reason>." has the changed files when no page has an address
 page known for <files>: the report of <step> has no address." has the screen files that a
 step changed, unless another step with an address changed them. These pictures are no proof
 of a criterion: Verify films the demos
-(`skills/running-a-software-workflow/verbs/film.cjs:1418-1442`,
-`skills/running-a-software-workflow/verbs/screens.cjs:418-427`,
+(`skills/running-a-software-workflow/verbs/film.cjs:1422-1446`,
+`skills/running-a-software-workflow/verbs/screens.cjs:430-439`,
 `skills/running-a-software-workflow/lib/demo-evidence.cjs:253-280`, `:375-385`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
@@ -1049,9 +1059,9 @@ most 4 times its first height. The pictures of a page have 18 s for that, more i
 one or two pages, and an image with no answer by then stays blank. A picture of a page longer
 than the window makes the page 1 px wide for a moment, so the page can close an open part,
 such as a drawer, before it
-(`skills/running-a-software-workflow/lib/browser.cjs:1150-1205`,
+(`skills/running-a-software-workflow/lib/browser.cjs:1151-1206`,
 `skills/running-a-software-workflow/lib/budget.cjs:35-39`). A page has 120 s to answer and
-load (`skills/running-a-software-workflow/lib/browser.cjs:46-48`). Three such pages and the
+load (`skills/running-a-software-workflow/lib/browser.cjs:47-49`). Three such pages and the
 start of the app fit in one call. A call takes further pages while the longest page still
 fits, and names the others on a line "Still due:", for the next call. A page that answers
 with a status of 400 or more gets no picture, and `film pages` names it and its status. A
@@ -1081,7 +1091,7 @@ takes such a picture as proof only for a work item with a build ledger by
 `implement-fast-track`, as matrix takes it only on the fast track; it reads the build ledger
 and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:282-373`,
-`skills/running-a-software-workflow/verbs/film.cjs:1342-1388`, `:1444-1464`,
-`skills/running-a-software-workflow/verbs/screens.cjs:396-460`,
+`skills/running-a-software-workflow/verbs/film.cjs:1346-1392`, `:1448-1468`,
+`skills/running-a-software-workflow/verbs/screens.cjs:402-472`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:420-430`,
 `skills/running-a-software-workflow/types/verification.cjs:141-154`, `:167-170`).

@@ -14,6 +14,7 @@ const {
 } = require('./end.cjs');
 const { workflowIn } = require('./outbox.cjs');
 const { pluginHome } = require('./plugin.cjs');
+const { reviewersOf } = require('./reviews.cjs');
 
 // The arguments of end --offline, each once with a value. --inputs is the path of the run's
 // inputs.json.
@@ -92,9 +93,9 @@ function badQuestions(root) {
 }
 
 // offlineReviews finds each type of needed with no report of its reviewer under root/.reports,
-// as registry lists the types and their reviewers. A reviewer that is a function gets home,
-// the harness home, as pluginHome reads it, or null. Each result is { line, point, item }, as
-// endList reads it.
+// as registry lists the types and their reviewers: the first of each list. A list that is a
+// function gets home, the harness home, as pluginHome reads it, or null. Each result is
+// { line, point, item }, as endList reads it.
 function offlineReviews(root, home, needed, registry) {
   const dir = path.join(root, '.reports');
   let names = [];
@@ -106,9 +107,10 @@ function offlineReviews(root, home, needed, registry) {
   const reported = new Set(names.map((name) => REPORT_FILE.exec(name)).filter(Boolean)
     .map((match) => match[1]));
   const found = [];
-  for (const { type, reviewer: given, words } of registry.types) {
+  for (const def of registry.types) {
+    const { type, words } = def;
     if (!needed.has(type)) continue;
-    const reviewer = typeof given === 'function' ? given(home) : given;
+    const [reviewer] = reviewersOf(def, home);
     if (!reviewer || reported.has(reviewer)) continue;
     found.push({
       line: `Start ${short(reviewer)} on the ${type} draft.\nThe folder has no report of ` +
@@ -200,7 +202,7 @@ function offline(io, args) {
   const inputs = args['--inputs'] ? path.resolve(io.cwd, args['--inputs']) : null;
   const drafts = endDrafts(root, io.home, registry.types,
     { store, view, base: context.base, checked, plugin: io.plugin,
-      place: { workingFolder: path.resolve(io.cwd), inputs, env: io.env },
+      place: { workingFolder: path.resolve(io.cwd), inputs, env: io.env, walled: io.walled },
       verdict: () => (recorded === null ? null : body), workflow: workflowIn(inputs).name });
   const needed = reviewNeeded(root, context.index, args['--run'], earlier, checked,
     registry.types);

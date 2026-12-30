@@ -51,6 +51,10 @@
 // request, which no build plan has rows in, --plan allows the files of that change request and
 // the conflicts of the merge of its base: the fixes of resolve-conflicts and
 // fix-failed-checks there.
+// With --clone <folder>, an absolute path, scope --plan checks the clone there as it does with
+// the clone as its working folder, relative paths of the other options included. qory starts
+// the check in another folder, because a version manager picks the node that runs it by a
+// file of the working folder, and a commit can have that file.
 'use strict';
 
 const fs = require('node:fs');
@@ -91,7 +95,17 @@ const VALUES = {
   '--inputs': INPUTS_USAGE,
   '--artifacts': ARTIFACTS_USAGE,
   '--folder': 'Give --folder once, with the name of a folder of the run.',
+  '--clone': 'Give --clone once, with the absolute path of the folder of the clone.',
 };
+
+// isFolder reports whether file is a folder, or a link to one.
+function isFolder(file) {
+  try {
+    return fs.statSync(file).isDirectory();
+  } catch {
+    return false;
+  }
+}
 
 // STEPS returns the first line of wrong arguments of verb, scope or freeze: the ids of a step.
 const STEPS = (verb) => `Give ${verb} deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, ` +
@@ -121,20 +135,22 @@ module.exports = (lib) => {
     return got.values;
   }
 
-  // options returns { step, plan, base, inputs, artifacts, folder } of the arguments of scope or
-  // freeze, each option undefined when it is not given, or { problem }, the line of wrong
-  // arguments. --folder needs --inputs, whose qory.change_requests lists the folders.
+  // options returns { step, plan, base, inputs, artifacts, folder, clone } of the arguments of
+  // scope or freeze, each option undefined when it is not given, or { problem }, the line of wrong
+  // arguments. --folder needs --inputs, whose qory.change_requests lists the folders, and only
+  // scope --plan takes --clone.
   function options(io, verb, args) {
     const got = { step: null, plan: false };
     for (let at = 0; at < args.length; at += 1) {
       const arg = args[at];
       const name = arg && arg.startsWith('--') ? arg.slice(2) : null;
-      if (Object.hasOwn(VALUES, arg)) {
+      if (Object.hasOwn(VALUES, arg) && (arg !== '--clone' || verb === 'scope')) {
         const value = args[at + 1];
         at += 1;
         if (got[name] !== undefined || typeof value !== 'string' || !value ||
           value.startsWith('-') || (arg === '--base' && !git.COMMIT.test(value)) ||
-          (arg === '--folder' && !FOLDER_NAME.test(value))) {
+          (arg === '--folder' && !FOLDER_NAME.test(value)) ||
+          (arg === '--clone' && !(path.isAbsolute(value) && isFolder(value)))) {
           return { problem: VALUES[arg] };
         }
         got[name] = value;
@@ -147,7 +163,7 @@ module.exports = (lib) => {
         const shown = secrets.shown(String(arg), secrets.secretValues(io.env));
         return { problem: `${STEPS(verb)}\n` +
           `${fitted(shown, (name) => `${name} is none of them, nor --base, --inputs, ` +
-            '--artifacts or --folder.', 98)}` };
+            `--artifacts${verb === 'scope' ? ', --folder or --clone' : ' or --folder'}.`, 98)}` };
       }
     }
     if ((got.step === null) === !got.plan) {
@@ -158,6 +174,7 @@ module.exports = (lib) => {
     if (got.folder !== undefined && got.inputs === undefined) {
       return { problem: 'Give --folder with --inputs <path>.' };
     }
+    if (got.clone !== undefined && !got.plan) return { problem: 'Give --clone with --plan.' };
     return got;
   }
 
@@ -550,11 +567,11 @@ module.exports = (lib) => {
     const inputs = given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs);
     let done = lib.prove({ cwd: place.cwd, folder: place.folder, env: io.env, base, inputs,
       kind: track.kind, lists: track.lists, locked: place.name === '.' ? track.locked : [],
-      approved: lib.trackPaths(track.change, place.name) });
+      approved: lib.trackPaths(track.change, place.name), caller: io });
     // A folder with no commit since its start passes while another folder that the fast track
     // changes has one: the commits of the change are there (lib.proveTrack).
     if (done.empty === true && inputs !== undefined &&
-      lib.proveTrack({ cwd: io.cwd, env: io.env, inputs, track }).empty !== true) {
+      lib.proveTrack({ cwd: io.cwd, env: io.env, inputs, track, caller: io }).empty !== true) {
       done = { findings: [], count: 0 };
     }
     const keys = scanHistory(io, work.top, base, verb,
@@ -815,7 +832,7 @@ module.exports = (lib) => {
   // lacks, and for a deliverable with a Files path under .qory, with a Files path that exists
   // in a further repository, or with no Files path in the tree of qory.branch_base, of the
   // step's base, of HEAD or tree. Such a path can be a file of a further repository, which
-  // this tree diff does not show. The further repositories are those of QORY_RUN_REPOSITORIES
+  // this tree diff does not show. The further repositories are those of repositoriesOf
   // after its first entry, each under .qory/repositories, and a Files path may be relative to
   // one of them, also when this repository has the same path: check build-plan reads the Files
   // that way. Any other deliverable with a Files path in one of those trees is checked, so a
@@ -839,8 +856,7 @@ module.exports = (lib) => {
     if (paths.some((one) => git.isQory(one))) {
       return skip('one of them is under .qory, which no commit has');
     }
-    const further = String(io.env.QORY_RUN_REPOSITORIES || '').split(',')
-      .map((one) => one.trim()).filter(Boolean).slice(1)
+    const further = starts.repositoriesOf(io, io.env).filter(Boolean).slice(1)
       .map((one) => path.join(top, '.qory', 'repositories', one));
     if (paths.some((one) => further.some((folder) => fs.existsSync(path.join(folder, one))))) {
       return skip('one of them is in a further repository');
@@ -965,17 +981,26 @@ module.exports = (lib) => {
     }
   }
 
+  // inClone returns io with the clone of given, the options, as its working folder, by its real
+  // path, as a process that starts there has it, or io as it is without --clone. Each git call
+  // gets its folder with -C, so git starts in the folder of the call too.
+  const inClone = (io, given) => (given.clone === undefined ? io
+    : { ...io, cwd: fs.realpathSync(given.clone) });
+
   // verb returns the verb name of the checks script for scope or freeze, with run.
   const verb = (name, run) => {
     const all = (what, rest) => [what, ...rest].filter((one) => one !== undefined);
     return {
-      usage: [`${name} <step> | --plan [--base <commit>] [--inputs <path> [--folder <name>]] ` +
-        '[--artifacts <folder>]'],
+      usage: [`${name} <step> | --plan ${name === 'scope' ? '[--clone <folder>] ' : ''}` +
+        '[--base <commit>] [--inputs <path> [--folder <name>]] [--artifacts <folder>]'],
       args: (io, what, rest) => {
         const given = options(io, name, all(what, rest));
         return given.problem || offTrack(io, name, given);
       },
-      run: (io, what, rest) => run(io, options(io, name, all(what, rest))),
+      run: (io, what, rest) => {
+        const given = options(io, name, all(what, rest));
+        return run(inClone(io, given), given);
+      },
     };
   };
 

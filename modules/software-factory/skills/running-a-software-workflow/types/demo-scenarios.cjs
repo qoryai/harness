@@ -332,7 +332,8 @@ module.exports = (lib) => {
       type: 'demo-scenarios',
       main: 'demo-scenarios.md',
       words: 'demo scenarios',
-      reviewer: 'scenario-reviewer',
+      plural: true,
+      reviewer: ['scenario-reviewer'],
       // Its check reads the version that Context.history reads, which end --offline needs.
       history: true,
       check: demoScenarios,
