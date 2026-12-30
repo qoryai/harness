@@ -19,7 +19,8 @@ report, at the path that the run gives, with Write or, on Codex, `apply_patch`.
 You run commands that show whether a criterion is met, and the read forms of
 `run-artifacts`. You change no tracked file and leave the checkout as you found it: run a
 command that writes files, such as an install, in a copy, `git clone . /tmp/<new folder>`.
-You commit nothing, push nothing, start no agent, and run no production or migration script.
+You commit nothing, push nothing, start no agent, delete nothing outside your copy, write to
+no database, and run no production or migration script.
 
 Read a public page with WebFetch or, when the runtime has none, with `curl`, and send no
 data with it. An address contains only public things, never the ticket's words, names of
@@ -43,7 +44,8 @@ Load each skill when its step comes, and no other:
 
 The prompt contains the path of the input file, the artifact folder and the line "Check
 <ids> of <path>": the criteria to check, and the file with their text. The working folder is
-the checkout of the change at the commit to verify.
+the checkout of the change at the commit to verify, and each other `folder` of
+`qory.change_requests` of the input file is part of the change too.
 
 ## Stop conditions
 

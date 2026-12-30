@@ -887,14 +887,14 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 `source.json`. That version must be the approved version of the snapshot, whose file it
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:399-401`, `:514-515`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:404-406`, `:519-520`,
 `skills/running-a-software-workflow/lib/build.cjs:1165-1273`, `:1275-1300`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence,
 proof and `stand_ins` of each matrix row, the cause of each criterion with the check `Tests`
 that is not met, the failed scenarios, and `look_at`: one line for each outside system that a
 stand-in replaced in a step that shows a met criterion, or in any step when the review
 named none
-(`skills/running-a-software-workflow/verbs/matrix.cjs:306-311`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:307-312`).
 `check verification` reads that record: the commit must equal `target_version`, each row
 must be in the record, no state may be above the state in the record, and each evidence,
 proof and `stand_ins` must be the record's
@@ -918,7 +918,7 @@ change are unknown." and the cause on the next line. It is a fault of the run: t
 stops the run with "The run could not list the sensitive areas of the change."
 (`skills/workflow-verify-implementation/SKILL.md`, step 6,
 `skills/running-a-software-workflow/lib/sensitive-areas.cjs:28-76`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:277-286`). `check verification` refuses
+`skills/running-a-software-workflow/verbs/matrix.cjs:278-287`). `check verification` refuses
 `sensitive_areas` other than the record's, so that no area or file is left out or added. The
 push has neither the record nor the checkout, so it checks only the schema
 (`skills/running-a-software-workflow/types/verification.cjs:106-109`).
@@ -946,7 +946,7 @@ has none. The evidence names no check, path, exit code or test count. `matrix` p
 before its last line, a line "Fix <ac-N> in Build: <cause>" for each such criterion that is
 not met, with the check and its reasons, the files of the second run's findings, or the
 cause of the app below it. It writes the same to its record
-(`skills/running-a-software-workflow/verbs/matrix.cjs:129-213`, `:493-496`, `:518-520`). For
+(`skills/running-a-software-workflow/verbs/matrix.cjs:130-214`, `:498-501`, `:523-525`). For
 a criterion with a demo check, `proof` is each moment in the one film that shows it,
 `{"type": "demo-video", "file": "demo.mp4", "at": 72.4}`. `at` is the start of a step that
 `shows` of the demo evidence names, else of the scenario's screen. A demo that failed has no
@@ -975,7 +975,7 @@ their approved version from the run for such a criterion. Its last line counts t
 the state `person`, as "<m> met, <n> not met, <p> for a person to judge at <commit>.", with no
 person part when there are none
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:205-230`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:413-428`, `:341-361`, `:469-476`, `:516-520`).
+`skills/running-a-software-workflow/verbs/matrix.cjs:418-433`, `:342-366`, `:474-481`, `:521-525`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
 dependencies that did not install, no demo evidence from Record demos, or a `Person` criterion
@@ -983,7 +983,7 @@ with no entry in `criteria-results.json` of the verified commit. `matrix` writes
 file and exits 3 with "Report to a member: the run could not prove <ac-N>." and the cause on
 the next line. The session stops the run with `fault.json` and the reason "The run could not
 prove <AC-N>."; the cause stays in its output
-(`skills/running-a-software-workflow/verbs/matrix.cjs:489-492`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:494-497`,
 `skills/workflow-verify-implementation/SKILL.md`, step 6).
 A criterion with the check `Demo: <title>` reads the newest `demo-evidence` version of the
 scenario with that title. It counts only when a Record demos session pushed it, as
@@ -1022,7 +1022,7 @@ criteria, from before Explore wrote them. A version of the build ledger by
 `implement-fast-track` shows the fast track. It writes the verification with an empty
 `matrix`, the failed scenarios, and no `criteria_version`, and the record with the lock
 `null`
-(`skills/running-a-software-workflow/verbs/matrix.cjs:314-320`). `check verification` of
+(`skills/running-a-software-workflow/verbs/matrix.cjs:315-321`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
 (`skills/running-a-software-workflow/types/verification.cjs:217-237`).
 
@@ -1036,7 +1036,7 @@ with the lock `null`. `matrix --tests` prints "No criterion with the check Tests
 criteria, else a line with the first criterion that has that check. `review-verification`
 gives that first line to both reviewers, which then review with no lock and no step results
 (`skills/running-a-software-workflow/lib/build.cjs:1207-1273`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:314-330`, `:363-369`, `:385-401`, `:526-537`).
+`skills/running-a-software-workflow/verbs/matrix.cjs:315-331`, `:368-374`, `:390-406`, `:531-542`).
 
 On the standard track, `film pages --due` lists the pages for the two reviewers of the
 screens. The pictures are due when a file of the whole change matches the `paths` of a
@@ -1105,5 +1105,5 @@ and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:277-360`,
 `skills/running-a-software-workflow/verbs/film.cjs:1346-1392`, `:1448-1468`,
 `skills/running-a-software-workflow/verbs/screens.cjs:402-472`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:464-476`,
+`skills/running-a-software-workflow/verbs/matrix.cjs:469-481`,
 `skills/running-a-software-workflow/types/verification.cjs:149-154`, `:166-173`).

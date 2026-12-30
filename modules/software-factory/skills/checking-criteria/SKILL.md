@@ -11,11 +11,13 @@ Check every part of each criterion on the commit of the checkout.
 
 Look for it in:
 
-- the files of the checkout;
+- the files of the checkout, and of each other `folder` of `qory.change_requests` of the
+  input file, which a search can leave out as it is below `.qory/`;
 - the result of a command;
 - `first/<id>/` in the folder `qory.step_results` of the input file, when it has one: what
   qory ran on this commit before the session, with `install.log` and `log`;
-- a public page, such as the release notes of a package.
+- a public page, such as the release notes of a package on its website or in its registry,
+  or the changelog in the installed package.
 
 When one source fails, try another for the same fact.
 
@@ -47,6 +49,7 @@ output of `git rev-parse HEAD`.
 `evidence` is one line, as short as it can be, for the person who accepts the work:
 
 - `met`: what you found, with the files that show it, by their path in the checkout.
+  Write a file of a folder other than `.` as `<name>: <path>`.
 - `not_met`: what is wrong, and where.
 - `person`: what to judge, such as "Does the new layout look right?"
 - A part that first runs after the merge: end with that fact, such as "The migration job

@@ -10,7 +10,7 @@ is in the qory repository at commit `aec3f351`.
   (`qory internal/render/claude/read.go:24-25`,
   `qory internal/render/claude/review.go:136`). That mode denies, with no prompt, each tool
   call that needs a permission and that no rule of the run's settings allows.
-- `settings/claude/settings.json:111` sets `blockReadsOutsideWorkingDirectories`, so Claude
+- `settings/claude/settings.json:113` sets `blockReadsOutsideWorkingDirectories`, so Claude
   Code denies a Read call outside the working directories. In a read run, qory adds the
   artifact folder and the folder of destination clones to
   `permissions.additionalDirectories`. It allows Read and Edit in the artifact folder, and

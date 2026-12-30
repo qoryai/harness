@@ -72,6 +72,7 @@ const path = require('node:path');
 
 const git = require('../lib/git.cjs');
 const { agentModel } = require('../lib/run-lists.cjs');
+const secrets = require('../lib/secrets.cjs');
 const { appEnd, appStart } = require('../lib/runner.cjs');
 
 // The agents of Verify that matrix reads the model of, and the files that it writes.
@@ -339,8 +340,9 @@ module.exports = (lib) => {
   }
 
   // checkedOf returns the { state, text } of the criterion id in RESULTS of root, the artifact
-  // folder, or { reason } when it has none for commit. machines is as withoutMachine takes it.
-  function checkedOf(root, id, commit, machines) {
+  // folder, or { reason } when it has none for commit or a key in its line. machines is as
+  // withoutMachine takes it, and env is the environment of the session.
+  function checkedOf(root, id, commit, machines, env) {
     let data = null;
     try {
       data = JSON.parse(fs.readFileSync(path.join(root, RESULTS), 'utf8'));
@@ -356,6 +358,9 @@ module.exports = (lib) => {
       ? withoutMachine(machines, cleanLine(row.evidence)).trim() : '';
     if (!text || !STATES.includes(row.state)) {
       return { reason: `${RESULTS} has no entry with a state and evidence for ${id}.` };
+    }
+    if (secrets.scanLine(text, secrets.secretValues(env))) {
+      return { reason: `The line for ${id} in ${RESULTS} has a key.` };
     }
     return { state: row.state, text: cut(text, MAX_EVIDENCE) };
   }
@@ -470,7 +475,7 @@ module.exports = (lib) => {
       let got;
       const first = demo || checked ? null : down('first');
       if (checked) {
-        got = { ...checkedOf(root, criterion.id, commit, context.machine),
+        got = { ...checkedOf(root, criterion.id, commit, context.machine, io.env),
           proof: ledger ? byPages(evidence(), ledger, commit).proof
             : forPerson(evidence(), criterion.id, commit) };
       } else if (demo && ledger) got = byPages(evidence(), ledger, commit);

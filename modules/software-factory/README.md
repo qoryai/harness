@@ -37,8 +37,8 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
 | Part | What it is for |
 |---|---|
 | [`process.yaml`][] | The process template of a workspace: tracks, stages, gates. |
-| [Other skills][skills] | 37 skills to explore, plan, write, check and change code. |
-| [Agents][agents] | 32 agents: 11 write or plan, 18 review, 3 read or change code. |
+| [Other skills][skills] | 38 skills to explore, plan, write, check and change code. |
+| [Agents][agents] | 33 agents: 11 write or plan, 18 review, 4 read, check or change code. |
 | [Checks][checks] | Checks of 17 kinds of documents, and of the paths of a change. |
 | [`settings.json`][] | Claude Code permissions; no `.env` reads, no background tasks. |
 | [`credential-variables.json`][] | Secret names, such as `ANTHROPIC_*`, for the checks. |

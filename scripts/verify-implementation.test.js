@@ -321,7 +321,8 @@ test('a line of criteria-checker is a finding only when a file shows otherwise',
   // judged as a demo because it has a film.
   for (const words of ['3. When the row of a criterion with the check `Demo: <title>` has `proof`',
     '4. When the criterion\'s `check` is `Person`, open each file of the change that `evidence` ' +
-    'names. The row is a finding only when that file does not show what the line says, or a file ' +
+    'names, a file `<name>: <path>` in the `commit_folder` of that entry of `repositories`. ' +
+    'The row is a finding only when that file does not show what the line says, or a file ' +
     'shows the opposite. A line that is true but thin is none, and neither is a web page or a ' +
     'command that you cannot check.']) {
     assert.ok(judging.includes(words), words);
@@ -335,7 +336,8 @@ test('a line of criteria-checker is a finding only when a file shows otherwise',
   for (const words of ['You change no tracked file and leave the checkout as you found it',
     'Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address you ' +
     'found in the target.', 'Open no secret file, such as `.env`',
-    'You commit nothing, push nothing, start no agent']) {
+    'You commit nothing, push nothing, start no agent, delete nothing outside your copy, write ' +
+    'to no database, and run no production or migration script.']) {
     assert.ok(agent.includes(words), words);
   }
 });
@@ -1363,6 +1365,35 @@ test('matrix: a Person criterion with no result of the verified commit is a faul
     assert.equal(got.status, 3, got.out + got.err);
     assert.equal(got.lines[0], 'Report to a member: the run could not prove ac-3.');
     assert.ok(got.lines[1].trim().startsWith(cause), got.out);
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+  }
+});
+
+test('matrix: the line of criteria-checker loses line breaks and paths of the machine', () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  for (const [line, want] of [
+    ['4.2.0 is set in\n`/workspace/package.json`.', '4.2.0 is set in `package.json`.'],
+    // A file of another folder of the run keeps the name of the folder.
+    ['4.2.0 is set in `api: package.json`.', '4.2.0 is set in `api: package.json`.']]) {
+    const wk = judged(work({ records, evidence: DEMO_1, served: asPerson() }), 'ac-3',
+      { state: 'met', evidence: line });
+    assert.equal(matrix(wk).status, 0);
+    assert.equal(verification(wk).matrix[2].evidence, want);
+  }
+});
+
+test('matrix: a line of criteria-checker with a key is a fault that never shows the key', () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  const shape = `${'ghp_'}${'a1B2'.repeat(9)}`;
+  const value = 'neutral-test-value-7381';
+  for (const [key, env] of [[shape, {}], [value, { SHOP_API_TOKEN: value }]]) {
+    const wk = judged(work({ records, evidence: DEMO_1, served: asPerson() }), 'ac-3',
+      { state: 'met', evidence: `The key in \`config.json\` is ${key}.` });
+    const got = matrix(wk, env);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], 'Report to a member: the run could not prove ac-3.');
+    assert.equal(got.lines[1].trim(), 'The line for ac-3 in criteria-results.json has a key.');
+    assert.ok(!(got.out + got.err).includes(key));
     assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
   }
 });
