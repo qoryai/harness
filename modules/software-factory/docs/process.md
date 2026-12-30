@@ -965,7 +965,7 @@ holds them.
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),
   "The changed files of every folder"). `run locked` runs each locked check in its folder.
 - `notes` picks the role notes from the files of every folder
-  (`modules/core/skills/running-a-workflow/verbs/notes.cjs:128-160`, `:223-225`).
+  (`modules/core/skills/running-a-workflow/verbs/notes.cjs:128-171`, `:277-280`).
 
 ### What qory does in each folder
 

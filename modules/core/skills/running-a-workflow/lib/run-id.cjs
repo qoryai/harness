@@ -32,8 +32,15 @@ function runId(io, verb) {
 }
 
 // runQory returns the member qory of inputs.json in the harness home of io.plugin, or null,
-// as runId reads the file and with the same Missing.
+// as runInputs reads the file.
 function runQory(io, verb) {
+  const inputs = runInputs(io, verb);
+  return inputs === null ? null : inputs.qory;
+}
+
+// runInputs returns the object in inputs.json in the harness home of io.plugin, or null, as
+// runId reads the file and with the same Missing.
+function runInputs(io, verb) {
   const home = io && io.plugin ? pluginHome(io.plugin) : null;
   if (home === null) {
     if (io && io.homeless === 'outside') return null;
@@ -75,7 +82,7 @@ function runQory(io, verb) {
   if (typeof qory.run_id !== 'string' || qory.run_id === '') {
     throw fault(`${INPUTS} has no member qory.run_id, which qory writes`);
   }
-  return qory;
+  return data;
 }
 
 // reviewReports returns the folder of the reports of a review session,
@@ -95,4 +102,4 @@ function reviewPoints(qory) {
   return reports === null ? null : path.join(reports, 'session');
 }
 
-module.exports = { reviewPoints, reviewReports, runId, runQory };
+module.exports = { reviewPoints, reviewReports, runId, runInputs, runQory };

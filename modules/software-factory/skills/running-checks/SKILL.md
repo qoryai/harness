@@ -142,7 +142,7 @@ Before the first check of a session, `run` runs the install command of `qory.yam
 When `run` exits with 3 and its first line starts with "Report to a member that the install
 command", the main session ends the run as "A failed install" of
 `running-a-software-workflow` lists, and an agent reports `Blocked: the install command of
-qory.yaml failed`.
+qory.yaml failed`, the developer as its stop conditions list.
 
 In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
 lists, the checkout can have Build's commits. Then no check runs. Each `run` exits 0 with

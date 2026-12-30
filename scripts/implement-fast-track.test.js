@@ -418,12 +418,21 @@ test('the developer takes ## Track with the points of feedback as the approved p
   }
   contains(text, 'Run only `run lint --inputs <path>` and `run build --inputs <path>`');
   contains(text, 'and for these kinds also `run types`, `run targeted` with no path and, with ' +
-    'locked checks, `run locked`. Repair your change until each is green before you report. When ' +
-    'the only red left is a locked check that fails though its criterion is met, report ' +
+    'locked checks, `run locked`. Repair your change until each is green before you report. Make ' +
+    'the whole change, also when you know that a check is wrong. When the only red left is a ' +
+    'locked check that fails though its criterion is met, also in `run targeted`, report ' +
     '`Blocked: the check of <ac-N> is wrong: <why>`, with `<why>` in at most 20 plain words, ' +
     'with no path and no quotes. When you cannot repair another red one, such as with no `test` ' +
-    'command, a variable that is not set, or an undo, report `done` with its last line under ' +
+    'command, a variable that is not set, ' +
+    'or an undo, report `done` with its last line under ' +
     '"Checks:", and the session ends the run:');
+  // Catches: a version update that stops at an install that fails on its old lockfile.
+  contains(text, '- `a version update`: also `command`. Write the lockfile again, as "Change ' +
+    'commands" of `running-checks` lists, before you run a check.');
+  contains(stop, '- If the first line of a `run` or `command` starts with "Report to a member ' +
+    'that the install command", report `Blocked: the install command of qory.yaml failed`. But ' +
+    'when you changed a manifest or a version and did not write the lockfile again yet, first ' +
+    'write it, then run the check again.');
   assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
 });
 
