@@ -289,12 +289,13 @@ module.exports = (lib) => {
       // the testcases of the check's file alone, and only a failed testcase of that file
       // catches the fault.
       const folder = lib.placeholders(row.command).includes('{folder}');
+      const words = runner.planWords('targeted', { alone: true });
       const once = (name) => runner.targeted({ cwd: dest, command: row.command, resultFile,
         format: row.format || 'none', rerun: row.rerun, values: picked.values, minutes,
         deadline, cap,
         allowed: (one) => one === check, only: folder ? check : null,
         logOf: (at) => record.log(`${name}-${at}`), env, minuteMs: io.minuteMs,
-        proc: io.proc, plugin: io.plugin, words: runner.planWords('targeted', { alone: true }) });
+        proc: io.proc, memoryEvents: io.memoryEvents, plugin: io.plugin, words });
       // noProof writes the record of a probe that proves nothing for reason, the fix and the
       // cause, and prints it.
       const noProof = (data, reason) => {
@@ -339,6 +340,10 @@ module.exports = (lib) => {
         { env: io.env, set: { GIT_CEILING_DIRECTORIES: temporary } });
       const after = once('after');
       if (changedRepository({ after: after.state })) return NO_PROOF;
+      // A run that ran out of memory is no evidence about the fault.
+      if (after.result.oomKilled) {
+        return noProof({ after: after.state, oom_killed: true }, words.oom());
+      }
       // The run with the patch gets what the first run left of the limit. A timeout is no
       // evidence about the fault: the fault may be caught, or the run may only be slow.
       if (after.timedOut) {

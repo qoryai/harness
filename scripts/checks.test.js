@@ -7409,14 +7409,16 @@ function changeCheckout(more = {}) {
 // changeCall runs checks.cjs command with argv in checkout, in a walled run unless walled is
 // false, with settings as the object software-factory of inputs.json and the members of qory
 // in its qory, and returns the result of call.
-function changeCall(plugin, checkout, argv, { walled = true, env = {}, settings, qory = {} } = {}) {
+function changeCall(plugin, checkout, argv, { walled = true, env = {}, settings, qory = {},
+  memoryEvents } = {}) {
   const inputs = path.join(tmp, `change-inputs-${++folders}.json`);
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: settings === undefined
     ? {} : { 'software-factory': settings }, ...qory } }));
   const artifacts = path.join(tmp, `change-artifacts-${++folders}`);
   fs.mkdirSync(artifacts);
   const got = call({ cwd: checkout, plugin, artifacts: [artifacts], walled: () => walled,
-    env: { PATH: process.env.PATH, ...env } }, ['command', ...argv, '--inputs', inputs]);
+    memoryEvents, env: { PATH: process.env.PATH, ...env } },
+  ['command', ...argv, '--inputs', inputs]);
   return { ...got, artifacts };
 }
 
@@ -7604,17 +7606,46 @@ test('command: a change outside the writes of the row is red, with the path in t
   assert.equal(changeCall(plugin, dirty, ['add', 'left-pad']).status, 0);
 });
 
+// changeRecord returns the record of got, a call of changeCall.
+function changeRecord(got) {
+  const runs = path.join(got.artifacts, '.reports', 'runs');
+  return JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
+    .find((name) => name.endsWith('.json'))), 'utf8'));
+}
+
+test('command: a command, an install or a fetch that ran out of memory is red for it', () => {
+  // Each raises oom_kill of memory.events, as the kernel does, and exits 0.
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const events = path.join(tmp, 'change-memory-events');
+  const rise = `echo 'oom_kill 1' > ${events}`;
+  const memory = 'ran out of memory, and the system ended one of its processes.';
+  const run = (qory, command) => {
+    fs.writeFileSync(events, 'oom_kill 0\n');
+    const got = changeCall(command || plugin, changeCheckout({ '.gitignore': 'deps/\n' }),
+      ['add', 'left-pad'], { qory, memoryEvents: events });
+    assert.equal(got.status, 1, got.out);
+    return { first: got.findings[0], record: changeRecord(got) };
+  };
+  const own = run({}, changeModules({ fake: [{ ...FAKE_ROWS[0],
+    command: `${rise}; ${FAKE_ROWS[0].command}` }] }));
+  assert.equal(own.first, 'Make the add command use less memory, then run it again. ' +
+    `It ${memory}`);
+  assert.deepEqual([own.record.exit, own.record.oom_killed, own.record.state], [0, true, 'red']);
+  const install = run({ commands: { install: rise } });
+  assert.ok(install.first.endsWith(`It ${memory}`), install.first);
+  assert.deepEqual([install.record.install[0].oom_killed, install.record.oom_killed],
+    [true, undefined]);
+  const fetch = run({ fetch: [rise] });
+  assert.ok(fetch.first.includes(`It ${memory}`), fetch.first);
+  assert.equal(fetch.record.fetch[0].oom_killed, true);
+});
+
 test('command: a change of a path of when runs each fetch command in order, else none', () => {
   // Catches: a session whose add of a newer tool version leaves the binaries of the older one,
   // so its tests fail, and a fetch after a command that changed no lockfile.
   const plugin = changeModules({ fake: FAKE_ROWS });
   const tool = (verb) => `${process.execPath} ${FAKE_TOOL} ${verb}`;
   const fetched = () => (fs.existsSync(FETCHED) ? fs.readFileSync(FETCHED, 'utf8') : '');
-  const recordOf = (got) => {
-    const runs = path.join(got.artifacts, '.reports', 'runs');
-    return JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
-      .find((name) => name.endsWith('.json'))), 'utf8'));
-  };
   fs.rmSync(FETCHED, { force: true });
   // add changes fake.lock, a path of its when: both fetch commands run in the checkout.
   const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
@@ -7623,7 +7654,7 @@ test('command: a change of a path of when runs each fetch command in order, else
   assert.equal(add.status, 0, add.out);
   const real = fs.realpathSync(checkout);
   assert.equal(fetched(), `${real}\n${real}\n`);
-  const record = recordOf(add);
+  const record = changeRecord(add);
   assert.deepEqual(record.fetch.map((one) => [one.command, one.exit]),
     [[tool('fetched'), 0], [tool('fetched'), 0]]);
   assert.equal(record.logs.length, 3);
@@ -7634,7 +7665,7 @@ test('command: a change of a path of when runs each fetch command in order, else
     { qory: { fetch: [tool('fetched')] } });
   assert.equal(generate.status, 0, generate.out);
   assert.equal(fetched(), '');
-  assert.deepEqual(recordOf(generate).fetch, []);
+  assert.deepEqual(changeRecord(generate).fetch, []);
   // A failed fetch makes the call red and stops the fetch commands after it.
   const failed = changeCall(plugin, changeCheckout({ '.gitignore': 'deps/\n' }),
     ['add', 'left-pad'], { qory: { fetch: [tool('fail'), tool('fetched')] } });
@@ -7643,7 +7674,7 @@ test('command: a change of a path of when runs each fetch command in order, else
     'command add\\. It exited 4\\. Its output is in \\.reports/runs/\\S+-1\\.log\\. .+ ' +
     'fetches the binaries of the installed versions\\.$'));
   assert.equal(fetched(), '');
-  const red = recordOf(failed);
+  const red = changeRecord(failed);
   assert.deepEqual(red.fetch.map((one) => [one.command, one.exit]), [[tool('fail'), 4]]);
   assert.equal(red.logs.length, 2);
   // A project with an install command: it runs after the change of the lockfile and before the
@@ -7656,7 +7687,7 @@ test('command: a change of a path of when runs each fetch command in order, else
       { qory: { commands: { install }, fetch: [needs] } });
     assert.equal(got.status, 0, got.out);
     assert.equal(fs.readFileSync(path.join(project, 'installed'), 'utf8'), one);
-    assert.deepEqual([recordOf(got).install, recordOf(got).fetch].map((list) =>
+    assert.deepEqual([changeRecord(got).install, changeRecord(got).fetch].map((list) =>
       list.map((each) => [each.command, each.exit])), [[[install, 0]], [[needs, 0]]]);
   }
   fs.rmSync(FETCHED, { force: true });

@@ -4972,6 +4972,36 @@ test('run targeted in the step checks says so too after a member\'s session took
     assert.equal(ends(), false);
   });
 
+// A run that ran out of memory shows no missing outcome, so it is not the failure that a new
+// check needs: with a failed test in the Result file, and when only the failed file, run again
+// alone, ran out of memory.
+test('run in the step checks: a check that ran out of memory did not fail as a new check must',
+  () => {
+    // The Rerun command starts alone.cjs, which raises oom_kill as the kernel does.
+    const w = work({ plan: PLAN.replace('| junit | none |',
+      '| junit | `node alone.cjs {file} {name}` |') });
+    const events = path.join(w.artifacts, 'memory-events');
+    const rise = `require('node:fs').writeFileSync(${JSON.stringify(events)}, 'oom_kill 1\\n');\n`;
+    const call = session(w, { memoryEvents: events });
+    begin(w, call);
+    writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+    const filed = RUNNER.replace(/classname="' \+ file \+ '"/g,
+      'classname="\' + file + \'" file="\' + file + \'"');
+    writeFile(w, 'alone.cjs', `${rise}process.exit(1);\n`);
+    for (const [runner, counts] of [[filed.replace("const cases", `${rise}const cases`), null],
+      [filed, { tests: 1, failed: 1, skipped: 0 }]]) {
+      fs.writeFileSync(events, 'oom_kill 0\n');
+      writeFile(w, 'check-runner.cjs', runner);
+      const ran = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
+      assert.equal(ran.status, 1, ran.out);
+      assert.ok(ran.lines.some((line) => line.startsWith('Make the targeted command use less ' +
+        'memory, ')), ran.out);
+      assert.match(ran.lines.at(-1), /: red[,.]/);
+      assert.ok(!ran.lines.at(-1).includes('as a new check must'), ran.out);
+      assert.deepEqual([recordOf(w, ran).oom_killed, recordOf(w, ran).counts], [true, counts]);
+    }
+  });
+
 // A failed test with no file in the result file is the check's only when the command ran the
 // check's path: a command of {folder} runs more than the check.
 test('run targeted in the step checks is red with no line of the step for an unnamed failure ' +

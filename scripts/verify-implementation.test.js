@@ -1386,6 +1386,23 @@ test('matrix: a check whose second run differs or has a file beside it is not me
   assert.equal(rows(verification(same)).at(-1)[1], 'met');
 });
 
+test('matrix: a run that ran out of memory differs from no other run, and stays the cause', () => {
+  // Catches: "Other changed files alter its test result." for a red that only memory caused.
+  const memory = 'The locked check of ac-4 ran out of memory.';
+  const short = { oom_killed: true, reasons: [memory] };
+  for (const [first, second] of [[check('ac-4', 'red', short), again('ac-4', 'green')],
+    [check('ac-4', 'green'), again('ac-4', 'red', short)]]) {
+    const wk = work({ records: [{ state: first.state, checks: [first] }], evidence: DEMO_1,
+      second: { state: second.state, checks: [second] } });
+    const got = matrix(wk);
+    assert.equal(got.status, 0, got.out + got.err);
+    const row = recordOf(wk).matrix.at(-1);
+    assert.equal(row.state, 'not_met');
+    assert.notEqual(row.evidence, CHANGED);
+    assert.ok(JSON.stringify(row.cause).includes(memory), JSON.stringify(row));
+  }
+});
+
 test('matrix: the record has the cause of a criterion that is not met, for Build', () => {
   // Catches: a cause that reaches only the session's output.
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,

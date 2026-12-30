@@ -270,9 +270,11 @@ module.exports = (lib) => {
     for (const command of commands) {
       const log = record.log(ran.length);
       const got = runner.fetch({ cwd: folder, when: `before ${verb}`, command, minutes, log, kind,
-        env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
+        env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc,
+        memoryEvents: io.memoryEvents });
       ran.push({ command, exit: got.result.exit, signal: got.result.signal,
         timed_out: Boolean(got.result.timedOut),
+        ...(got.result.oomKilled ? { oom_killed: true } : {}),
         seconds: Math.round((got.result.ms || 0) / 1000), log: path.basename(log) });
       if (got.findings.length) {
         findings = got.findings;
@@ -583,7 +585,8 @@ module.exports = (lib) => {
             format: one.row.format || 'none', rerun: one.row.rerun, minutes,
             logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
             allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, words,
-            minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin })),
+            minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc,
+            memoryEvents: io.memoryEvents, plugin: io.plugin })),
         work.top, limit.minutes[FULL]);
         if (!all.some((one) => one.skips.length)) return all;
         const step = buildStep(io);
@@ -611,7 +614,8 @@ module.exports = (lib) => {
           command: row.command, minutes, logOf: record.log, env: io.env,
           words: full ? runner.planWords('test', { key: FULL }) : undefined,
           resultFiles: full ? [...lib.resultFiles(io, work.top, place.name)] : [],
-          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
+          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc,
+          memoryEvents: io.memoryEvents });
       });
     }
     extra.clean_after = stays(io, work, plan);
@@ -658,6 +662,7 @@ module.exports = (lib) => {
       exit: result.result.exit,
       signal: result.result.signal,
       timed_out: Boolean(result.result.timedOut),
+      ...(result.result.oomKilled ? { oom_killed: true } : {}),
       seconds: Math.round((result.result.ms || 0) / 1000),
       counts: counts && { tests: counts.tests, failed: counts.failed, skipped: counts.skipped },
       reruns: result.reruns,
@@ -748,9 +753,10 @@ module.exports = (lib) => {
   // failure, in any file. A run that a record of the session has, with the same commit, folder and
   // command, does not run again. It returns { skipped, runs, unsure, added }: skipped has for each
   // row the testId of each test skipped at commit, runs the entries for the record, unsure for
-  // each row 'late' when no time was left, 'red' when the run gave no answer, else null, and
-  // added for each row the files of its skipped tests that commit does not have. app and appTop
-  // start the app as for the checkout, in the copy when appTop is null.
+  // each row 'late' when no time was left, 'oom' when the run ran out of memory, 'red' when it
+  // gave no other answer, else null, and added for each row the files of its skipped tests that
+  // commit does not have. app and appTop start the app as for the checkout, in the copy when
+  // appTop is null.
   // With step set, as buildStep returns it, a run with no answer is in runs too, with skipped
   // null, and is not tried again: with finished false, after a time-out or with no app, no run
   // starts at that commit for the folder; with finished true, none of the same command. A
@@ -796,11 +802,13 @@ module.exports = (lib) => {
           const got = runner.targeted({ cwd: copy, command: row.command, values,
             resultFile: row.resultFile, format: row.format || 'none', minutes,
             logOf: () => record.log(`start-${at + 1}`), env, allowed: () => false, tests: there,
-            minuteMs: io.minuteMs, deadline: ran[at].deadline, proc: io.proc, plugin: io.plugin,
-            skipsLater: true });
+            minuteMs: io.minuteMs, deadline: ran[at].deadline, proc: io.proc,
+            memoryEvents: io.memoryEvents, plugin: io.plugin, skipsLater: true });
           if (!got.counts || got.counts.mismatch || got.counts.failed || got.result.exit !== 0) {
-            if (got.timedOut) unsure[at] = 'late';
-            if (step) runs.push({ commit, name, command, skipped: null, finished: !got.timedOut });
+            const oom = got.result.oomKilled;
+            if (oom || got.timedOut) unsure[at] = oom ? 'oom' : 'late';
+            if (step) runs.push({ commit, name, command, skipped: null, finished: !got.timedOut,
+              ...(oom ? { oom_killed: true } : {}) });
             if (step && got.timedOut) break;
             continue;
           }
@@ -851,7 +859,8 @@ module.exports = (lib) => {
       const findings = [
         ...(added.length ? [words.skipped(added.length)] : []),
         ...(others.length ? [step ? words.unexplained(others.length, step.named(others))
-          : words.uncompared(others.length, unsure === 'late')] : []),
+          : unsure === 'oom' ? words.oom()
+            : words.uncompared(others.length, unsure === 'late')] : []),
         ...one.findings];
       return { ...one, old, state: 'red', findings, reasons: findings.flat(),
         unknown: one.unknown || one.counts.failed === 0 };
@@ -935,17 +944,19 @@ module.exports = (lib) => {
   // failedRight reports whether one, the result of a red run targeted of check, a path from
   // top, the top of the checkout, as runner.targeted returns it, with values, what filled the
   // command (lib.valuesOf), is the red run that a new check needs on the start commit: the
-  // row ran its command within the limit and wrote its Result file, with 1 test or more, none
-  // skipped, 1 failed or more, and no failed test in a file that the Result file names and
-  // that is not check. Many runners name no file of a test: a failed test with no file counts
-  // only when check is a value of the command, so that the command ran that file alone. A
-  // failed file that the Result file names ran again alone, and a green rerun made the run
-  // green.
+  // row ran its command within the limit and the memory of the container, and wrote its Result
+  // file, with 1 test or more, none skipped, 1 failed or more, and no failed test in a file
+  // that the Result file names and that is not check. Many runners name no file of a test: a
+  // failed test with no file counts only when check is a value of the command, so that the
+  // command ran that file alone. A failed file that the Result file names ran again alone, and
+  // a green rerun made the run green.
   // Only the log shows whether a test failed because the outcome is missing or from an error
   // of the check: an error element of JUnit can be either, and other formats have none.
   function failedRight(one, check, top, values) {
     if (one.state !== 'red' || !one.counts || one.counts.mismatch || one.counts.tests === 0 ||
-      one.counts.failed === 0 || one.counts.skipped > 0 || one.timedOut) return false;
+      one.counts.failed === 0 || one.counts.skipped > 0 || one.timedOut || one.unknown) {
+      return false;
+    }
     const own = path.normalize(check);
     const named = one.counts.failures.filter((test) => test.file !== null);
     if (named.some((test) => runner.relative(top, test.file) !== own)) return false;
@@ -973,6 +984,7 @@ module.exports = (lib) => {
       failed: ran.flatMap((one) => (one.state === 'red' ? one.failed : [])),
       result: { exit: (red || ran[0]).result.exit, signal: (red || ran[0]).result.signal,
         timedOut: ran.some((one) => one.result.timedOut),
+        oomKilled: ran.some((one) => one.result.oomKilled),
         ms: ran.reduce((all, one) => all + (one.result.ms || 0), 0) },
       unknown: ran.some((one) => one.unknown),
     };
@@ -1472,7 +1484,7 @@ module.exports = (lib) => {
       const got = runner.locked({ cwd: path.join(cwd, where.folder), criterion: check.criterion,
         command: where.command, resultFile: where.file, format: check.format, minutes,
         log: record.log(place), env, minuteMs: io.minuteMs, cap, proc: io.proc,
-        plugin: io.plugin });
+        memoryEvents: io.memoryEvents, plugin: io.plugin });
       byCheck[place] = got.findings;
       lost[place] = Boolean(got.unknown);
       return {
@@ -1480,6 +1492,7 @@ module.exports = (lib) => {
         command: check.command, state: got.state, reasons: got.reasons,
         exit: got.result.exit, signal: got.result.signal,
         timed_out: Boolean(got.result.timedOut),
+        ...(got.result.oomKilled ? { oom_killed: true } : {}),
         seconds: Math.round((got.result.ms || 0) / 1000),
         counts: got.counts && { tests: got.counts.tests, failed: got.counts.failed,
           skipped: got.counts.skipped },
@@ -1596,9 +1609,9 @@ module.exports = (lib) => {
     const before = (one) => firstOf(checks[results.indexOf(one)]);
     const again = results.filter((one) => one.ran);
     // A check with no result in either run, as when the app ended, has nothing to compare.
-    const noState = again.filter((one) => one.timed_out || one.no_result ||
+    const noState = again.filter((one) => one.timed_out || one.oom_killed || one.no_result ||
       one.reasons[0] === NOT_RUN || one.reasons[0] === UNSAFE || !before(one) ||
-      before(one).no_result);
+      before(one).no_result || before(one).oom_killed);
     const differs = again.filter((one) => !noState.includes(one) &&
       one.state !== before(one).state);
     // In Verify a result can differ with no file put back.
@@ -1611,8 +1624,10 @@ module.exports = (lib) => {
         'base commit, where a file that the base lacks is removed.',
       ...(one.put_back.length ? whole(line, one.put_back[0]) : [])];
     });
-    const slow = results.flatMap((one, at) => (one.timed_out || one.no_result
-      ? got.byCheck[at] : []));
+    // A first run that ran out of memory has its cause in its record.
+    const slow = results.flatMap((one, at) => (one.timed_out || one.oom_killed || one.no_result
+      ? got.byCheck[at] : one.ran && before(one) && before(one).oom_killed
+        ? [before(one).reasons] : []));
     const notRun = (reason) => again.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
     const same = again.length - differs.length - noState.length;

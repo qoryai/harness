@@ -57,7 +57,7 @@ The supervisor, `lib/supervise.cjs` of `running-a-software-workflow`, starts the
 each check, and each change command of the verb `command`, with the variables of the session
 that runs the verb, such as the `env` of `qory.yaml` and of each module. It adds
 `QORY_CHECK_MARK` and removes each variable that marks an agent
-(`skills/running-a-software-workflow/lib/supervise.cjs:42-49`, `:170`).
+(`skills/running-a-software-workflow/lib/supervise.cjs:48-55`, `:188`).
 `agent-variables.json` of `running-a-software-workflow` lists these variables per runtime,
 such as `CLAUDECODE` of Claude Code, and `AI_AGENT` for any runtime. An entry matches a
 whole name, so `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` passes. A new runtime is a new key of
@@ -70,6 +70,11 @@ show an upgrade notice when it finds such a variable.
 The serve command, which `preflight`, `demo` and `film` start, runs without these variables
 too. `serveEnv` also removes the run's credentials and the variables that a demo script
 types (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`).
+
+On Linux, the supervisor reads the count `oom_kill` of `/sys/fs/cgroup/memory.events` before and
+after each command. When the count rose, the check is red for lack of memory, also when the
+command exits 0. The count is that of the whole container, so a check is also red when another
+command ran out of memory during it.
 
 ## The ledger steps
 
@@ -590,7 +595,7 @@ while it scrolled.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1566-1572`, `:2022-2027`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1568-1574`, `:2024-2029`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -640,7 +645,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1566-1572`). With no colour, or
+form (`verbs/film.cjs:207-223`, `types/acceptance-lock.cjs:1568-1574`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -738,7 +743,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:360-376`, `:863-885`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:362-378`, `:872-894`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work
@@ -861,8 +866,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:412-454`, `:470-472`, `:487`,
-`:1666-1681`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:414-456`, `:472-474`, `:489`,
+`:1681-1696`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

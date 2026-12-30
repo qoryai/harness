@@ -1161,7 +1161,9 @@ module.exports = (lib) => {
     const line = lines.find((one) => one.startsWith('The output and the record are in')) || '';
     const id = /, as (\S+)\.$/.exec(line);
     const record = id && lib.readRecords(lib.artifactFolder(io)).find((one) => one.id === id[1]);
-    return record ? { state: record.state, exit: record.exit, line } : { state: null, line };
+    // The exit of a run that ran out of memory is no result of the check.
+    return record ? { state: record.state, exit: record.oom_killed ? null : record.exit, line }
+      : { state: null, line };
   }
 
   // draftPlan returns the build plan that lock writes the commands of a draft from, and that

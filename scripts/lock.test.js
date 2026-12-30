@@ -3320,6 +3320,27 @@ test('lock writes each command from the build plan; a lock new only in commands 
   assert.deepEqual(none.lines.slice(0, 3), ['Write the check of ac-4 again: its locked ' +
     'check gave no result with the build plan\'s new command.', `  Path: "${CHECK_PATH}"`,
   `  Command: node kill-runner.js ${CHECK_PATH}`]);
+  // Catches: a run out of memory that counts as the expected failure, or that asks for a
+  // failed_with of at least 1 when the command exits 0.
+  const events = path.join(work, '..', 'memory-events');
+  fs.writeFileSync(path.join(work, 'memory-runner.js'), 'require("node:fs").writeFileSync(' +
+    `${JSON.stringify(events)}, 'oom_kill 1\\n');\nprocess.argv.splice(2, 0, ` +
+    "process.argv[2]);\nrequire('./exit-runner.js');\n");
+  for (const code of [1, 0]) {
+    fs.writeFileSync(events, 'oom_kill 0\n');
+    const short = planAs(stored(artifacts(), 1, LOCK), PLAN.replace('`npm test --`',
+      `\`node memory-runner.js ${code}\``));
+    const file = path.join(short, 'acceptance-lock.json');
+    writeJson(file, LOCK);
+    const lacking = call({ cwd: work, artifacts: [short], env: fakeQory().env,
+      memoryEvents: events }, ['lock', file]);
+    exitsWith(lacking, 0);
+    assert.deepEqual(lacking.lines.slice(0, 3), none.lines.slice(0, 2).concat(
+      `  Command: node memory-runner.js ${code} ${CHECK_PATH}`));
+    assert.equal(lacking.lines.at(-1), 'Locked nothing: 1 finding on the draft.');
+    assert.deepEqual([records(short).at(-1).exit, records(short).at(-1).oom_killed], [code, true]);
+    assert.deepEqual(readJson(file), LOCK);
+  }
   // With a new command that fails with 2, the lock takes failed_with 2.
   const other = planAs(stored(artifacts(), 1, LOCK), exitRow(2));
   const two = lock(other, work, clone(LOCK));

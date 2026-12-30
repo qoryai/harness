@@ -123,12 +123,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
 
   // execute runs command with paths, or with args as its positional parameters, in cwd for at
   // most limitMs, with its output in log, as lib/supervise.cjs takes them. proc replaces
-  // /proc, the process table that the supervisor reads, only in a test. With interrupt true, a
-  // command that reaches limitMs gets SIGINT first.
-  function execute({ cwd, command, paths, args, limitMs, log, env, proc, interrupt }) {
+  // /proc, the process table that the supervisor reads, and memoryEvents the memory.events that it
+  // reads, only in a test. With interrupt true, a command that reaches limitMs gets SIGINT first.
+  function execute({ cwd, command, paths, args, limitMs, log, env, proc, interrupt,
+    memoryEvents }) {
     const ran = childProcess.spawnSync(process.execPath, [SUPERVISOR], {
-      input: JSON.stringify({ command, paths, args, cwd, limitMs, log, proc, interrupt }), env,
-      encoding: 'utf8',
+      input: JSON.stringify({ command, paths, args, cwd, limitMs, log, proc, interrupt,
+        memoryEvents }), env, encoding: 'utf8',
       timeout: limitMs + WAIT_MS, killSignal: 'SIGTERM',
     });
     try {
@@ -202,6 +203,14 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   const faster = (name, alone) => (name !== 'targeted'
     ? `Split the ${name} command into faster commands.`
     : `${alone ? 'Make' : `${FEWER}, or make`} the targeted command faster.`);
+  // The finding of a command name that ran out of memory. targeted and test run only tests, so
+  // they can run fewer at the same time. The first line has at most 100 characters, so that
+  // sentence goes on in the next line.
+  const OOM = 'ran out of memory, and the system ended one of its processes.';
+  const oomOf = (name) => (['targeted', 'test'].includes(name)
+    ? [`Make the ${name} command use less memory, such as with fewer tests at the same time,`,
+      `then run it again. It ${OOM}`]
+    : [`Make the ${name} command use less memory, then run it again.`, `It ${OOM}`]);
   const planWords = (name, { key = KEYS(name), file: planFile = null, alone = false } = {}) => ({
     timeout: (minutes) => [minutes < MOST
       ? `${name === 'targeted' && !alone ? FEWER : `Make the ${name} command faster`}, or ` +
@@ -255,6 +264,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       'result file has no failed test.'],
     escaped: (count) => [`Make the ${name} command end every process that it starts, then run ` +
       `${name} again.`, escapedLine(count)],
+    oom: () => oomOf(name),
   });
   const lockedWords = (criterion) => {
     const check = `the locked check of ${criterion}`;
@@ -293,7 +303,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       escaped: (count) => [`Fix the code so that ${check} ends every process that it starts.`,
         escapedLine(count)],
       oom: () => [`Make the code that ${check} runs use less memory, or report to a member.`,
-        `${Check} ran out of memory, and the step container stopped it.`],
+        `${Check} ${OOM}`],
       noResult: (place, why) => [`Report to a member: the step results lack the result of ` +
         `${check}.`, `${place} ${why}, so the check has no result.`],
       otherStep: (place, id) => [`Report to a member: the result of ${check} is of another ` +
@@ -482,18 +492,20 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // reasons, counts, reruns, result, logs, results, failed, timedOut }, with findings and reasons
   // as found returns them, results the copies of keepResult of every run, and failed that of the
   // first run, which has every failed test: timedOut is true when a run ran past the deadline, or
-  // the deadline came before the reruns. With only, a test file below cwd, each run is judged by
-  // the testcases of that file alone, as judge does with only. minuteMs is the milliseconds of a
-  // minute, and proc the process table: only a test sets them. plugin is the plugin folder, and
-  // words the findings, as judge takes them. When the first run is stopped, its finding lists the
-  // files of passedFiles. With skipsLater, the caller judges the skipped tests of the first run:
-  // skips lists { key, file } of each, file null when the result file does not name it, and no
-  // finding or state counts them. deadline is the time at which every command of the row stops.
+  // the deadline came before the reruns. When a run alone runs out of memory, no other starts,
+  // result has oomKilled true and unknown is true. With only, a test file below cwd, each run is
+  // judged by the testcases of that file alone, as judge does with only. minuteMs is the
+  // milliseconds of a minute, and proc and memoryEvents the files that execute takes: only a test
+  // sets them. plugin is the plugin folder, and words the findings, as judge takes them. When the
+  // first run is stopped, its finding lists the files of passedFiles. With skipsLater, the caller
+  // judges the skipped tests of the first run: skips lists { key, file } of each, file null when
+  // the result file does not name it, and no finding or state counts them. deadline is the time at
+  // which every command of the row stops.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000, rerun = null,
-    deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
-    plugin, words = planWords('targeted'), skipsLater = false,
+    deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, memoryEvents,
+    only = null, plugin, words = planWords('targeted'), skipsLater = false,
   }) {
     const inFile = only === null ? null : (one) => relative(cwd, one) === only;
     const capped = cap < limitEnd;
@@ -509,7 +521,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       const before = stamp(file);
       const limitMs = Math.max(deadline - Date.now(), 1);
       const result = execute({ cwd, command: text, paths: [], args, limitMs, log, env, proc,
-        interrupt });
+        interrupt, memoryEvents });
       const after = stamp(file);
       const judged = (some) => judge({ result, before, after, resultFile, format, minutes,
         capped, only: inFile, secretsOf: () => values, plugin, words, excused: some });
@@ -535,7 +547,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       results: [...first.copies], failed: [...first.copies],
       skips: skips.map((one) => ({ key: one.key, file: fileOf(one) })),
       timedOut: Boolean(first.result.timedOut) };
-    if (first.result.timedOut) {
+    if (first.result.timedOut && !first.result.oomKilled) {
       const reader = interrupt && first.written && readers.readersOf(plugin).readerOf(format);
       const counts = reader && reader.counts(first.written.text);
       const passed = passedFiles({ rows, cases: counts && !counts.mismatch ? counts.cases : [],
@@ -622,6 +634,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       out.logs.push(again.log);
       out.results.push(...again.copies);
       if (again.result.timedOut) out.timedOut = true;
+      if (again.result.oomKilled) {
+        out.result = { ...out.result, oomKilled: true };
+        out.unknown = true;
+        return finish([...first.findings, words.oom()]);
+      }
       const passed = new Set(again.counts ? again.counts.cases
         .filter((test) => test.state === 'passed').map((test) => test.key) : []);
       const same = one.tests.every((test) => passed.has(test.key));
@@ -656,14 +673,14 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // keepResult of resultFiles, the Result files that the command can write.
   function fast({
     cwd, kind, command, minutes, logOf, env, words = planWords(kind), verb = kind,
-    minuteMs = 60000, cap = Infinity, proc, resultFiles = [],
+    minuteMs = 60000, cap = Infinity, proc, memoryEvents, resultFiles = [],
   }) {
     const log = logOf(0);
     const before = resultFiles.map((file) => stamp(path.join(cwd, file)));
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
-      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc, memoryEvents });
     const results = resultFiles.map((file, at) => keepResult(at ? logOf(`0-${at}`) : log,
       unlinked(cwd, file, freshOf(before[at], stamp(path.join(cwd, file)))))).filter(Boolean);
     const lost = exitReason(words, result, minutes, capped);
@@ -682,7 +699,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // folder, as judge takes it.
   function locked({
     cwd, criterion, command, resultFile, format, minutes, log, env, minuteMs = 60000,
-    cap = Infinity, proc, plugin,
+    cap = Infinity, proc, memoryEvents, plugin,
   }) {
     needFormat(format);
     const file = path.join(cwd, resultFile);
@@ -690,7 +707,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
-      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc, memoryEvents });
     const after = stamp(file);
     const copy = keepResult(log, unlinked(cwd, resultFile, freshOf(before, after)));
     return { result, log, copy, ...judge({ result, before, after, resultFile, format,
@@ -941,6 +958,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       escaped: (count) => [`Report to a member: command ${name} leaves processes running.`,
         `${count === 1 ? '1 process' : `${count} processes`} of the command still ran after ` +
         'SIGKILL.'],
+      oom: () => oomOf(name),
     };
   };
 
@@ -950,12 +968,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // { state, findings, result }: green only when it exits 0.
   function change({
     cwd, name, command, args, takes = false, minutes, log, env, minuteMs = 60000,
-    cap = Infinity, proc,
+    cap = Infinity, proc, memoryEvents,
   }) {
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: args,
-      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc, memoryEvents });
     const reason = exitReason(changeWords(name, takes), result, minutes, capped) ||
       (result.exit === 0 ? null : [`Fix what command ${name} reports in its output, then run ` +
         `it again.\nIt exited ${result.exit}.`]);
@@ -973,11 +991,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // of a red fetch is a report, and a red install ends the run as a point: each runs once, so
   // a call again runs none.
   function fetch({ cwd, when, command, minutes, log, env, minuteMs = 60000, cap = Infinity,
-    proc, kind = 'fetch' }) {
+    proc, memoryEvents, kind = 'fetch' }) {
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
-      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc, memoryEvents });
     const cause = kind === 'install' ? (text) => [INSTALL_FIX, text]
       : (text) => [`Report to a member that a fetch failed ${when}.`,
         `${text} ${lib.cut(command, 60)} fetches the binaries of the installed versions.`];
@@ -990,6 +1008,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       signal: (signal) => cause(`It ended on the signal ${signal}.`),
       escaped: (count) => cause(`${count === 1 ? '1 process' : `${count} processes`} of the ` +
         'command still ran after SIGKILL.'),
+      oom: () => cause(`It ${OOM}`),
     }, result, minutes, capped) || (result.exit === 0 ? null
       : cause(`It exited ${result.exit}. Its output is in .reports/runs/` +
         `${path.basename(log)}.`));

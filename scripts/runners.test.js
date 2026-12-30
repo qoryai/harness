@@ -67,10 +67,21 @@ const TOKEN = `ghp_${'A1b2C3d4E5'.repeat(4)}`;
 // classname: vitest from the top of the checkout, playwright from tests/, its testDir. cut and
 // cutfail fail every file, and alone, tests/b.test.js never ends and each other file passes
 // with cut and fails again with cutfail.
+// OOM is the code of a test tool that raises oom_kill of the memory.events file FAKE_OOM, as the
+// kernel does when it ends a process for lack of memory: in each call, or with FAKE_OOM_AT only in
+// that call, counted from 1.
+const OOM = `
+if (process.env.FAKE_OOM) {
+  const calls = process.env.FAKE_OOM + '.calls';
+  fs.appendFileSync(calls, 'x');
+  const at = fs.readFileSync(calls, 'utf8').length;
+  if ([undefined, String(at)].includes(process.env.FAKE_OOM_AT)) fs.writeFileSync(process.env.FAKE_OOM, 'oom 9\\noom_kill ' + at + '\\n');
+}
+`;
 const RUNNER = `
 const fs = require('fs');
 const path = require('path');
-const mode = process.env.FAKE_MODE || 'real';
+${OOM}const mode = process.env.FAKE_MODE || 'real';
 if (mode === 'git') {
   const ran = require('child_process').spawnSync('git', ['rev-parse', '--git-dir']);
   fs.writeFileSync(process.env.FAKE_COUNT, String(ran.status));
@@ -272,7 +283,7 @@ const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
 // another plugin folder. capMs makes it a call in a run (verifyRun) with that cap of a shell
 // call, or with null no cap. The call itself gets DECOY as QORY_HARNESS_HOME.
 function call(dir, argv, { env: more = {}, minuteMs, cwd = dir, artifacts = ['.qory/artifacts'], capMs,
-  callStart = Date.now(), proc, plugin, everySkip, walled } = {}) {
+  callStart = Date.now(), proc, memoryEvents, plugin, everySkip, walled } = {}) {
   let out = '';
   let err = '';
   const first = watch();
@@ -293,6 +304,8 @@ function call(dir, argv, { env: more = {}, minuteMs, cwd = dir, artifacts = ['.q
     minuteMs,
     // A folder in place of /proc, the process table that the supervisor reads.
     proc,
+    // A file in place of /sys/fs/cgroup/memory.events, whose oom_kill the supervisor reads.
+    memoryEvents,
     // The mark of a call from lock.
     everySkip,
     // The time from which the cap counts, in place of the start of the process.
@@ -1578,7 +1591,7 @@ test('run --start: in fix-failed-checks, it is the commit before the fix', () =>
 // FAKE_RAN. With FAKE_NOFILE the result file names no file. A line "stop" skips every test of the
 // run and exits 1, as a tool does whose setup fails, and a line "wait" makes the run take 10 s.
 const MARKS = `const fs = require('fs');
-const files = process.argv.slice(2);
+${OOM}const files = process.argv.slice(2);
 fs.appendFileSync(process.env.FAKE_RAN, JSON.stringify([process.cwd(), files]) + '\\n');
 const lines = files.flatMap((file) => fs.readFileSync(file, 'utf8').split('\\n').filter(Boolean)
   .map((line) => [file, ...line.split(' ')]));
@@ -7551,6 +7564,176 @@ test('run: an exit that a shell gives for a signal is the signal', () => {
   for (const code of [128, 144]) assert.doesNotMatch(lines(code, 0).join(' '), /signal/);
 });
 
+// short returns the options of call for a command that runs OOM: oom_kill of a new memory.events
+// starts at 0 and rises in each call of the command, or only in the call at.
+let events = 0;
+function short(at, env = {}) {
+  events += 1;
+  const file = path.join(tmp, `memory-events-${events}`);
+  fs.writeFileSync(file, 'low 0\noom 0\noom_kill 0\noom_group_kill 0\n');
+  return { memoryEvents: file, env: { FAKE_OOM: file,
+    ...(at === undefined ? {} : { FAKE_OOM_AT: String(at) }), ...env } };
+}
+// OUT_OF_MEMORY returns the finding of the command name that ran out of memory.
+const OUT_OF_MEMORY = (name) => (name === 'lint'
+  ? ['Make the lint command use less memory, then run it again.', '  It ran out of memory, and the ' +
+    'system ended one of its processes.']
+  : [`Make the ${name} command use less memory, such as with fewer tests at the same time,`,
+    '  then run it again. It ran out of memory, and the system ended one of its processes.']);
+
+test('run: a command that ran out of memory is red for it, also when it exits 0', () => {
+  // Catches: a killed process of a command that the agent takes for a fault in the code, and a
+  // green check of a command that went on without the killed process.
+  const dir = checkout();
+  const inputs = inputsFile(commandsIn({ lint: 'node tool/memory.js' }));
+  write(dir, 'tool/memory.js', "const fs = require('fs');\n" +
+    'if (process.env.FAKE_AFTER) fs.writeFileSync(process.env.FAKE_OOM, process.env.FAKE_AFTER);\n' +
+    'if (process.env.FAKE_WAIT) setInterval(() => {}, 1000);\n' +
+    'else process.exitCode = Number(process.env.FAKE_EXIT);\n');
+  const file = path.join(tmp, 'memory-events');
+  // lint runs the command, which writes after to the file of before, null for no file.
+  const lint = (exit, before, after, { env = {}, ...more } = {}) => {
+    fs.rmSync(file, { force: true });
+    if (before !== null) fs.writeFileSync(file, before);
+    return call(dir, ['run', 'lint', '--inputs', inputs], { memoryEvents: file, ...more,
+      env: { FAKE_OOM: file, FAKE_AFTER: after, FAKE_EXIT: String(exit), ...env } });
+  };
+  for (const exit of [1, 0, 137]) {
+    const got = lint(exit, 'oom 2\noom_kill 2\n', 'oom 3\noom_kill 3\n');
+    assert.equal(got.status, 1, got.out);
+    assert.deepEqual(got.lines.slice(0, 2), OUT_OF_MEMORY('lint'));
+    assert.deepEqual([lastRecord(dir).state, lastRecord(dir).oom_killed], ['red', true]);
+  }
+  // A command that the limit stops after a process of it ran out of memory.
+  const slow = lint(0, 'oom_kill 0\n', 'oom_kill 1\n', { env: { FAKE_WAIT: '1' }, minuteMs: 50 });
+  assert.deepEqual(slow.lines.slice(0, 2), OUT_OF_MEMORY('lint'));
+  assert.deepEqual([lastRecord(dir).timed_out, lastRecord(dir).oom_killed], [true, true]);
+  // No rise, no file before the command, no file at all, and no count: as with no such file.
+  for (const [before, after] of [['oom 2\noom_kill 2\n', 'oom 3\noom_kill 2\noom_group_kill 1\n'],
+    [null, 'oom_kill 1\n'], [null, ''], ['oom 0\n', 'oom 1\n']]) {
+    const green = lint(0, before, after);
+    assert.equal(green.status, 0, green.out);
+    assert.match(green.lines.at(-1), /: green\.$/);
+    assert.equal(Object.hasOwn(lastRecord(dir), 'oom_killed'), false);
+    const red = lint(2, before, after);
+    assert.equal(red.lines[0], 'Fix what the lint command reports, then run lint again.');
+  }
+});
+
+test('run targeted: a run that ran out of memory gives no result of the tests', () => {
+  const dir = checkout();
+  const targeted = (options) => call(dir, ['run', 'targeted', 'tests/a.test.js'], options);
+  // The Result file is green and the command exits 0.
+  const first = targeted(short());
+  assert.equal(first.status, 1, first.out);
+  assert.deepEqual(first.lines.slice(0, 2), OUT_OF_MEMORY('targeted'));
+  assert.match(first.lines.at(-1), /: red\.$/);
+  assert.deepEqual([lastRecord(dir).oom_killed, lastRecord(dir).exit, lastRecord(dir).counts],
+    [true, 0, null]);
+  // A failed test that runs out of memory when it runs alone did not fail again.
+  write(dir, 'tests/b.test.js', "throw new Error('b');\n");
+  write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
+  const again = call(dir, ['run', 'targeted', 'tests/a.test.js', 'tests/b.test.js'], short(2));
+  assert.equal(again.status, 1, again.out);
+  assert.deepEqual(again.lines.slice(0, 4), ['Fix the code or the test of each failed test, then ' +
+    'run targeted again.', '  2 of 2 tests failed.', ...OUT_OF_MEMORY('targeted')]);
+  assert.doesNotMatch(again.out, /failed again/);
+  assert.deepEqual([lastRecord(dir).oom_killed, lastRecord(dir).logs.length], [true, 2]);
+  // Two rows: the first is green, and the second ran out of memory.
+  const two = tools([UNIT, targetedRow('e2e', 'e2e/**', 'node tool/runner.js {path}')
+    .replace('out/e2e.xml', 'out/junit.xml')]);
+  const rows = call(two, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js'], short());
+  assert.equal(rows.status, 1, rows.out);
+  assert.deepEqual(rows.lines.slice(0, 2), OUT_OF_MEMORY('targeted'));
+  assert.deepEqual([lastRecord(two).oom_killed, lastRecord(two).groups.map((one) => one.state)],
+    [true, ['green', 'red']]);
+});
+
+test('run targeted: a run on the start commit that ran out of memory gives no answer on a skip', () => {
+  // Catches: "Remove each skip" for a skip that may be old, when only the memory was short.
+  const old = { 'a.js': ['pass one', 'skip two'] };
+  const repo = skipRepo(old);
+  const { env, memoryEvents } = short(2);
+  const got = repo.run(['tests/a.js'], { env, memoryEvents });
+  assert.deepEqual([got.status, got.ran.length], [1, 2], got.out);
+  assert.deepEqual(got.lines.slice(0, 2), OUT_OF_MEMORY('targeted'));
+  // A step of Build can explain the skip, and its record has the cause.
+  const step = building(skipRepo(old));
+  const more = short(2);
+  const named = step.run(['tests/a.js'], more);
+  assert.deepEqual(named.lines.slice(0, 3), UNCOMPARED(1, ['tests/a.js']), named.out);
+  const [start] = lastRecord(step.dir).start_skips;
+  assert.deepEqual([start.skipped, start.oom_killed], [null, true]);
+});
+
+test('run locked: a check that ran out of memory is red for it, and has no second result', () => {
+  const lines = ['Make the code that the locked check of ac-1 runs use less memory, or report to ' +
+    'a member.', '  The locked check of ac-1 ran out of memory, and the system ended one of ' +
+    'its processes.'];
+  const dir = lockedCheckout();
+  const got = call(dir, ['run', 'locked', 'ac-1'], short());
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), lines);
+  const [check] = lastRecord(dir).checks;
+  assert.deepEqual([check.state, check.exit, check.oom_killed, check.counts],
+    ['red', 0, true, null]);
+  // Catches: a second run that counts as red, which is a difference from the green first run.
+  const { dir: again } = againCheckout();
+  commitFiles(again, 'plant', { 'checks/runner-settings': 'pass\n' });
+  const second = twice(again, short());
+  assert.equal(second.status, 1, second.out);
+  assert.deepEqual(second.lines.slice(0, 2), lines);
+  assert.match(second.lines.at(-1), /: 0 same, 0 different, 1 with no result\.$/);
+  assert.equal(lastRecord(again).checks[0].oom_killed, true);
+  // Catches: "Put back <file>" when the first run was red only for memory, and the second is
+  // green.
+  const { dir: first } = againCheckout();
+  commitFiles(first, 'fix', { 'src/login.js': 'exports.ok = true;\n', 'checks/notes': 'x\n' });
+  const red = call(first, ['run', 'locked'], short());
+  assert.deepEqual([red.status, ...red.lines.slice(0, 2)], [1, ...lines], red.out);
+  const green = call(first, ['run', 'locked', '--second-run']);
+  assert.equal(green.status, 1, green.out);
+  assert.deepEqual(green.lines.slice(0, 2), lines);
+  assert.doesNotMatch(green.out, /Put back/);
+  assert.match(green.lines.at(-1), /: 0 same, 0 different, 1 with no result\.$/);
+  assert.equal(lastRecord(first).checks[0].state, 'green');
+});
+
+test('probe: a run that ran out of memory proves nothing', () => {
+  // Catches: a planted fault that counts as caught because the run with it ran out of memory.
+  const dir = checkout();
+  const file = '.qory/artifacts/p.patch';
+  const probe = (options) => call(dir, ['probe', file, 'targeted', 'tests/a.test.js'], options);
+  for (const sum of ['b + a', 'a - b']) {
+    write(dir, file, PATCH('exports.add = (a, b) => a + b;', `exports.add = (a, b) => ${sum};`));
+    const got = probe(short(2));
+    assert.equal(got.status, 4, got.out);
+    assert.deepEqual(got.lines.slice(0, 2), OUT_OF_MEMORY('targeted'));
+    const record = lastRecord(dir);
+    assert.deepEqual([record.before, record.after, record.oom_killed, record.state],
+      ['green', 'red', true, 'no proof']);
+  }
+  const first = probe(short(1));
+  assert.equal(first.status, 4, first.out);
+  assert.deepEqual(first.lines.slice(2, 4).map((line) => line.trim()),
+    OUT_OF_MEMORY('targeted').map((line) => line.trim()));
+  assert.deepEqual([lastRecord(dir).before, lastRecord(dir).state], ['red', 'no proof']);
+});
+
+test('run targeted: an install that ran out of memory stops the call with its cause', () => {
+  const dir = checkout();
+  const home = fs.mkdtempSync(path.join(tmp, 'install-memory-'));
+  const plugin = composed.runHome(home, { install: 'node tool/runner.js' });
+  const { env, memoryEvents } = short();
+  const got = call(dir, ['run', 'targeted', '--inputs', path.join(home, 'inputs.json')], { plugin,
+    memoryEvents, env: { ...env, HOME: home, QORY_RUN_ID: 'run_1' } });
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Report to a member that the install command of ' +
+    'qory.yaml failed, so no check ran.', '  It ran out of memory, and the system ended one of ' +
+    'its processes.']);
+  assert.equal(lastRecord(dir).install[0].oom_killed, true);
+});
+
 // NAMES writes the names of its environment, one per line, to the file FAKE_NAMES.
 const NAMES = "require('fs').writeFileSync(process.env.FAKE_NAMES, " +
   "Object.keys(process.env).sort().join('\\n'));\n";
@@ -7884,10 +8067,11 @@ const copies = () => fs.readdirSync(temporary)
   .filter((name) => name.startsWith('qory-second-run-'));
 
 // twice runs run locked and then run locked --second-run in dir, and returns the second call.
-function twice(dir, { first = 0, env = {}, inputs = [], minuteMs } = {}) {
+function twice(dir, { first = 0, env = {}, inputs = [], minuteMs, memoryEvents } = {}) {
   const one = call(dir, ['run', 'locked', ...inputs]);
   assert.equal(one.status, first, one.out);
-  return call(dir, ['run', 'locked', '--second-run', ...inputs], { env, minuteMs });
+  return call(dir, ['run', 'locked', '--second-run', ...inputs], { env, minuteMs,
+    memoryEvents });
 }
 
 // moveLock sets the commit of acceptance-lock version 1 of dir, and the base of its put-back,
@@ -9271,7 +9455,7 @@ test('run locked in Verify: a stopped step, a Result file that qory did not copy
   assert.equal(oom.status, 1, oom.out);
   assert.deepEqual(oom.lines.slice(0, 2), ['Make the code that the locked check of ac-1 runs ' +
     'use less memory, or report to a member.', '  The locked check of ac-1 ran out of memory, ' +
-    'and the step container stopped it.']);
+    'and the system ended one of its processes.']);
   assert.deepEqual([lastRecord(dir).checks[0].oom_killed, lastRecord(dir).checks[0].signal],
     [true, 9]);
 });
