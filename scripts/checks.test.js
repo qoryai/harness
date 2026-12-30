@@ -14817,8 +14817,8 @@ test('a refused call of the checks script runs once more before the run stops', 
   const oneLine = (file) => fs.readFileSync(file, 'utf8').replace(/\s+/g, ' ');
   const text = oneLine(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'));
   const retry = text.indexOf('When a call of the checks script is refused or exits with 2, run ' +
-    'it once more exactly as your skills write it, with no word added. The next rule counts ' +
-    'only when that call is refused or exits with 2 too.');
+    'it once more exactly as your skills write it, with no word added. Then apply the ' +
+    'next rule to the result of that second call only.');
   const stop = text.indexOf('When the checks script exits with 2 or 3, cannot run or is refused');
   assert.ok(retry > 0 && retry < stop, `${retry} ${stop}`);
   const skills = fs.readdirSync(MODULES, { recursive: true })
@@ -14826,9 +14826,14 @@ test('a refused call of the checks script runs once more before the run stops', 
   assert.ok(skills.length > 0);
   for (const file of skills) {
     // A period inside a command, as in checks.cjs, ends no sentence.
-    const found = oneLine(path.join(MODULES, file))
-      .match(/step end(?:(?!\. ).)*? for the (?:path of|review file).{0,40}/);
+    const words = oneLine(path.join(MODULES, file));
+    const found = words.match(/step end(?:(?!\. ).)*? for the (?:path of|review file).{0,40}/);
     assert.equal(found && found[0], null, file);
+    // A stop of another skill at a refused call waits for the second try too.
+    if (path.basename(path.dirname(file)) === 'running-a-workflow') continue;
+    const early = words.split('. ').filter((sentence) => /checks script/.test(sentence) &&
+      /\brefused\b/.test(sentence) && !/second try/.test(sentence));
+    assert.deepEqual(early, [], file);
   }
 });
 

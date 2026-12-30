@@ -4469,7 +4469,8 @@ test('the skill takes the pictures before the submission, and no exit of a call 
     'When each push of step 3 exited with 0, run each line `Withdraw: <arguments>` of the last ' +
       'call of step 2',
     'write "The run could not withdraw older pictures: "');
-  contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
+  contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 3 or 4, or with 2 ' +
+    'also on the second try that "Failures" of `running-a-workflow` lists, but in ' +
     '"The demos of the final code" and "Pictures", end the run');
   // The developer lists the pages in each step, not only on the fast track.
   contains(agent('software-developer'), 'In every step whose change shows on a screen, list its ' +

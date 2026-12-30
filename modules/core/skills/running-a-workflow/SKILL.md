@@ -132,8 +132,8 @@ in plain words, and `<runtime>` is the name of your runtime. Its
 in Workspace settings > Model."
 
 When a call of the checks script is refused or exits with 2, run it once more exactly as your
-skills write it, with no word added. The next rule counts only when that call is refused or
-exits with 2 too.
+skills write it, with no word added. Then apply the next rule to the result of that second
+call only.
 
 When the checks script exits with 2 or 3, cannot run or is refused, except for `fixes`,
 `findings open` and an exit with 3 that another skill of your workflow names, push nothing

@@ -124,11 +124,11 @@ the questions writer with the artifact folder and the time.
    commit>` and `<skill folder>/checks.cjs diff --from <start commit> --uncommitted`.
    `<start commit>` is the `commit` of the entry of `qory.start_commits` whose `path` is the
    working folder. Leave out of both git outputs each path under `.qory/`.
-   Then run `<skill folder>/checks.cjs step end checks done`, also when no file changed. It
-   takes no path, and prints that of the review file. When it prints a line on the
-   draft or on a listed file, such as "Write acceptance-lock.json as valid JSON.", or the line
-   "Undo each change that no report of the writer lists under "Files:", or list it there.",
-   do with it as step 8 lists for a line of `lock`.
+   Then run `<skill folder>/checks.cjs step end checks done` with no path and no `--report`,
+   also when no file changed: it prints the path of the review file. When it prints a line on
+   the draft or on a listed file, such as "Write acceptance-lock.json as valid JSON.", or the
+   line "Undo each change that no report of the writer lists under "Files:", or list it
+   there.", do with it as step 8 lists for a line of `lock`.
    Run `notes` for the reviewer as for the writer. Before each start, run
    `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 2`,
    where `<n>` is the pass that `step begin` printed in step 3, such as

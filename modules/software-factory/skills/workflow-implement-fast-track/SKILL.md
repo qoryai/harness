@@ -394,7 +394,8 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 
 ## Failures
 
-A failure of an agent and an exit of the checks script with 2, 3 or 4, but in "Pictures" and
-in step 8 of "The order of the run", end the run as "Failures" of `running-a-workflow`
-lists, with "The change" as the work, and "the build report" as the step of `report-build`.
+A failure of an agent and an exit of the checks script with 3 or 4, or with 2 also on the
+second try that "Failures" of `running-a-workflow` lists, but in "Pictures" and in step 8 of
+"The order of the run", end the run as that section lists, with "The change" as the work, and
+"the build report" as the step of `report-build`.
 After `step begin` and before `step end`, run `step end <step> failed` first.

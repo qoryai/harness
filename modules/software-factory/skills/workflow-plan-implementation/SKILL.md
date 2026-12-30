@@ -72,8 +72,8 @@ plan reviewer, the scenario writer and the questions writer.
    `step end plan failed`, push nothing, and end as "Stops on the spec" of
    `running-a-software-workflow` lists for each such line. With 2 or 3, end as "Failures"
    lists for the checks script.
-6. Run `<skill folder>/checks.cjs step end plan done`. It takes no path, and prints that of
-   the review file. Count each start of the plan reviewer with
+6. Run `<skill folder>/checks.cjs step end plan done` with no path and no `--report`: it
+   prints the path of the review file. Count each start of the plan reviewer with
    `plan-implementation-<n>-plan-reviewer` as `<name>`, where `<n>` is the pass that
    `step begin` printed in step 2, such as 2 for "Run plan as pass 2".
    Start ${qory:agents/plan-reviewer} with the input file's path, the artifact folder, the
@@ -112,8 +112,8 @@ end of each `step` call; after "Nothing to revert", go on with the next folder.
    - With exit 1, run `step end revert failed`, start no agent, push nothing, and end as
      "Points" lists, with one `run_again` point and no `fix`: "The Fast track change is
      still on the branch: the commit where the branch started was not found."
-   - With exit 2 or 3, run `step end revert failed`, and end as "Failures" lists for the
-     checks script.
+   - With exit 3, or exit 2 also on the second try that "Failures" of `running-a-workflow`
+     lists, run `step end revert failed`, and end as "Failures" lists for the checks script.
 
 ## Folders of the run
 

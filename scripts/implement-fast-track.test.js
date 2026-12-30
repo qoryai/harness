@@ -365,9 +365,10 @@ test('a change that shows on a screen never stops the run, and the session takes
   assert.doesNotMatch(oneLine(text), /\bscreens\b|go on with|skip|step-files|Pictured|Picture due/);
   assert.doesNotMatch(oneLine(WORKFLOW), /takes? no picture yet|has no `serve` row/);
   contains(agent('software-developer'), 'so that the session runs `film pages` for them');
-  // The section "Failures" ends the run on an exit 2, 3 or 4 of the checks script, and lists
-  // the calls of "Pictures" as the exception.
-  contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
+  // The section "Failures" ends the run on an exit 3 or 4 of the checks script, or on a second
+  // exit 2, and lists the calls of "Pictures" as the exception.
+  contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 3 or 4, or with 2 ' +
+    'also on the second try that "Failures" of `running-a-workflow` lists, but in ' +
     '"Pictures" and in step 8 of "The order of the run", end the run');
   // No rule of the skill ends the run on a changed screen, and none asks for a demo scenario.
   assert.doesNotMatch(WORKFLOW, /demo scenario|mockup/i);

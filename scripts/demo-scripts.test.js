@@ -1801,8 +1801,8 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     '10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>`');
   inText(SCRIPTING, 'With a fault line that starts with "Keep the script of"',
     'when a line starts with "Push the frozen script"', 'Otherwise run', 'a run makes 2',
-    'With no fault line, run `<skill folder>/checks.cjs step end <step> done`. It takes ' +
-      'no path, and prints that of the review file.');
+    'With no fault line, run `<skill folder>/checks.cjs step end <step> done` with ' +
+      'no path and no `--report`: it prints the path of the review file.');
   inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
     '"Start check-reviewer", do step 1, then go on from step 5.',
     'When it starts with "Push the frozen script", copy the pushed file',
@@ -1826,7 +1826,8 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'Review a script that changes after its review again.');
   // The review file is read after each review, before the run and the push of the script.
   inText(SCRIPTING, 'With `blocked`, run `step end <step> failed`, and end as "Failures" lists. ' +
-    'Run the same `step end` again, and do no step 6 to 9 while it prints ' +
+    'After any other review, run `step end <step> done` again, with no path and no ' +
+    '`--report`, and do no step 6 to 9 while it prints ' +
     'a line that starts with "Start check-reviewer" or "Fix the blocking findings".',
     '8. Run `<skill folder>/checks.cjs demo run <id>',
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more.',

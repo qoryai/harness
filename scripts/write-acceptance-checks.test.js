@@ -5507,8 +5507,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   says(reviewer, 'the review file, at the path that the run gives you, and your report, at the ' +
     'path that the run gives.');
   says(reviewer, 'Write it as the section "The review file" of `reviewing-drafts` lists');
-  says(order, '`<skill folder>/checks.cjs step end checks done`, also when no file changed. It ' +
-    'takes no path, and prints that of the review file.');
+  says(order, '`<skill folder>/checks.cjs step end checks done` with no path and no ' +
+    '`--report`, also when no file changed: it prints the path of the review file.');
   says(order, 'a line on the draft or on a listed file, such as "Write acceptance-lock.json as ' +
     'valid JSON.", or the line "Undo each change that no report of the writer lists under ' +
     '"Files:", or list it there.", do with it as step 8 lists for a line of `lock`.');

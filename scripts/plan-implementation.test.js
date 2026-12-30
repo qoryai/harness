@@ -116,6 +116,9 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
     'Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.',
     'run `step end revert done`, then `<qory> artifact pull build-ledger`', 'Run no `git push`.',
     'run `step end revert failed`, start no agent, push nothing',
+    // The step stays open for the second try of a call with wrong arguments.
+    'With exit 3, or exit 2 also on the second try that "Failures" of `running-a-workflow` ' +
+      'lists, run `step end revert failed`, and end as "Failures" lists for the checks script.',
     'one `run_again` point and no `fix`: "The Fast track change is still on the ' +
       'branch: the commit where the branch started was not found."']) {
     assert.ok(revert.includes(words), words);
@@ -188,8 +191,8 @@ test('each new agent has its guardrails, stop conditions and expected output, an
 test('each change of the plan is reviewed again, also after the last review', () => {
   const order = section(skill('workflow-plan-implementation'), 'The order of the run')
     .replace(/\s+/g, ' ');
-  assert.ok(order.includes('6. Run `<skill folder>/checks.cjs step end plan done`. It takes no ' +
-    'path, and prints that of the review file.'));
+  assert.ok(order.includes('6. Run `<skill folder>/checks.cjs step end plan done` with no ' +
+    'path and no `--report`: it prints the path of the review file.'));
   assert.ok(order.includes('After each start of the planner, do steps 5 and 6 again, also when ' +
     'the plan did not change'));
   assert.ok(order.includes('After each review, run the same `step end` again, ' +
