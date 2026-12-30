@@ -56,7 +56,9 @@ change`, `a tests-only change` and `a removal of unused code`.
 5. With a line "Went back: <path>" of `fixes`, go on with step 6, and in "The step", give
    `step begin` one more file, `<path>`, and the developer the "Fix first:" lines above that
    line, then "The branch lost this part, with its tests: make it again, also when a point of
-   feedback asked for it." Otherwise run
+   feedback asked for it." When one of those lines is "Fix first: The acceptance checks must
+   be written again.", give the developer none of them, and not "The branch lost this part".
+   With no line "Went back:", run
    `<skill folder>/checks.cjs film pages --way start --inputs <inputs>`. With 2 or 3, end
    as "Failures" lists for the checks script. Its one line is the way of this session:
    - "Way: build": go on with step 6.
@@ -97,8 +99,9 @@ change`, `a tests-only change` and `a removal of unused code`.
    answer of` ends the run as "A blocked answer" of `running-a-software-workflow` lists,
    with `step end <step> failed --report <file>` as its step 1. One that starts with
    `Blocked: cannot be built:` ends the step as "A part that cannot be built" there lists.
-   Any other `blocked` report in a kind with tests ends the step as "A step that fails"
-   lists, in `a version update` also one that "A failed install" of
+   One that starts with `Blocked: the check of` in a kind with tests ends the run as "A
+   wrong check" lists. Any other `blocked` report in a kind with tests ends the step as "A
+   step that fails" lists, in `a version update` also one that "A failed install" of
    `running-a-software-workflow` lists. Any other `blocked` report: run `step end <step>
    failed --report <file>`, then end as "Failures" lists. When the report lists a change
    under "Changed:", do "A change an agent made" of `running-a-software-workflow` before
@@ -164,6 +167,13 @@ pushes nothing of the change:
 git -C '<checkout>' reset -q
 git -C '<checkout>' stash push --include-untracked -- ':/' ':!/[.]qory' ':!/[.]qory/*'
 ```
+
+## A wrong check
+
+Run `step end <step> failed --report <file>`, with the report of the developer and
+`--attempt <agent>,developer,thinking`. Start no agent again, do no later step, and skip "The
+submission". Write no `points.json`, run no verdict command, and end with "The build stopped,
+because the acceptance checks must be written again."
 
 ## A point of feedback
 

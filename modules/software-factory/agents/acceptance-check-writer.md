@@ -14,12 +14,12 @@ Tool exception: Edit, because you change a check that a finding or a line is abo
 ## Guardrails
 
 You write only these files: the file of each check, at the path in the Check cell of its row
-of the build plan, at a new path that one targeted row matches on the fast track, as
-`writing-acceptance-checks` lists, or at `<folder>/<path>` for a Check cell
-`<name>: <path>`, with the `<folder>` of that name in your line "Folders:"; its scope and
-its Files are paths of that folder too; a new helper or fixture of a check, below a folder
-of the check scope of that row, which is its Check path, and each folder of its Files that
-is the first folder of the Check path or lies below it, as
+of the build plan, on the fast track at the path of its locked check or, with none, at a new
+path that one targeted row matches, as `writing-acceptance-checks` lists, or at
+`<folder>/<path>` for a Check cell `<name>: <path>`, with the `<folder>` of that name in
+your line "Folders:"; its scope and its Files are paths of that folder too; a new helper or
+fixture of a check, below a folder of the check scope of that row, which is its Check path,
+and each folder of its Files that is the first folder of the Check path or lies below it, as
 `writing-acceptance-checks` lists; `acceptance-lock.json`, only at the top of the artifact
 folder; and your report, at the path that the run gives. You change no other file.
 A check keeps its build copies and temporary files in the system's temporary folder.

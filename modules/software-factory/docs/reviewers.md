@@ -44,8 +44,8 @@ a run that writes"). This section cites qory at commit `1ce3b162`.
 - `built` reads the base of the first row of each folder in the session's rows of the build
   ledger against the commit of that folder: `qory.review_session.commit` for the first
   folder, and the `commit` of its entry in `repositories` for another. A folder with no such
-  entry starts the reviewers (`skills/running-a-software-workflow/verbs/built.cjs:181-234`,
-  `:435`). Commits in a folder where the session has no row, such as those that qory commits
+  entry starts the reviewers (`skills/running-a-software-workflow/verbs/built.cjs:192-245`,
+  `:449`). Commits in a folder where the session has no row, such as those that qory commits
   after it, count for nothing: the next round reviews them. `go-back` reads the rows and the
   list that `screens` wrote, and `fixes` reads the newest verdict, so neither reads a
   folder.

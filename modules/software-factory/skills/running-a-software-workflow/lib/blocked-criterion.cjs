@@ -24,9 +24,9 @@
 // developer, for the start of Build, so the check at the end asks for that point in place of
 // the answer point. For the other causes, a session of implement-plan records no verdict,
 // and the next session, of review-implementation, records the point with the verb go-back,
-// so neither check asks for a point for a line of a developer or the debugger there. In a
-// session of any other workflow, or of one that the checks cannot read, each line keeps its
-// question.
+// as a session of review-fast-track does for a locked check that is wrong, so neither check
+// asks for a point for a line of a developer or the debugger there. In a session of any other
+// workflow, or of one that the checks cannot read, each line keeps its question.
 'use strict';
 
 const fs = require('node:fs');
@@ -309,8 +309,9 @@ module.exports = (lib) => {
       `that check since the lock that Verify ran, and ${lacks} An older record does not count.`;
   }
 
-  // review returns a result for a session of review-implementation that did not send the stage
-  // back to its plan although the facts ask for it: a failed row of the last implement-plan
+  // review returns a result for a session of review-fast-track that did not send the stage back
+  // for a locked check that is wrong, and for a session of review-implementation that did not
+  // send it back to its plan although the facts ask for it: a failed row of the last implement-plan
   // session with a line that go-back reads, acceptance checks lost in the store (lost of
   // lib/stored-locks.cjs, read within the time of io), or a line of screens in
   // .notes/screen-files.txt. A store that cannot be read is a result with its line and no point.
@@ -326,7 +327,7 @@ module.exports = (lib) => {
     const stops = facts.stops(io, io.root);
     const stopped = Boolean(stops) &&
       (stops.criteria.size + stops.answers.size + stops.screens.length +
-        stops.files.length + stops.limits.length + stops.lost.length) > 0;
+        stops.files.length + stops.limits.length + stops.lost.length + stops.wrong.size) > 0;
     let screens = [];
     const list = path.join(io.root, SCREEN_LIST);
     if (facts.mine(io, list)) {
@@ -347,13 +348,17 @@ module.exports = (lib) => {
         '\nA step of this run has a part that cannot be built, and this session did not stop ' +
         'for it.', point: 'A part that a person asked for can\'t be built.' }];
     }
-    if (name !== 'review-implementation') return [];
     const sent = isObject(body) && body.verdict === 'changes-requested' &&
       ((Array.isArray(body.points) && body.points.some((point) => isObject(point) &&
         point.action === 'go_back')) || facts.mine(io, path.join(io.root, GO_BACK_POINTS)));
     if (sent) return [];
     const back = 'Run checks.cjs go-back --inputs <inputs>, as step 3 of ' +
-      'workflow-review-implementation lists.\n';
+      `workflow-${name} lists.\n`;
+    if (name !== 'review-implementation') {
+      return stopped ? [{ line: `${back}The last implement-fast-track session stopped on a wrong ` +
+        'acceptance check, and this session recorded no go_back point.',
+      point: 'The acceptance checks must be written again.' }] : [];
+    }
     const point = 'The build needs a change to its plan.';
     if (stopped) {
       return [{ line: `${back}A step of the last implement-plan session stopped on a change ` +

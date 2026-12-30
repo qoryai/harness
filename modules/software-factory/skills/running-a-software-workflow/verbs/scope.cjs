@@ -300,13 +300,14 @@ module.exports = (lib) => {
   }
 
   // newChecks returns why(file): the line of a path that fastChecks may not take, though a
-  // targeted row matches it, or null. Each check of the fast track is a new regular file outside
+  // targeted row matches it, or null. Each check of the fast track is a regular file outside
   // the sensitive areas of the track (trackLists), as implement-fast-track's proof reads them:
   // the commits of write-acceptance-checks become the run's start, which that proof never
-  // reads. A path at from, the base, is no new file, a deleted one included. A path in now, the
-  // paths changed now, is read on disk, any other in the tree of HEAD. Each line follows a
-  // finding, indented by two spaces, so it has at most 98 characters.
-  function newChecks(io, given, planned, work, from, paths, now) {
+  // reads. The file is new, or in locked, the files of the checks of the newest lock, which the
+  // step may write again. Another path at from, the base, is refused, a deleted one included. A
+  // path in now, the paths changed now, is read on disk, any other in the tree of HEAD. Each line
+  // follows a finding, indented by two spaces, so it has at most 98 characters.
+  function newChecks(io, given, planned, work, from, paths, now, locked) {
     const values = secrets.secretValues(io.env);
     const modes = (commit) => new Map((commit && paths.length ? git.names(git.ok(Missing,
       work.top, ['ls-tree', '-r', '-z', '--full-tree', commit, '--', ...paths],
@@ -325,9 +326,9 @@ module.exports = (lib) => {
     };
     return (file) => {
       const line = (text) => fitted(secrets.shown(file, values), text, 98);
-      if (before.has(file)) {
-        return line((name) => `${name} is at the base: each check of the fast track is a new ` +
-          'file.');
+      if (before.has(file) && !locked.has(file)) {
+        return line((name) => `${name} is at the base: a check of the fast track is a new file ` +
+          'or a locked one.');
       }
       if (!regular(file)) {
         return line((name) => `${name} is no regular file: each check of the fast track is one.`);
@@ -382,7 +383,11 @@ module.exports = (lib) => {
     // A path that is also uncommitted is judged by the scope of the step, as it is changed again.
     const now = new Set(changed);
     const checks = fastChecks(plan, given.step, start);
-    const why = checks ? newChecks(io, given, planned, work, base, counted, now) : () => null;
+    // The locked checks of the proof are those of the run's repository, the working folder.
+    const locked = new Set(checks && place.name === '.' ? lib.proposalTrack(contextOf(io, given,
+      planned), start.track).locked.map((one) => one.path) : []);
+    const why = checks ? newChecks(io, given, planned, work, base, counted, now, locked)
+      : () => null;
     const also = alsoOf(io, planned, work, start, base, plan, given.step, place.name, merge, why);
     // request is true when the files of the change request are all the scope: with no build
     // plan in the folder of the source, and for --plan in the folder of a named one.

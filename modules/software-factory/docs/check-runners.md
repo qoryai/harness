@@ -120,7 +120,7 @@ step `checks`, a changed path that no report of the writer lists is a finding in
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
 (`skills/running-a-software-workflow/lib/ledger.cjs:204-275`). `built` reads the rows of
-each folder (`skills/running-a-software-workflow/verbs/built.cjs:225-234`). `revert-attempt
+each folder (`skills/running-a-software-workflow/verbs/built.cjs:236-245`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
 source, goes back to the `base` of the attempt's first row in that folder, the rows of
@@ -131,7 +131,7 @@ refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:239-250`,
 `skills/running-a-software-workflow/lib/feedback.cjs:170-197`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
-track (`skills/running-a-software-workflow/verbs/scope.cjs:208-224`, `:404-408`). So
+track (`skills/running-a-software-workflow/verbs/scope.cjs:208-224`, `:409-413`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
 `small-change` and `fix:p<N>` of `implement-fast-track` have no folder: `step begin` records
 the head of each other folder of the run in their member `folder_bases`, a list of `folder`
@@ -154,7 +154,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:509`, `:557-558`, `:592-593`, `:762-772`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:514`, `:562-563`, `:597-598`, `:767-777`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:23`). `probe` prints it as its last
@@ -265,7 +265,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:252-255`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:253-256`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:29-36`, `:89-98`).
@@ -277,7 +277,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:273-287`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:274-288`).
 
 The changes that count:
 
@@ -318,14 +318,14 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:232-251`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:233-252`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:221-223`), so its line goes out then in any round.
+    registry lists (`:222-224`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -827,15 +827,15 @@ reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
 judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:164-166`, `:357-364`, `:399-402`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:164-166`, `:358-365`, `:404-407`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:545-554`). In a run of
+(`skills/running-a-software-workflow/verbs/scope.cjs:550-559`). In a run of
 `write-acceptance-checks` on the fast track, they take only each new regular file outside
 the sensitive areas that a `targeted` row of the proposal matches: its commits become the
 run's start, which that proof never reads
-(`skills/running-a-software-workflow/verbs/scope.cjs:302-339`). A row whose Test files list a
+(`skills/running-a-software-workflow/verbs/scope.cjs:302-340`). A row whose Test files list a
 file also matches each path in its folder with the same name from the first dot, when no
 row's Test files match that path (`skills/running-a-software-workflow/lib/plan.cjs`,
 `matcher`). In a session the verb runs
