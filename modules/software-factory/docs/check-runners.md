@@ -71,6 +71,11 @@ The serve command, which `preflight`, `demo` and `film` start, runs without thes
 too. `serveEnv` also removes the run's credentials and the variables that a demo script
 types (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`).
 
+On Linux, the supervisor reads the count `oom_kill` of `/sys/fs/cgroup/memory.events` before and
+after each command. When the count rose, the check is red for lack of memory, also when the
+command exits 0. The count is that of the whole container, so a check is also red when another
+command ran out of memory during it.
+
 ## The ledger steps
 
 `step begin`, `step end` and `resume` lock `.reports/build-ledger.json.lock` and

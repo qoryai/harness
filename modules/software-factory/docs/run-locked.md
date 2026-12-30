@@ -15,7 +15,9 @@ check shows only a change that is still on disk.
 The only guard against such a change in this repository is the stop at the end of each
 check. The supervisor of the command stops its process group and, on Linux, each process
 with the mark of the check. So a process left running by accident does not change a file
-during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-19`).
+during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-19`). A check
+during which a process of the container ran out of memory is red, as
+[the environment of a check](check-runners.md#the-environment-of-a-check) describes.
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
 their commands, as `skills/checking-acceptance-checks/SKILL.md:31-118` lists. It reads

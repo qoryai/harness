@@ -166,7 +166,7 @@ module.exports = (lib) => {
     const ran = runner.change({ cwd: path.join(top, at), name: row.name,
       command: change.filled(row, home), args: given, takes: Boolean(row.arguments), minutes,
       log: record.log(0), env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
-      proc: io.proc });
+      proc: io.proc, memoryEvents: io.memoryEvents });
     const after = change.snapshot(top, io.env);
     const changed = change.changedPaths(before.prints, after.prints);
     const findings = [...ran.findings.map((one) => one.join('\n'))];
@@ -189,9 +189,11 @@ module.exports = (lib) => {
         const log = record.log(later.install.length + later.fetch.length + 1);
         const got = runner.fetch({ cwd: top, when: `after command ${row.name}`, command, kind,
           minutes: kind === 'install' ? limit.minutes.full_suite : minutes, log, env: io.env,
-          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
+          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc,
+          memoryEvents: io.memoryEvents });
         later[kind].push({ command, exit: got.result.exit, signal: got.result.signal,
           timed_out: Boolean(got.result.timedOut),
+          ...(got.result.oomKilled ? { oom_killed: true } : {}),
           seconds: Math.round((got.result.ms || 0) / 1000), log: log.split('/').pop() });
         if (got.findings.length) {
           findings.push(...got.findings.map((one) => one.join('\n')));
@@ -208,7 +210,9 @@ module.exports = (lib) => {
       changed_count: changed.length, state,
       reasons: findings.flatMap((one) => one.split('\n')), limit_minutes: minutes,
       limit_source: limit.source, exit: ran.result.exit, signal: ran.result.signal,
-      timed_out: Boolean(ran.result.timedOut), seconds: Math.round((ran.result.ms || 0) / 1000),
+      timed_out: Boolean(ran.result.timedOut),
+      ...(ran.result.oomKilled ? { oom_killed: true } : {}),
+      seconds: Math.round((ran.result.ms || 0) / 1000),
       logs: [record.log(0).split('/').pop(), ...[...later.install, ...later.fetch]
         .map((one) => one.log)], ...later, at: new Date().toISOString() });
     io.print([...findings, record.line], `Ran command ${row.name} of ${module}: ${state}, ` +

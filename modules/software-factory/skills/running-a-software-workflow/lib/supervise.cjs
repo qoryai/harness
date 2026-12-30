@@ -1,9 +1,9 @@
 // The supervisor of one command of a check, which lib/runner.cjs starts with node and waits
-// for. It reads { command, paths, args, cwd, limitMs, log, proc, interrupt } as JSON on stdin, runs
-// `sh -c '<command> "$@"' sh <paths>`, or with args `sh -c '<command>' sh <args>`, so that the
-// command reads args as $1, $2 and on, in a new process group, with stdout and stderr in the
-// file log, and stops the whole group at limitMs: SIGTERM, then SIGKILL 5 seconds later. When
-// the command exits, it stops what the command left running in the group.
+// for. It reads { command, paths, args, cwd, limitMs, log, proc, interrupt, memoryEvents } as JSON
+// on stdin, runs `sh -c '<command> "$@"' sh <paths>`, or with args `sh -c '<command>' sh <args>`,
+// so that the command reads args as $1, $2 and on, in a new process group, with stdout and stderr
+// in the file log, and stops the whole group at limitMs: SIGTERM, then SIGKILL 5 seconds later.
+// When the command exits, it stops what the command left running in the group.
 //
 // With interrupt true, the group first gets SIGINT at limitMs, as Ctrl+C sends it, and up to 5
 // seconds to end, so that a test tool writes its result file. SIGTERM comes after that. A shell
@@ -23,10 +23,16 @@
 // or AI_AGENT. A tool that acts otherwise for an agent, such as a dev server that stops to
 // show a notice, then acts in a check as on a person's machine.
 //
-// It prints { exit, signal, timedOut, error, ms, escaped } as JSON on stdout, the one line
-// it prints: escaped counts the marked processes that still ran after the SIGKILL. A shell
+// It prints { exit, signal, timedOut, error, ms, escaped, oomKilled } as JSON on stdout, the one
+// line it prints: escaped counts the marked processes that still ran after the SIGKILL. A shell
 // that waits for the command, such as dash on Ubuntu, gives a signal as the exit 128 plus
 // its number, so the exits 129 to 143 count as the signals 1 to 15.
+//
+// oomKilled is true when the kernel ended a process for lack of memory between the start of the
+// command and this line, also when the command then exits 0: the count oom_kill in memoryEvents
+// rose. memoryEvents is /sys/fs/cgroup/memory.events on Linux; only a test sets it. The count is
+// that of the whole container, so a process of another command counts too. With no such file or
+// count, oomKilled is false.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -41,6 +47,15 @@ const POLL = 100;
 const KILL_ROUNDS = 10;
 const MARK = 'QORY_CHECK_MARK';
 const AGENT_VARIABLES = new Set(Object.values(require('../agent-variables.json')).flat());
+
+// oomKills returns the count oom_kill of file, a memory.events of a cgroup, or NaN for none.
+function oomKills(file) {
+  try {
+    return Number(/^oom_kill (\d+)$/m.exec(fs.readFileSync(file, 'utf8'))[1]);
+  } catch {
+    return NaN;
+  }
+}
 
 // commandEnv returns env without each variable of AGENT_VARIABLES, matched by its whole name,
 // and with MARK set to value.
@@ -111,6 +126,8 @@ function main() {
   const out = fs.openSync(spec.log, 'w');
   const proc = spec.proc === undefined ? (process.platform === 'linux' ? '/proc' : null)
     : spec.proc;
+  const memoryEvents = spec.memoryEvents === undefined
+    ? (process.platform === 'linux' ? '/sys/fs/cgroup/memory.events' : null) : spec.memoryEvents;
   const value = crypto.randomBytes(16).toString('hex');
   const marks = proc ? marker(proc, value) : { marked: () => [], signal: () => {} };
   let child;
@@ -156,7 +173,8 @@ function main() {
   const report = (result) => {
     if (done) return;
     done = true;
-    fs.writeSync(1, `${JSON.stringify({ ...result, timedOut, ms: Date.now() - started })}\n`);
+    fs.writeSync(1, `${JSON.stringify({ ...result, timedOut, ms: Date.now() - started,
+      oomKilled: oomKills(memoryEvents) > killsBefore })}\n`);
     process.exit(0);
   };
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
@@ -168,6 +186,7 @@ function main() {
   }
   const shell = spec.args ? ['-c', spec.command, 'sh', ...spec.args]
     : ['-c', `${spec.command} "$@"`, 'sh', ...spec.paths];
+  const killsBefore = oomKills(memoryEvents);
   child = childProcess.spawn('/bin/sh', shell, {
     cwd: spec.cwd, detached: true, stdio: ['ignore', out, out],
     env: commandEnv(process.env, value),

@@ -8,6 +8,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A check that runs out of memory now says so: "Make the targeted command use less memory, such as
+  with fewer tests at the same time, then run it again. It ran out of memory, and the system ended
+  one of its processes." It is red also when the command goes on and exits 0, and it never counts
+  as the failed test that a new acceptance check needs. The same holds for the change commands,
+  the install and the fetch. Before, the agent saw only "Killed" or a crashed browser and looked
+  for a fault in the code. When two commands run at the same time and one runs out of memory, the
+  other is red too.
 - Each workflow of the `software` stack that starts a reviewer and has no `review_group` lists
   its reviewers under `reviewers` in `qory-stack.yaml`. A run on a machine does nothing with
   the list. A qory without this key refuses the stack.
