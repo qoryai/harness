@@ -28,9 +28,9 @@ for its report (`modules/core/skills/running-a-workflow/SKILL.md:27`).
 
 ## Files with secrets
 
-`settings/claude/settings.json:100-103` denies Read of `.env` and `.env.*`, at the top
+`settings/claude/settings.json:102-105` denies Read of `.env` and `.env.*`, at the top
 folder and in any folder, for the run and its agents. A Read deny also stops Edit and Write.
-Four rules with `!` (`:104-107`) open `.env.example`, `.env.sample`, `.env.template` and
+Four rules with `!` (`:106-109`) open `.env.example`, `.env.sample`, `.env.template` and
 `.env.dist` in each folder. They stand after the deny rules: before them, or with `./` for
 `**/`, they open nothing. An allow rule opens nothing either, also in the project's settings.
 
@@ -49,7 +49,7 @@ with `modules/core/skills/run-artifacts/secret-files.txt`, which contains `.env*
 ## The mockup scripts of designer
 
 `designer` lists Bash for the two mockup scripts alone (`agents/designer.md:4`, `:9`).
-`settings/claude/settings.json:71-72` allows Bash for `pack-mockups.cjs` and
+`settings/claude/settings.json:72-73` allows Bash for `pack-mockups.cjs` and
 `render-mockups.cjs` by their whole path below `$QORY_HARNESS_HOME`. Each script is
 executable and lies in the folder of `designing-mockups`, which Claude Code states when the
 skill loads (`skills/designing-mockups/SKILL.md:82-85`).
@@ -65,7 +65,7 @@ skill loads (`skills/designing-mockups/SKILL.md:82-85`).
   and the settings of `core` allow the versions and checks scripts of `running-a-workflow`
   (`modules/core/settings/claude/settings.json:66-67`).
 
-`settings/claude/settings.json:108-109` denies `Edit` under `mockup-draft/` and under
+`settings/claude/settings.json:110-111` denies `Edit` under `mockup-draft/` and under
 `mockup-render/` of the artifact folder, so that only the mockup scripts write there. qory
 states that an Edit rule covers Write and that a deny wins over an allow
 (`qory cmd/settings_inline.go:186-196`).

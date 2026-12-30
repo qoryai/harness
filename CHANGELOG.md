@@ -8,6 +8,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- In Verify, an agent now checks each acceptance criterion with the check `Person`, on both
+  tracks. It gives the criterion one line of proof, such as "4.2.0 is set in `package.json`.",
+  and a criterion that is not met goes back to Build. A person judges only taste or a business
+  choice. Before, a person judged each such criterion. When the agent cannot check one, the run
+  stops with "The run could not prove <AC-N>." "What to look at" has only choices and risks, and
+  no task for the person.
 - A check that runs out of memory now says so: "Make the targeted command use less memory, such as
   with fewer tests at the same time, then run it again. It ran out of memory, and the system ended
   one of its processes." It is red also when the command goes on and exits 0, and it never counts

@@ -225,9 +225,10 @@ artifact folder, as "The acceptance criteria" of `writing-specs` lists, and list
 the exact change of `## Track`, as the fast track has no spec. The check is `Demo: <title>`
 for a change that a person sees on a page, with the page as the title, when the `serve` row
 has a command and the line `App address:`; `Tests` for a change that a test of the
-repository's test tool can show, with a `targeted` row; else `Person`. A small bug fix has
-at least one criterion with `Tests`, else write "Standard track.". A tests-only change has
-none with `Tests`. On the standard track, write no criteria: Shape writes them.
+repository's test tool can show, with a `targeted` row; else `Person`. An agent checks a
+`Person` criterion in Verify, and a person judges only taste or a business choice. A small
+bug fix has at least one criterion with `Tests`, else write "Standard track.". A tests-only
+change has none with `Tests`. On the standard track, write no criteria: Shape writes them.
 
 ## The sources
 

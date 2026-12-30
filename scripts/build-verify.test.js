@@ -5256,7 +5256,7 @@ test('verification: a work item with no criteria has empty lists, and no other d
       'of verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
     // A row of state person has no criterion that a member judges.
     fails(mode(taken(fixture()), 'verification', verificationFile({ ...EMPTY,
-      matrix: [{ criterion: 'ac-1', state: 'person', evidence: 'No picture or film shows it.' }],
+      matrix: [{ criterion: 'ac-1', state: 'person', evidence: 'Is the text clear?' }],
     })), /^Set the state of ac-1 in verification\.json to met or not_met, or run matrix again\.$/);
     // Criteria that nobody approved are no work item with none.
     fails(mode(taken(fixture(), true), 'verification', verificationFile(EMPTY)),
@@ -5487,26 +5487,26 @@ function withPerson(shown = true) {
   return folder;
 }
 
-test('verification: a criterion with the check Person has the state person, with the proof ' +
-  'of the scenarios that show it', () => {
+test('verification: a criterion with the check Person has the proof of the scenarios that show ' +
+  'it, in each state', () => {
   const person = (row) => verificationFile(verified((doc) => {
     doc.matrix[2] = { criterion: 'ac-3', state: 'person', ...row };
   }));
   // The evidence names no step for ac-3, so its proof is the scenario's screen.
   const filmed = person({ proof: filmAt(0.5) });
-  const unshown = person({ evidence: 'No picture or film shows it.' });
+  const unshown = person({ evidence: 'Is the closed day easy to see?' });
   const wrong = 'Run matrix again.\nThe proof of ac-3 in verification.json is not the film or ' +
     'pictures of the scenarios that show it.';
   for (const mode of [check, push]) {
     passes(mode(withPerson(), 'verification', filmed), 'verification');
   }
   // A push judges the proof again: the film of scenario-1, which shows ac-3, and with no
-  // scenario whose media counts, the line and no proof.
+  // scenario whose media counts, no proof.
   // Catches: a person row with a film of a scenario that does not show it, or with none.
   exactly(push(withPerson(), 'verification', unshown), wrong);
   passes(push(withPerson(false), 'verification', unshown), 'verification');
   exactly(push(withPerson(false), 'verification', filmed), wrong);
-  // With no demo scenarios at all, the line is the proof.
+  // With no demo scenarios at all, there is no proof.
   const scenarioless = () => {
     const root = withPerson(false);
     fs.rmSync(path.join(root, 'demo-scenarios'), { recursive: true });
@@ -5516,25 +5516,24 @@ test('verification: a criterion with the check Person has the state person, with
     return root;
   };
   passes(push(scenarioless(), 'verification', unshown), 'verification');
-  // Another state of that criterion is refused: a member judges it, so it never blocks.
-  // Catches: a person row lowered to not_met, which would send the item back to Build.
+  // A row that the agent found met or not met passes with that proof, and with no other.
+  // Catches: a push that compares the proof only of a row that a person judges.
   for (const state of ['met', 'not_met']) {
+    const evidence = 'The day is in `hours.json`.';
     for (const mode of [check, push]) {
-      exactly(mode(withPerson(), 'verification', person({ state, proof: FILM_1 })),
-        'Set the state of ac-3 in verification.json to person, or run matrix again.\nIts ' +
-        'check is Person, so a member judges it.');
+      passes(mode(withPerson(), 'verification', person({ state, evidence, proof: filmAt(0.5) })),
+        'verification');
     }
+    exactly(push(withPerson(), 'verification', person({ state, evidence })), wrong);
+    exactly(push(withPerson(false), 'verification', person({ state, evidence,
+      proof: filmAt(0.5) })), wrong);
   }
   // A push whose criteria_version is not the one of its store judges the state person too.
-  // Catches: met on a Person row, or person on a Tests row, in a push of an older version.
-  const older = (change) => verificationFile(JSON.stringify(verified(change)));
-  fails(push(withPerson(), 'verification', older((doc) => {
-    doc.matrix[2] = { criterion: 'ac-3', state: 'met', proof: FILM_1 };
-  })), /^Set the state of ac-3 in verification\.json to person, or run matrix again\.$/);
-  fails(push(withPerson(), 'verification', older((doc) => {
-    doc.matrix[2] = { criterion: 'ac-3', state: 'person', proof: FILM_1 };
+  // Catches: person on a Tests row, in a push of an older version.
+  fails(push(withPerson(), 'verification', verificationFile(JSON.stringify(verified((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'person', proof: filmAt(0.5) };
     doc.matrix[3].state = 'person';
-  })), /^Set the state of ac-4 in verification\.json to met or not_met, or run matrix again\.$/);
+  })))), /^Set the state of ac-4 in verification\.json to met or not_met, or run matrix again\.$/);
   // In a check, the record of matrix has the criterion as person, and the file must too.
   const recordedPerson = (record) => { record.matrix[2] = { criterion: 'ac-3', state: 'person',
     proof: filmAt(0.5) }; };
@@ -5543,7 +5542,7 @@ test('verification: a criterion with the check Person has the state person, with
     person({ state: 'not_met', proof: filmAt(0.5) }));
   assert.ok(lowered.out.includes('Set the state of ac-3 in verification.json to person, or ' +
     'run matrix again.'), lowered.out);
-  assert.match(lowered.lines.at(-1), /; 2 findings\.$/);
+  assert.match(lowered.lines.at(-1), /; 1 finding\.$/);
 });
 
 // oneDemo returns VERIFICATION with ac-1 the one met row of a demo, ac-2 not met, after

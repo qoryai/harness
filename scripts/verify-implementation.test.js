@@ -305,12 +305,41 @@ test('checking-tampering sorts it.only as blocking, and judging-criteria reads d
 test('judging-criteria lowers a state, never raises one, and states the quote form', () => {
   const text = read('skills', 'judging-criteria', 'SKILL.md');
   assert.match(text, /You lower a state and never raise one\./);
-  assert.match(text, /A row with `not_met` or `person` stays as it is/);
-  assert.match(text, /The finding is `blocking`/);
+  assert.match(text, /A row with\s+`not_met` or `person` stays as it is/);
+  assert.match(text, /The\s+finding is `blocking`/);
   assert.match(text, /`AC-3, "The reply states that\s+support is closed on 25 December"`/);
   // The sections that have no place in the JSON are gone.
   for (const gone of ['## Lowered', '## Accepted findings', '## Summary', '## Not verified']) {
     assert.ok(!text.includes(gone), gone);
+  }
+});
+
+test('a line of criteria-checker is a finding only when a file shows otherwise', () => {
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  const judging = flat('skills', 'judging-criteria', 'SKILL.md');
+  // Catches: a return to Build for a thin line, which Build cannot fix, and a Person row that is
+  // judged as a demo because it has a film.
+  for (const words of ['3. When the row of a criterion with the check `Demo: <title>` has `proof`',
+    '4. When the criterion\'s `check` is `Person`, open each file of the change that `evidence` ' +
+    'names, a file `<name>: <path>` in the `commit_folder` of that entry of `repositories`. ' +
+    'The row is a finding only when that file does not show what the line says, or a file ' +
+    'shows the opposite. A line that is true but thin is none, and neither is a web page or a ' +
+    'command that you cannot check.']) {
+    assert.ok(judging.includes(words), words);
+  }
+  // The example of the skill is a file that matrix takes, with the names that it reads.
+  const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(
+    read('skills', 'checking-criteria', 'SKILL.md'))[1]);
+  assert.deepEqual([Object.keys(example), Object.keys(example.criteria[0])],
+    [['commit', 'criteria'], ['criterion', 'state', 'evidence']]);
+  const agent = flat('agents', 'criteria-checker.md');
+  for (const words of ['You change no tracked file and leave the checkout as you found it',
+    'Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address you ' +
+    'found in the target.', 'Open no secret file, such as `.env`, and pass ' +
+    '`--exclude=\'.env*\'` to each `grep -r`.',
+    'You commit nothing, push nothing, start no agent, delete nothing outside your copy, write ' +
+    'to no database, and run no production or migration script.']) {
+    assert.ok(agent.includes(words), words);
   }
 });
 
@@ -1127,6 +1156,14 @@ const asPerson = (shows = 'Shows: ac-1, ac-2') => (store) => {
   index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = 'av_demo1';
   write(path.join(store, 'index.json'), index);
 };
+// judged writes criteria-results.json of wk, as criteria-checker writes it, with entry as the
+// result of the criterion id, for commit, and returns wk.
+const JUDGE = 'Is the closed day easy to see?';
+const judged = (wk, id, entry = {}, commit = wk.commit) => {
+  write(path.join(wk.store, 'criteria-results.json'), { commit, criteria: [
+    { criterion: id, state: 'person', evidence: JUDGE, ...entry }] });
+  return wk;
+};
 const PICTURES_2 = [1, 2].map((step) => ({ type: 'screenshot',
   file: `scenario-2-step-${step}.png` }));
 
@@ -1161,11 +1198,12 @@ test('matrix: with the one film, a proof is the start of each step that shows th
   // that a member judges, and a push that takes the row with one of the two.
   const parts = { ...IN_FILM, 'scenario-1': { ...IN_FILM['scenario-1'],
     shows: ['ac-1', 'ac-3'].flatMap((criterion) => [1, 2].map((step) => ({ criterion, step }))) } };
-  const both = work({ records, served: asPerson('Shows: ac-1, ac-2, ac-3'), evidence: parts });
+  const both = judged(work({ records, served: asPerson('Shows: ac-1, ac-2, ac-3'),
+    evidence: parts }), 'ac-3');
   assert.equal(matrix(both).status, 0);
   assert.deepEqual(rows(verification(both)).slice(0, 3), [
     ['ac-1', 'met', undefined, filmAt(5.5, 9.5)], ['ac-2', 'met', undefined, filmAt(0.5)],
-    ['ac-3', 'person', undefined, filmAt(5.5, 9.5, 19)]]);
+    ['ac-3', 'person', JUDGE, filmAt(5.5, 9.5, 19)]]);
   const draft = path.join(both.store, 'verification.json');
   assert.match(call(both, ['check', 'verification', draft]).err, /; 0 findings\./);
   const push = () => call({ ...both, dir: both.server }, ['push', 'verification', '--inputs',
@@ -1184,23 +1222,24 @@ test('matrix: with the one film, a proof is the start of each step that shows th
   assert.deepEqual(rows(verification(failed))[2], ['ac-3', 'not_met',
     'The demo "Read the closed day" failed in step 2: No text.']);
   // A Person criterion that two scenarios show has a proof of each, in the order of the film.
-  const two = work({ records, served: asPerson('Shows: ac-1, ac-2, ac-3'), evidence: IN_FILM });
+  const two = judged(work({ records, served: asPerson('Shows: ac-1, ac-2, ac-3'),
+    evidence: IN_FILM }), 'ac-3');
   assert.equal(matrix(two).status, 0);
-  assert.deepEqual(rows(verification(two))[2], ['ac-3', 'person', undefined,
+  assert.deepEqual(rows(verification(two))[2], ['ac-3', 'person', JUDGE,
     filmAt(0.5, 19)]);
 });
 
-test('matrix: a criterion with the check Person has the state person, with the film or each ' +
-  'picture of the scenarios that show it', () => {
+test('matrix: a criterion with the check Person has the film or each picture of the scenarios ' +
+  'that show it as its proof', () => {
   const records = [{ checks: [check('ac-4', 'green')] }];
-  const wk = work({ records, evidence: DEMO_1, served: asPerson() });
+  const wk = judged(work({ records, evidence: DEMO_1, served: asPerson() }), 'ac-3');
   const got = matrix(wk);
   assert.equal(got.status, 0, got.out + got.err);
   // A person row is neither met nor not met, and has no line for Build.
   assert.deepEqual(got.lines,
     [`3 met, 0 not met, 1 for a person to judge at ${wk.commit.slice(0, 8)}.`]);
   const doc = verification(wk);
-  assert.deepEqual(rows(doc)[2], ['ac-3', 'person', undefined, PICTURES_2]);
+  assert.deepEqual(rows(doc)[2], ['ac-3', 'person', JUDGE, PICTURES_2]);
   assert.deepEqual(recordOf(wk).matrix[2], doc.matrix[2]);
   // matrix pulls the demo scenarios, whose Shows: lines name the scenarios of ac-3.
   assert.ok(fs.readFileSync(`${wk.bin}.pulls`, 'utf8').includes('demo-scenarios'));
@@ -1213,25 +1252,24 @@ test('matrix: a criterion with the check Person has the state person, with the f
   const failed = { ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], verdict: 'failed',
     steps: [{ step: 1, verdict: 'passed', frames: [{ at: 'reached',
       file: 'scenario-2-step-1.png' }] }, { step: 2, verdict: 'failed', finding: 'No text.' }] } };
-  const two = work({ records, evidence: failed, served: asPerson('Shows: ac-1, ac-2, ac-3') });
+  const two = judged(work({ records, evidence: failed,
+    served: asPerson('Shows: ac-1, ac-2, ac-3') }), 'ac-3');
   assert.equal(matrix(two).status, 0);
-  assert.deepEqual(rows(verification(two))[2], ['ac-3', 'person', undefined,
+  assert.deepEqual(rows(verification(two))[2], ['ac-3', 'person', JUDGE,
     [...FILM_1, PICTURES_2[0]]]);
   assert.deepEqual(verification(two).failed_scenarios.map((one) => one.scenario), ['scenario-2']);
-  // With no film or picture of a scenario that shows it, the row has the line for the member.
-  // Catches: a fault of the run for a criterion that a member judges anyway.
-  const none = work({ records, evidence: { 'scenario-1': DEMO_1['scenario-1'] },
-    served: asPerson() });
+  // With no film or picture of a scenario that shows it, the row has the line alone.
+  // Catches: a fault of the run for a criterion that no film shows.
+  const none = judged(work({ records, evidence: { 'scenario-1': DEMO_1['scenario-1'] },
+    served: asPerson() }), 'ac-3');
   assert.equal(matrix(none).status, 0);
-  assert.deepEqual(rows(verification(none))[2], ['ac-3', 'person',
-    'No picture or film shows it.']);
+  assert.deepEqual(rows(verification(none))[2], ['ac-3', 'person', JUDGE]);
   // Evidence of another commit, evidence that Record demos did not push, and demo scenarios
   // that no member approved give no proof.
   // Catches: a picture of an older commit, or one that a Verify session pushed, as the proof.
   const unproved = (wk) => {
-    assert.equal(matrix(wk).status, 0);
-    assert.deepEqual(rows(verification(wk))[2], ['ac-3', 'person',
-      'No picture or film shows it.']);
+    assert.equal(matrix(judged(wk, 'ac-3')).status, 0);
+    assert.deepEqual(rows(verification(wk))[2], ['ac-3', 'person', JUDGE]);
   };
   unproved(work({ records, served: asPerson(), evidence: { ...DEMO_1,
     'scenario-2': { ...DEMO_1['scenario-2'], commit: OTHER } } }));
@@ -1257,18 +1295,121 @@ test('matrix: a criterion with the check Person has the state person, with the f
     index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
     write(path.join(store, 'index.json'), index);
   } });
-  const plain = matrix(bare);
+  const plain = matrix(judged(bare, 'ac-3'));
   assert.equal(plain.status, 0, plain.out + plain.err);
-  assert.deepEqual(rows(verification(bare))[2], ['ac-3', 'person',
-    'No picture or film shows it.']);
+  assert.deepEqual(rows(verification(bare))[2], ['ac-3', 'person', JUDGE]);
   // A Shows: line forged in the local store counts for nothing: matrix reads the run's.
   const forged = work({ records, evidence: DEMO_1, served: asPerson(), forge: (store) => {
     write(path.join(store, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'),
       fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
         .replace('Shows: ac-1, ac-2', 'Shows: ac-1, ac-2, ac-3'));
   } });
-  assert.equal(matrix(forged).status, 0);
-  assert.deepEqual(rows(verification(forged))[2], ['ac-3', 'person', undefined, PICTURES_2]);
+  assert.equal(matrix(judged(forged, 'ac-3')).status, 0);
+  assert.deepEqual(rows(verification(forged))[2], ['ac-3', 'person', JUDGE, PICTURES_2]);
+});
+
+test('matrix: a criterion with the check Person has the state that criteria-checker found, and ' +
+  'no agent can change it after that', () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  for (const [state, line, count] of [
+    ['met', '4.2.0 is set in `package.json`.', '4 met, 0 not met'],
+    ['not_met', '`Dockerfile` still has 4.1.0.', '3 met, 1 not met'],
+    ['person', JUDGE, '3 met, 0 not met, 1 for a person to judge']]) {
+    const wk = judged(work({ records, evidence: DEMO_1, served: asPerson() }), 'ac-3',
+      { state, evidence: line });
+    const got = matrix(wk);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.equal(got.lines.at(-1), `${count} at ${wk.commit.slice(0, 8)}.`);
+    const doc = verification(wk);
+    // The pictures stay as proof beside the line.
+    assert.deepEqual(rows(doc)[2], ['ac-3', state, line, PICTURES_2]);
+    assert.deepEqual(recordOf(wk).matrix[2], doc.matrix[2]);
+    const file = path.join(wk.store, 'verification.json');
+    const checked = () => call(wk, ['check', 'verification', file]);
+    const push = () => call({ ...wk, dir: wk.server }, ['push', 'verification', '--inputs',
+      path.join(wk.home, 'inputs.json'), file]);
+    assert.match(checked().err, /; 0 findings\./);
+    assert.equal(push().status, 0, push().out + push().err);
+    // Catches: a state that an agent types into the file, also a lower one.
+    for (const other of ['met', 'not_met', 'person'].filter((one) => one !== state)) {
+      const typed = verification(wk);
+      typed.matrix[2].state = other;
+      write(file, typed);
+      assert.ok(checked().out.includes(`Set the state of ac-3 in verification.json to ${state}, ` +
+        'or run matrix again.'), checked().out);
+      write(file, doc);
+    }
+    // Catches: a push that compares the proof only of a row that a person judges.
+    const less = verification(wk);
+    less.matrix[2].proof.pop();
+    write(file, less);
+    assert.match(push().out, /The proof of ac-3 in verification\.json is not the film or pictures/);
+  }
+});
+
+test('matrix: a Person criterion with no result of the verified commit is a fault of the run',
+  () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  const fresh = () => work({ records, evidence: DEMO_1, served: asPerson() });
+  const text = (wk, content) => {
+    write(path.join(wk.store, 'criteria-results.json'), content);
+    return wk;
+  };
+  const none = 'criteria-results.json has no entry with a state and evidence for ac-3.';
+  for (const [wk, cause] of [
+    [fresh(), 'criteria-results.json does not exist or is no JSON.'],
+    [text(fresh(), 'met'), 'criteria-results.json does not exist or is no JSON.'],
+    [judged(fresh(), 'ac-3', {}, OTHER), 'criteria-results.json is not of the verified commit, '],
+    [judged(fresh(), 'ac-2'), none], [judged(fresh(), 'ac-3', { state: 'unknown' }), none],
+    [judged(fresh(), 'ac-3', { evidence: ' ' }), none]]) {
+    const got = matrix(wk);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], 'Report to a member: the run could not prove ac-3.');
+    assert.ok(got.lines[1].trim().startsWith(cause), got.out);
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+  }
+});
+
+test('matrix: the line of criteria-checker loses line breaks and paths of the machine', () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  for (const [line, want] of [
+    ['4.2.0 is set in\n`/workspace/package.json`.', '4.2.0 is set in `package.json`.'],
+    // A file of another folder of the run keeps the name of the folder.
+    ['4.2.0 is set in `api: package.json`.', '4.2.0 is set in `api: package.json`.']]) {
+    const wk = judged(work({ records, evidence: DEMO_1, served: asPerson() }), 'ac-3',
+      { state: 'met', evidence: line });
+    assert.equal(matrix(wk).status, 0);
+    assert.equal(verification(wk).matrix[2].evidence, want);
+  }
+});
+
+test('matrix: a line of criteria-checker with a key is a fault that never shows the key', () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  const shape = `${'ghp_'}${'a1B2'.repeat(9)}`;
+  const value = 'neutral-test-value-7381';
+  for (const [key, env] of [[shape, {}], [value, { SHOP_API_TOKEN: value }]]) {
+    const wk = judged(work({ records, evidence: DEMO_1, served: asPerson() }), 'ac-3',
+      { state: 'met', evidence: `The key in \`config.json\` is ${key}.` });
+    const got = matrix(wk, env);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], 'Report to a member: the run could not prove ac-3.');
+    assert.equal(got.lines[1].trim(), 'The line for ac-3 in criteria-results.json has a key.');
+    assert.ok(!(got.out + got.err).includes(key));
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+  }
+});
+
+test('matrix: criteria-results.json gives no state to a criterion with another check', () => {
+  const wk = work({ records: [{ checks: [check('ac-4', 'red')] }], evidence: DEMO_1,
+    served: asPerson() });
+  write(path.join(wk.store, 'criteria-results.json'), { commit: wk.commit, criteria: [
+    { criterion: 'ac-1', state: 'not_met', evidence: 'It is wrong.' },
+    { criterion: 'ac-4', state: 'met', evidence: 'It is right.' },
+    { criterion: 'ac-3', state: 'met', evidence: 'The day is in `hours.json`.' }] });
+  assert.equal(matrix(wk).status, 0);
+  const got = rows(verification(wk));
+  assert.deepEqual(got.map((one) => one[1]), ['met', 'met', 'met', 'not_met']);
+  assert.ok(!JSON.stringify(got).includes('It is'));
 });
 
 test('matrix: a locked check that ran out of time is not met', () => {
@@ -2569,7 +2710,7 @@ function fastWork(pages = {}) {
     }, ...(pages.later ? [{ id: 'fix:p1', pass: 1, workflow: 'implement-fast-track',
       run: 'run_c', state: 'done', commit: wk.commit, attempts: [], pushed: [] }] : [])] });
   }
-  return wk;
+  return judged(wk, 'ac-4');
 }
 const PAGES = ['pages-1-390.png', 'pages-1-1280.png'].map((file) => ({ type: 'screenshot', file }));
 
@@ -2610,6 +2751,21 @@ test('matrix --tests prints the line for the reviewers only with no criterion of
   assert.equal(call(lost, ['matrix', '--tests', '1']).status, 2);
 });
 
+test('matrix --person prints the criteria that criteria-checker gets, and their file', () => {
+  for (const [wk, ids] of [[work({ served: asPerson() }), 'ac-3'], [fastWork(), 'ac-4'],
+    [work({ ...noSteps, served: unlocked }), 'ac-4']]) {
+    const got = call(wk, ['matrix', '--person']);
+    assert.equal(got.status, 0, got.out + got.err);
+    const [, list, file] = /^Check (.+) of (.+)$/.exec(got.lines[0]);
+    assert.equal(list, ids);
+    assert.ok(JSON.parse(fs.readFileSync(file, 'utf8')).criteria
+      .some((one) => one.id === ids && one.check === 'Person'));
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+  }
+  const got = call(work(), ['matrix', '--person']);
+  assert.deepEqual([got.status, got.lines], [0, ['No criterion with the check Person.']]);
+});
+
 test('the reviewers of a verification go on with no lock only with the line of the script', () => {
   const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
   const review = flat('skills', 'workflow-review-verification', 'SKILL.md');
@@ -2637,7 +2793,7 @@ test('the reviewers of a verification go on with no lock only with the line of t
 });
 
 test('matrix --no-lock: criteria with no check Tests get their state with no lock', () => {
-  const wk = work({ ...noSteps, served: unlocked, evidence: DEMO_1 });
+  const wk = judged(work({ ...noSteps, served: unlocked, evidence: DEMO_1 }), 'ac-4');
   const got = noLock(wk);
   assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines.at(-1), `3 met, 0 not met, 1 for a person to judge at ` +
@@ -2646,7 +2802,7 @@ test('matrix --no-lock: criteria with no check Tests get their state with no loc
   assert.equal(doc.criteria_version, 1);
   assert.deepEqual(rows(doc), [['ac-1', 'met', undefined, FILM_1],
     ['ac-2', 'met', undefined, FILM_1], ['ac-3', 'met', undefined, PICTURE_2],
-    ['ac-4', 'person', 'No picture or film shows it.']]);
+    ['ac-4', 'person', JUDGE]]);
   assert.equal(recordOf(wk).lock, null);
   const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
@@ -2673,7 +2829,7 @@ test('matrix: on the fast track, a Demo criterion is met with the pictures of th
   // The Person criterion has the same pictures, for a member to judge.
   assert.deepEqual(rows(verification(wk)), [['ac-1', 'met', undefined, PAGES],
     ['ac-2', 'met', undefined, PAGES], ['ac-3', 'met', undefined, PAGES],
-    ['ac-4', 'person', undefined, PAGES]]);
+    ['ac-4', 'person', JUDGE, PAGES]]);
   const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
   // A later step on the commit that took no pictures, such as a session with no commit, keeps
@@ -2690,7 +2846,7 @@ test('matrix: on the fast track, a Demo criterion is met with the pictures of th
     assert.equal(again.status, 0, again.out + again.err);
     const got = rows(verification(other));
     assert.deepEqual([got[0], got[3]], [['ac-1', 'not_met', 'No picture shows it.'],
-      ['ac-4', 'person', 'No picture or film shows it.']], JSON.stringify(pages));
+      ['ac-4', 'person', JUDGE]], JSON.stringify(pages));
   }
 });
 
@@ -2737,8 +2893,7 @@ test('verification push: the pictures of the pages of a met row are judged again
   assert.match(refused.out, /The proof of ac-1 in verification\.json is not the film or picture/);
   // A Person row with no proof, while Build took pictures of the pages, is refused.
   const unproven = verification(wk);
-  unproven.matrix[3] = { criterion: 'ac-4', state: 'person',
-    evidence: 'No picture or film shows it.' };
+  unproven.matrix[3] = { criterion: 'ac-4', state: 'person', evidence: JUDGE };
   write(file, unproven);
   const unshown = push();
   assert.equal(unshown.status, 1, unshown.out + unshown.err);
@@ -2868,7 +3023,8 @@ test('with no lock, Verify runs matrix --no-lock; the fast track writes its crit
     '`acceptance-criteria.json`',
     'The check is `Demo: <title>`', 'when the `serve` row has a command and the line ' +
     '`App address:`; `Tests` for a change that a test of the repository\'s test tool can ' +
-    'show, with a `targeted` row; else `Person`.');
+    'show, with a `targeted` row; else `Person`. An agent checks a `Person` criterion in ' +
+    'Verify, and a person judges only taste or a business choice.');
   // Each agent loads the skill of the other's half only on the fast track.
   inOrder(read('agents', 'proposal-writer.md'), '${qory:skills/writing-specs}, only when ' +
     'your proposal takes the fast track');
@@ -2904,7 +3060,16 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '4. Run `<skill folder>/checks.cjs lock --verify --version <V>`',
     '5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`',
     '`<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`',
-    '6. Run `<skill folder>/checks.cjs matrix --version <V>`',
+    '6. For a work item with acceptance criteria, first run `<skill folder>/checks.cjs matrix ' +
+      '--person`.',
+    // Catches: an agent in a run with no Person criterion, and a run that stops for its report
+    // while matrix has the line for the member.
+    'Unless it prints "No criterion with the check Person.", run `notes criteria-checker`',
+    'Then start ${qory:agents/criteria-checker} once, with `<inputs>`, `<folder>`, the line ' +
+      'that `matrix --person` printed and what "Starting agents" lists for its report, and ' +
+      'nothing else.',
+    'Go on also when the start failed, `report` still fails or the report ends with `blocked`',
+    'Run `<skill folder>/checks.cjs matrix --version <V>` once.',
     '7. Run `<skill folder>/checks.cjs check verification --inputs <inputs> ' +
       '<folder>/verification.json`',
     '8. Push with', '9. Do "The walkthrough", "What to look at", then "The end".');
@@ -2991,7 +3156,8 @@ test('the skill starts no reviewer and records no verdict: the review session ru
   assert.doesNotMatch(oneLine(WORKFLOW).split(FAULT_WRITE).join(''), /qory\.outbox|<outbox>/);
   assert.ok(oneLine(WORKFLOW).includes('Push only `verification`, `walkthrough` and the ' +
     '`screenshot` `checks`.'));
-  assert.ok(oneLine(WORKFLOW).includes('Start no agent but the two walkthrough agents.'));
+  assert.ok(oneLine(WORKFLOW).includes('Start no agent but `criteria-checker` and the two ' +
+    'walkthrough agents.'));
 });
 
 test('the skill asks no question: a criterion that is not met is a finding of qory', () => {
@@ -3270,8 +3436,8 @@ test('judging-criteria: the reviewer opens the pictures of the checks and judges
   assert.ok(skill.includes('When the row has `proof`, open each picture: the pictures and the ' +
     'result in `evidence` show the criterion\'s words.'));
   // A picture of a check is no demo evidence.
-  assert.ok(skill.includes('When the row of a criterion with another `check` has `proof`, its ' +
-    '`demo-evidence` has the `verdict` `passed`'));
+  assert.ok(skill.includes('When the row of a criterion with the check `Demo: <title>` has ' +
+    '`proof`, its `demo-evidence` has the `verdict` `passed`'));
 });
 
 test('evidence: with no commit of a review session it exits 3', () => {

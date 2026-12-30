@@ -51,8 +51,8 @@
 // that answer opens its return with the words that it had, as undoneBack reads it.
 //
 // The check Person. No version changes a check to or from Person, not even with a tick, a
-// note, an answer or a record: the lock, the build plan and Build leave out a criterion that a
-// member judges. A fix point of a person's comment adds no criterion with that check.
+// note, an answer or a record: the lock, the build plan and Build leave out a criterion with
+// the check Person. A fix point of a person's comment adds no criterion with that check.
 //
 // A record of a change. A record of a kind with opens in the data of the registry, such as
 // the criterion of change-kinds.json (lib/change-records.cjs of core), opens a change of the
@@ -497,7 +497,7 @@ module.exports = (lib) => {
       read = fromShow(context);
       if (!locked()) return;
     }
-    // A criterion that a member judges keeps the check Person, and no other gets it: no run
+    // A criterion with the check Person keeps it, and no other gets it: no run
     // moves a criterion into or out of the lock, not even one a member ticked or answered.
     const [wasPerson, nowPerson] = [demos(newest.text, true), demos(text, true)];
     const moved = changed.filter((id) => wasPerson.has(id) !== nowPerson.has(id));

@@ -371,8 +371,9 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
   }
   assert.ok(read('writing-specs').includes('**Check:** `Demo: <title>` for each criterion that ' +
     'a person can see on a screen, at least one when the ticket changes a screen; `Person` ' +
-    'for one that no test or film can decide, such as whether a text reads clearly; else ' +
-    '`Tests`.'));
+    'for one that no test or film can decide; else `Tests`. An agent checks a `Person` ' +
+    'criterion in Verify, and a person judges only taste or a business choice, such as ' +
+    'whether a text reads clearly.'));
   // The two reviews of Shape flag a check that breaks the rule.
   assert.ok(read('checking-specs').includes('A ticket that changes what people see on a ' +
     'screen with no `Demo` criterion, or a ticket that changes nothing people see on a ' +

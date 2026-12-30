@@ -50,9 +50,10 @@ applies, `removed`.
   other version moved". A criterion on a move to a newer version names the lowest one, such
   as "The product uses Framework 4.2.0 or newer."
 - **Check:** `Demo: <title>` for each criterion that a person can see on a screen, at least
-  one when the ticket changes a screen; `Person` for one that no test or film can decide,
-  such as whether a text reads clearly; else `Tests`. The demo scenario with that title
-  shows the criterion, and criteria that one scenario shows share a title.
+  one when the ticket changes a screen; `Person` for one that no test or film can decide;
+  else `Tests`. An agent checks a `Person` criterion in Verify, and a person judges only
+  taste or a business choice, such as whether a text reads clearly. The demo scenario with
+  that title shows the criterion, and criteria that one scenario shows share a title.
 - **Ids:** `ac-` and a number from 1 to 9999 with no leading zero, kept in every later
   version. A new criterion takes the number after the highest. A criterion that no longer
   applies keeps its fields and gets `"removed": {"reason": "<the reason>"}`.

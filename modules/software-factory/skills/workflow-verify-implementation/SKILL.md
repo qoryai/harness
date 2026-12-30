@@ -23,7 +23,7 @@ as step 3 finds it. `<lines>` is the lines of "A work item with no acceptance cr
 `running-a-software-workflow` for such a work item, else nothing.
 
 Write nothing in the checkout. Push only `verification`, `walkthrough` and the `screenshot`
-`checks`. Start no agent but the two walkthrough agents.
+`checks`. Start no agent but `criteria-checker` and the two walkthrough agents.
 
 For a work item with no acceptance criteria, a missing `qory.step_results` is no reason to
 end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix
@@ -81,7 +81,16 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
    call, `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`, each once
    from the working folder. With 0 or 1, go on; with 2, 3 or 4, end as "Failures" lists for
    the checks script.
-6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It writes
+6. For a work item with acceptance criteria, first run `<skill folder>/checks.cjs matrix
+   --person`. Unless it prints "No criterion with the check Person.", run `notes
+   criteria-checker` with no `--files`. When either exits with a status other than 0, end as
+   "Failures" lists for the checks script. Then start ${qory:agents/criteria-checker} once,
+   with `<inputs>`, `<folder>`, the line that `matrix --person` printed and what "Starting
+   agents" lists for its report, and nothing else. Check the report as "Check each report"
+   lists. Go on also when the start failed, `report` still fails or the report ends with
+   `blocked`: `matrix` finds each criterion that has no result.
+
+   Run `<skill folder>/checks.cjs matrix --version <V>` once. It writes
    `<folder>/verification.json` and prints one last line, "<m> met, <n> not met, <p> for a
    person to judge at <commit>.", with no ", <p> for a person to judge" when `<p>` is 0,
    after the cause of each criterion that is not met. With 1, end the session

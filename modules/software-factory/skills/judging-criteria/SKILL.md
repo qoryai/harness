@@ -58,8 +58,9 @@ file.
 ## Lowering a state
 
 You lower a state and never raise one. A row with `met` whose evidence does not show the
-criterion is one finding. A row with `not_met` or `person` stays as it is: a member judges
-a row with `person` at the gate. The finding is `blocking`.
+criterion is one finding; step 4 lists when a row of a `Person` criterion is one. A row with
+`not_met` or `person` stays as it is: a member judges a row with `person` at the gate. The
+finding is `blocking`.
 
 ## How a criterion is quoted
 
@@ -76,7 +77,7 @@ Quote a criterion as its id in capitals and its first sentence:
    more than the check shows. When the row has `proof`, open each picture: the pictures and
    the result in `evidence` show the criterion's words. Words that neither can show are met
    when the check asserts them.
-3. When the row of a criterion with another `check` has `proof`, its
+3. When the row of a criterion with the check `Demo: <title>` has `proof`, its
    `demo-evidence` has the `verdict` `passed` and each step passed, and its steps show the
    criterion's words. Words that a passed step of another scenario shows count too, when
    that scenario has a path in the prompt. When it is pictures of pages, one picture shows
@@ -85,7 +86,12 @@ Quote a criterion as its id in capitals and its first sentence:
    that test as step 2 traces a check. It must not be skipped. The `point` of such a finding
    names the part, and no test. A stand-in that the step names, or that
    `stand_ins` of the `demo-evidence` lists, counts for the other system.
-4. With each row shown, and with no finding of the next section, write an empty `findings`
+4. When the criterion's `check` is `Person`, open each file of the change that `evidence`
+   names, a file `<name>: <path>` in the `commit_folder` of that entry of `repositories`.
+   The row is a finding only when that file does not show what the line says, or a file
+   shows the opposite. A line that is true but thin is none, and neither is a web page or a
+   command that you cannot check.
+5. With each row shown, and with no finding of the next section, write an empty `findings`
    list.
 
 ## The parts that a person asked for
@@ -101,10 +107,11 @@ Quote a criterion as its id in capitals and its first sentence:
 ## Blocking in this area
 
 - `blocking`: a lowered state, with a `failing input` proof: the input, the lines or steps
-  that it takes, and the result.
+  that it takes, and the result. For a `Person` criterion, the input is the file.
 - `blocking`: a part of "The parts that a person asked for", with a `failing input` that
   shows what the change does not do. The `quote` is the words that ask for it.
-- `non-blocking`: evidence that is true but too thin to check, with a `broken rule` proof.
+- `non-blocking`: evidence that is true but too thin to check, with a `broken rule` proof,
+  but for a `Person` criterion.
 
 ## Check list
 

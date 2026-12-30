@@ -1,4 +1,4 @@
-// matrix: writes the draft verification.json of Verify from records, so that no agent types a
+// matrix: writes the draft verification.json of Verify from records, so that no agent changes a
 // state, and .reports/matrix-record.json, which check verification reads. matrix --version
 // <N> takes the newest record of `run locked` for lock version N on the commit of HEAD,
 // whatever its criteria, and uses it only when it is a full, clean run with results; a
@@ -27,9 +27,10 @@
 // demo check reads the newest demo-evidence of the scenario with that title, which counts only when
 // a Record demos session pushed it and, for a film or pictures, its media version
 // (lib/demo-evidence.cjs); its proof is that film at each step that shows the criterion, and a
-// demo that failed has none. A criterion with the check Person has the state person, which a member
-// judges: its proof is the film at each scenario of the approved demo scenarios that shows it,
-// and with none the line "No picture or film shows it." (forPerson of lib/demo-evidence.cjs).
+// demo that failed has none. A criterion with the check Person, and no other, has the state and
+// the line that the agent criteria-checker wrote to criteria-results.json for the commit of
+// HEAD, and one with no such entry is a fault of the run. Its proof is the film at each scenario
+// of the approved demo scenarios that shows it (forPerson of lib/demo-evidence.cjs).
 // failed_scenarios has each scenario whose newest demo-evidence that counts on that commit did
 // not pass, with the cause, also one that no criterion rests on. The rows
 // are judged against the version of the acceptance criteria that the lock that qory ran locks,
@@ -54,8 +55,11 @@
 // writes both for criteria with no check Tests, which need no lock, so qory ran none
 // (launchCriteria of lib/build.cjs): a Demo and a Person criterion get their state as above.
 // On the fast track, which records no demo, the proof of a Demo or Person criterion is the
-// pictures of the changed pages that Build took for the verified commit (byPages and
-// personPages of lib/demo-evidence.cjs).
+// pictures of the changed pages that Build took for the verified commit (byPages of
+// lib/demo-evidence.cjs).
+// matrix --person writes nothing. It prints the ids of the approved criteria with the check
+// Person and the path of their file, which criteria-checker gets, or the line "No criterion with
+// the check Person."
 // matrix --tests writes nothing. It prints the line "No criterion with the check Tests." for
 // approved criteria with none, which the reviewers of a verification get, else a line with the
 // first such criterion.
@@ -63,15 +67,20 @@
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('../lib/git.cjs');
 const { agentModel } = require('../lib/run-lists.cjs');
+const secrets = require('../lib/secrets.cjs');
 const { appEnd, appStart } = require('../lib/runner.cjs');
 
 // The agents of Verify that matrix reads the model of, and the files that it writes.
 const REVIEWERS = ['tamper-reviewer', 'verification-reviewer'];
 const FILE = 'verification.json';
+// The file of criteria-checker, at the top of the artifact folder, and the states in it.
+const RESULTS = 'criteria-results.json';
+const STATES = ['met', 'not_met', 'person'];
 const VERSION = /^[1-9][0-9]{0,8}$/;
 // A model id as the build ledger takes it, and the schema's most characters of a family.
 const MODEL = /^[!-~]{1,100}$/;
@@ -94,8 +103,8 @@ function familyOf(id) {
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
   const { Context, MATRIX_RECORD, Missing, TRACK_LISTS, approvedNumber, artifactFolder, byDemo,
-    byPages, cut, criteriaVersion, failedScenarios, forPerson, isObject,
-    launchCriteria, liveIn, liveLocks, lockDoc, parseJson, personPages, writeJson } = lib;
+    byPages, cleanLine, cut, criteriaVersion, failedScenarios, forPerson, isObject,
+    launchCriteria, liveIn, liveLocks, lockDoc, parseJson, withoutMachine, writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
@@ -311,14 +320,54 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // tests is matrix --tests.
-  function tests(io) {
+  // launchedCriteria returns launchCriteria, or throws Missing with no launch snapshot.
+  function launchedCriteria(io) {
     const launched = launchCriteria(io, 'matrix', 'any');
     if (!launched) {
       throw new Missing('Run matrix in a run that Qory Apiary started from the work item.',
         ['inputs.json of the harness home names no launch snapshot.']);
     }
-    const tested = liveIn(launched.text).find((one) => one.check === 'Tests');
+    return launched;
+  }
+
+  // person is matrix --person.
+  function person(io) {
+    const { text, file } = launchedCriteria(io);
+    const ids = liveIn(text).filter((one) => one.check === 'Person').map((one) => one.id);
+    io.out.write(ids.length ? `Check ${ids.join(', ')} of ${file}\n`
+      : 'No criterion with the check Person.\n');
+    return 0;
+  }
+
+  // checkedOf returns the { state, text } of the criterion id in RESULTS of root, the artifact
+  // folder, or { reason } when it has none for commit or a key in its line. machines is as
+  // withoutMachine takes it, and env is the environment of the session.
+  function checkedOf(root, id, commit, machines, env) {
+    let data = null;
+    try {
+      data = JSON.parse(fs.readFileSync(path.join(root, RESULTS), 'utf8'));
+    } catch {
+      return { reason: `${RESULTS} does not exist or is no JSON.` };
+    }
+    if (!isObject(data) || data.commit !== commit) {
+      return { reason: `${RESULTS} is not of the verified commit, ${commit}.` };
+    }
+    const row = Array.isArray(data.criteria)
+      ? data.criteria.find((one) => isObject(one) && one.criterion === id) : null;
+    const text = row && typeof row.evidence === 'string'
+      ? withoutMachine(machines, cleanLine(row.evidence)).trim() : '';
+    if (!text || !STATES.includes(row.state)) {
+      return { reason: `${RESULTS} has no entry with a state and evidence for ${id}.` };
+    }
+    if (secrets.scanLine(text, secrets.secretValues(env))) {
+      return { reason: `The line for ${id} in ${RESULTS} has a key.` };
+    }
+    return { state: row.state, text: cut(text, MAX_EVIDENCE) };
+  }
+
+  // tests is matrix --tests.
+  function tests(io) {
+    const tested = liveIn(launchedCriteria(io).text).find((one) => one.check === 'Tests');
     io.print([], tested ? `${tested.id} has the check Tests.`
       : 'No criterion with the check Tests.');
     return 0;
@@ -422,12 +471,14 @@ module.exports = (lib) => {
       ? pulled('build-ledger', true) : undefined;
     for (const criterion of live) {
       const demo = /^Demo: (.+)$/.exec(criterion.check || '');
-      const person = criterion.check === 'Person';
+      const checked = criterion.check === 'Person';
       let got;
-      const first = demo || person ? null : down('first');
-      if (person && ledger) got = personPages(evidence(), ledger, commit);
-      else if (person) got = forPerson(evidence(), criterion.id, commit);
-      else if (demo && ledger) got = byPages(evidence(), ledger, commit);
+      const first = demo || checked ? null : down('first');
+      if (checked) {
+        got = { ...checkedOf(root, criterion.id, commit, context.machine, io.env),
+          proof: ledger ? byPages(evidence(), ledger, commit).proof
+            : forPerson(evidence(), criterion.id, commit) };
+      } else if (demo && ledger) got = byPages(evidence(), ledger, commit);
       else if (demo) got = byDemo(evidence(), criterion.id, demo[1].trim(), commit);
       else if (first) got = { state: 'not_met', text: TEXT.app, causes: [first] };
       else if (record) {
@@ -449,7 +500,7 @@ module.exports = (lib) => {
         fixes.push([`Fix ${criterion.id} in Build: ${got.text}`, ...got.causes].join('\n'));
       }
       for (const system of got.standIns || []) standIns.add(system);
-      if (!demo && !person && record) {
+      if (!demo && !checked && record) {
         const { text, pictures } = measured(io, context, steps.folder, record.checks,
           criterion.id);
         got.text = withResult(got, text);
@@ -478,14 +529,15 @@ module.exports = (lib) => {
   return {
     matrix: {
       usage: ['matrix --version <N>', 'matrix --no-lock', 'matrix --no-criteria',
-        'matrix --tests'],
+        'matrix --tests', 'matrix --person'],
       args: (io, flag, rest) => ((flag === '--version' && rest.length === 1 &&
-        VERSION.test(rest[0])) || (['--no-criteria', '--no-lock', '--tests']
-        .includes(flag) && !rest.length) ? null : 'Give matrix --version with the approved ' +
-        'lock version, --no-lock, --no-criteria or --tests.'),
+        VERSION.test(rest[0])) || (['--no-criteria', '--no-lock', '--tests',
+        '--person'].includes(flag) && !rest.length) ? null : 'Give matrix --version with the ' +
+        'approved lock version, --no-lock, --no-criteria, --tests or --person.'),
       run: (io, flag, rest) => {
         if (flag === '--no-criteria') return noCriteria(io);
         if (flag === '--tests') return tests(io);
+        if (flag === '--person') return person(io);
         return run(io, flag === '--no-lock' ? null : rest[0]);
       },
     },

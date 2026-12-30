@@ -321,8 +321,9 @@ The targeted checks of a step:
 - A fix: one `run targeted '<path>'... --inputs <inputs>`, with each check path of the build
   plan in its folder that is not the path of a locked check, and one `run locked --inputs
   <inputs>`, when such checks exist.
-- A fix of a finding from `criterion <ac-N>`, as `findings open` prints its source: first
-  `run locked <ac-N> --inputs <inputs>`, with that criterion, to see what fails.
+- A fix of a finding from `criterion <ac-N>`, as `findings open` prints its source, when the
+  build plan has a locked check of it: first `run locked <ac-N> --inputs <inputs>`, with
+  that criterion, to see what fails.
 
 Then, in each step, make the calls of item 2 alone of "The tests of the touched files" of
 `running-a-software-workflow`, for the lines of the newest report, with `--inputs <inputs>`:

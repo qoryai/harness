@@ -265,7 +265,7 @@ module.exports = (lib) => {
     const diff = criteriaDiff(was, now);
     const before = new Map(liveIn(was).map((row) => [row.id, row]));
     const after = new Map(liveIn(now).map((row) => [row.id, row]));
-    // A criterion that a member judges ripples only to a scenario whose Shows: line lists it.
+    // A criterion with the check Person ripples only to a scenario whose Shows: line lists it.
     const ids = [...diff.changed, ...diff.added, ...diff.removed].filter((id) =>
       [before.get(id), after.get(id)].some((one) => one && (DEMO.test(one.check) ||
         one.check === 'Person')));

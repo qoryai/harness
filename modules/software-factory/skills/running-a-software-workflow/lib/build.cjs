@@ -1188,7 +1188,7 @@ module.exports = (lib) => {
     return lock.criteria.version;
   }
 
-  // launchCriteria returns { number, text } of the acceptance criteria that qory compares
+  // launchCriteria returns { number, text, file } of the acceptance criteria that qory compares
   // criteria_version of a verification with: the version that the lock qory ran before the
   // session locks, criteria.version of that lock, which qory's pinnedLock holds equal to the
   // approved version of the launch snapshot of session 1 (beforeSessionVersion of qory's
@@ -1271,7 +1271,7 @@ module.exports = (lib) => {
     if (number === null && tested && !noLock) {
       throw unknown('inputs.json has no qory.step_results, the results of the lock that qory ran');
     }
-    return { number: version.number, text: read };
+    return { number: version.number, text: read, file: text };
   }
 
   // criteriaVersion returns { number, live } of the criteria that a verification is judged
