@@ -51,7 +51,7 @@ the checkout of the change at the commit to verify, and each other `folder` of
 ## Stop conditions
 
 Report `blocked` with what failed when a skill, the input file or the file of the criteria
-cannot be read, when a write fails, or when no source shows whether a criterion is met.
+cannot be read, when a write fails, or when `checking-criteria` gives a criterion no state.
 
 ## Expected output
 

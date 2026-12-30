@@ -2882,6 +2882,10 @@ test('change-checks: a call ends before the limit of a shell call, and the wait 
   const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
   write(file, { qory: { ...inputs.qory, run_id: 'run_2' } });
   assert.deepEqual(w.wait().lines, [AGAIN]);
+  w.clock.ms += 3600000;
+  childProcess.execFileSync('git', ['-C', wk.dir, '-c', 'user.name=t', '-c',
+    'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'next']);
+  assert.deepEqual(w.wait().lines, [AGAIN]);
 });
 
 test('change-checks: each folder of the run has its result, and one failed check ends the wait', () => {
@@ -2895,6 +2899,7 @@ test('change-checks: each folder of the run has its result, and one failed check
   assert.deepEqual(w.whole().lines, [head(wk, ENDED), '- passed: unit', `${place}${ENDED}`,
     '- passed: links']);
   assert.equal(w.reads.at(-1), 150);
+  fs.rmSync(path.join(wk.store, '.reports', 'change-checks.json'));
   const failed = waiter(wk, () => [mine, entry(other, 'failed', [one('links', 'failed')])]);
   failed.clock.ms = 200000;
   assert.deepEqual(failed.whole().lines.slice(-2), [`${place}${FAILED}`, '- failed: links']);
@@ -2952,12 +2957,20 @@ test('criteria-checker proves a criterion by the checks of the change request, o
   for (const words of [
     // Catches: a wait of up to an hour for a criterion that a file shows.
     'Only when a criterion rests on the checks of the change request, run `<skill folder>/' +
-      'checks.cjs change-checks` with a timeout of 5 minutes, and again while it says so.',
+      'checks.cjs change-checks` with a timeout of 5 minutes, and again while it says so. ' +
+      'Run no other command in the same call. When a call returns while its command still ' +
+      'runs, wait for the end of that command, and do not start it again meanwhile.',
     '- They prove `met` only when each check that the criterion rests on is listed as `passed`. ' +
       'The line names them: "The checks unit and e2e passed on this commit."',
-    '- When any check failed and no other source proves the criterion, it is `not_met` at once. ' +
-      'The line names the failed check exactly as it is shown, and no other: "The check e2e ' +
-      'failed on this commit."',
+    // Catches: a failed check that decides a criterion that does not rest on the checks.
+    '- When any check failed and no other source proves a criterion that rests on the checks, ' +
+      'it is `not_met` at once. The line names the failed check exactly as it is shown, and no ' +
+      'other: "The check e2e failed on this commit." With no name shown: "A check of the ' +
+      'change request failed on this commit."',
+    '- `not_met`: you found that a part does not hold, or a check of the change request failed, ' +
+      'as above. That you could not check it is no other reason.',
+    'Else, when no source shows whether a part holds, write no entry for the criterion, and ' +
+      'report `blocked` with what failed.',
     // Catches: a check that did not run read as passed.
     '- A check with `no_result`, one that is not listed, and checks that gave no result have not ' +
       'passed. When the project\'s files show that the check runs later, such as after the ' +
@@ -2967,6 +2980,8 @@ test('criteria-checker proves a criterion by the checks of the change request, o
   }
   assert.ok(flat('agents', 'criteria-checker.md').includes('and `checks.cjs change-checks`, ' +
     'as `checking-criteria` lists.'));
+  assert.ok(flat('agents', 'criteria-checker.md').includes('or when `checking-criteria` gives ' +
+    'a criterion no state.'));
   for (const file of [['skills', 'checking-criteria', 'SKILL.md'], ['agents', 'criteria-checker.md'],
     ['skills', 'running-a-software-workflow', 'verbs', 'change-checks.cjs']]) {
     assert.doesNotMatch(read(...file), /github|gitlab|bitbucket|forgejo|pull request/i, file.at(-1));
