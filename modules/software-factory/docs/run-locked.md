@@ -30,7 +30,7 @@ checks, except one that was changed before or is in the Files of the running ste
 Result files of the build plan that it made, and keeps their content beside its log. A
 changed locked file still makes the run red. A change that stays on disk counts once a commit
 takes it in: `checks.cjs scope` finds a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:615-643`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:618-646`).
 
 ## What tamper-reviewer reads in Verify
 
@@ -147,7 +147,7 @@ another folder of the run is the head of that folder when the checks were locked
   (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2068-2076`). Any other lock
   that records no `build_plan` fails `lock --verify` with "Lock the checks again: the lock
   records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2328-2336`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2330-2338`).
 
 ## The cache of the lock
 

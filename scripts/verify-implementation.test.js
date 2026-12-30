@@ -3230,7 +3230,8 @@ function inOrder(text, ...phrases) {
 
 test('with no lock, Verify runs matrix --no-lock; the fast track writes its criteria and ' +
   'pushes its pictures', () => {
-  inOrder(WORKFLOW, 'has no lock, so qory runs no check before the session',
+  inOrder(WORKFLOW,
+    'has no lock, or one with no checks, so qory runs no check before the session',
     'Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix --no-lock`');
   inOrder(read('skills', 'workflow-review-verification', 'SKILL.md'),
     'or with no lock the approved version of `acceptance-criteria` there',

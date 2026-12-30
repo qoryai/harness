@@ -165,6 +165,7 @@ contradicts <base>` ends the run as this section lists, unless "Back to the plan
      3. `Withdraw AC-3, "<first sentence>"`, with the explanation "AC-3, "<first
         sentence>", stays in the criteria, marked withdrawn by you."
 
+   No option hands a check to a person, and the criterion keeps its `check` in `proposal`.
    `<first sentence>` is the criterion's first sentence, without its full stop. For a
    planner's line `needs a change to criterion <ac-N>: none:`, use `question`: "Withdraw
    AC-3, "<first sentence>"?", with options 3 and 2.
@@ -210,7 +211,8 @@ of `running-a-workflow`, with `<ID>` the criterion id in upper case and `<words>
 sentence without its full stop, or the answer. The line "Record:" becomes a title:
 shorten it to at most 200 characters. The kinds:
 
-- `criterion`: a criterion met another way, or reworded by the planner.
+- `criterion`: a criterion met another way, reworded by the planner, or changed for a
+  member's words.
 - `demo`: one more record for a reworded criterion that a demo checks, `<about>`
   `{"type": "demo-scenarios", "name": "main", "item": "<scenario-N>"}`, `<words>` the
   scenario's title, and "Record:" what the demo shows now.

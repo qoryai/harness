@@ -93,8 +93,9 @@ module.exports = (lib) => {
   }
 
   // asking returns the roles of ROLES whose line of form ends the run with a question in the
-  // session of home: each role that does not go back. The fast track has no criteria to
-  // change, so there the developer's line on a criterion ends the run as "Failures" lists.
+  // session of home: each role that does not go back. On the fast track no run
+  // changes a criterion on its own, so there the developer's line on a criterion ends the run as
+  // "Failures" lists.
   const asking = (home, form) => {
     const back = goBack(home);
     return ROLES.map(([role]) => role).filter((role) => !back.roles.includes(role) &&

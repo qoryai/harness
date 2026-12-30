@@ -66,7 +66,7 @@ the questions writer with the artifact folder and the time.
      "Move the work item back to Shape, so that a run there writes the acceptance criteria."
      On the fast track, which the first case of this list finds, the `fix` is "Move the
      work item back to Explore, so that a run there writes the acceptance criteria."
-   - With no live Tests criterion, do "No check to write".
+   - With no live Tests criterion and no line "Checks to drop:", do "No check to write".
    - With no deliverable, skip the next case, and tell the writer and the reviewer at each
      start that each Tests check is at the path of its locked check or, with none, at a new
      path that one targeted row matches.

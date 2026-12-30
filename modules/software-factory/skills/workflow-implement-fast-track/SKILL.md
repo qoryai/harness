@@ -91,7 +91,8 @@ change`, `a tests-only change` and `a removal of unused code`.
    `disputed`, and the path of `open-findings.json`. With locked checks, also pass the line
    `Locked checks: <path>, <path>. Change no locked check.`, with the `path` of each entry of
    `checks` in `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, where `<L>` is the
-   newest version with no `cancelled` set to `true`.
+   newest version with no `cancelled` set to `true`. A lock whose `checks` is empty has no
+   locked checks.
 4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. For
    a `blocked` report in a kind with tests, first do "Take the change back". A `Blocked:`
    line that starts with `Blocked: the note asks for more than the Fast track:` ends the

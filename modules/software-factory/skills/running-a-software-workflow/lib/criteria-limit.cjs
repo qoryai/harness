@@ -61,8 +61,14 @@
 // second option: the version that the record links counts as ticked (1220, the criteria
 // half). It opens only in a push or a check of RECORDED_BY, the one workflow whose run
 // changes a criterion that blocks the work, as qory.workflow.name of the inputs has it (the
-// writer of types/build-plan.cjs reads the same name): with no inputs, or inputs with another
+// writer of types/build-plan.cjs reads the same name), and on the fast track, which has no
+// such run, in one of SORTED_BY: with no inputs, or inputs with another
 // name or none, a record opens nothing.
+//
+// A record on the fast track. In SORTED_BY it opens only a criterion that a member asked to
+// change in a comment that they sent: the newest feedback has a fix point with that criterion
+// as its item, whose source some member clicked (acted_by) and is later than the newest
+// approval. It opens no new criterion.
 // shortcut: a record opens its criterion for every push until the next approval or linked
 // version, as an answer does, also a push of a later run, whose version the record does not
 // link; replace it when a push check has the number of its run.
@@ -125,6 +131,8 @@ const OWN_KINDS = require('../change-kinds.json');
 // RECORDED_BY is the workflow of this module whose record of a change opens a criterion: every
 // change of a criterion that blocks Build comes back through it.
 const RECORDED_BY = 'plan-implementation';
+// SORTED_BY is the one whose record opens a criterion on the fast track.
+const SORTED_BY = 'analyze-feedback';
 
 // The start of the check of a criterion that a demo checks.
 const DEMO = 'Demo: ';
@@ -239,12 +247,14 @@ module.exports = (lib) => {
     return times.some(Number.isNaN) ? Infinity : Math.max(-Infinity, ...times);
   }
 
-  // recorder reports whether the workflow of the inputs of context is RECORDED_BY.
+  // recorder returns the name of the workflow of the inputs of context when its records open a
+  // criterion: RECORDED_BY, or on the fast track SORTED_BY; else null.
   function recorder(context) {
-    if (!context.inputs) return false;
+    if (!context.inputs) return null;
     const got = readQory(context.workingFolder || process.cwd(), context.inputs, context.env);
-    return Boolean(got.qory) && isMap(got.qory.workflow) &&
-      got.qory.workflow.name === RECORDED_BY;
+    const name = got.qory && isMap(got.qory.workflow) ? got.qory.workflow.name : null;
+    return name === RECORDED_BY || (name === SORTED_BY && got.track === lib.TRACK_LISTS.track)
+      ? name : null;
   }
 
   // recordedSince returns { ids, shown, seen, every } of the records of a change in the
@@ -255,7 +265,7 @@ module.exports = (lib) => {
   // with its runs. A withdrawn record, and one that a member
   // answered with its second option, count for nothing, as in the end check of
   // lib/blocked-criterion.cjs; and a criterion of such an answered record of a kind with
-  // opens, of any time, is in no ids: the member undid a change of it. Outside RECORDED_BY, no
+  // opens, of any time, is in no ids: the member undid a change of it. With no recorder, no
   // record opens a criterion.
   function recordedSince(context, since) {
     const none = { ids: new Map(), shown: new Map(), seen: new Map(), every: new Map() };
@@ -415,27 +425,35 @@ module.exports = (lib) => {
     return (question) => (open.has(question.id) ? -Infinity : since);
   }
 
-  // asked returns { adds, removes } of the newest feedback, in a push or a check of
-  // RECORDED_BY: the fix points of the acceptance criteria that a run sorted from a person's
+  // asked returns { adds, removes, sent } of the newest feedback, in a push or a check of
+  // recorder: the fix points of the acceptance criteria that a run sorted from a person's
   // note with `criterion` (types/feedback.cjs). adds has the item of each point that adds a
   // criterion, and removes the item of each point that removes one, with the time of its
-  // source, the newest when several points remove it. A point stays in the feedback from
+  // source, the newest when several points remove it. sent is null for RECORDED_BY; for
+  // SORTED_BY it has the item of each point whose source a member sent, adds has none, and
+  // removes only items of sent. A point stays in the feedback from
   // version to version, so one whose source is not later than gateApproved gives none: a
   // person approved the criteria after that comment, with the criterion or without it. A
   // point whose source has no time that parses, any other workflow, and a feedback that
   // cannot be read, give none.
   function asked(context) {
-    const none = { adds: new Set(), removes: new Map() };
-    if (!recorder(context)) return none;
+    const by = recorder(context);
+    const empty = () => ({ adds: new Set(), removes: new Map(),
+      sent: by === SORTED_BY ? new Set() : null });
+    if (!by) return empty();
     try {
       const data = lib.storedFeedback(context);
-      const out = { adds: new Set(), removes: new Map() };
+      const out = empty();
       const gate = gateApproved(context);
       for (const point of data.points) {
         const source = data.sources.find((one) => one.id === point.source);
         const time = source ? lib.timeOf(source.at) : NaN;
         if (point.sort !== 'fix' || point.output !== 'acceptance-criteria' ||
           typeof point.item !== 'string' || !(time > gate)) continue;
+        if (out.sent) {
+          if (point.criterion === 'add' || source.acted_by === null) continue;
+          out.sent.add(point.item);
+        }
         if (point.criterion === 'add') out.adds.add(point.item);
         if (point.criterion === 'remove') {
           out.removes.set(point.item, Math.max(time, out.removes.get(point.item) ?? time));
@@ -444,7 +462,7 @@ module.exports = (lib) => {
       return out;
     } catch (error) {
       if (!(error instanceof lib.Missing)) throw error;
-      return none;
+      return empty();
     }
   }
 
@@ -581,8 +599,8 @@ module.exports = (lib) => {
     // criterion, when the record is later than the comment and tests check the criterion.
     const removal = (id) => asks.removes.has(id) && !was.has(id) &&
       recorded.seen.get(id).last > asks.removes.get(id);
-    open = open.filter((id) => !(recorded.ids.has(id) && (Object.hasOwn(hashes, id)
-      ? follows(id) && spare(id) : removal(id))));
+    open = open.filter((id) => !(recorded.ids.has(id) && (!asks.sent || asks.sent.has(id)) &&
+      (Object.hasOwn(hashes, id) ? follows(id) && spare(id) : removal(id))));
     if (!open.length) return;
     const them = open.length === 1 ? 'it' : 'them';
     // The whole list has a line of its own, because a line of a finding is cut at 200
@@ -594,7 +612,8 @@ module.exports = (lib) => {
       'run. A note counts through a criterion-change point of the feedback, with the note as ' +
       `its source and the criterion as its item.\n${RECORDED_BY} may ` +
       'also change the words of a criterion, once the questions have the record of that ' +
-      'change, but never a criterion whose change a member undid.\nFor a criterion that a ' +
+      'change, but never a criterion whose change a member undid.\nOn the Fast track, ' +
+      `${SORTED_BY} may do so for a comment that a member sent.\nFor a criterion that a ` +
       'demo checks, the questions also need the record of the change of its demo scenario, ' +
       'and its check stays as it is.\n' +
       `${RECORDED_BY} removes a criterion only with the ` +

@@ -2070,7 +2070,7 @@ module.exports = (lib) => {
     const fast = number === null && store !== null
       ? lib.fastPlan(new Context(store, 'check', io.home), start.track) : null;
     if (fast) {
-      if (ready(data)) {
+      if (data.checks.length && ready(data)) {
         data.step_manifest = writeManifest(data, io, store, null, null, start, inputs, fast);
       }
       return;
@@ -2087,7 +2087,7 @@ module.exports = (lib) => {
         'manifest comes from.']);
     }
     data.build_plan = { version: number, sha256 };
-    if (ready(data)) {
+    if (data.checks.length && ready(data)) {
       data.step_manifest = writeManifest(data, io, store, number, sha256, start, inputs);
     }
   }
@@ -2324,6 +2324,8 @@ module.exports = (lib) => {
   // index.json does not list is no finding: qory may write no build plan in the index.json of
   // Verify, and verifyManifest then reads the manifest as written.
   function verifyPlan(data, store, io) {
+    // With no check, as when the last criterion with the check Tests is removed, no step runs.
+    if (isObject(data) && Array.isArray(data.checks) && !data.checks.length) return [];
     const number = isObject(data) && isObject(data.build_plan) ? data.build_plan.version : null;
     // On the fast track the lock records no build plan, and its manifest comes from the
     // commands of the approved proposal.

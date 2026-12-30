@@ -19,7 +19,7 @@ is in the qory repository at commit `aec3f351`.
 - `modules/core/settings/claude/settings.json:77-79` adds the plugin folder,
   `$QORY_HARNESS_HOME/claude/plugin`, to `permissions.additionalDirectories`, so that a
   walled run reads `change-records.json` and `change-kinds.json` there, which the home holds
-  as copies (`skills/running-a-software-workflow/SKILL.md:207-209`). No rule allows Edit
+  as copies (`skills/running-a-software-workflow/SKILL.md:208-210`). No rule allows Edit
   there, so `dontAsk` denies an edit in a read run.
 - In the shell, a rule of Claude Code stops a command that contains a path outside the
   working directories, or a link that leads outside them. Two reads still pass through a
