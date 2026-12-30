@@ -215,5 +215,5 @@ the feedback, such as "it does not say which of the two lists "<words>" means".
 ## A point outside the fast track
 
 When the triager reports a line "Blocked: outside the fast track: "<words>" is not <kind>:
-<reason>", do steps 4 to 8, run no step 9 or 10, and end as "Points" lists with one
+<reason>", do steps 4 to 9, run no step 10, and end as "Points" lists with one
 `run_again` point: "The feedback "<words>" is not <kind>: <reason>."

@@ -1920,9 +1920,11 @@ test('after a go-back, the file of its verdict runs the done plan as a new pass'
 
 // answeredWith stores, as a member's answer does, the questions of w with the record first
 // answered with the option of that title, and the note an_1 of the answer in notes.json of
-// the store. It returns the time of the answer.
-function answeredWith(w, first, title) {
-  const at = new Date(Math.floor(Date.now() / 1000) * 1000 + 1000).toISOString();
+// the store. It returns the time of the answer, later ms after this second: LATE keeps it later
+// than each version of the test, so that the answer still counts after the undo.
+const LATE = 3600 * 1000;
+function answeredWith(w, first, title, later = 1000) {
+  const at = new Date(Math.floor(Date.now() / 1000) * 1000 + later).toISOString();
   const folder = path.join(w.store, 'questions', 'main');
   const number = fs.readdirSync(folder).length + 1;
   version(w.store, 'questions', number, 'questions.json', JSON.stringify({ questions: [{
@@ -2051,7 +2053,7 @@ test('a comment adds a criterion and a member undoes it: analyze-feedback remove
     'phone line', 'AC-5 is new: the file has a row for the hours of the phone line.');
   record(first);
   assert.equal(approved(), 'av_acceptance-criteria2');
-  answeredWith(w, first, UNDO);
+  answeredWith(w, first, UNDO, LATE);
   // analyze-feedback pushes the criteria with ac-5 removed, linked to the answer. Other words
   // for ac-5 and the removal of another criterion are refused.
   const linked = linkedPush(w, call, draft);
@@ -2223,6 +2225,17 @@ test('a comment removes a criterion and a member undoes it: analyze-feedback bri
   assert.match(changesOf(w), /^No criterion changed since acceptance-lock version 1\.$/m);
 });
 
+// removedNoMore asserts that no later run of w on the Fast track pushes text, the criteria
+// without ac-4, once a member undid that change.
+function removedNoMore(w, call, draft, text) {
+  fs.writeFileSync(draft, jsonOf(text));
+  for (const name of ['analyze-feedback', 'plan-implementation']) {
+    pushInputs(w, { workflow: { name, judges: false } }, { track: 'fast-track' });
+    assert.match(qory(w, call, 'artifact', 'push', 'acceptance-criteria', draft).err,
+      /^Leave ac-4 as version 3 has it, or ask a question about each: /, name);
+  }
+}
+
 test('on the Fast track, analyze-feedback withdraws the criterion of a sent comment with its ' +
   'record, and the undo brings it back', () => {
   // Catches: a run that changes a criterion with no words of a member, a comment that a member
@@ -2268,10 +2281,12 @@ test('on the Fast track, analyze-feedback withdraws the criterion of a sent comm
   assert.equal(stored.status, 0, stored.err);
   assert.equal(approved(), 'av_acceptance-criteria2');
   pulled(w);
-  answeredWith(w, first, UNDO);
+  answeredWith(w, first, UNDO, LATE);
   const back = linkedPush(w, call, draft)(CRITERIA_JSON);
   assert.equal(back.status, 0, back.err);
   assert.equal(approved(), 'av_acceptance-criteria3');
+  pulled(w);
+  removedNoMore(w, call, draft, without);
 });
 
 test('a note withdraws a criterion with a record for the member, and the undo brings it back',
@@ -2299,7 +2314,10 @@ test('a note withdraws a criterion with a record for the member, and the undo br
   assert.equal(stored.status, 0, stored.err);
   assert.equal(approved(), 'av_acceptance-criteria2');
   pulled(w);
-  answeredWith(w, first, UNDO);
+  const [note] = JSON.parse(read(w.store, 'notes.json'));
+  answeredWith(w, first, UNDO, LATE);
+  fs.writeFileSync(path.join(w.store, 'notes.json'),
+    JSON.stringify([note, ...JSON.parse(read(w.store, 'notes.json'))]));
   const { Context, undoBase } = library();
   const answer = JSON.parse(read(w.artifacts, 'questions', 'main', 'v2', 'questions.json'))
     .questions[0];
@@ -2308,6 +2326,8 @@ test('a note withdraws a criterion with a record for the member, and the undo br
   const back = linkedPush(w, call, draft)(CRITERIA_JSON);
   assert.equal(back.status, 0, back.err);
   assert.equal(approved(), 'av_acceptance-criteria3');
+  pulled(w);
+  removedNoMore(w, call, draft, without);
 });
 
 test('a kept change and an undo with no reworded version open no push of analyze-feedback', () => {

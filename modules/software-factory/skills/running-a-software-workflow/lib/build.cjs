@@ -652,8 +652,9 @@ module.exports = (lib) => {
   // undoBase returns { number, own } for record, a record that undoes reports: own are the
   // numbers of the criteria versions that count and that the run of the record wrote with no
   // `decision`, which Qory Apiary links to the record alone, or, when the first version of
-  // that run after the record has one, that version and each later one of the run:
-  // analyze-feedback records the change of a note just before its version. number is that of
+  // that run after the record has one from before the record, that version and each later one of
+  // the run: analyze-feedback records the change of a note just before its version. A `decision`
+  // from after the record, such as the answer that undoes it, is none. number is that of
   // the newest version below them that a person approved or that Qory Apiary served as approved,
   // which has the words that a member approved: a version with an approval, one with the `decision`
   // of a note, or one of a run of linkingRuns. A version of a run with no record, such as a
@@ -671,7 +672,8 @@ module.exports = (lib) => {
     const all = versions.filter((one) => !byPerson(one) && isObject(one.writer) &&
       one.writer.run_id === run).sort((a, b) => a.number - b.number);
     const first = all.find((one) => timeOf(one.at) > timeOf(record.decision.at));
-    const noted = Boolean(first) && typeof first.decision === 'string';
+    const noted = Boolean(first) && typeof first.decision === 'string' &&
+      timeOf(first.decision_at) <= timeOf(record.decision.at);
     const own = all.filter((one) => (noted ? one.number >= first.number
       : typeof one.decision !== 'string')).map((one) => one.number);
     if (!own.length) return null;
