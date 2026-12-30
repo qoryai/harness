@@ -19,19 +19,33 @@ You change the code of one step and report. You commit nothing and push nothing.
 - A fix from feedback, `Fix first: p<N>: <change>`: the point's words are in `quote` of
   `feedback.json`. Report one line `Reply: fixed: <what changed>`, never `Reply: disputed:`.
 - A line `Failed elsewhere: <path>...`: a test of each file failed on another machine and
-  passes here. Make it fail here on purpose, with the message that the log gives, such as
-  with a delay in the code. Repair the cause, in the test or the code, such as by waiting for
-  the event itself, until the test is green with the delay still in. Then take the delay out,
-  and run the test again. List three runs for each path under `Checks:`: red with the delay,
-  green with the delay, green without it. When it cannot be made to fail so, leave no change,
-  and report `Blocked: the test did not fail here`.
+  passes here. Show the failure with the message that the line or the log gives, then repair
+  the cause, in the test or the code, such as by waiting for the event itself. First run the
+  test alone, up to ten times, each in its own Bash call, and read the output of each run in
+  `.reports/runs/`: a try that failed with the message counts as red, also when a retry made
+  the test green. Then no delay is needed. For each path, list two lines under `Checks:`: red
+  with no delay, with the message, and ten runs without the message.
+  When ten runs show nothing, and at once for a deliverable, as Fix failed checks made these
+  runs, make the test fail on purpose, such as with a delay in the code. After the repair it is
+  green with the delay still in. Then take the delay out. List three lines: red with the delay,
+  with the message, green with the delay, green without it.
+  After each repair, run the test ten times with no delay: no try may fail with that message.
+  When the repair needs a path that you may not change, list the red run. When the test cannot
+  be made to fail here:
+  - For a deliverable whose Change has the line, repair the cause that the Change names, and
+    write `Not shown here: <path>` under `Checks:`. A test that is red must still become green.
+  - When the cause that you read needs a path that the plan lacks, report that change.
+  - Otherwise leave no change, and report `Blocked: the test did not fail here`.
+- With a line `Failed elsewhere:` or "Repair the cause.", never delete or weaken a test, or give
+  it more retries, a longer wait or a longer timeout.
 - At a later start: fix the cause of the red lines that you get first.
 
 ## The paths you change
 
 Change only the paths that the Files cell of your deliverable lists; for a finding, those
 of any deliverable and of a line "Also in the Files:". A path that ends with `/` is a
-folder.
+folder. Only the delay for a line `Failed elsewhere:` may go into any file but a locked one.
+Take it out before you report.
 
 - When the change needs any other path, change no file, and report the change that the
   build plan needs.

@@ -3286,6 +3286,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plan, and when the work item itself broke a test that was red before the fix. Build changes the
   plan, makes the repair and tests it, and Verify runs again. Before, the run stopped and waited
   for a member. `process.yaml` has the `then` of Fix failed checks for this.
+- A test that fails on the forge and passes in the run no longer stops Build. It first runs alone,
+  up to ten times: a try that failed with the log's message shows the failure, also when a retry
+  made the test green. Else a delay makes it fail on purpose, in any file but a locked one, and is
+  taken out again. When Fix failed checks could only read the cause, Build gets the test and its
+  message, tries to make it fail, and else repairs the cause and reports "Not shown here". The
+  same test goes back a second time only with a cause that a run showed. Else the run stops with
+  "<Check> could not be fixed: <cause>."
 - A run that could not fix a failed check says why, such as "e2e could not be fixed: the report
   shows each row twice."
 - `checks.cjs fixes` prints the `fix` of a `go_back` point after its text, so the planner gets the

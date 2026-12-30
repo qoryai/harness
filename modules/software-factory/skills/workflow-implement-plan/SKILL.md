@@ -301,7 +301,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
    6. A `run targeted` counts as not red when each finding is that skipped tests could not
       be compared with the start commit, also beside a line "Name these files in your
       report", and the newest report of the agent has each file that they list, with the
-      reason of its skip. A reason excuses no other skipped test. When no call is red, run
+      reason of its skip. A reason excuses no other skipped test. For a row with "Failed
+      elsewhere:", the attempt is red when `git diff HEAD` shows a delay made for the proof, or
+      a test that is weaker or waits or retries more. When no call is red, run
       `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`. With exit 1, or a last
       line that starts with "Froze nothing", the attempt is red; with exit 0 and another
       last line, it is green. When the last line of a `run targeted` says ": not run", the
@@ -335,7 +337,8 @@ place of "A variable that is not set". When it fails there in the same way, it i
 When a `run targeted` of the list is red, run `run targeted '<path>' --start --inputs <inputs>`
 once in the step for each failed file that is the Check cell of a row and no locked check. The
 call is not red when each failed file is such a file, exists on the start commit and fails there
-in the same way, and the newest report of the agent names it.
+in the same way, and the newest report of the agent names it. This holds for no row with "Failed
+elsewhere:".
 
 ## A step that fails
 

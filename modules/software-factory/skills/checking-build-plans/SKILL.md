@@ -59,7 +59,8 @@ for a kind with `none`; and the line `App address:` with a `serve`
 command, and only with one. Judge the rest:
 
 - The Summary says what changes and agrees with the deliverables.
-- Each Change is in plain words.
+- Each Change is in plain words, but for a `Failed elsewhere: <test file>: "<message>".` at
+  its end.
 - The plan has no code and no secret.
 - Each finding has its three marks, and is plain text with no backticks and no asterisks.
 - Each `Point:` says what goes wrong in the work, in the words of the work item, and names

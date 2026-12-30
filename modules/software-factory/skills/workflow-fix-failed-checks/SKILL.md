@@ -99,9 +99,8 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    track the proposal and the two lines of `## Track`, the run's number, the notes file, the
    line "Further repositories", the check's name as the finding to fix, its calls, and
    quoted, each line that its red calls printed and each fact of the explorer's report on a
-   failed test of its log. With a log, add "Repair the cause: never delete or weaken a test,
-   or give it more retries, a longer wait or a longer timeout.", and with a green log call
-   the line "Failed elsewhere:" with its paths. In `.` on a change request, "The files of a
+   failed test of its log. With a log, add the line "Repair the cause.", and with a green log
+   call the line "Failed elsewhere:" with its paths. In `.` on a change request, "The files of a
    change request" adds its files. Add these lines:
 
    ```
@@ -128,8 +127,8 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    and of each that a commit of this session fixed, each once. Before them, run the log
    call of the check ten times, up to the first that is not green.
 6. With a log, run the `git add` of "The end", then read `git diff HEAD`. With a delay made
-   for the proof, or anything that the line "Repair the cause:" forbids, do "A check that
-   stays failing".
+   for the proof, or a test that is weaker or waits or retries more, do "A check that stays
+   failing".
 7. When each is green, make the calls of "The tests of the touched files" of
    `running-a-software-workflow`, with `--inputs <inputs>`, but start no developer again. The
    calls of step 5 count: run no test file again that they ran.
@@ -146,12 +145,15 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    `git reset -q <head>`, never with `--hard`, and do "A check that stays failing".
 
 With `blocked`, a call of step 5 that is red or whose last line says "not run", no change to
-commit, or a report on "Failed elsewhere:" that lacks one of the three runs of a path, red
-with the delay, green with it and green without it, do "A check that stays failing". With 2
-or 3 from a call outside step 7, end as "Failures" lists. A call is red when it exits with 1,
-when its last line says red, or for a log call when that line has "green only alone". A `run
-targeted` that says "not run" is not red and not green: each of its tests was skipped before
-the change too, and the developer's report names their files.
+commit, or a report on "Failed elsewhere:" that has for a path neither a red run with no
+delay and ten runs without the message, nor three runs, red with the delay, green with it and
+green without it, do "A check that stays failing". With 2 or 3 from a call outside step 7,
+end as "Failures" lists. A call is red when it exits with 1, when its last line says red, or
+for a log call when that line has "green only alone". A log call of step 5, or a run in the
+developer's report, is red too when its output in `<folder>/.reports/runs/` has a try that
+failed with the log's message. A `run targeted` that says "not run" is not red and not green:
+each of its tests was skipped before the change too, and the developer's report names their
+files.
 
 ## A check that stays failing
 
@@ -173,7 +175,14 @@ stays. Keep one point, with the check's name as `<Check>`:
   `running-a-workflow`.
 - With a build plan, for a line `Blocked: needs a change to the build plan`, or when `scope
   --plan` exited with 1: the `go_back` point "<Check> could not be fixed: <cause>." with the
-  `fix` "Also change <paths>.", the paths that the plan lacks.
+  `fix` "Also change <paths>.", the paths that the plan lacks. After a green log call, when
+  the report lists no red run of a failed test of the log with its message, the cause was only
+  read:
+  - The `fix` is "Also change <paths>. First make this test fail: <test file>, "<message>".",
+    for the first such test. `<message>` is the first line of its message, cut so that the
+    `fix` has at most 500 characters.
+  - When the Change of a row of the build plan has "Failed elsewhere:" with that test file,
+    Build had this test before: keep the point of the next case in its place.
 - After the developer: "<Check> could not be fixed: <cause>." Without a line "Cause:", here
   and in the case before: "<Check> could not be fixed.", or here with a log call that was green
   before it, "<Check> fails, but passed when the run ran it."

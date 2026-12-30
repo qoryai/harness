@@ -289,10 +289,13 @@ test('the developer starts once, and the fix stays inside the plan', () => {
   'commit with the two commands of "The end"', 'scope --plan --inputs <inputs>',
   'off the Fast track, `checks.cjs lock --verify`', '`git reset -q <head>`, never with `--hard`',
   'With `blocked`, a call of step 5 that is red or whose last line says "not run", no change ' +
-    'to commit, or a report on "Failed elsewhere:" that lacks one of the three runs of a path, red with the ' +
-    'delay, green with it and green without it, do "A check that stays failing".', 'A call is ' +
+    'to commit, or a report on "Failed elsewhere:" that has for a path neither a red run with no ' +
+    'delay and ten runs without the message, nor three runs, red with the delay, green with it ' +
+    'and green without it, do "A check that stays failing".', 'A call is ' +
     'red when it exits with 1, when its last line says red, or for a log call when that line ' +
-    'has "green only alone".');
+    'has "green only alone". A log call of step 5, or a run in the developer\'s report, is red ' +
+    'too when its output in `<folder>/.reports/runs/` has a try that failed with the log\'s ' +
+    'message.');
   assert.doesNotMatch(FLAT, /debugger|attempts?\b|second start/);
   // scope takes the id of no step here, and no build ledger is written.
   assert.doesNotMatch(FLAT, /scope (?:fix|deliverable):|step begin|checks\.cjs freeze/);
@@ -342,6 +345,14 @@ test('a fix outside the plan goes back to Build, and a fix within it stays in th
     '<paths>.", the paths that the plan lacks.', 'After the developer: "<Check> could not be ' +
     'fixed: <cause>." Without a line "Cause:", here and in the case before: "<Check> could not ' +
     'be fixed."');
+  // Catches: a guess that Build takes for a shown cause, and a guess that goes round again.
+  inOrder(stays, 'After a green log call, when the report lists no red run of a failed test of ' +
+    'the log with its message, the cause was only read:', 'The `fix` is "Also change <paths>. ' +
+    'First make this test fail: <test file>, "<message>".", for the first such test.', 'cut so ' +
+    'that the `fix` has at most 500 characters.', 'When the Change of a row of the build ' +
+    'plan has "Failed elsewhere:" with that test file, Build had this test before: keep the ' +
+    'point of the next case in its place.', 'After the developer: "<Check> could not be ' +
+    'fixed: <cause>."');
   // No other case of the section goes back.
   assert.equal(stays.match(/`go_back`/g).length, 1);
   inOrder(section('A check'), 'With 0 from each, the check is fixed. When one exits with 1, run ' +
@@ -373,6 +384,8 @@ test('the points of a return and of a stop pass the check of points', () => {
   for (const point of [
     { text: `e2e could not be fixed: ${cause}.`, action: 'run_again' },
     { text: `e2e could not be fixed: ${cause}.`, action: 'go_back', fix },
+    { text: `e2e could not be fixed: ${cause}.`, action: 'go_back',
+      fix: `${fix} First make this test fail: tests/a.test.js, "expected 1 row, got 2".` },
     { text: 'This work item broke other tests: the export needs a removed field.',
       action: 'go_back', fix }]) {
     const found = [];
@@ -404,24 +417,54 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
     'or no such file: the check has no log call.');
   inOrder(section('A check'), 'but with a green log call only when that commit fixed a check ' +
     'whose log call has the same files.', 'quoted, each line that its red calls printed and each fact of the explorer\'s ' +
-    'report on a failed test of its log', 'With a log, add "Repair the cause: never ' +
-    'delete or weaken a test, or give it more retries, a longer wait or a longer timeout.", ' +
-    'and with a green log call the line "Failed elsewhere:" with its paths.',
+    'report on a failed test of its log', 'With a log, add the line "Repair the ' +
+    'cause.", and with a green log call the line "Failed elsewhere:" with its paths.',
   'Before them, run the log call of the check ten times, up to ' +
     'the first that is not green.', 'With a log, run the `git add` of "The end", then ' +
     'read `git diff HEAD`. With a delay ' +
-    'made for the proof, or anything that the line "Repair the cause:" forbids, do "A check that ' +
+    'made for the proof, or a test that is weaker or waits or retries more, do "A check that ' +
     'stays failing".', 'When each is green, make the calls of');
   // The words that run prints for a file that passes only alone.
   assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
     'running-a-software-workflow/verbs/run.cjs'), 'utf8'), /unit, units\)\} green only alone`/);
   const rules = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
     'changing-code/SKILL.md'), 'utf8'));
-  inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'Make it fail here on purpose, with ' +
-    'the message that the log gives', 'such as by waiting for the event itself, until the test ' +
-    'is green with the delay still in. Then take the delay out, and run the test again.',
-  'List three runs for each path under `Checks:`: red with the delay, green with the delay, ' +
-    'green without it.', '`Blocked: the test did not fail here`');
+  // Catches: a green run that hides the failure behind a retry, taken for no failure.
+  inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'such as by waiting for the event itself.',
+    'First run the test alone, up to ten times', 'a try that failed with the message counts as ' +
+    'red, also when a retry made the test green. Then no delay is needed.', 'red with no delay, ' +
+    'with the message, and ten runs without the message.',
+  // Build skips a call that was green on the same commit, so ten runs there are one.
+  'When ten runs show nothing, and at once for a deliverable, as Fix failed checks made these ' +
+    'runs, make the test fail on purpose, such as with a delay in the code. After the repair it ' +
+    'is green with the delay still in. Then take the delay out. List three lines: red with the ' +
+    'delay, with the message, green with the delay, green without it.', 'After each repair, run ' +
+    'the test ten times with no delay: no try may fail with that message.',
+  'When the repair needs a path that you may not change, list the red run.',
+  // Only a deliverable with the line may be repaired unshown: a red test never may.
+  'For a deliverable whose Change has the line, repair the cause that the Change names, and ' +
+    'write `Not shown here: <path>` under `Checks:`. A test that is red must still become green.',
+  'When the cause that you read needs a path that the plan lacks, report that change.',
+  'Otherwise leave no change, and report `Blocked: the test did not fail here`.',
+  // Both workflows give the developer one of the two lines.
+  'With a line `Failed elsewhere:` or "Repair the cause.", never delete or weaken a test, or give it more ' +
+    'retries, a longer wait or a longer timeout.');
+  // Catches: a shown cause that counts as only read, because the report has no message.
+  assert.ok(oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
+    'software-developer.md'), 'utf8')).includes('<for a line "Failed elsewhere:", the message ' +
+    'of the red test>'));
+});
+
+// Catches: a developer that may not put the delay where the cause is, or that leaves it there.
+test('only the delay for a test that failed elsewhere may go outside the plan', () => {
+  const text = (...parts) => oneLine(fs.readFileSync(path.join(MODULES, 'software-factory',
+    ...parts), 'utf8'));
+  assert.ok(text('skills', 'changing-code/SKILL.md').includes('Only the delay for a line `Failed ' +
+    'elsewhere:` may go into any file but a locked one. Take it out before you report.'));
+  for (const name of ['software-developer.md', 'software-debugger.md']) {
+    assert.match(text('agents', name),
+      /You change no other file, except for the delay that `changing-code` allows, and /, name);
+  }
 });
 
 // loggedRun returns { dir, root, head, logs }: a checkout, an artifact folder, the head of the

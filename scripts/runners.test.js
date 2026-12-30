@@ -2976,6 +2976,16 @@ test('scope: wrong arguments exit 2, an unknown deliverable or a bad Files cell 
 
 // ---- freeze ------------------------------------------------------------------------------
 
+// Catches: a commit message with the log's message, which only Build's agents need.
+test('freeze: the message leaves out the test that failed elsewhere', () => {
+  const dir = checkout(PLAN().replace('Add the sum.',
+    'Add the sum. Failed elsewhere: tests/a.test.js: "expected 3, got 2".'));
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  const got = call(dir, ['freeze', 'deliverable:d-1']);
+  assert.equal(got.status, 0, got.out);
+  assert.equal(sh(dir, 'log', '-1', '--format=%s'), 'deliverable:d-1: Add the sum.');
+});
+
 test('freeze: commits the step as qory, with the change of its deliverable as the message', () => {
   const dir = checkout();
   const head = sh(dir, 'rev-parse', 'HEAD');
