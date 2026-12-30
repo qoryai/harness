@@ -5404,7 +5404,7 @@ test('on Codex, a path with ../ is a report only at its start and from a folder 
     fs.mkdirSync(deep, { recursive: true });
     const mine = [path.join(runFolder, '.reports', `${name}-1.md`), path.join(runFolder,
       '.step-reports', name, `${'a'.repeat(64)}.json`), path.join(reports, `${name}.json`)];
-    const linked = path.join(next('linked'), 'a', 'b');
+    const linked = path.join(next('linked'), 'a');
     fs.mkdirSync(path.dirname(linked), { recursive: true });
     fs.symlinkSync(deep, linked);
     for (const file of mine) {
