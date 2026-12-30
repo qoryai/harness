@@ -467,7 +467,8 @@ has files, write their paths to `<folder>/.notes/<agent>-files.txt`, one per lin
 top of the working folder, and add `--files <that file>`. Write a file of another folder of
 the run as `<name>: <path>`, with the folder's `name` from `qory.change_requests` of the
 input file. When the work is the whole working folder, add `--tree` in place of `--files`,
-and `--inputs <input file>` after it when the workflow reads the working folder only for a
-run with a target. Add `--ranked` after `--files <that file>` only when the workflow says
-so. Pass the notes file's absolute path, on its last line, to the agent, and tell it to read
-that file first.
+and `--inputs <input file>` after it only where your workflow's skill writes it. The work of
+the questions writer, the questions reviewer and the reply writer is no folder: run `notes`
+with their name alone, also with the line "Working folder: read". Add `--ranked` after
+`--files <that file>` only when the workflow says so. Pass the notes file's absolute path, on
+its last line, to the agent, and tell it to read that file first.
