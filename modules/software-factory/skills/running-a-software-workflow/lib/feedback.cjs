@@ -251,11 +251,20 @@ module.exports = (lib) => {
       'steps').steps.filter(isObject) : [];
   }
 
+  // changesCriterion reports whether point changes or removes a criterion that exists, by the id
+  // of a member's note or answer: the one criterion change that the fast track makes.
+  const changesCriterion = (point) => point.sort === 'criterion-change' &&
+    point.output === 'acceptance-criteria' && typeof point.item === 'string';
+
   // openFixes returns the fix points of data, a feedback, that Build has not built: each with
-  // no row fix:<id> among builtRows of the newest build ledger with heads.
-  function openFixes(context, data, heads) {
+  // no row fix:<id> among builtRows of the newest build ledger with heads. With fast, in a run on
+  // the fast track, which has no build plan, so has each point of changesCriterion whose
+  // version is stored (changeEnded of lib/amended.cjs): the developer builds the new words.
+  function openFixes(context, data, heads, fast = false) {
     const done = new Set(builtRows(ledgerSteps(context), heads).map((step) => step.id));
-    return data.points.filter((point) => point.sort === 'fix' && !done.has(`fix:${point.id}`));
+    return data.points.filter((point) => (point.sort === 'fix' ||
+      (fast && changesCriterion(point) && lib.changeEnded(context, point))) &&
+      !done.has(`fix:${point.id}`));
   }
 
   // readableFeedback returns the feedback that a check of questions reads: in a check, the
@@ -339,7 +348,8 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { OUTSIDE_SORT, attemptBase, commentsOf, builtRows, kindOf, ledgerSteps, lists, openFixes,
-    pairingOrder, pointQuestion, questionsOf, pointNumber, readableFeedback, revertAt,
+  return { OUTSIDE_SORT, attemptBase, changesCriterion, commentsOf, builtRows, kindOf,
+    ledgerSteps, lists, openFixes, pairingOrder, pointQuestion, questionsOf, pointNumber,
+    readableFeedback, revertAt,
     revertCounts, sourcesOf, standing, storedFeedback, wordsOf };
 };

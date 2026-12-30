@@ -143,7 +143,7 @@ test('the skill starts the writer, then the reviewer', () => {
   says(none, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
     'criterion is planned as Tests, so the run wrote no acceptance checks."');
   assert.match(oneLine(section(WORKFLOW, 'The order of the run')),
-    /With no live Tests criterion, do "No check to write"\./);
+    /With no live Tests criterion and no line "Checks to drop:", do "No check to write"\./);
   // A member's pick of Fast for a proposal written for the standard track has no build plan
   // and no fast-track proposal: the run ends passed, not with "Run Plan implementation", which
   // the fast track never runs, so the run would go round until its limit.
@@ -1725,6 +1725,184 @@ test('on the fast track, a locked check that the change shows to be wrong is wri
     '"Ran lint."\n\nChange: The name moves to 2.\nPages: none\n\nLeft out: none\n\ndone\n'),
   '--attempt', 'software-developer,developer,thinking'));
   ok(pushScope(next, call.run, again));
+});
+
+// withdraw stores the version of the criteria without the ids of gone as the approved one of w,
+// as analyze-feedback pushes it. It returns a function that makes next the start of a session of
+// the workflow name, from the commit HEAD, with its call.
+function withdraw(w, gone) {
+  const data = JSON.parse(criteriaJson());
+  for (const one of data.criteria) {
+    if (gone.includes(one.id)) one.removed = { reason: 'You asked to remove its test.' };
+  }
+  version(w.store, 'acceptance-criteria', 2, 'acceptance-criteria.json', JSON.stringify(data));
+  const listed = JSON.parse(read(w.store, 'index.json'));
+  const entry = listed.artifacts.find((one) => one.type === 'acceptance-criteria');
+  entry.versions.push({ id: 'av_ac2', number: 2, writer: { kind: 'run', run_id: 'run_1' },
+    at: T, files: [], approvals: [], decision: 'gd_1' });
+  Object.assign(entry, { approved_version: 'av_ac2', newest_version: 2 });
+  fs.writeFileSync(path.join(w.store, 'index.json'), JSON.stringify(listed));
+  return (name, judges, number, run) => {
+    const next = { ...w, artifacts: fresh('artifacts'),
+      env: { ...w.env, QORY_SESSION: number } };
+    fs.cpSync(w.store, next.artifacts, { recursive: true });
+    next.inputs = startOf(next);
+    const given = JSON.parse(fs.readFileSync(next.inputs, 'utf8'));
+    given.track = 'fast-track';
+    given.qory.workflow = { name, judges };
+    given.qory.start_commits[0].commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+    given.qory.branch_base = JSON.parse(fs.readFileSync(w.inputs, 'utf8')).qory.branch_base;
+    for (const file of [next.inputs, path.join(w.home, 'inputs.json'),
+      path.join(w.bin, 'push-inputs.json')]) {
+      fs.writeFileSync(file, JSON.stringify(given));
+    }
+    return { next, call: session(next, { ...(run ? { run } : {}) }) };
+  };
+}
+
+// The whole way of a criterion that a member withdrew after its check was locked: the new lock
+// leaves its test out, and the developer deletes the file. With the last Tests criterion gone,
+// the lock has no check and no step manifest.
+for (const [left, gone] of [['one check', ['ac-2']], ['no check', ['ac-1', 'ac-2']]]) {
+  test(`on the fast track, the tests of withdrawn criteria go, and the lock has ${left}`, () => {
+    // Catches: a withdrawn criterion whose test stays locked, or whose deletion a check refuses.
+    const FILES = { 'ac-1': 'tests/lines.check.cjs', 'ac-2': 'tests/header.check.cjs' };
+    const ok = (result) => {
+      assert.equal(result.status, 0, result.out + result.err);
+      return result;
+    };
+    const w = work({ fast: true });
+    fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+    const first = session(w);
+    begin(w, first, 1, { fast: true });
+    const items = writeChecks(w, first);
+    ok(lockChecks(w, first).locked);
+    ok(first('run', 'locked', '--inputs', w.inputs));
+    ok(first('step', 'end', 'checks', 'done', '--report', listBoth(w, items), '--pushed',
+      'acceptance-lock/main/1'));
+    const checked = git(w.repo, w.env, 'rev-parse', 'HEAD');
+
+    const as = withdraw(w, gone);
+    const { next, call } = as('write-acceptance-checks', true, '1');
+    const { out } = ok(call('changes'));
+    for (const line of ['Removed', 'Checks to drop']) {
+      assert.ok(out.includes(`${line}: ${gone.join(', ')}.\n`), out);
+    }
+    ok(call('resume'));
+    ok(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', next.inputs,
+      path.join(next.artifacts, 'acceptance-criteria/main/v2/acceptance-criteria.json'),
+      path.join(next.artifacts, 'proposal/main/v1/proposal.md')));
+    const lock = JSON.parse(read(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'));
+    const stays = lock.checks.filter((one) => !gone.includes(one.criterion));
+    fs.writeFileSync(path.join(next.artifacts, 'acceptance-lock.json'), JSON.stringify({
+      criteria: { version: 2 }, start_commit: checked, commit: checked, checks: stays }));
+    if (stays.length) {
+      // A lock with no check is refused while a live criterion is planned as Tests.
+      const draft = path.join(next.artifacts, 'acceptance-lock.json');
+      const right = fs.readFileSync(draft, 'utf8');
+      fs.writeFileSync(draft, JSON.stringify({ ...JSON.parse(right), checks: [] }));
+      const refused = reviewedLock(next, call, draft);
+      assert.equal(refused.lines[0], 'Add a check of ac-1 to acceptance-lock.json, then lock ' +
+        'again.', refused.out);
+      fs.writeFileSync(draft, right);
+    }
+    const written = report(next, 'acceptance-check-writer-1', writerReport([], []));
+    ok(call('scope', 'checks', '--inputs', next.inputs));
+    ok(call('freeze', 'checks', '--inputs', next.inputs));
+    const locked = reviewedLock(next, call, path.join(next.artifacts, 'acceptance-lock.json'));
+    assert.match(ok(locked).lines.at(-1), /Pushed acceptance-lock version 2\./, locked.out);
+    const stored = newest(w, 'acceptance-lock', 'acceptance-lock.json');
+    assert.deepEqual([stored.checks.length, 'step_manifest' in stored],
+      [2 - gone.length, gone.length < 2]);
+    ok(call('run', 'locked', '--inputs', next.inputs));
+    ok(call('step', 'end', 'checks', 'done', '--report', written, '--pushed',
+      'acceptance-lock/main/2'));
+    ok(call('lock', '--verify'));
+    ok(pushScope(next, call.run, checked));
+    assert.deepEqual(ok(call('changes')).lines,
+      ['No criterion changed since acceptance-lock version 2.']);
+
+    // implement-fast-track: the point is a fix, and its step ends on the deleted file.
+    const point = { id: 'p1', source: 'gd_1', quote: 'Remove its test.', sort: 'criterion-change',
+      output: 'acceptance-criteria', change: 'Withdraw the criterion.' };
+    version(w.store, 'feedback', 1, 'feedback.json', JSON.stringify({ sources: [{ kind: 'note',
+      id: 'gd_1', at: T, by: 'Sam Example', text: 'Remove its test.' }],
+    points: gone.map((item, at) => ({ ...point, id: `p${at + 1}`, item })) }));
+    const index = JSON.parse(read(w.store, 'index.json'));
+    index.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
+      newest_version: 1, versions: [{ id: 'av_f1', number: 1, writer: { kind: 'run',
+        run_id: 'run_1' }, at: T, files: [] }] });
+    fs.writeFileSync(path.join(w.store, 'index.json'), JSON.stringify(index));
+    fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ stage: { id: 'st_build' },
+      notes: [], run: { number: 2, id: call.run, workflow: 'implement-fast-track' } }));
+    const { next: made, call: build } = as('implement-fast-track', false, '2', call.run);
+    ok(build('resume'));
+    for (const [at, id] of gone.entries()) {
+      assert.ok(ok(build('feedback', 'points')).lines
+        .includes(`Fix first: p${at + 1}: Withdraw the criterion.`));
+      ok(build('step', 'begin', `fix:p${at + 1}`, 'implement-fast-track', '--inputs',
+        made.inputs, path.join(made.artifacts, 'feedback/main/v1/feedback.json')));
+      git(w.repo, w.env, 'rm', '-q', FILES[id]);
+      git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Remove the test');
+      // A locked check is no change of the kind, so the skill does "A session with no commit",
+      // which ends the step.
+      assert.match(build('prove', '--inputs', made.inputs).lines[0],
+        /^Commit the change of the fast track: /);
+      ok(build('step', 'end', `fix:p${at + 1}`, 'done', '--report', report(made,
+        `software-developer-${at + 1}`, `What you read:\n- a\n\nFiles:\n- ${FILES[id]}\n\n` +
+        'Checks:\n- run lint: green; record r1; "Ran lint."\n\nChange: The test is gone.\n' +
+        'Reply: fixed: The test is gone.\nPages: none\n\nLeft out: none\n\ndone\n'),
+      '--attempt', 'software-developer,developer,thinking'));
+    }
+    assert.equal(qory(made, build, 'artifact', 'pull').status, 0);
+    assert.ok(!ok(build('feedback', 'points')).out.includes('Fix first:'));
+    ok(build('lock', '--verify'));
+    ok(pushScope(made, call.run, checked));
+    // The skill ends well on this line of the build report, and on no other of the proof.
+    const given = JSON.parse(fs.readFileSync(made.inputs, 'utf8'));
+    given.qory.outbox = fresh('outbox');
+    for (const file of [made.inputs, path.join(w.home, 'inputs.json')]) {
+      fs.writeFileSync(file, JSON.stringify(given));
+    }
+    fs.writeFileSync(path.join(made.artifacts, '.reports/submission.md'), '# Change the label\n\n' +
+      '## Problem\n\nThe test is not needed.\n\n## Change\n\n- The test is gone.\n');
+    const built = build('report-build', '--fast', '--inputs', made.inputs);
+    assert.match(built.lines[0], /^Commit the change of the fast track: /, built.out + built.err);
+    // A file that the work branch did not add stays in the proof.
+    git(w.repo, w.env, 'rm', '-q', 'tests/helpers/orders.cjs');
+    git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Remove the helper');
+    const more = pushScope(made, call.run, checked);
+    assert.equal(more.status, 1, more.out);
+    assert.ok(more.out.includes('"tests/helpers/orders.cjs"'), more.out);
+  });
+}
+
+test('the test of a withdrawn criterion leaves a file that also has a test that stays', () => {
+  // Catches: a file that stays locked with a test of a withdrawn criterion, which the developer
+  // may not change.
+  const w = work({ fast: true });
+  fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+  const first = session(w);
+  begin(w, first, 1, { fast: true });
+  const FILE = 'tests/lines.check.cjs';
+  const both = `${CHECK_1}module.exports.push(['AC-2: the export starts with a header line', ` +
+    "() => {\n  assert.equal(exportOrders([]).split('\\n')[0], 'id');\n}]);\n";
+  writeChecks(w, first, { checks: [['ac-1', FILE, both], ['ac-2', FILE, both]] });
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  const { next, call } = withdraw(w, ['ac-2'])('write-acceptance-checks', true, '1');
+  const { lines } = call('changes');
+  for (const line of ['Causes of the run: ac-1.',
+    `Fix first: Remove only the test of ac-2 from ${FILE}.`, 'Checks to write: ac-1.',
+    'Checks to drop: ac-2.']) assert.ok(lines.includes(line), lines.join('\n'));
+  assert.equal(call('resume').status, 0);
+  const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
+    next.inputs, path.join(next.artifacts,
+      'acceptance-criteria/main/v2/acceptance-criteria.json'),
+    path.join(next.artifacts, 'proposal/main/v1/proposal.md'));
+  assert.equal(begun.status, 0, begun.out);
+  writeFile(w, FILE, CHECK_1);
+  const scoped = call('scope', 'checks', '--inputs', next.inputs);
+  assert.match(scoped.lines.at(-1), /^Passed: /, scoped.out);
 });
 
 // A member's pick of Fast for a proposal written for the standard track: the run has the
@@ -3693,7 +3871,9 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
   const drafting = oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
     'The draft in change mode'));
   says(drafting, 'Copy the `checks` entry of each other criterion');
-  says(drafting, 'Leave out the `checks` entry of each criterion on "Checks to drop:".');
+  says(drafting, 'Leave out the `checks` entry of each criterion on "Checks to drop:"; with no ' +
+    'entry left, `checks` is `[]`. When the file of a removed one also has a test of a ' +
+    'criterion that stays, take only the test of the removed one out of it. Else leave the file.');
   // Catches: a check of one criterion that keeps the value of another criterion after that
   // criterion changes, since change mode writes again only the checks of changed criteria.
   says(oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),

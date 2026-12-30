@@ -1,10 +1,13 @@
 // What the verbs feedback points and feedback amended share: the groups of criterion changes
 // that no version has, and the check of a draft that makes the changes of one group.
 //
-// A group is { decision, at, output, points[], wording?, adds?, waiting? }: the points of one
-// source for one output, with the id and the time of the source. A point is { id, quote, item,
-// change } of the feedback, or, in a group of demo-scenarios, a ripple point { id, quote: {
-// before, after }, item }: a Demo criterion that a criteria version linked to the source added,
+// A group is { decision, at, output, points[], wording?, adds?, waiting?, record? }: the points
+// of one source for one output, with the id and the time of the source. record lists each
+// criterion whose change needs a record first, so that the member sees what the run read out of
+// their words: an existing one, no option that they picked, and with no such record yet.
+// A point is { id, quote, item, change } of the feedback, or, in a group of demo-scenarios, a
+// ripple point { id, quote: { before, after }, item }: a Demo criterion that a criteria version
+// linked to the source added,
 // changed or removed, with its id, its row before and after ({ text, check }, or null), and the
 // scenario that shows it, or no item when a new scenario must show it. waiting lists the questions
 // with no answer of the source about the output, the open questions about a point of the group,
@@ -21,6 +24,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
+
+// The kinds of a record of a change of this module, for a check with no registry.
+const OWN_KINDS = require('../change-kinds.json');
 
 module.exports = (lib) => {
   const { Missing, criteria, criteriaDiff, isObject, liveIn, mostBytes, parseJson, plural,
@@ -50,6 +56,40 @@ module.exports = (lib) => {
   // counts, which a run wrote, has the id of its source as decision.
   const changeEnded = (context, point) => context.counts(point.output).some((version) =>
     version.decision === point.source && byRun(version));
+
+  // recordsOf returns the records of questions of a change that opens the criterion item, later
+  // than the source of data with the id source.
+  function recordsOf(context, item, source, data, questions) {
+    const opening = lib.changeKindsOf(context.plugin, OWN_KINDS)
+      .filter((kind) => kind.opens === true).map((kind) => kind.kind);
+    const { at } = data.sources.find((one) => one.id === source) || {};
+    return questions.filter((one) => one.state !== 'withdrawn' && isObject(one.decision) &&
+      opening.includes(one.decision.changed) && isObject(one.about) &&
+      one.about.type === 'acceptance-criteria' && one.about.item === item &&
+      Date.parse(one.decision.at) > Date.parse(at));
+  }
+
+  // sentEnded reports whether point, a fix point of a person's comment that changes or removes a
+  // criterion, ended: Build built it, or a run stored a criteria version with no link after one
+  // of its records. A record has the time of the version before it, so that one is not later.
+  const sentEnded = (context, point, data, questions) => lib.ledgerSteps(context).some((step) =>
+    step.id === `fix:${point.id}` && step.state === 'done') ||
+    recordsOf(context, point.item, point.source, data, questions).some((record) =>
+      context.counts('acceptance-criteria').some((version) => byRun(version) &&
+        typeof version.decision !== 'string' &&
+        Date.parse(version.at) > Date.parse(record.decision.at)));
+
+  // unrecorded returns the member record of group: each item of its points that needs a record.
+  // The quote of a point of a picked option is words of its title.
+  function unrecorded(context, { decision, output, points }, data, questions) {
+    if (output !== 'acceptance-criteria') return [];
+    const answer = questionsOf(data.sources, questions).get(decision);
+    const picked = (quote) => Boolean(answer) && typeof answer.option === 'string' &&
+      typeof quote === 'string' && answer.option.includes(quote);
+    return [...new Set(points.filter((one) => typeof one.item === 'string' && !picked(one.quote))
+      .map((one) => one.item))].filter((item) =>
+      !recordsOf(context, item, decision, data, questions).length);
+  }
 
   // madeVersions returns the versions that the criterion changes of data, a feedback, made, as
   // index.json lists them: each version of an output that counts, which a run wrote, with the
@@ -297,10 +337,13 @@ module.exports = (lib) => {
   // demo-scenarios of a source is left out while the source has a group of
   // acceptance-criteria with no waiting: after that group's version, one group of
   // demo-scenarios has both the points of the source and the ripple points. With fast, in a
-  // run on the fast track, as runTrack of lib/start.cjs reads the track, it returns no group,
-  // and no ripple point either: the fast track changes no criteria and no demo scenarios, and
-  // its build report lists each criterion change that has not ended as not built
-  // (outsidePoints of lib/report-build.cjs).
+  // run on the fast track, as runTrack of lib/start.cjs reads the track, it returns only the
+  // groups of the points of changesCriterion of lib/feedback.cjs, and no ripple point: the fast
+  // track adds no criterion and changes no demo scenario, and its build report lists such a
+  // change as not built (outsidePoints of lib/report-build.cjs). There it also returns a group
+  // for each comment with fix points that change or remove a criterion (wordsFix of
+  // types/feedback.cjs): with no planner on that track, analyze-feedback writes the change, and
+  // its record takes the place of the link.
   function criterionGroups(context, data = storedFeedback(context), fast = false) {
     const groups = new Map();
     const group = (source, output) => {
@@ -311,25 +354,35 @@ module.exports = (lib) => {
       }
       return groups.get(key);
     };
-    const changes = fast ? [] : data.points.filter((one) => one.sort === 'criterion-change');
+    const questions = newestQuestions(context);
+    const changes = data.points.filter((one) => (fast ? lib.changesCriterion(one)
+      : one.sort === 'criterion-change'));
     for (const point of changes) {
       if (changeEnded(context, point)) continue;
       const { id, quote, item, change } = point;
       group(point.source, point.output).points.push({ id, quote, item, change });
     }
-    const linked = [...new Set(changes.filter((one) => one.output === 'acceptance-criteria')
-      .map((one) => one.source))];
+    for (const point of fast ? data.points : []) {
+      if (point.sort !== 'fix' || point.output !== 'acceptance-criteria' ||
+        point.criterion === 'add' || sentEnded(context, point, data, questions)) continue;
+      const { id, quote, item, change } = point;
+      group(point.source, point.output).points.push({ id, quote, item, change });
+    }
+    const linked = fast ? []
+      : [...new Set(changes.filter((one) => one.output === 'acceptance-criteria')
+        .map((one) => one.source))];
     for (const source of linked) {
       const found = ripples(context, source);
       if (found.length) group(source, 'demo-scenarios').points.push(...found);
     }
-    const questions = newestQuestions(context);
     for (const one of groups.values()) {
       const answer = answerOf(context, one, data, questions);
       if (answer && answer.wording !== undefined) one.wording = answer.wording;
       if (answer && answer.adds !== undefined) one.adds = answer.adds;
       const waiting = waitingOn(one, data, questions);
       if (waiting.length) one.waiting = waiting;
+      const record = unrecorded(context, one, data, questions);
+      if (record.length) one.record = record;
     }
     const held = new Set([...groups.values()].filter((one) =>
       one.output === 'acceptance-criteria' && !one.waiting).map((one) => one.decision));
@@ -456,7 +509,7 @@ module.exports = (lib) => {
   // every member: the words that a member approved, and no other change.
   // shortcut: such a point ends with the push of its group, and nothing changes its criterion;
   // the check of feedback sorts a new one as a question, so replace when a run shows one.
-  // With fast, in a run on the fast track, no group is open, as criterionGroups returns them.
+  // With fast, in a run on the fast track, the open groups are those of criterionGroups there.
   function amended(context, output, decision, same, fast = false) {
     const file = FILES[output];
     const [noun, nouns] = WORDS[output];

@@ -201,7 +201,9 @@ start the draft from the newest lock in
 - Set `criteria.version`, `start_commit` and `commit` as above.
 - Copy the `checks` entry of each other criterion as it is, and add `observed` to an entry
   that has none. Run none of these checks again.
-- Leave out the `checks` entry of each criterion on "Checks to drop:".
+- Leave out the `checks` entry of each criterion on "Checks to drop:"; with no entry left,
+  `checks` is `[]`. When the file of a removed one also has a test of a criterion that
+  stays, take only the test of the removed one out of it. Else leave the file.
 - For each other criterion of "Checks to write:", write the check and add its entry. A
   helper that another check imports keeps its path, and its content except a changed target.
 - A criterion of "Changed:" keeps its locked check only when the check asserts each value of

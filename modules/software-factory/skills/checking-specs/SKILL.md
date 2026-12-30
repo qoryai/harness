@@ -62,6 +62,8 @@ and no `![` or `<img`. Judge the rest:
   "nothing else changed", is a finding. A criterion on a move to a newer version names the
   lowest one, such as "4.2.0 or newer", which is no difference from the version in its rule,
   in `## Track` or in a person's words.
+- A criterion says what the product does. One that says who checks it, such as "A person
+  checks ...", is a finding.
 - No summary, question, rule, point or criterion is on internal work, such as lint, type
   checks, a build, passing tests or CI, also when the ticket asks for it.
 - Nothing in the drafts comes from no source, and "Sources" lists every page and file used.

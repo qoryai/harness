@@ -19,8 +19,9 @@
 // records them
 // (lib/rewrites.cjs): an open finding, such as one of Verify, a run_again point of a request
 // for changes or a fix point of feedback, each by its id or the file of its locked check, a
-// member's pick of the second option of a record of a change of a check, or a step checks
-// that failed after the run stored the lock. tests lists the changed and added
+// member's pick of the second option of a record of a change of a check, a step checks
+// that failed after the run stored the lock, or a file that also has the check of a criterion of
+// leaves. tests lists the changed and added
 // criteria planned as Tests, which need a new check, and those of caused, whose checks the
 // writer writes again; with caused, mode is changes, also when no criterion changed. leaves
 // lists the criteria of the lock
@@ -360,11 +361,12 @@ module.exports = (lib) => {
     const open = inRun ? rewrites.openCauses(io, starts.runInputs(starts.homeStart(io, undefined,
       undefined, 'run changes').start), locks) : [];
     const fixes = inRun ? rewrites.feedbackCauses(io, artifactFolder(io), locks, 'changes') : [];
+    const shared = inRun ? rewrites.sharedCauses(lock.data.checks, after) : [];
     let left = inRun ? rewrites.unfinished(io, artifactFolder(io), lock.number, lock.data) : [];
     const recorded = inRun && !left.length ? rewrites.inputIds(artifactFolder(io), io.env)
       : null;
     if (recorded) {
-      const known = new Set([...open, ...fixes,
+      const known = new Set([...open, ...fixes, ...shared,
         ...rewrites.pointCauses(io, artifactFolder(io), false, locks)]
         .flatMap((one) => one.ids));
       const ids = recorded.filter((id) => !known.has(id));
@@ -373,7 +375,7 @@ module.exports = (lib) => {
     const sources = inRun ? [...open,
       ...rewrites.pointCauses(io, artifactFolder(io), left.length > 0, locks)
         .map((one) => (one.ids.length ? one : { ...one, ids: left[0].ids })),
-      ...fixes, ...left] : [];
+      ...fixes, ...shared, ...left] : [];
     const named = new Set(sources.flatMap((one) => one.ids));
     const caused = live.filter((one) => one.check === 'Tests' && named.has(one.id) &&
       !touched.has(one.id)).map((one) => one.id);

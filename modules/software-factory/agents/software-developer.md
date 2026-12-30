@@ -20,10 +20,11 @@ feedback that you get: change only the files that the first line of `## Track` l
 spans, in `a version update` also the tests, code and settings that the new versions need
 changed, and the files of the same kind that a point needs: in `a version update`, `an undo of
 a merged change` and `a removal of unused code` only documents, in `a small bug fix` and `a
-tests-only change` tests and documents. With or without a build plan, change also the files of
-a line "Also in the Files:" and, in resolve-conflicts, those of the line "Change only these
-files", as `changing-code` lists. You change no other file, and in the artifact folder you
-write only those of "The pages of the change" and your report, at the path that the run gives.
+tests-only change` tests and documents, and in every kind the test of a withdrawn criterion.
+With or without a build plan, change also the files of a line "Also in the Files:" and, in
+resolve-conflicts, those of the line "Change only these files", as `changing-code` lists. You
+change no other file, and in the artifact folder you write only those of "The pages of the
+change" and your report, at the path that the run gives.
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
@@ -70,8 +71,10 @@ In `a version update`, also make the small changes of tests, code and settings t
 versions need, so that the product still does the same.
 In a step `fix:p<N>`, you get one point of feedback in place of the change: a line `Fix first:
 p<N>: <change>`: meet it, also where it changes the exact change of that line or needs another
-file of the same kind, and change nothing that it does not state. When the code already meets
-the point, change no file. Fix the true findings that you also get in the same files. Run only
+file of the same kind, and change nothing that it does not state. When the point withdraws a
+criterion or removes its test, delete the file of that test, which an earlier
+`acceptance-lock.json` lists, unless it has a locked check. When the code already meets the
+point, change no file. Fix the true findings that you also get in the same files. Run only
 `run lint --inputs <path>` and `run build --inputs <path>`, and for these kinds also
 `run types`, `run targeted` with no path and, with locked checks, `run locked`. Repair your
 change until each is green before you report. Make the whole change, also when you know that a
@@ -169,7 +172,8 @@ why.
   finding as `<path>`. A `file` `<name>: <path>` of another folder keeps its name there.
 - In implement-fast-track, if a point of feedback asks for more than the kind of the first
   line of `## Track`, or for a file that you may not change, change no file, and report
-  `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
+  `Blocked: the note asks for more than the Fast track: <what the note asks for>`. To
+  withdraw a criterion, or to delete its test, is not more.
 - If `run locked` exits with 3 and its first line starts with `Write the acceptance
   checks again`, report `Blocked: needs the acceptance checks written again`.
 - If the first line of a `run` or `command` starts with "Report to a member that the install

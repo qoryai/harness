@@ -1504,7 +1504,7 @@ module.exports = (lib) => {
     context.fetch = fetcher(io, verb);
     const built = lib.builtRows(steps, heads).some((one) => one.id === 'small-change');
     const parts = cannotBuild.left(io, steps).map(({ row }) => row.id);
-    if (!built || lib.openFixes(context, lib.storedFeedback(context), heads)
+    if (!built || lib.openFixes(context, lib.storedFeedback(context), heads, true)
       .some((point) => !parts.includes(`fix:${point.id}`))) {
       return tell('build');
     }

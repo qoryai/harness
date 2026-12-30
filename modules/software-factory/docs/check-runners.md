@@ -120,7 +120,7 @@ back the rows of its folder only (`:322-355`, `:462`, `:502-503`). Each reader o
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:167-245`,
-`skills/running-a-software-workflow/verbs/feedback.cjs:227`,
+`skills/running-a-software-workflow/verbs/feedback.cjs:228`,
 `skills/running-a-software-workflow/lib/start.cjs:580-660`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
@@ -165,7 +165,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:553`, `:602-603`, `:637-638`, `:807-817`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:553`, `:605-606`, `:640-641`, `:810-820`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:23`). `probe` prints it as its last
@@ -444,8 +444,8 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:135-167`,
-  `:514-516`). An object that a session swaps between the two reads is not caught.
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:166-198`,
+  `:545-547`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
   fails the proof. A comment in `$( )` can change
@@ -668,7 +668,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:475-553`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:476-554`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is built, and the
@@ -676,7 +676,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:475-553`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:457-473`, `:489-522`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:458-474`, `:490-523`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:141-168`). qory maps each
@@ -697,7 +697,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:475-553`):
 - Another section with nothing to list has one short line, such as `No reply.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:478-484`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:479-485`).
 
 A step reports what it left out when it ends, and a later step can build that part. So
 `checks.cjs left-out` prints each part of the ledger rows as `- <step>, pass <N>, item <n>:
@@ -707,7 +707,7 @@ submission writer looks for each in the code and writes to `.reports/left-out.md
 one line for each part. Without it, such as when the writer did not start, the section is
 `## Left out when each step ended`, with the list of each step: the report never says that
 nothing is left out when nobody checked
-(`skills/running-a-software-workflow/lib/report-build.cjs:401-455`). In
+(`skills/running-a-software-workflow/lib/report-build.cjs:402-456`). In
 `review-implementation`, the acceptance reviewer gets the lines of `left-out`, so it also
 judges a part that the writer wrongly took as built.
 
@@ -842,7 +842,7 @@ judge that folder's changes and commits by the Files of its rows of the build pl
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:590-599`). In a run of
+(`skills/running-a-software-workflow/verbs/scope.cjs:590-602`). In a run of
 `write-acceptance-checks` on the fast track, they take only each regular file outside the
 sensitive areas that a `targeted` row of the proposal matches, and that is new or the file of
 a check in the newest lock: its commits become the run's start, which that proof never reads
@@ -888,7 +888,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:404-406`, `:519-520`,
-`skills/running-a-software-workflow/lib/build.cjs:1165-1273`, `:1275-1300`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1177-1285`, `:1287-1312`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence,
 proof and `stand_ins` of each matrix row, the cause of each criterion with the check `Tests`
 that is not met, the failed scenarios, and `look_at`: one line for each outside system that a
@@ -1055,7 +1055,7 @@ each Demo and Person criterion its state as `matrix --version` does, and writes 
 with the lock `null`. `matrix --tests` prints "No criterion with the check Tests." for such
 criteria, else a line with the first criterion that has that check. `review-verification`
 gives that first line to both reviewers, which then review with no lock and no step results
-(`skills/running-a-software-workflow/lib/build.cjs:1207-1273`,
+(`skills/running-a-software-workflow/lib/build.cjs:1219-1285`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:315-331`, `:368-374`, `:390-406`, `:531-542`).
 
 On the standard track, `film pages --due` lists the pages for the two reviewers of the
