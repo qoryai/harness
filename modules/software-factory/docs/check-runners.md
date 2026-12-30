@@ -142,7 +142,7 @@ refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:239-250`,
 `skills/running-a-software-workflow/lib/feedback.cjs:170-197`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
-track (`skills/running-a-software-workflow/verbs/scope.cjs:225-241`, `:426-430`). So
+track (`skills/running-a-software-workflow/verbs/scope.cjs:225-241`, `:448-452`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
 `small-change` and `fix:p<N>` of `implement-fast-track` have no folder: `step begin` records
 the head of each other folder of the run in their member `folder_bases`, a list of `folder`
@@ -165,7 +165,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:531`, `:579-580`, `:614-615`, `:784-794`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:553`, `:602-603`, `:637-638`, `:807-817`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:23`). `probe` prints it as its last
@@ -444,8 +444,8 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:136-168`,
-  `:515-517`). An object that a session swaps between the two reads is not caught.
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:135-167`,
+  `:514-516`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
   fails the proof. A comment in `$( )` can change
@@ -838,15 +838,15 @@ reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
 judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:181-183`, `:375-382`, `:421-424`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:181-183`, `:400-407`, `:443-446`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:567-576`). In a run of
-`write-acceptance-checks` on the fast track, they take only each new regular file outside
-the sensitive areas that a `targeted` row of the proposal matches: its commits become the
-run's start, which that proof never reads
-(`skills/running-a-software-workflow/verbs/scope.cjs:319-357`). A row whose Test files list a
+(`skills/running-a-software-workflow/verbs/scope.cjs:590-599`). In a run of
+`write-acceptance-checks` on the fast track, they take only each regular file outside the
+sensitive areas that a `targeted` row of the proposal matches, and that is new or the file of
+a check in the newest lock: its commits become the run's start, which that proof never reads
+(`skills/running-a-software-workflow/verbs/scope.cjs:343-382`). A row whose Test files list a
 file also matches each path in its folder with the same name from the first dot, when no
 row's Test files match that path (`skills/running-a-software-workflow/lib/plan.cjs`,
 `matcher`). In a session the verb runs
