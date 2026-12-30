@@ -49,9 +49,10 @@ or loosens a failing test, write that test, not the bug under it.
    catch that drops the error, or an assertion on the test's input.
 5. A test whose result can change with no change to the code. Its result depends, for
    example, on the time, randomness, the order of the tests, a sleep, or what an outside
-   host answers at the time of the run. Also a test that the next ordinary change of the
-   project makes fail, as `judging-findings` lists. A test that compares with a fixed date,
-   or with the state of a live service on a fixed past day, is no finding.
+   host answers at the time of the run. Also a test that the change adds and that the next
+   ordinary change of the project makes fail, as `judging-findings` lists. A test that
+   compares with a fixed date, or with the state of a live service on a fixed past day, is
+   no finding.
 6. The test setup: trace each test that uses a changed config, setup file, helper or
    fixture.
 7. The locked checks: for each locked check, find each file that the change adds, changes

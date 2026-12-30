@@ -73,12 +73,12 @@ that both runs printed. Find in them what the result depends on, and judge it by
    outcome, a test that passes whatever the code does, and a test that reads a private
    detail are findings. A value that a check asserts and that differs from its criterion is
    a finding marked `writer`, `no direction` and `break`: the check does not test the
-   criterion. A version asserted as the lowest one is no such difference. So is a check that
-   takes the value that the work must reach only from a file that the work changes, such as
-   a version from a manifest: it passes before the work too. In a check that the writer
-   wrote, a hardcoded value that has a source in the project is a finding marked `writer`,
-   `no direction` and `no break`. A value that the work must reach is no such finding when
-   it stands once, in one constant of the check or of a shared helper.
+   criterion. So is a check that takes the value that the work must reach only from a file
+   that the work changes, such as a version from a manifest: it passes before the work too.
+   In a check that the writer wrote, a hardcoded value that has a source in the project is a
+   finding marked `writer`, `no direction` and `no break`. A value that the work must reach
+   is no such finding when it stands once, in one constant of the check or of a shared
+   helper. A version asserted as the lowest one does not differ from its criterion.
 4. Each check fails on the start commit because the outcome is missing, as the log or the
    results of its record show. A green run and a failure from an error of the check itself are
    findings marked `break`. A check that opens the app fails at the freeze because no app runs:

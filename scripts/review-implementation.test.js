@@ -377,9 +377,9 @@ test('each reviewer reads qory.hook_session, or qory.review_session in a review 
 test('a finding that something breaks once the change is in use is blocking in each area', () => {
   // Catches: a proven defect that breaks no criterion, or a test that the next update of a
   // package makes fail, which a reviewer reports as non-blocking, so that nobody fixes it.
-  says(section(skill('judging-findings'), 'A blocking finding'), 'A test that the change adds ' +
-    'or changes, and that the next ordinary change makes fail, such as an update of another ' +
-    'package, is a `blocking` finding too, though nothing breaks for users. Its `failing ' +
+  says(section(skill('judging-findings'), 'A blocking finding'), 'A test that the change adds, ' +
+    'and that the next ordinary change makes fail, such as an update of another package, ' +
+    'is a `blocking` finding too, though nothing breaks for users. Its `failing ' +
     'input` is that later change and the assertion that fails. A test of wanted behaviour, ' +
     'which must change with that behaviour, is no such finding.');
   const lists = (name) => oneLine(section(skill(name), 'Blocking in this area'))
@@ -400,8 +400,9 @@ test('a finding that something breaks once the change is in use is blocking in e
   says(looks, 'each other finding of steps 3 to 5, such as how a part looks.');
   says(lists('checking-accessibility')[0], 'a person cannot do by keyboard what an acceptance ' +
     'criterion asks, or, because of the change, something else that they do on the screen.');
-  says(section(skill('checking-tests'), 'Review of the tests'), 'Also a test that the next ' +
-    'ordinary change of the project makes fail, as `judging-findings` lists.');
+  says(section(skill('checking-tests'), 'Review of the tests'), 'Also a test that the ' +
+    'change adds and that the next ordinary change of the project makes fail, as ' +
+    '`judging-findings` lists.');
   const [locked, tests] = lists('checking-tests');
   says(locked, 'the same code at a later time, with another answer of the host or after that ' +
     'next change, traced to the red result.');

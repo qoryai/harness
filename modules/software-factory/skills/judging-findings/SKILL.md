@@ -13,10 +13,10 @@ A finding is `blocking` in the cases that "Severity" of `reviewing-changes` list
 work item asks for is its acceptance criteria, or on the fast track `## Track` and its
 points of feedback. A failing test is a failed required check.
 
-A test that the change adds or changes, and that the next ordinary change makes fail, such
-as an update of another package, is a `blocking` finding too, though nothing breaks for
-users. Its `failing input` is that later change and the assertion that fails. A test of
-wanted behaviour, which must change with that behaviour, is no such finding.
+A test that the change adds, and that the next ordinary change makes fail, such as an update
+of another package, is a `blocking` finding too, though nothing breaks for users. Its
+`failing input` is that later change and the assertion that fails. A test of wanted
+behaviour, which must change with that behaviour, is no such finding.
 
 ## A part that is asked for
 

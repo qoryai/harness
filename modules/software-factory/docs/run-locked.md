@@ -62,7 +62,7 @@ cannot read either file (`skills/workflow-review-implementation/SKILL.md:99-111`
 `:169-179`). The review takes each helper, fixture, setup file and config of the test runner
 that the change adds, changes or deletes and that a locked check runs or reads. It judges
 whether the check still proves its criterion (`skills/checking-tests/SKILL.md:15-31`,
-`:57-63`). A dependency list or a lockfile is no test file there. The review covers every
+`:58-64`). A dependency list or a lockfile is no test file there. The review covers every
 folder that a session of Build pushes: the first one, and that of each other change request
 of the run. It reads a check whose `repository` is the name of another folder in the
 `commit_folder` of that folder (`skills/checking-tests/SKILL.md:21-25`). It judges no check

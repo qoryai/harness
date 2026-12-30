@@ -4842,7 +4842,7 @@ test('a check compares with no state before the change, and passes after later c
     'count of the state before the change, or with an exact version in place of the lowest ' +
     'one. A "Fix first:" line on such a check weakens no criterion.');
   // The lowest version of a criterion is no weaker check, in no review.
-  says(review, 'A version asserted as the lowest one is no such difference.');
+  says(review, 'A version asserted as the lowest one does not differ from its criterion.');
   says(oneLine(section(skill('judging-criteria'), 'Review of the matrix')), 'A check that ' +
     'asserts the version of the criterion as the lowest one asserts its outcome.');
 });
