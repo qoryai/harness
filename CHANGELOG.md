@@ -3285,7 +3285,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Fix failed checks sends the work item back to Build when a fix needs a file outside the build
   plan, and when the work item itself broke a test that was red before the fix. Build changes the
   plan, makes the repair and tests it, and Verify runs again. Before, the run stopped and waited
-  for a member. `process.yaml` has the `then` of Fix failed checks for this.
+  for a member. `process.yaml` has the `then` of Fix failed checks for this. The developer runs each
+  test file that was red before the fix once alone, and judges by the error of that run.
 - A test that fails on the forge and passes in the run no longer stops Build. It first runs alone,
   up to ten times: a try that failed with the log's message shows the failure, also when a retry
   made the test green. Else a delay makes it fail on purpose, in any file but a locked one, and is
