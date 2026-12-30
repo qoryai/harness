@@ -89,8 +89,8 @@ Quote a criterion as its id in capitals and its first sentence:
 4. When the criterion's `check` is `Person`, open each file of the change that `evidence`
    names, a file `<name>: <path>` in the `commit_folder` of that entry of `repositories`.
    The row is a finding only when that file does not show what the line says, or a file
-   shows the opposite. A line that is true but thin is none, and neither is a web page or a
-   command that you cannot check.
+   shows the opposite. A line that is true but thin is none, and neither is a web page, a
+   command or a check of the change request that you cannot check.
 5. With each row shown, and with no finding of the next section, write an empty `findings`
    list.
 

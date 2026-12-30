@@ -554,5 +554,5 @@ module.exports = {
   readFile, sameContent, parseJson, writeJson, sha256, cleanNote, commentKey, isObject, jsonKind,
   valueText, ID, label, entries,
   characterCount, sized, Run, walled, qoryPath, QORY_READ_MS, QORY_PUSH_MS, QORY_TITLE, qoryOutput,
-  workItemShow, folderOf, artifactFolder, withLock,
+  workItemShow, folderOf, artifactFolder, pause, withLock,
 };
