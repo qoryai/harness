@@ -935,13 +935,15 @@ function begin(w, call) {
 
 // pushInputs writes the copy of inputs.json that the stub gives the push check, with qory as
 // its member qory and no extensions, or no copy when qory is null.
-function pushInputs(w, qory) {
+// more has the other members of the file, such as track.
+function pushInputs(w, qory, more = {}) {
   const file = path.join(w.bin, 'push-inputs.json');
   if (qory === null) {
     if (fs.existsSync(file)) fs.renameSync(file, `${file}.off-${++folders}`);
     return;
   }
-  fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: {}, ...qory } }));
+  fs.writeFileSync(file, JSON.stringify({ ...more,
+    qory: { harness_extensions: {}, ...qory } }));
 }
 
 // ---- The workflow that may push a build plan -----------------------------------------------
@@ -2014,11 +2016,11 @@ function commented(w, point) {
     listVersion(path.join(store, 'index.json'), 'feedback', 1, 'run-0');
   }
 }
-// linkedPush returns the push of text as the criteria by analyze-feedback, linked to an_1.
-const linkedPush = (w, call, draft) => (text) => {
+// linkedPush returns the push of text as the criteria by analyze-feedback, linked to id.
+const linkedPush = (w, call, draft, id = 'an_1') => (text) => {
   pushInputs(w, { workflow: { name: 'analyze-feedback', judges: false } });
   fs.writeFileSync(draft, text);
-  return qory(w, call, 'artifact', 'push', 'acceptance-criteria', draft, '--decision', 'an_1');
+  return qory(w, call, 'artifact', 'push', 'acceptance-criteria', draft, '--decision', id);
 };
 const jsonOf = (data) => `${JSON.stringify(data, null, 2)}\n`;
 // recordOn returns the record of rewordRecord about the criterion id, whose first sentence
@@ -2219,6 +2221,93 @@ test('a comment removes a criterion and a member undoes it: analyze-feedback bri
   version(w.artifacts, 'build-plan', 2, 'build-plan.md', planOf(3));
   listVersion(path.join(w.artifacts, 'index.json'), 'build-plan', 2, 'run-0');
   assert.match(changesOf(w), /^No criterion changed since acceptance-lock version 1\.$/m);
+});
+
+test('on the Fast track, analyze-feedback withdraws the criterion of a sent comment with its ' +
+  'record, and the undo brings it back', () => {
+  // Catches: a run that changes a criterion with no words of a member, a comment that a member
+  // sent and that changes nothing, and an undo that brings no criterion back.
+  const FAST = [{ workflow: { name: 'analyze-feedback', judges: false } },
+    { track: 'fast-track' }];
+  const without = JSON.parse(CRITERIA_JSON);
+  without.criteria[3].removed = { reason: 'You asked to remove its test.' };
+  const set = (point, source = {}) => {
+    const made = rewording();
+    const feedback = { sources: [{ ...COMMENT, ...source }], points: [{ ...WORDS_FIX, ...point }] };
+    for (const store of [made.w.store, made.w.artifacts]) {
+      version(store, 'feedback', 1, 'feedback.json', JSON.stringify(feedback));
+      listVersion(path.join(store, 'index.json'), 'feedback', 1, 'run-0');
+    }
+    pushInputs(made.w, ...FAST);
+    const first = recordOn(made.call, FED_AT, 'ac-4',
+      JSON.parse(CRITERIA_JSON).criteria[3].text.replace(/\.$/, ''), 'AC-4 is withdrawn.');
+    fs.writeFileSync(made.draft, jsonOf(without));
+    return { ...made, first };
+  };
+  const remove = { item: 'ac-4', criterion: 'remove', change: 'Remove its test.' };
+  const REFUSED = /^Leave ac-4 as version 1 has it, or ask a question about each: /;
+  // Nobody sent the comment, the comment is on another criterion, or it removes none.
+  for (const [point, source] of [[remove, { acted_by: null }], [{}, {}],
+    [{ ...remove, criterion: undefined }, {}]]) {
+    const { draft, push, record, first } = set(point, source);
+    record(first);
+    assert.match(push('acceptance-criteria', draft).err, REFUSED);
+  }
+  const { w, call, draft, push, record, approved, first } = set(remove);
+  assert.match(push('acceptance-criteria', draft).err, REFUSED);
+  record(first);
+  // The same record opens nothing on the Standard track, where the planner makes the change, and
+  // nothing for another workflow.
+  for (const [name, track] of [['analyze-feedback', 'standard'],
+    ['write-acceptance-checks', 'fast-track']]) {
+    pushInputs(w, { workflow: { name, judges: false } }, { track });
+    assert.match(push('acceptance-criteria', draft).err, REFUSED);
+  }
+  pushInputs(w, ...FAST);
+  const stored = push('acceptance-criteria', draft);
+  assert.equal(stored.status, 0, stored.err);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  pulled(w);
+  answeredWith(w, first, UNDO);
+  const back = linkedPush(w, call, draft)(CRITERIA_JSON);
+  assert.equal(back.status, 0, back.err);
+  assert.equal(approved(), 'av_acceptance-criteria3');
+});
+
+test('a note withdraws a criterion with a record for the member, and the undo brings it back',
+  () => {
+  // Catches: a record of a change that a note asked for, whose undo restores nothing.
+  const { w, call, draft, record, approved } = rewording();
+  const NOTE = { kind: 'note', id: 'gd_1', at: COMMENT_AT, by: 'Sam Example',
+    text: 'Remove the test of the reply.' };
+  const feedback = JSON.stringify({ sources: [NOTE], points: [{ id: 'p1', source: 'gd_1',
+    quote: NOTE.text, sort: 'criterion-change', output: 'acceptance-criteria', item: 'ac-4',
+    change: 'Withdraw the criterion.' }] });
+  for (const store of [w.store, w.artifacts]) {
+    version(store, 'feedback', 1, 'feedback.json', feedback);
+    listVersion(path.join(store, 'index.json'), 'feedback', 1, 'run-0');
+  }
+  fs.writeFileSync(path.join(w.store, 'notes.json'), JSON.stringify([{ id: 'gd_1',
+    kind: 'request_changes', stage_id: 'st_1', by: { name: 'Sam Example' }, note: NOTE.text,
+    at: COMMENT_AT }]));
+  const first = recordOn(call, FED_AT, 'ac-4',
+    JSON.parse(CRITERIA_JSON).criteria[3].text.replace(/\.$/, ''), 'AC-4 is withdrawn.');
+  record(first);
+  const without = JSON.parse(CRITERIA_JSON);
+  without.criteria[3].removed = { reason: 'You asked to remove its test.' };
+  const stored = linkedPush(w, call, draft, 'gd_1')(jsonOf(without));
+  assert.equal(stored.status, 0, stored.err);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  pulled(w);
+  answeredWith(w, first, UNDO);
+  const { Context, undoBase } = library();
+  const answer = JSON.parse(read(w.artifacts, 'questions', 'main', 'v2', 'questions.json'))
+    .questions[0];
+  assert.deepEqual(undoBase(new Context(w.artifacts, 'check', null), answer),
+    { number: 1, own: [2] });
+  const back = linkedPush(w, call, draft)(CRITERIA_JSON);
+  assert.equal(back.status, 0, back.err);
+  assert.equal(approved(), 'av_acceptance-criteria3');
 });
 
 test('a kept change and an undo with no reworded version open no push of analyze-feedback', () => {

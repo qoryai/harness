@@ -70,8 +70,10 @@ In `a version update`, also make the small changes of tests, code and settings t
 versions need, so that the product still does the same.
 In a step `fix:p<N>`, you get one point of feedback in place of the change: a line `Fix first:
 p<N>: <change>`: meet it, also where it changes the exact change of that line or needs another
-file of the same kind, and change nothing that it does not state. When the code already meets
-the point, change no file. Fix the true findings that you also get in the same files. Run only
+file of the same kind, and change nothing that it does not state. When the point withdraws a
+criterion or removes its test, delete the file of that test, which an earlier
+`acceptance-lock.json` lists, unless it has a locked check. When the code already meets the
+point, change no file. Fix the true findings that you also get in the same files. Run only
 `run lint --inputs <path>` and `run build --inputs <path>`, and for these kinds also
 `run types`, `run targeted` with no path and, with locked checks, `run locked`. Repair your
 change until each is green before you report. Make the whole change, also when you know that a
@@ -169,7 +171,8 @@ why.
   finding as `<path>`. A `file` `<name>: <path>` of another folder keeps its name there.
 - In implement-fast-track, if a point of feedback asks for more than the kind of the first
   line of `## Track`, or for a file that you may not change, change no file, and report
-  `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
+  `Blocked: the note asks for more than the Fast track: <what the note asks for>`. To
+  withdraw a criterion, or to delete its test, is not more.
 - If `run locked` exits with 3 and its first line starts with `Write the acceptance
   checks again`, report `Blocked: needs the acceptance checks written again`.
 - If the first line of a `run` or `command` starts with "Report to a member that the install

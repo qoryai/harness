@@ -3966,8 +3966,16 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   assert.doesNotMatch(oneLine(REVIEW), /"the notes" of `running-a-workflow`/);
   // feedback points lists only the points that no step built, so the review reads the file.
   contains(section(REVIEW, 'The order of the run'), 'Each entry of its `points` whose `sort` is ' +
-    '`fix` is a point of feedback. Do not take them from `feedback points`: it lists only a ' +
-    'point that no step has built yet.');
+    '`fix`, or `criterion-change` with the `output` `acceptance-criteria`, is a point of ' +
+    'feedback. Do not take them from `feedback points`: it lists only a point that no step ' +
+    'has built yet.');
+  // The deleted test of a criterion that a member withdrew is no finding, and the developer
+  // deletes it.
+  contains(agent('code-reviewer'), 'and neither is the deleted test of a criterion that a ' +
+    'point withdraws.');
+  contains(agent('software-developer'), 'When the point withdraws a criterion or removes its ' +
+    'test, delete the file of that test, which an earlier `acceptance-lock.json` lists, ' +
+    'unless it has a locked check.');
   for (const name of ['test-reviewer', 'acceptance-reviewer', 'security-reviewer',
     'data-reviewer', 'failure-reviewer', 'submission-writer']) {
     assert.ok(!REVIEW.includes(name), name);

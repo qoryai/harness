@@ -315,11 +315,11 @@ left (`feedback replies` in `skills/running-a-software-workflow/verbs/feedback.c
 | no point | `answered` or `declined` | `analyze-feedback` |
 | a question | `asked` | `analyze-feedback` |
 | a change that the outputs have already, and Build built | `answered` | `analyze-feedback` |
-| on the fast track, a request that it does not build, or a criterion change | `declined` | `analyze-feedback` |
+| on the fast track, a request that it does not build, such as a new criterion | `declined` | `analyze-feedback` |
 | a change of a demo scenario | `changed`, once Build wrote its demo script, or found that the script needs no change | `implement-plan` |
 | a removed demo scenario | `changed`, once its version is stored | `analyze-feedback` |
 | a criterion change, perhaps with a fix | `changed`, once Build planned it and built each deliverable of the plan | `implement-plan` |
-| a fix | `changed`, once it is built | `implement-plan` or `implement-fast-track` |
+| a fix, or on the fast track a criterion change | `changed`, once it is built | `implement-plan` or `implement-fast-track` |
 
 A comment with a question and a fix gets `asked`, and no second reply. A session that stopped
 before its replies leaves the comments open, and the next session of one of these workflows
@@ -335,7 +335,8 @@ In Analyze feedback, `analyze-feedback` records `changes-requested` when `checks
 feedback build` prints "Build: needed", and `passed` otherwise
 (`skills/workflow-analyze-feedback/SKILL.md:45-49`, `:90-93`). Build has work when a fix
 has no done row in the build ledger, a criterion change has no version, or a version
-that a criterion change made has no `passed` of `review-implementation` after it
+that a criterion change made has no `passed` of `review-implementation` after it, or on the
+fast track no done row
 (`skills/running-a-software-workflow/verbs/feedback.cjs`, `build`). `then` moves Deliver
 back to Build on `changes-requested`. In Build, the session ends `passed`, and the
 workflows after it build that work: `feedback build` prints "Build: not needed" when
@@ -834,6 +835,12 @@ is `{track: fast-track}`.
   required there, the end check of `analyze-request` refuses a fast-track proposal with no
   stored version of the criteria, or with a `Tests` criterion and no `targeted` row in
   `## Commands` (`skills/running-a-software-workflow/types/proposal.cjs`, `verdictTrack`).
+- A member's note, answer or sent comment can change or withdraw such a criterion inside the
+  approved kind of change. `analyze-feedback` stores the new version, and first a record of
+  the change, so that the member sees it and can undo it, but none for an option that they
+  picked (`skills/workflow-analyze-feedback/SKILL.md`, "Criterion changes"). A new criterion
+  or demo scenario is outside the fast track. With the last `Tests` criterion withdrawn,
+  `write-acceptance-checks` stores a lock with no checks, and the developer deletes the test.
 
 - Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:95-100`).
   Qory Apiary does not wait for a skipped input, so Build starts on a work item with a

@@ -81,6 +81,11 @@ code that the feedback is about. Then pick the first sort that fits:
    `<repository>: ` when it has a `repository`. A request that the test checks less than
    its criterion asks changes that criterion: sort it as 1 to 3 list.
 
+A request to remove the locked check of a criterion, or one that only a changed criterion
+can meet, changes that criterion. Remove the criterion, or reword it when the words keep an
+outcome that a test can show. Its test is no built part. Ask only when the words allow two
+different outcomes.
+
 A `question` about one criterion has its `output` and `item`; any other has neither. With a
 pick, sort any other request in the note as above.
 
@@ -100,8 +105,9 @@ An answer that picks an option of a question of Build gets one point, with the t
 - "Withdraw AC-N": a `criterion-change` that removes the criterion, with the same `output`
   and `item`, and a `question` as "The sort" lists for a removed criterion. Write no such
   `question` when the answered question has the option "Keep AC-N and change <base> back".
-- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`.
-  Write no point that adds a scenario, a point on `demo-scenarios` with no `item`.
+- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`,
+  or on the Fast track an `outside` point. Write no point that adds a scenario, a point on
+  `demo-scenarios` with no `item`.
 - "Undo the screen change": a `fix` that undoes the change of the screen.
 - The second option of a record of a change, with the note: a `fix`. For a change of the
   kind `already_met`, the point builds what the note says is missing from the criterion;
@@ -109,8 +115,8 @@ An answer that picks an option of a question of Build gets one point, with the t
   is a `criterion-change` with the `output` `acceptance-criteria` and that criterion as its
   `item`. For a record with `about.type` `demo-scenarios`, it is a `criterion-change` with
   the `output` `demo-scenarios`, that scenario as its `item`, and the `change` "Write the
-  scenario again from its criteria as they are.". On the Fast track it is the `fix`, never
-  `outside`. The first option gets no point.
+  scenario again from its criteria as they are.", but on the Fast track the `fix`. The
+  first option gets no point.
 
 ## A question not pushed
 
@@ -181,30 +187,27 @@ Give no option a title that "A pick on a question of Build" lists.
 
 ## The fast track
 
-The work item is on the fast track when `track` of the input file is `fast-track`. No point
-is a `criterion-change`, and no question is about a criterion. In place of "The sort", read
-the first line of `## Track` of the approved proposal, "Fast track: <kind>. <exact change>",
+The work item is on the fast track when `track` of the input file is `fast-track`. Read the
+first line of `## Track` of the approved proposal, "Fast track: <kind>. <exact change>",
 and the code that the feedback is about. The approved proposal is
 `<start>/proposal/main/v<N>/proposal.md`: `<start>` is `qory.start_artifacts` of the input
 file, and `<N>` the `number` of the version `approved_version` of the `proposal` entry in
 `<start>/index.json`. Pick the first sort that fits:
 
-1. `question`, for a point that can be read in two or more ways, or cannot be built, as
-   "The sort" lists.
-2. `fix`, for a point that is a change of that kind and keeps what the product does, but for
+1. `question`, for a point that is one in "The sort".
+2. `fix` or `criterion-change`, for a point that changes or removes a criterion and keeps to
+   a change of that kind, as 2 and 3 of "The sort" list. One that adds a criterion, or
+   changes a demo scenario, is `outside`.
+3. `fix`, for a point that is a change of that kind and keeps what the product does, but for
    what `## Track` states. In a version update, a bug fix, an undo and a removal, a point that
    needs a file that `## Track` does not list is `outside`, except a document, in a bug fix a
    test, and in a version update a test, code or a setting that the new versions need changed.
    In a tests-only change, a point that needs a file that is no test and no document is
    `outside`.
-3. `outside`, for any other point: a change of another kind, or a change of what the
-   product does that `## Track` does not state. A request that adds, changes or removes a
-   criterion or a demo scenario is `outside` too. Draft the file with every source and point,
+4. `outside`, for any other point: a change of another kind, or a change of what the
+   product does that `## Track` does not state. Draft the file with every source and point,
    and report the line "Blocked: outside the fast track:" as the agent's "Expected output"
    lists.
-
-A pick of "Change AC-N", "Withdraw AC-N" or "Add AC-N" is one `outside` point, with the
-request in plain words as its `change`.
 
 ## The start of the work
 

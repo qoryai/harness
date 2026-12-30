@@ -19,8 +19,6 @@ the input file when that is an absolute path. No loop runs this workflow, so an 
 `<folder>` is the artifact folder that the pull prints. `<skill folder>` is the folder of
 the skill `running-a-workflow`, not the folder of this skill.
 
-With `track` `fast-track` in the input file, skip "Criterion changes".
-
 Give the line "Working folder: read" at each start of the feedback triager, the spec writer,
 the scenario writer, the questions writer and the reply writer.
 
@@ -110,7 +108,8 @@ start of the work".
 
 Each JSON line is a group: the points of one source for one output, with its `decision`
 (the source id), its `output`, `acceptance-criteria` or `demo-scenarios`, and, when they
-apply, `adds`, the id of a criterion that the answer adds, and `waiting`. Take the groups
+apply, `adds`, the id of a criterion that the answer adds, `record`, the ids of the
+criteria whose change the member must see, and `waiting`. Take the groups
 one at a time, in the order of the lines. `<writer>` is ${qory:agents/spec-writer} for
 `acceptance-criteria` and ${qory:agents/scenario-writer} for `demo-scenarios`. `<reviewer>`
 is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
@@ -154,9 +153,15 @@ under it, unchanged, at each start; with exit 1, give none.
    a finding, start the writer with each finding quoted, then do step 4 and this step again.
    When `starts` exits with 1, or a finding stays after the second start, do "A change that
    the run could not write".
-6. Push once with the link, also when nothing changed:
-   `<qory> artifact push <output> <folder>/<file> --decision <decision>`. Then take the next
-   group.
+6. For each id under `record`, but none on the list "Already so:", do "A change an agent
+   made" of `running-a-software-workflow` with the kind `criterion`, push the questions, and
+   pull. For a removed criterion, "Record:" is "AC-3 is withdrawn.", and "Why:" is "You
+   asked to remove its test.", or what else the member asked for. For a reworded one,
+   "Record:" is what changed, and "Why:" is what the member asked for.
+7. Push once with the link, also when nothing changed:
+   `<qory> artifact push <output> <folder>/<file> --decision <decision>`. For a `decision`
+   that starts with `cm_`, push only when the file changed, with no `--decision`: the record
+   is the link. Then take the next group.
 
 When the writer lists an item under "What only a person can settle", or reports
 `Blocked: needs a change to criterion` or `Blocked: needs a new criterion`, push nothing

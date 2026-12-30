@@ -42,7 +42,6 @@
     },
     "checks": {
       "type": "array",
-      "minItems": 1,
       "maxItems": 50,
       "items": {
         "$ref": "#/$defs/check"
@@ -71,9 +70,18 @@
   },
   "allOf": [
     {
-      "required": [
-        "step_manifest"
-      ]
+      "if": {
+        "properties": {
+          "checks": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step_manifest"
+        ]
+      }
     }
   ],
   "$defs": {

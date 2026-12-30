@@ -46,9 +46,10 @@ track. In `<start>/index.json`, where `<start>` is
 `<N>`. Read `<start>/proposal/main/v<N>/proposal.md` first: its `## Track` starts "Fast
 track: <kind>. <exact change>". A file `<name>: <path>` in it is the file `<path>` of the
 entry of `repositories` with that `name`. Each entry of `points` of a `feedback.json` you
-get, whose `sort` is `fix`, is a point of feedback. `## Track` together with these points
-is what the work item asks for: a change that follows a point is no departure from
-`## Track`. Of two points that ask for different things, the newer one, with the higher
+get, whose `sort` is `fix`, or `criterion-change` with the `output` `acceptance-criteria`, is
+a point of feedback. `## Track` together with these points is what the work item asks for: a
+change that follows a point is no departure from `## Track`, and neither is the deleted test
+of a criterion that a point withdraws. Of two points that ask for different things, the newer one, with the higher
 number, counts. Then:
 
 - Confirm that the change meets each point of feedback that counts. Report a point that the

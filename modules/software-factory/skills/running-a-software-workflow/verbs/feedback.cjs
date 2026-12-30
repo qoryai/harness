@@ -18,7 +18,9 @@
 // then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
 // lib/amended.cjs returns them: the groups of acceptance-criteria first, then those of
-// demo-scenarios, each oldest source first. It exits 0 also when it prints one.
+// demo-scenarios, each oldest source first. It exits 0 also when it prints one. In a run on the
+// fast track, a change of a criterion whose version is stored is a "Fix first:" too, until its
+// step is done (openFixes).
 //
 // feedback build: prints "Build: needed" when Build has work to do, else "Build: not needed",
 // for the verdict of analyze-feedback, which sends the work item back to Build with
@@ -39,7 +41,7 @@
 //   of the newest build plan; a changed demo scenario, when a step script of it is done after
 //   its version, or in a session of implement-plan its script shows the new words already;
 // - changed: each fix and each criterion change is built;
-// - declined: each point is outside the fast track, which changes no criteria;
+// - declined: each point is outside the fast track;
 // - answered: the criteria had each change already;
 // - answered or declined: it has no point.
 // The implement-plan session that builds the last deliverable and the last demo script finds a
@@ -52,10 +54,9 @@
 // newest version that counts, for the group of the source id, as amended of lib/amended.cjs
 // lists. It exits 0 also with findings: each is a line before the last line.
 //
-// In a run on the fast track, as runTrack of lib/start.cjs reads the track, no group of
-// criterion changes is open: feedback points prints none, feedback open prints no question
-// that one waits for, and feedback amended takes none. The fast track changes no criteria, and
-// its build report lists each criterion change that has not ended as not built.
+// In a run on the fast track, as runTrack of lib/start.cjs reads the track, the groups are
+// those of criterionGroups there: a change of a criterion that exists, also of a sent comment.
+// The build report lists a change that adds a criterion or changes a demo scenario as not built.
 //
 // Each reads `work-item show` or the artifact folder that the pull wrote, and changes nothing,
 // but that it pulls an older version that the folder lacks. A line of a source, a point or a
@@ -68,8 +69,8 @@ module.exports = (lib) => {
   const { docOf, fetcher } = require('../lib/stored-locks.cjs')(lib);
   const cannotBuild = require('../lib/cannot-build.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, OUTSIDE_SORT, aboutPoint, amended, builtRows, changeEnded,
-    commentsOf, artifactFolder, criterionGroups, deliverablesOf, isObject, ledgerSteps, Missing,
-    lists, madeVersions, newestNamed, rawVersion, scriptFindings,
+    changesCriterion, commentsOf, artifactFolder, criterionGroups, deliverablesOf, isObject,
+    ledgerSteps, Missing, lists, madeVersions, newestNamed, rawVersion, scriptFindings,
     openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, readOutputs, restoreOf,
     sourcesOf, storedFeedback, wordsOf, workItemNotes } = lib;
 
@@ -83,11 +84,10 @@ module.exports = (lib) => {
   // answerLines returns the lines after the words of the source id of an answer: its question,
   // and the note beside the option as a JSON string, so that a note of many lines is one line.
   // For an answer that restores the approved words of a criterion, as restoreOf reads the
-  // question of questions, the line "Restore of <id>: <criterion>" follows, unless fast is
-  // set: the fast track changes no criteria, and the undo is a fix there.
-  function answerLines(context, id, answer, questions, fast) {
+  // question of questions, the line "Restore of <id>: <criterion>" follows.
+  function answerLines(context, id, answer, questions) {
     if (!answer) return [];
-    const restore = fast || answer.option === undefined ? null
+    const restore = answer.option === undefined ? null
       : restoreOf(context, questions.find((one) => one.id === answer.question));
     return [`Question of ${id}: ${answer.question}`,
       ...(answer.note === undefined ? [] : [`Note of ${id}: ${JSON.stringify(answer.note)}`]),
@@ -124,7 +124,7 @@ module.exports = (lib) => {
   // groupQuestions returns { point, question, words } for each open question that a group of
   // criterion changes waits for and no `question` point has, such as one that a writer of the
   // group raised: point is the point of the group that the question is about, and words those
-  // of quoteOf. fast is set in a run on the fast track, where no group is open.
+  // of quoteOf. fast is set in a run on the fast track, as criterionGroups takes it.
   // shortcut: a question has no source, so when the groups of two sources match its about, it
   // is listed once, under the first group that `feedback points` prints; record the source of
   // the question when a run shows two.
@@ -166,7 +166,7 @@ module.exports = (lib) => {
     return print(io, [
       ...sources.flatMap((source) => [JSON.stringify(source),
         `Words of ${source.id}: ${wordsOf(source.text)}`,
-        ...answerLines(context, source.id, answers.get(source.id), questions, fast),
+        ...answerLines(context, source.id, answers.get(source.id), questions),
         ...commentLines(source.id, sent.get(source.id))]),
       ...missing.map(({ point }) => `Not asked: ${point.id}, ${point.question}`),
       ...waiting.flatMap(({ point, question, words }) => (question === undefined
@@ -185,7 +185,7 @@ module.exports = (lib) => {
   function points(io, context, rest, fast) {
     const data = storedFeedback(context);
     const heads = starts.headsOf(io, 'feedback points');
-    const fixes = without(openFixes(context, data, heads),
+    const fixes = without(openFixes(context, data, heads, fast),
       cannotBuild.left(io, ledgerSteps(context)));
     const groups = criterionGroups(context, data, fast);
     return print(io, [
@@ -197,7 +197,8 @@ module.exports = (lib) => {
   }
 
   // REVIEW is the workflow whose verdict passed ends Build on the standard track, after the
-  // change is built (process.yaml, Build). The fast track makes no criterion change.
+  // change is built (process.yaml, Build). On the fast track, the step of each point ends its
+  // change (openFixes of lib/feedback.cjs).
   const REVIEW = 'review-implementation';
 
   // unbuilt returns the versions that a criterion change of data made, or none when Build has
@@ -225,7 +226,7 @@ module.exports = (lib) => {
     const data = storedFeedback(context);
     // After Build, a person accepted each part that cannot be built.
     const needed = !inBuild(io) &&
-      (without(openFixes(context, data, starts.headsOf(io, 'feedback build')),
+      (without(openFixes(context, data, starts.headsOf(io, 'feedback build'), fast),
         cannotBuild.stopped(ledgerSteps(context))).length > 0 ||
       criterionGroups(context, data, fast).length > 0 ||
       (!fast && unbuilt(io, context, data).length > 0));
@@ -288,15 +289,17 @@ module.exports = (lib) => {
   // changesOf returns the state of changes, the criterion changes of one comment: open while
   // Build has work of them, also of a version that another comment made and this one only
   // links, made when it built one of this comment, else same, when the outputs had each
-  // already, or outside on the fast track, which builds none.
+  // already, or outside on the fast track for a change that it does not make. There a version
+  // has its step, which outcomeOf reads first (openFixes).
   function changesOf(context, changes, { heads, fast, inPlan }) {
     if (!changes.length) return null;
-    if (!changes.every((point) => changeEnded(context, point))) return fast ? 'outside' : 'open';
+    if (fast && !changes.every(changesCriterion)) return 'outside';
+    if (!changes.every((point) => changeEnded(context, point))) return 'open';
     const sources = new Set(changes.map((point) => point.source));
     // A version that only links the source stands for the earlier one with its bytes.
     const made = madeVersions(context, { points: changes });
     const own = made.some((version) => sources.has(version.decision));
-    if (fast) return own ? 'outside' : 'same';
+    if (fast) return own ? 'made' : 'same';
     const of = (type) => made.filter((version) => context.counts(type).some((one) =>
       one.id === version.id));
     if (unmade(context, of('acceptance-criteria'), heads).length ||
@@ -306,7 +309,7 @@ module.exports = (lib) => {
 
   // outcomeOf returns the outcome of the reply that comment, an entry of review-comments, gets
   // now, and its points, or null for none. sources are those of its notes, and unbuilt has the
-  // ids of the fixes that openFixes returns.
+  // ids of the points that openFixes returns.
   function outcomeOf(context, comment, sources, state) {
     const { data, questions, groups, unbuilt } = state;
     const second = (one) => Math.floor(Date.parse(one.at) / 1000);
@@ -354,7 +357,7 @@ module.exports = (lib) => {
       const state = { data, heads, fast, inPlan,
         questions: stored(context, 'questions', 'questions'),
         groups: criterionGroups(context, data, fast),
-        unbuilt: new Set(openFixes(context, data, heads).map((point) => point.id)) };
+        unbuilt: new Set(openFixes(context, data, heads, fast).map((point) => point.id)) };
       for (const comment of open) {
         const found = outcomeOf(context, comment, all.filter((source) => sent.has(source.id) &&
           sent.get(source.id).comment === comment.id), state);

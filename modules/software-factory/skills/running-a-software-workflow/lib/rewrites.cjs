@@ -25,7 +25,8 @@
 //   the newest lock (namedIn), as each finding and run_again point above also does; and each
 //   criterion whose check a lock changed that the run stored in a step checks that then
 //   failed, so that the next round does that work again, though no criterion changed since
-//   that lock (unfinished);
+//   that lock (unfinished); and each criterion whose locked check is in one file with the check
+//   of a criterion that is gone, whose test leaves that file (sharedCauses);
 // - review: each criterion of a check that a blocking finding of the check review names
 //   (reviewIds), at step end of the step checks (lib/ledger.cjs, finish), so that the writer
 //   may write a kept check again;
@@ -563,12 +564,41 @@ module.exports = (lib) => {
     });
   }
 
+  // sharedCauses returns { ids, line } for each file of checks, those of a lock, that has the
+  // check of a criterion that text, the criteria of the target, no longer plans as Tests and
+  // also one of a criterion that it does: the test of the first leaves the file, so the check of
+  // the second, ids, changes with it.
+  function sharedCauses(checks, text) {
+    const live = new Set(lib.liveIn(text).filter((one) => one.check === 'Tests')
+      .map((one) => one.id));
+    return [...new Set(checks.map(nameOf))].flatMap((file) => {
+      const here = [...new Set(checks.filter((one) => nameOf(one) === file)
+        .map((one) => one.criterion))];
+      const gone = here.filter((id) => !live.has(id));
+      const ids = here.filter((id) => live.has(id));
+      return gone.length && ids.length ? [{ ids,
+        line: fixLine(`Remove only the test of ${gone.join(', ')} from ${file}.`) }] : [];
+    });
+  }
+
+  // sharedIds returns the criteria of sharedCauses of the checks of locked, of lockedChecks, and
+  // the criteria in root that count.
+  function sharedIds(io, root, { checks }) {
+    if (!checks.length) return [];
+    const context = new lib.Context(root, 'check', io.home);
+    const target = lib.criteriaTarget(context, 'the changes');
+    const file = target === null ? null : lib.criteriaFile(context, target);
+    return file === null ? []
+      : sharedCauses(checks, lib.readFile(file, 'acceptance-criteria').replace(/\r\n?/g, '\n'))
+        .flatMap((one) => one.ids);
+  }
+
   // recordInput records the input causes of a step begin of the step checks, with io, the io
   // of the verb, in the artifact folder root, with inputs, the argument --inputs.
   function recordInput(io, root, inputs) {
     const locked = lockedChecks(io, root, 'step begin');
     record(root, io.env, 'input', [...openIds(io, inputs, locked),
-      ...pointIds(io, root, locked), ...unfinishedIds(io, root),
+      ...pointIds(io, root, locked), ...unfinishedIds(io, root), ...sharedIds(io, root, locked),
       ...feedbackCauses(io, root, locked).flatMap((one) => one.ids)], true);
   }
 
@@ -581,6 +611,7 @@ module.exports = (lib) => {
 
   return { accepted, record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
     nameOf, pointCauses, developerReport, feedbackCauses, lockedChecks, unfinished,
-    unfinishedLine, inputIds, sessionOf, numberOf, recordCall, recordReview, reviewIds, calls };
+    sharedCauses, unfinishedLine, inputIds, sessionOf, numberOf, recordCall, recordReview,
+    reviewIds, calls };
 };
 Object.assign(module.exports, { FOLDER });

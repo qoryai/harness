@@ -569,12 +569,15 @@ module.exports = (lib) => {
   // commentAsks reports whether the newest feedback has a fix point of the acceptance
   // criteria on the criterion id with what, `add` or `remove`, as its `criterion`: the
   // point of a person's comment that adds or removes that criterion (types/feedback.cjs).
-  // A feedback that cannot be read has none.
-  function commentAsks(context, what, id) {
+  // With until, a criterion-change on it from a note or an answer before that time counts too:
+  // the record at that time can be of its removal. A feedback that cannot be read has none.
+  function commentAsks(context, what, id, until = NaN) {
     try {
-      return lib.storedFeedback(context).points.some((point) => point.sort === 'fix' &&
-        point.output === 'acceptance-criteria' && point.criterion === what &&
-        point.item === id);
+      const { points, sources } = lib.storedFeedback(context);
+      return points.some((point) => point.output === 'acceptance-criteria' &&
+        point.item === id && ((point.sort === 'fix' && point.criterion === what) ||
+          (point.sort === 'criterion-change' && sources.some((one) => one.id === point.source &&
+            timeOf(one.at) < until))));
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       return false;
@@ -648,23 +651,29 @@ module.exports = (lib) => {
 
   // undoBase returns { number, own } for record, a record that undoes reports: own are the
   // numbers of the criteria versions that count and that the run of the record wrote with no
-  // `decision`, which Qory Apiary links to the record alone, and number that of the newest
-  // version below them that a person approved or that Qory Apiary served as approved, which
-  // has the words that a member approved: a version with an approval, one with the `decision`
+  // `decision`, which Qory Apiary links to the record alone, or, when the first version of
+  // that run after the record has one, that version and each later one of the run:
+  // analyze-feedback records the change of a note just before its version. number is that of
+  // the newest version below them that a person approved or that Qory Apiary served as approved,
+  // which has the words that a member approved: a version with an approval, one with the `decision`
   // of a note, or one of a run of linkingRuns. A version of a run with no record, such as a
   // session whose push of the record failed, was never served, and is no base. A version of
-  // the run of the record with a `decision` is a member's change, which analyze-feedback
-  // pushed in an earlier session of the run: the undo keeps it. It returns null when the run
-  // wrote no criteria version, or none is below them: the run then met the criterion another
+  // the run of the record with a `decision` from before the record is a member's change, which
+  // analyze-feedback pushed in an earlier session of the run: the undo keeps it. It returns null
+  // when the run wrote no criteria version, or none is below them: the run then met the
+  // criterion another
   // way, and the undo changes no criteria. It returns undefined when recordRun cannot tell the
   // run, or linkingRuns the runs.
   function undoBase(context, record) {
     const run = recordRun(context, record);
     if (!run) return run;
     const versions = countedOf(context, 'acceptance-criteria');
-    const own = versions.filter((one) => !byPerson(one) && isObject(one.writer) &&
-      one.writer.run_id === run && typeof one.decision !== 'string')
-      .map((one) => one.number);
+    const all = versions.filter((one) => !byPerson(one) && isObject(one.writer) &&
+      one.writer.run_id === run).sort((a, b) => a.number - b.number);
+    const first = all.find((one) => timeOf(one.at) > timeOf(record.decision.at));
+    const noted = Boolean(first) && typeof first.decision === 'string';
+    const own = all.filter((one) => (noted ? one.number >= first.number
+      : typeof one.decision !== 'string')).map((one) => one.number);
     if (!own.length) return null;
     const runs = linkingRuns(context);
     if (runs === undefined) return undefined;
@@ -694,7 +703,8 @@ module.exports = (lib) => {
   // the record: the criteria then changed after the record, by its run or by another. So
   // a push can count other words, or an undo of a record whose run wrote no criteria,
   // which a check refuses. There a removal counts only with a point of a person's comment
-  // that adds the criterion, and a return only with one that removes it (commentAsks).
+  // that adds the criterion, and a return only with one that removes it, or with a member's
+  // note or answer that changes it, from before the record (commentAsks).
   // The session compares the words before the push (`feedback
   // amended`, and the check of the criteria in a run, whose store has each version);
   // replace it when a push store has the version before a record's.
@@ -717,7 +727,7 @@ module.exports = (lib) => {
         run.some((one) => Object.hasOwn(one, id) === !live) ? own : none;
     }
     if (!live && !commentAsks(context, 'add', id)) return none;
-    if (returns && !commentAsks(context, 'remove', id)) return none;
+    if (returns && !commentAsks(context, 'remove', id, timeOf(record.decision.at))) return none;
     if (entry !== null) {
       return typeof entry.decision === 'string' && ANSWER.test(entry.decision) &&
         secondOf(entry.decision_at) === secondOf(record.answer.at) ? own : none;

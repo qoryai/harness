@@ -30,8 +30,9 @@ file. Run no `step begin` and no `step end`.
    Take `<F>`, the largest `number` of the versions of `feedback` in `<folder>/index.json`
    with no `cancelled` set to `true`, and read
    `<folder>/feedback/main/v<F>/feedback.json`. Each entry of its `points` whose `sort` is
-   `fix` is a point of feedback. Do not take them from `feedback points`: it lists only a
-   point that no step has built yet.
+   `fix`, or `criterion-change` with the `output` `acceptance-criteria`, is a point of
+   feedback. Do not take them from `feedback points`: it lists only a point that no step has
+   built yet.
 2. When the input file has no `qory.review_session`, or `<reports>`,
    `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and stop
    the run as "Failures" lists, with "The review of the change did not start, because the

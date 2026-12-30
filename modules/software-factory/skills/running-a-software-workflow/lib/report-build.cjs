@@ -302,15 +302,17 @@ module.exports = (lib) => {
   // with heads, only a point whose id is higher than last_point of that row, the highest id
   // when it began. The fast track sorted the points before it, then the work item switched to
   // Standard, whose Shape and criteria take the request. A row with no last_point began with
-  // no point. The other is a criterion change that has not ended, as changeEnded of
-  // lib/amended.cjs reads it, whatever its id: Standard sorted it before a switch back to the
-  // fast track, which changes no criteria.
+  // no point. The other is a change that adds a criterion or changes a demo scenario and has
+  // not ended, as changeEnded of lib/amended.cjs reads it, whatever its id: Standard sorted it
+  // before a switch back to the fast track, which makes no such change (changesCriterion of
+  // lib/feedback.cjs).
   function outsidePoints(context, steps, heads) {
     const at = lib.revertAt(steps, heads);
     const since = at < 0 ? 0 : lib.pointNumber(steps[at].last_point);
     return lib.storedFeedback(context).points.filter((point) => isObject(point) &&
       ((point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since) ||
-        (point.sort === 'criterion-change' && !lib.changeEnded(context, point))));
+        (point.sort === 'criterion-change' && !lib.changesCriterion(point) &&
+          !lib.changeEnded(context, point))));
   }
 
   // newOutside reports whether the build report of the fast track for what gather returned
