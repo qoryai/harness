@@ -1858,6 +1858,16 @@ for (const [left, gone] of [['one check', ['ac-2']], ['no check', ['ac-1', 'ac-2
     assert.ok(!ok(build('feedback', 'points')).out.includes('Fix first:'));
     ok(build('lock', '--verify'));
     ok(pushScope(made, call.run, checked));
+    // The skill ends well on this line of the build report, and on no other of the proof.
+    const given = JSON.parse(fs.readFileSync(made.inputs, 'utf8'));
+    given.qory.outbox = fresh('outbox');
+    for (const file of [made.inputs, path.join(w.home, 'inputs.json')]) {
+      fs.writeFileSync(file, JSON.stringify(given));
+    }
+    fs.writeFileSync(path.join(made.artifacts, '.reports/submission.md'), '# Change the label\n\n' +
+      '## Problem\n\nThe test is not needed.\n\n## Change\n\n- The test is gone.\n');
+    const built = build('report-build', '--fast', '--inputs', made.inputs);
+    assert.match(built.lines[0], /^Commit the change of the fast track: /, built.out + built.err);
     // A file that the work branch did not add stays in the proof.
     git(w.repo, w.env, 'rm', '-q', 'tests/helpers/orders.cjs');
     git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Remove the helper');

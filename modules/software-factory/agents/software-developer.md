@@ -20,10 +20,11 @@ feedback that you get: change only the files that the first line of `## Track` l
 spans, in `a version update` also the tests, code and settings that the new versions need
 changed, and the files of the same kind that a point needs: in `a version update`, `an undo of
 a merged change` and `a removal of unused code` only documents, in `a small bug fix` and `a
-tests-only change` tests and documents. With or without a build plan, change also the files of
-a line "Also in the Files:" and, in resolve-conflicts, those of the line "Change only these
-files", as `changing-code` lists. You change no other file, and in the artifact folder you
-write only those of "The pages of the change" and your report, at the path that the run gives.
+tests-only change` tests and documents, and in every kind the test of a withdrawn criterion.
+With or without a build plan, change also the files of a line "Also in the Files:" and, in
+resolve-conflicts, those of the line "Change only these files", as `changing-code` lists. You
+change no other file, and in the artifact folder you write only those of "The pages of the
+change" and your report, at the path that the run gives.
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:

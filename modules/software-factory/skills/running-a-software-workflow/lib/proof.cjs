@@ -113,8 +113,8 @@ module.exports = (lib) => {
   }
 
   // lockedOnly returns the set of the files of locked checks that the change of ctx has: a
-  // locked check is no change of the kind. Such a file was absent at the base or at ctx.cut,
-  // the branch_base. It has the bytes that locked() gives its path, or it is deleted, as the test
+  // locked check is no change of the kind. Such a file was absent at the base or at
+  // ctx.branchBase, also when prove has no branch. It has the bytes that locked() gives its path, or it is deleted, as the test
   // of a removed criterion: it has no entry there, and at the base it had the bytes that before()
   // gives its path. before() returns null in qory's check before the push, where each deleted file
   // that the branch added counts. Any other changed file stays in the proof. It calls locked and
@@ -122,7 +122,7 @@ module.exports = (lib) => {
   function lockedOnly(ctx, locked, before) {
     const out = new Set();
     const changes = fileChanges(ctx, ctx.base, ctx.head);
-    const names = changes.some((one) => !ZERO.test(one.oldBlob)) ? cutFiles(ctx) : null;
+    const names = changes.some((one) => !ZERO.test(one.oldBlob)) ? branchFiles(ctx) : null;
     const own = changes.filter((one) => ZERO.test(one.oldBlob) ||
       (names && !names.has(one.file)));
     if (!own.length) return out;
@@ -142,10 +142,11 @@ module.exports = (lib) => {
     return out;
   }
 
-  // cutFiles returns the set of the files of ctx.cut, or null when the checkout has no such tree.
-  function cutFiles(ctx) {
-    if (!ctx.cut) return null;
-    const got = git.git(ctx.top, ['ls-tree', '-r', '-z', '--name-only', ctx.cut.tree],
+  // branchFiles returns the set of the files of ctx.branchBase, or null when the checkout has no
+  // such tree.
+  function branchFiles(ctx) {
+    if (!ctx.branchBase) return null;
+    const got = git.git(ctx.top, ['ls-tree', '-r', '-z', '--name-only', ctx.branchBase.tree],
       { env: ctx.env });
     return got.status === 0 ? new Set(got.stdout.split('\0').filter(Boolean)) : null;
   }
@@ -570,7 +571,8 @@ module.exports = (lib) => {
     if (!head) throw new Missing('Commit the change first: the checkout has no commit.');
     const io = { cwd, env, plugin: caller.plugin, walled: caller.walled };
     const base = starts.baseOf(io, 'the proof', { top, commit: head }, given, start);
-    const cut = branch && !start.source ? start.branchBase : null;
+    const branchBase = start.source ? null : start.branchBase;
+    const cut = branch ? branchBase : null;
     const merge = git.baseMerge(top, env, start.merge);
     const found = [];
     // The proof needs git 2.44 or later: GIT_NO_LAZY_FETCH, which stops a partial clone from
@@ -589,7 +591,7 @@ module.exports = (lib) => {
     try {
       objects.verifyHistory({ top, env, base, head, merge, deadline });
       return proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
-        deadline, cut, locked, before, approved });
+        deadline, cut, branchBase, locked, before, approved });
     } catch (error) {
       if (error instanceof Missing && /ETIMEDOUT/.test(error.message)) {
         found.push(finding('Propose the standard track: the proof ran out of time.',
@@ -617,7 +619,7 @@ module.exports = (lib) => {
   // ids; it throws Forged for a blob that does not. With no commit since base, it proves the
   // change from the tree of cut, the branch_base of prove, when given.
   function proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
-    deadline, cut, locked, before, approved }) {
+    deadline, cut, branchBase, locked, before, approved }) {
     const left = () => Math.max(1000, deadline - Date.now());
     const since = git.changedSince(Missing, top, env, base, head, left(), merge);
     const commits = merge ? git.commitsSince(Missing, top, env, base, head, merge, left()) : [];
@@ -630,7 +632,7 @@ module.exports = (lib) => {
     const paths = tree ? git.treeChanges(Missing, top, env, tree, head, left()) : since;
     const mark = tree ? { already: true } : {};
     const ctx = { top, env, base: tree || base, merge, merged, commits, head, paths, lists,
-      kind, approved, cut, already: Boolean(tree),
+      kind, approved, cut, branchBase, already: Boolean(tree),
       values: secrets.secretValues(env), net: null, left: new Set(), limits, deadline,
       spent: false, areas: [], strays: 0, stopped: [],
       parsers: { ...where, leave: Boolean(where.leave) },
