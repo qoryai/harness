@@ -229,8 +229,9 @@ nothing: no person reads a lint or build result. qory pushes the commits of a st
 session and stores no output. The next run replays each step that ended done with its commit
 on the branch, and does the failed step again. When the check of qory's push finds a key,
 nothing of the session is on the branch, so each of its steps runs again. `record-demos`
-stops the run through `fault.json`, with no verdict, when no start of its reviewer is left,
-a review ends `blocked`, or it cannot withdraw, record or push evidence. A
+stops the run through `fault.json`, with no verdict, when it cannot withdraw, record or push
+evidence, or when a review did not finish and no other found a failed step. A review did not
+finish when no start of its reviewer is left, or when it ends `blocked`. A
 `changes-requested` would then return the work item to Build, which has nothing to repair.
 Evidence that the run pushed stays. When a scenario still needs a film, the next run films and
 reviews all of them again, as they share one film.
@@ -645,12 +646,12 @@ returns the work item to Build, at its first entry. `verify-implementation` reco
 its key is for qory, which sends `changes-requested` for the first entry when a check or a demo
 scenario failed before the first session, and starts no session. With no `demo-scenarios`, that
 entry is `verify-implementation`. An older qory starts the sessions instead.
-`record-demos` ends so when a scenario failed (`skills/workflow-record-demos/SKILL.md:118`): in
+`record-demos` ends so when a scenario failed (`skills/workflow-record-demos/SKILL.md:126`): in
 its run, before any review, with one point for each scenario that failed in a step and one
-point for a setup fault, or at the first review that finds a failed step, with one point. No
-film is pushed, and no later session of Verify runs. Qory Apiary counts the returns of each
-entry apart, so each returns the work item at most 2 times. At the third `changes-requested` of
-the same entry, the stage escalates with the cause `return_limit`.
+point for a setup fault, or once all reviews ended, with one point for each scenario with a
+failed step. No film is pushed, and no later session of Verify runs. Qory Apiary counts the
+returns of each entry apart, so each returns the work item at most 2 times. At the third
+`changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
 `review-verification` also returns a part that a person asked for and that the change does not
 do, when no criterion states it: `verification-reviewer` compares the change with the points,
@@ -900,7 +901,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:33-44`, `:146`).
+  (`skills/workflow-record-demos/SKILL.md:33-44`, `:154`).
 
 ## Folders of a run
 
