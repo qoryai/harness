@@ -335,7 +335,8 @@ test('a line of criteria-checker is a finding only when a file shows otherwise',
   const agent = flat('agents', 'criteria-checker.md');
   for (const words of ['You change no tracked file and leave the checkout as you found it',
     'Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address you ' +
-    'found in the target.', 'Open no secret file, such as `.env`',
+    'found in the target.', 'Open no secret file, such as `.env`, and pass ' +
+    '`--exclude=\'.env*\'` to each `grep -r`.',
     'You commit nothing, push nothing, start no agent, delete nothing outside your copy, write ' +
     'to no database, and run no production or migration script.']) {
     assert.ok(agent.includes(words), words);
