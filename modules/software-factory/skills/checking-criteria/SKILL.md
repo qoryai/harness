@@ -26,7 +26,8 @@ When one source fails, try another for the same fact.
 
 Only when a criterion rests on the checks of the change request, run
 `<skill folder>/checks.cjs change-checks` with a timeout of 5 minutes, and again while it
-says so. It waits up to 60 minutes and prints each check with its state.
+says so. It waits up to 60 minutes and prints each check with its state. `<skill folder>` is
+the folder of the skill `running-a-workflow`, not the folder of this skill.
 
 - They prove `met` only when each check that the criterion rests on is listed as `passed`.
   The line names them: "The checks unit and e2e passed on this commit."

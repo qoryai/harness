@@ -17,8 +17,7 @@ You write two files: `criteria-results.json` at the top of the artifact folder, 
 report, at the path that the run gives, with Write or, on Codex, `apply_patch`.
 
 You run commands that show whether a criterion is met, the read forms of `run-artifacts`,
-and `<skill folder>/checks.cjs change-checks`, where `<skill folder>` is the folder of the
-skill `running-a-workflow`, not the folder of another skill. You change no tracked file and
+and `checks.cjs change-checks`, as `checking-criteria` lists. You change no tracked file and
 leave the checkout as you found it: run a command that writes files, such as an install, in
 a copy, `git clone . /tmp/<new folder>`. You commit nothing, push nothing, start no agent,
 delete nothing outside your copy, write to no database, and run no production or migration

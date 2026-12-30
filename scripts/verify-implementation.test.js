@@ -2964,9 +2964,8 @@ test('criteria-checker proves a criterion by the checks of the change request, o
     '- When the checks did not end in 60 minutes, try another source.']) {
     assert.ok(skill.includes(words), words);
   }
-  assert.ok(flat('agents', 'criteria-checker.md').includes('and `<skill folder>/checks.cjs ' +
-    'change-checks`, where `<skill folder>` is the folder of the skill `running-a-workflow`, ' +
-    'not the folder of another skill.'));
+  assert.ok(flat('agents', 'criteria-checker.md').includes('and `checks.cjs change-checks`, ' +
+    'as `checking-criteria` lists.'));
   for (const file of [['skills', 'checking-criteria', 'SKILL.md'], ['agents', 'criteria-checker.md'],
     ['skills', 'running-a-software-workflow', 'verbs', 'change-checks.cjs']]) {
     assert.doesNotMatch(read(...file), /github|gitlab|bitbucket|forgejo|pull request/i, file.at(-1));
