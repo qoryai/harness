@@ -117,7 +117,10 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   assert.doesNotMatch(oneLine(section(WORKFLOW, 'The order of the run')), /`<suite>`/);
   says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
     '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
-  says(round, 'With 0 otherwise, run no verdict, and end with the last line of `findings round`,');
+  says(round, 'With 0 and no such stop, run `<skill folder>/checks.cjs go-back --inputs ' +
+    '<inputs> <reports> --reviewers <names> <suite> <previous>` once, with the same values. ' +
+    'With 1, or a last line that starts with "Start no reviewer", end as after "Stopped:". ' +
+    'Otherwise, with 0, run no verdict, and end with the last line of `findings round`,');
   // A stop for a part keeps the line on a layout that nobody looked at.
   says(round, 'end with the lines that it printed before its last line, then the line that ' +
     'starts with "Nobody looked at", when there is one.');
@@ -1771,6 +1774,54 @@ test('a finding or a point that asks to write a locked check again sends Build b
     'the acceptance checks must be written again." as the last sentence.');
   says(skill('workflow-plan-implementation'), 'what the plan must change, but "The ' +
     'acceptance checks must be written again.", which needs no change to the plan');
+});
+
+test('after the round, a blocking finding on the file of a locked check sends Build back', () => {
+  // Catches: a wrong check that is found in the last round, after which no developer reports it,
+  // so that the stage stops for a member.
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) }]);
+  storeLock(made, 'Tests', {});
+  const lock = path.join(made.w.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json');
+  const locked = (more) => ({ criterion: 'ac-1', path: 'tests/export.check.cjs',
+    command: 'node tests/export.check.cjs', format: 'exit-code', sha256: 'a'.repeat(64),
+    criterion_sha256: 'c'.repeat(64), failed_with: 1, ...more });
+  fs.writeFileSync(lock, JSON.stringify({ criteria: { version: 1 },
+    start_commit: 'b'.repeat(40), commit: 'c'.repeat(40),
+    checks: [locked(), locked({ repository: 'docs', path: 'tests/pages.check.cjs' })],
+    step_manifest: { steps: [{ id: 'ac-1-1', command: 'node tests/export.check.cjs',
+      result_file: 'reports/junit.xml', minutes: 5,
+      read_only: [{ path: 'tests/export.check.cjs' }] }],
+    put_back: { base: [{ commit: 'c'.repeat(40) }], folders: [{ path: 'tests' }],
+      keep: [{ path: 'src/export.cjs' }], steps: ['ac-1-1'] } } }));
+  const finding = { ...DEFECT_FINDING, file: 'tests/export.check.cjs', line: 1 };
+  const after = (one, ...more) => {
+    report(made.w, 'test-reviewer', one ? [one] : []);
+    return goBack(made, made.w.reports, '--reviewers', 'test-reviewer', ...more);
+  };
+  const before = logOf(made.w).length;
+  for (const file of [finding.file, 'docs: tests/pages.check.cjs']) {
+    const back = after({ ...finding, file });
+    assert.equal(back.status, 0, back.out + back.err);
+    assert.deepEqual(back.lines, ['The acceptance checks must be written again.', RECORDED]);
+  }
+  assert.deepEqual(logOf(made.w).slice(before), [WENT_BACK(made.w), WENT_BACK(made.w)]);
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')),
+    [{ text: 'The acceptance checks must be written again.', action: 'go_back' }]);
+  // A finding that does not block, one on another file, one with no file, and none.
+  for (const one of [{ ...finding, severity: 'non-blocking' }, DEFECT_FINDING,
+    { ...finding, file: 'docs: tests/export.check.cjs' },
+    { ...finding, file: undefined, line: undefined }, null]) {
+    const on = after(one);
+    assert.deepEqual([on.status, on.lines],
+      [0, ['Go on: no blocking finding is on the file of a locked check.']], on.err);
+  }
+  // A finding of an earlier round that its reviewer left open sends it back too.
+  const previous = path.join(made.w.artifacts, 'previous.json');
+  fs.writeFileSync(previous, JSON.stringify({ round: 1, findings: [{ ...finding, id: 'f1',
+    stage: 'st_1', source: { kind: 'reviewer', name: 'test-reviewer' }, state: 'open',
+    disputed: false, replies: [] }] }));
+  assert.equal(after(null, '--previous', previous).lines.at(-1), RECORDED);
+  assert.equal(goBack(made, made.w.reports).status, 2);
 });
 
 test('go-back records one go_back point when no lock of the approved criteria counts', () => {

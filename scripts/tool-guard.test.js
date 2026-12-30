@@ -4513,6 +4513,8 @@ test('the checks script runs feedback points, built, go-back and cannot-build of
     `${review.reports} --reviewers code-reviewer`)), null);
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} go-back --inputs ${inHome} ` +
     '--screens .notes/screen-files.txt')), null);
+  assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} go-back --inputs ${inHome} ` +
+    `${review.reports} --reviewers code-reviewer`)), null);
 });
 
 test('in a review session, the main session and other agents keep the rules of a run', () => {

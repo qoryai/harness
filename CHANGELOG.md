@@ -3274,6 +3274,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- When the review of Build finds that a locked acceptance check is wrong, the work item now goes
+  back at once and the check is written again, also in the last review round. Before, the stage
+  stopped there with the finding open, and a person had to start the run again. After 2 returns
+  it still stops for a person.
 - A review finding that something breaks or fails once the change is in use is now blocking, for
   every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
   change, such as an update of another package. It goes back to Build. Before, a finding that

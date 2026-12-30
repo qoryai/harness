@@ -610,7 +610,7 @@ module.exports = (lib) => {
   };
 
   return { accepted, record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    nameOf, pointCauses, developerReport, feedbackCauses, lockedChecks, unfinished,
+    isFile, nameOf, pointCauses, developerReport, feedbackCauses, lockedChecks, unfinished,
     sharedCauses, unfinishedLine, inputIds, sessionOf, numberOf, recordCall, recordReview,
     reviewIds, calls };
 };

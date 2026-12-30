@@ -9132,6 +9132,8 @@ test('blocked-criterion: the end check of a review-implementation session asks f
     return [base, endFrom(root, harnessHome())];
   })();
   assert.deepEqual(clean[1].findings, clean[0].findings, clean[1].out);
+  // go-back after the round sends back a change whose steps all ended done.
+  assert.deepEqual(reviewEnd({ rows: [], verdict: WENT_VERDICT }).findings, clean[0].findings);
   // A row whose report has the line of a file that the plan does not list asks for it too.
   assert.ok(reviewEnd({ rows: [{ ...STOPPED_ROW, report: 'Blocked: needs a file that the ' +
     'plan does not list: app/orders/page.tsx\n' }] }).lines.includes(RUN_GO_BACK));

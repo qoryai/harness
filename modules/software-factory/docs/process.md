@@ -515,13 +515,15 @@ A run goes back only for work that the plan must do again:
   written again."
 - A blocking review finding names a criterion or the file of a locked check, and asks to
   write that check again, such as a check that reads the clock. No step of `implement-plan`
-  may change a locked file, so the developer or the debugger reports the same line, and the
-  point is the same. After the return the finding is a cause of `write-acceptance-checks`,
-  and the version of each return is in a file of its step, so that a second return with the
-  same finding runs the step again. The finding stays open until a reviewer closes it: the
-  next `implement-plan` replies that the check was written again. A check that still has the
-  problem goes back again, until the return limit. On the Fast track, `code-reviewer`
-  writes such a finding, and it goes back as the next item describes.
+  may change a locked file. When the `file` of the finding is that of a locked check, the
+  review session runs `checks.cjs go-back` after `findings round` and goes back at once, also
+  in the last round. For any other such finding, the developer or the debugger of the next
+  round reports the same line. The point is the same. After the return the finding is a cause
+  of `write-acceptance-checks`, and the version of each return is in a file of its step, so
+  that a second return with the same finding runs the step again. The finding stays open until
+  a reviewer closes it: the next `implement-plan` replies that the check was written again. A
+  check that still has the problem goes back again, until the return limit. On the Fast track,
+  `code-reviewer` writes such a finding, and it goes back as the next item describes.
 - On the Fast track, a locked check fails though its criterion is met, such as one that passed
   on the start commit and cannot read what a new version writes. In a kind with tests, the
   developer reports `Blocked: the check of <ac-N> is wrong: <why>`. The session takes the change
@@ -565,7 +567,8 @@ A session of `write-acceptance-checks` records the verdict with the points. For 
 causes, a session of `implement-plan` records no verdict, as `judges: false` sets: it ends
 the step failed with the report, and the session of `review-implementation` after it runs
 `checks.cjs go-back`, which reads the line from the build ledger and records the verdict
-before a reviewer starts (`skills/running-a-software-workflow/verbs/built.cjs`).
+before a reviewer starts, or after the round for a finding on a locked check
+(`skills/running-a-software-workflow/verbs/built.cjs`).
 `check points` and the end check ask for the `go_back` point only in the session that
 records it, and refuse a `go_back` point that no such line backs. The end check of a
 `review-implementation` session asks for `go-back` when a failed row of the last
