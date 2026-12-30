@@ -5401,6 +5401,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On the Fast track, a run that writes a wrong acceptance check again gets the file of the locked
+  check and the whole reason: `changes` prints "Locked check of ac-3: <file>" and a line "Why:".
+  The writer also gets the developer's report, in the file of a line "Report:". When it changes
+  another file, the session takes the change back with `git stash` and starts the writer again.
+  Before, the reason was cut at 200 characters, the writer could change the wrong file, and the
+  run stopped.
 - A version update writes its lockfile again before its checks run. When the proposal lists a
   file with the id of the run's target, such as `tg_8k2m4n6p8q0r2s4t: package.json`, the
   developer now gets the role note of the package manager too. Before, that note was left out,

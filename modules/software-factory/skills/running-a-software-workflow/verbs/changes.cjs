@@ -41,6 +41,10 @@
 // build plan in a session reads it; the tool guard reads none of it: `lock.writable` of the
 // type acceptance-lock decides the lift from the lock, the criteria and the causes of the run
 // (lib/rewrites.cjs).
+// Under "Checks to write:", a line "Locked check of <criterion>: <file>" gives the file of each
+// check that the lock has of such a criterion. Under the "Fix first:" line of a locked check that
+// is wrong, a line "Why:" has the whole reason, and a line "Report:" the path of the file that
+// has the developer's report (developerReport of lib/rewrites.cjs), when there is one.
 // scenarios is there only when a criterion that a demo shows changed and plan-implementation
 // brought no demo scenarios in line with the target yet: a group, as criterionGroups of
 // lib/amended.cjs returns one, with the points of the criteria that changed since the lock.
@@ -375,8 +379,12 @@ module.exports = (lib) => {
       !touched.has(one.id)).map((one) => one.id);
     // The "Fix first:" line of each finding or point that names a cause, so the writer knows
     // what is wrong with each check.
-    const why = [...new Set(sources.filter((one) => one.ids.some((id) => caused.includes(id)))
-      .map((one) => one.line))];
+    const reasons = [...new Set(sources.filter((one) =>
+      one.ids.some((id) => caused.includes(id))).map((one) => one.line))];
+    const report = reasons.some((line) => line.whole)
+      ? rewrites.developerReport(context, artifactFolder(io)) : null;
+    const why = reasons.map((line) => (report && line.whole
+      ? { ...line, whole: `${line.whole}\nReport: ${report}` } : line));
     const tests = live.filter((one) => one.check === 'Tests' && (touched.has(one.id) ||
       named.has(one.id))).map((one) => one.id);
     const planned = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
@@ -408,7 +416,11 @@ module.exports = (lib) => {
       unchanged: diff.unchanged, caused, tests, leaves, paths, commands, feedback: asks.ids,
       ...(scenarios ? { scenarios } : {}) };
     const words = `acceptance-lock version ${lock.number}`;
-    const under = { 'Causes of the run': why, [FEEDBACK]: asks.lines };
+    // The file of the locked check, since a targeted row of the proposal can list another one.
+    const files = tests.flatMap((id) => lock.data.checks.filter((one) => one.criterion === id)
+      .map((one) => `Locked check of ${id}: ${rewrites.nameOf(one)}`));
+    const under = { 'Causes of the run': why, 'Checks to write': files,
+      [FEEDBACK]: asks.lines };
     const listed = (rows) => rows.filter(([, ids]) => ids.length).flatMap(([name, ids]) =>
       [`${name}: ${ids.join(', ')}.`, ...(under[name] || [])]);
     if (none) {

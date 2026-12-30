@@ -315,7 +315,8 @@
 // script checked on stderr, after the findings are written. The other verbs print that line
 // last on stdout. Each line has at most 200 characters, with no control character, and
 // quotes a draft for at most 80 characters. A point of fixes keeps
-// its text of up to 500 characters, so its line has at most 511.
+// its text of up to 500 characters, so its line has at most 511. The member whole of a finding
+// (findingLines of lib/base.cjs) is not cut.
 //
 // Exit status: 0 with no finding, 1 with findings, 2 for wrong arguments (usage on stderr), 3
 // when an input is missing or unreadable, such as a file that is not valid JSON. A verb whose
