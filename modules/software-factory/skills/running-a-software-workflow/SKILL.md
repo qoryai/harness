@@ -207,8 +207,8 @@ Second why: <explanation>
 `<question>`, `<title>` and `<explanation>` are the `question` and the `second`, else the
 `undo`, of the kind in `change-kinds.json` of this skill's folder or `change-records.json`
 of `running-a-workflow`, with `<ID>` the criterion id in upper case and `<words>` its first
-sentence without its full stop, or the answer. The line "Record:" becomes a title of
-at most 200 characters: shorten `<words>` in it to fit. The kinds:
+sentence without its full stop, or the answer. The line "Record:" becomes a title:
+shorten it to at most 200 characters. The kinds:
 
 - `criterion`: a criterion met another way, or reworded by the planner.
 - `demo`: one more record for a reworded criterion that a demo checks, `<about>`
