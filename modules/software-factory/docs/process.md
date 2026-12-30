@@ -603,11 +603,12 @@ counts these returns: `round_limit`, 2, limits the starts of Resolve conflicts, 
   its own, and Build repairs the cause also when the test does not fail there. The report then
   says "Not shown here", and the check on the forge decides. When the same test fails again,
   the item goes back only with a cause that a run showed. Else the run stops with the cause.
-- A test that was red before the fix fails because of the work item. The developer proves it
-  with the error and the changed line of the work item's diff: a run on the base can show that
-  the test passed there, but not which change broke it. The point is "This work item broke
-  other tests: <cause>.", also when the check itself is fixed. A test with no such proof is only
-  in the run's log.
+- A test that was red before the fix fails because of the work item. The developer runs each
+  such file once alone, as files that run together can hide the error, and proves it with the
+  error and the changed line of the work item's diff: a run on the base can show that the test
+  passed there, but not which change broke it. The point is "This work item broke other tests:
+  <cause>.", also when the check itself is fixed. A test with no such proof is only in the
+  run's log.
 
 The `fix` of each point, "Also change <paths>.", names the files for the planner:
 `checks.cjs fixes` prints it at the end of the "Fix first:" line of a `go_back` point. The

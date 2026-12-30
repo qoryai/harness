@@ -365,13 +365,16 @@ test('a fix outside the plan goes back to Build, and a fix within it stays in th
 // starts Build again, and a run on the base, which has the packages of the work item, as proof.
 test('only a proven break of the work item gets a go_back point', () => {
   inOrder(section('A check'), 'With a build plan, also quote what its calls printed below "Red ' +
-    'before the fix, so these do not count:"', 'Repair none of these files. Report one line per ' +
-    'cause, "Broken by this work item: <path>, <path>: <cause>"', 'Below it, report "Repair: ' +
+    'before the fix, so these do not count:"', 'Repair none of these files.',
+  // Catches: files that hide the error when they run together, and a report that leaves them out.
+  // The diff refuses a checkout that has the repair.
+  'Before you change a file, run `checks.cjs diff --from <the commit of qory.branch_base>`, ' +
+    'which refuses a changed checkout, and each of these files once, alone, with `run targeted ' +
+    '\'<path>\'`. Judge by the error of that run: run together, they can hide it.', 'Report on each of them, ' +
+    'also with a line "Blocked:". Report one line per cause, "Broken by this work item: <path>, <path>: <cause>"', 'Below it, report "Repair: ' +
     '<path>, <path>", each file that its repair changes, and quote the proof: the error, and the ' +
-    'changed line that causes it in the diff of `checks.cjs diff --from <the commit of ' +
-    'qory.branch_base>`.', 'A run on another commit does not show the cause, so it is no proof. ' +
-    'For each other file, ' +
-    'report "Not proven: <path>".', 'For each line "Broken by this work item:" with both quotes ' +
+    'changed line that causes it in that diff.', 'A run on another commit does not show the cause, so it is no proof. ' +
+    'For each other file of this list, report "Not proven: <path>".', 'Both lines are only for the files of this list, never for a test of the log.', 'For each line "Broken by this work item:" with both quotes ' +
     'below it, keep the `go_back` point "This work item broke other tests: <cause>." with the ' +
     '`fix` "Also change <paths>.", the paths of its lines "Repair:" and "Broken by this work ' +
     'item:", once per cause. Keep none for any other file.');
@@ -394,12 +397,28 @@ test('the points of a return and of a stop pass the check of points', () => {
   }
 });
 
+// Catches: a point on the broken tests that the point of the check itself replaces.
+test('the check and the tests that the work item broke go back to Build in one end', () => {
+  inOrder(section('A check that stays failing'), 'Beside the points of step 4 of "A check", keep ' +
+    'one point, with the check\'s name as `<Check>`:');
+  const root = fresh('points');
+  write(root, 'points.json', JSON.stringify([
+    { text: 'This work item broke other tests: the export needs a removed field.',
+      action: 'go_back', fix: 'Also change src/export.js, tests/b.test.js.' },
+    { text: 'e2e could not be fixed: the report shows each row twice.', action: 'go_back',
+      fix: 'Also change tests/a.test.js.' }]));
+  const got = call(root, root, 'check', 'points', path.join(root, 'points.json'));
+  assert.equal(got.status, 0);
+  assert.match(got.out, /; 0 findings/);
+});
+
 test('the developer knows the workflow and its calls with no path', () => {
   const agent = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
     'software-developer.md'), 'utf8'));
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
   assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path on the fast track or when ' +
     'the session gives it, with `--row <n>` only when the session gives it'));
+  assert.ok(agent.includes('and, for an undo or when the session gives it, `diff`.'));
 });
 
 // ---- The logs of the failed checks -------------------------------------------------------------

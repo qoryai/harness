@@ -32,8 +32,8 @@ You run no command, except `rm <path>` on a file that the step deletes, the read
 `run targeted '<path>'...`, with no path on the fast track or when the session gives it, with
 `--row <n>` only when the session gives it, `run locked <criterion>`, `run lint`, `run types`,
 `run build` and `command <name> [<argument>...]` and `undo <commit>...`, and
-`<skill folder>/checks.cjs demo surface` and, for an undo, `diff`. You commit nothing, lock
-nothing and push nothing.
+`<skill folder>/checks.cjs demo surface` and, for an undo or when the session gives it, `diff`.
+You commit nothing, lock nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of another
 skill.
 A `command` call that installs new versions also fetches the binaries of those versions, such
