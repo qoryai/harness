@@ -644,7 +644,7 @@ returns the work item to Build, at its first entry. `verify-implementation` reco
 its key is for qory, which sends `changes-requested` for the first entry when a check or a demo
 scenario failed before the first session, and starts no session. With no `demo-scenarios`, that
 entry is `verify-implementation`. An older qory starts the sessions instead.
-`record-demos` ends so when a scenario failed (`skills/workflow-record-demos/SKILL.md:117`): in
+`record-demos` ends so when a scenario failed (`skills/workflow-record-demos/SKILL.md:118`): in
 its run, before any review, with one point for each scenario that failed in a step and one
 point for a setup fault, or at the first review that finds a failed step, with one point. No
 film is pushed, and no later session of Verify runs. Qory Apiary counts the returns of each
@@ -887,7 +887,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:33-44`, `:145`).
+  (`skills/workflow-record-demos/SKILL.md:33-44`, `:146`).
 
 ## Folders of a run
 
@@ -943,7 +943,7 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:200-211`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:118-127`).
+  (`skills/workflow-plan-implementation/SKILL.md:119-128`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
   folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:180-200`). The

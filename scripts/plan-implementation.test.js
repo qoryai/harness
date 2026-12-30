@@ -188,11 +188,11 @@ test('each new agent has its guardrails, stop conditions and expected output, an
 test('each change of the plan is reviewed again, also after the last review', () => {
   const order = section(skill('workflow-plan-implementation'), 'The order of the run')
     .replace(/\s+/g, ' ');
-  assert.ok(order.includes('6. Run `<skill folder>/checks.cjs step end plan done` for the path ' +
-    'of the review file'));
+  assert.ok(order.includes('6. Run `<skill folder>/checks.cjs step end plan done`. It takes no ' +
+    'path, and prints that of the review file.'));
   assert.ok(order.includes('After each start of the planner, do steps 5 and 6 again, also when ' +
     'the plan did not change'));
-  assert.ok(order.includes('After each review, run the same call for the review file, ' +
+  assert.ok(order.includes('After each review, run the same `step end` again, ' +
     'and do no step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix ' +
     'the blocking findings".'));
   // The rule of each reviewed step, for the call with no flag before and after a review.

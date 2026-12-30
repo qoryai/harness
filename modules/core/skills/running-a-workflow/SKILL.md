@@ -131,6 +131,10 @@ in plain words, and `<runtime>` is the name of your runtime. Its
 `fix` is "Ask an owner or admin of your organisation to choose a runtime that starts agents
 in Workspace settings > Model."
 
+When a call of the checks script is refused or exits with 2, run it once more exactly as your
+skills write it, with no word added. The next rule counts only when that call is refused or
+exits with 2 too.
+
 When the checks script exits with 2 or 3, cannot run or is refused, except for `fixes`,
 `findings open` and an exit with 3 that another skill of your workflow names, push nothing
 more, and stop the run with "The run stopped at <the step>, because <the cause>." The step
