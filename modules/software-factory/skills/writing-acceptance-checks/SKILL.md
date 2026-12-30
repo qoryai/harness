@@ -50,9 +50,9 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
   read it from that source. Write a target once, in one constant of the check, or of a
   helper that several checks share, and in no name of a test or helper.
 - When the work puts the target in a source, assert that the source has the target, and
-  compare what runs with the source. For "The app runs version 4.2.0", the manifest has
-  4.2.0, and the running app reports the version of the manifest. The comparison alone
-  passes before the work too.
+  compare what runs with the source. For "The app runs version 4.2.0 or newer", the manifest
+  has 4.2.0 or a newer version, and the running app reports the version of the manifest. The
+  comparison alone passes before the work too.
 - Call the code through its public functions, routes or commands, where the build plan puts
   it, with that area's test framework and helpers.
 - A check has no skip, xfail or only mark of any runtime.

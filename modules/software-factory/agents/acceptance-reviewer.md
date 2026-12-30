@@ -28,8 +28,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/reviewing-changes}, first: the review.
 - ${qory:skills/judging-findings}, next: `blocking`.
 - ${qory:skills/checking-acceptance}, next: the check list.
-- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
-  package.
+- ${qory:skills/managing-dependencies}, only when the work or the change moves, adds or
+  removes a package.
 - ${qory:skills/reviewing-drafts}, before you write a finding.
 - ${qory:skills/simple-communication}, before you write a finding.
 - ${qory:skills/making-small-changes}, before you write a finding: the rules that a

@@ -182,7 +182,7 @@ test('the session runs screens and passes the line of the files that the script 
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
     '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
-    'step 7 or 8 or of the next section, gets an empty `findings` list.');
+    'step 4, 7 or 8 or of the next section, gets an empty `findings` list.');
   // The reviewer gets no line of a screen file that the script found, so nothing of the
   // skill tells it to write a finding for one.
   assert.doesNotMatch(checking, /needs a demo criterion for a screen change: ` of your prompt/);

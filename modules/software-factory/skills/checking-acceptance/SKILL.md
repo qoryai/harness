@@ -59,8 +59,10 @@ Change takes back what an earlier deliverable added.
    production runs it, never a stand-in: a criterion that only a stand-in meets is not met.
 3. For each deliverable of the build plan, check that the change to its Files does what its
    Change cell states.
-4. Work that nobody asked for: a behaviour that no rule of the spec requires, or one that
-   breaks a point of the spec's `## Not in this work item`.
+4. Work that nobody asked for: a behaviour that no rule of the spec requires, one that
+   breaks a point of the spec's `## Not in this work item`, or a package that moved, as
+   `managing-dependencies` lists. The work moves a package when the spec, the build plan or
+   a point of feedback says so.
 5. The text of the pull request: a claim in it that the diff or the records of the run do
    not show.
 6. A criterion whose `check` is `Demo: <title>` or `Person`: check its code path only.
@@ -87,7 +89,7 @@ Change takes back what an earlier deliverable added.
    of your prompt, asks for that part. A part that is asked for and that the change does not
    do is a finding.
 9. A change that meets every criterion and builds every deliverable, with no finding of
-   step 7 or 8 or of the next section, gets an empty `findings` list.
+   step 4, 7 or 8 or of the next section, gets an empty `findings` list.
 
 ## The parts that a person asked for
 
@@ -120,6 +122,7 @@ it.
   not met.
 - `blocking`: a part of step 8 or of "The parts that a person asked for", with a `failing
   input` that shows what the change does not do. The `quote` is the words that ask for it.
+- `blocking`: a package that moved, of step 4, with a `failing input`.
 - `blocking`: a screen file of step 7, one finding per file, with its path as `file`, in
   the form that `judging-findings` lists. The `point` is "The change alters a screen that
   the acceptance criteria plan no demo for: <path>." The `fix` is "Either a member adds a
@@ -130,9 +133,9 @@ it.
   criteria, in which no live criterion has a `check` that starts with `Demo: `. The
   `quote` is one of those lines of the diff.
 - `non-blocking`: a deliverable of step 3 that the change does not build as its Change cell
-  states, while its criteria are met; work of step 4, with a `broken rule` proof that quotes
-  the spec, the description or a point, unless it also breaks a criterion; and a claim of
-  step 5, unless step 2 covers it.
+  states, while its criteria are met; work of step 4, except a package that moved, with a
+  `broken rule` proof that quotes the spec, the description or a point, unless it also
+  breaks a criterion; and a claim of step 5, unless step 2 covers it.
 
 ## Check list
 

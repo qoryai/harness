@@ -57,7 +57,11 @@ and no `![` or `<img`. Judge the rest:
   `no break`, also when the ticket or the approved proposal states it.
 - Each exclusion that a person recorded is one point of `## Not in this work item`, which
   no part repeats and no rule contradicts.
-- Each criterion is one checkable statement, none stated as met.
+- Each criterion is one checkable statement that also stays true after later changes, none
+  stated as met. One that compares the product with the product before the change, such as
+  "nothing else changed", is a finding. A criterion on a move to a newer version names the
+  lowest one, such as "4.2.0 or newer", which is no difference from the version in its rule,
+  in `## Track` or in a person's words.
 - No summary, question, rule, point or criterion is on internal work, such as lint, type
   checks, a build, passing tests or CI, also when the ticket asks for it.
 - Nothing in the drafts comes from no source, and "Sources" lists every page and file used.
