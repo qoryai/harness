@@ -5410,6 +5410,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `scope checks` takes a changed file of a check in the newest lock. Every other file at the
     base stays refused, with "… is at the base: a check of the fast track is a new file or a
     locked one."
+- On the Fast track, a run can write a locked acceptance check again. `scope checks`, `prove`,
+  `report-build --fast` and the end check read the newest lock from the store. Before, they looked
+  for it in the start artifacts, which have only approved versions, so the run stopped with "… is
+  at the base: a check of the fast track is a new file or a locked one." `scope --plan`, qory's
+  check before the push, reaches no store: it takes a file that the work branch added.
 - On Codex, an agent can update its report file with a patch, write it in one patch with other
   files that it may write, and name it by a relative path. Before, the tool guard took only a
   patch that added the report alone by its absolute path, and refused the others with "Write only

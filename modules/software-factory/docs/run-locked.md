@@ -28,7 +28,7 @@ checks, except one that was changed before or is in the Files of the running ste
 Result files of the build plan that it made, and keeps their content beside its log. A
 changed locked file still makes the run red. A change that stays on disk counts once a commit
 takes it in: `checks.cjs scope` finds a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:592-620`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:615-643`).
 
 ## What tamper-reviewer reads in Verify
 

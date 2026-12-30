@@ -270,7 +270,7 @@ module.exports = (lib) => {
     context.plugin = io.plugin;
     context.inputs = file;
     context.workingFolder = top;
-    const track = lib.proposalTrack(context, planned.track);
+    const track = lib.proposalTrack(context, planned.track, io, 'report-build');
     if (!track) {
       throw new Missing('Pull the proposal, then run report-build --fast again.\n' +
         'The pulled artifacts have no proposal, so the track of the run is unknown.');

@@ -534,7 +534,9 @@ A run goes back only for work that the plan must do again:
   `write-acceptance-checks` in the round that sorted it, before a developer starts: its
   `change` names the file. The developer then replies that the check was written again, and
   reports the same line as for a finding only when the check still has the problem. On the Fast
-  track, `scope checks` takes only new files and the files of the checks in the newest lock.
+  track, `scope checks` takes only new files and the files of the checks in the newest lock,
+  which it pulls from the store. qory's check before the push reaches no store: there, a file
+  that the work branch added counts as one of the lock.
 - No lock counts, and the approved criteria have a live Tests criterion: for example, the
   only lock is of a cancelled run, or no lock was pushed. Verify runs only a lock of the
   approved criteria. `run locked` exits with 3 and "Write the acceptance checks again", and
@@ -861,7 +863,7 @@ is `{track: fast-track}`.
   runs on both tracks (`process.yaml:111-116`). On the fast track it locks a check of each
   `Tests` criterion with the `targeted` row of the approved proposal, and Verify runs those
   checks. `implement-fast-track` keeps them: its proof leaves out each locked check that the
-  change adds with the bytes of the lock
+  change adds with the bytes of the newest lock, which it pulls from the store
   (`skills/running-a-software-workflow/lib/proof.cjs`, `lockedAdds`), and it runs them with
   `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:113-120`).
   `analyze-feedback` has no track condition: on the fast track, it sorts a person's
@@ -959,7 +961,7 @@ holds them.
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
   (`skills/workflow-implement-fast-track/SKILL.md:39-41`, `:110-120`, `:203-215`,
-  `skills/running-a-software-workflow/lib/proof.cjs:634-667`). The developer and the
+  `skills/running-a-software-workflow/lib/proof.cjs:633-666`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),
