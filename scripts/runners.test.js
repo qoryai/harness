@@ -11891,8 +11891,8 @@ test('report-build --fast: after a revert, Left out lists only the requests sort
 });
 
 // Back on the fast track after a switch to Standard, whose triage sorted p1 as a criterion
-// change that has not ended: the fast track changes no criteria, so Left out lists it whatever
-// last_point the revert of the switch has, and the report passes the check of its type.
+// change that has not ended: no version has it, so Left out lists it whatever last_point the
+// revert of the switch has, and the report passes the check of its type.
 test('report-build --fast: a criterion change that has not ended is listed as not built', () => {
   const { dir, start } = fastRepo();
   const file = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
