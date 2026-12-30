@@ -16,21 +16,43 @@ Look for it in:
 - the result of a command;
 - `first/<id>/` in the folder `qory.step_results` of the input file, when it has one: what
   qory ran on this commit before the session, with `install.log` and `log`;
+- the checks of the change request, as the next section lists;
 - a public page, such as the release notes of a package on its website or in its registry,
   or the changelog in the installed package.
 
 When one source fails, try another for the same fact.
 
+## The checks of the change request
+
+Only when a criterion rests on the checks of the change request, run
+`<skill folder>/checks.cjs change-checks` with a timeout of 5 minutes, and again while it
+says so. Run no other command in the same call. When a call returns while its command still
+runs, wait for the end of that command, and do not start it again meanwhile. It waits up to
+60 minutes and prints each check with its state. `<skill folder>` is the folder of the skill
+`running-a-workflow`, not the folder of this skill.
+
+- They prove `met` only when each check that the criterion rests on is listed as `passed`.
+  The line names them: "The checks unit and e2e passed on this commit."
+- When any check failed and no other source proves a criterion that rests on the checks, it
+  is `not_met` at once. The line names the failed check exactly as it is shown, and no
+  other: "The check e2e failed on this commit." With no name shown: "A check of the change
+  request failed on this commit."
+- A check with `no_result`, one that is not listed, and checks that gave no result have not
+  passed. When the project's files show that the check runs later, such as after the merge,
+  the line states that. Else try another source, such as running the command.
+- When the checks did not end in 60 minutes, try another source.
+
 ## The state
 
 - `met`: every part holds.
-- `not_met`: you found that a part does not hold. That you could not check it is no reason.
+- `not_met`: you found that a part does not hold, or a check of the change request failed,
+  as above. That you could not check it is no other reason.
 - `person`: only taste or a business choice is left to judge.
 
 For a part that first runs after the merge, check the files that make it run.
 
-When no source shows whether a part holds, write no entry for the criterion, and report
-`blocked` with what failed.
+Else, when no source shows whether a part holds, write no entry for the criterion, and
+report `blocked` with what failed.
 
 ## The file
 

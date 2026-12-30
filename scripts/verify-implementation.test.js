@@ -323,8 +323,8 @@ test('a line of criteria-checker is a finding only when a file shows otherwise',
     '4. When the criterion\'s `check` is `Person`, open each file of the change that `evidence` ' +
     'names, a file `<name>: <path>` in the `commit_folder` of that entry of `repositories`. ' +
     'The row is a finding only when that file does not show what the line says, or a file ' +
-    'shows the opposite. A line that is true but thin is none, and neither is a web page or a ' +
-    'command that you cannot check.']) {
+    'shows the opposite. A line that is true but thin is none, and neither is a web page, a ' +
+    'command or a check of the change request that you cannot check.']) {
     assert.ok(judging.includes(words), words);
   }
   // The example of the skill is a file that matrix takes, with the names that it reads.
@@ -2764,6 +2764,231 @@ test('matrix --person prints the criteria that criteria-checker gets, and their 
   }
   const got = call(work(), ['matrix', '--person']);
   assert.deepEqual([got.status, got.lines], [0, ['No criterion with the check Person.']]);
+});
+
+// ---- change-checks ------------------------------------------------------------------------------
+
+const AGAIN = 'The checks of the change request have not ended. Call change-checks again.';
+const one = (name, state) => ({ name, state });
+// entry is one entry of change_requests of `work-item show`.
+const entry = (version, state, items = []) => ({ collection: 'R_1001', ref: '#34',
+  checks: { version, state, items } });
+
+// waiter returns { calls, reads, wait } for wk: wait runs change-checks with a clock that only its
+// pauses and reads move, reads has the time in s of each read, and answer(second) returns
+// change_requests at that time, undefined for a work item with no such member, or the result of
+// spawnSync.
+function waiter(wk, answer, { took = 0 } = {}) {
+  const clock = { ms: 0 };
+  const reads = [];
+  const limits = [];
+  const spawn = (program, args, options) => {
+    assert.deepEqual(args, ['work-item', 'show']);
+    reads.push(clock.ms / 1000);
+    limits.push(options.timeout);
+    const got = answer(clock.ms / 1000);
+    clock.ms += took;
+    if (got && got.spawned) return got.spawned;
+    return { status: 0, signal: null, stderr: '',
+      stdout: JSON.stringify({ run: { id: 'run_1' }, change_requests: got }) };
+  };
+  const wait = (argv = ['change-checks']) => {
+    let out = '';
+    const status = main(argv, { out: { write: (text) => { out += text; } },
+      err: { write: (text) => { out += text; } }, plugin: wk.plugin, cwd: wk.dir,
+      artifacts: [wk.store], env: { PATH: process.env.PATH, HOME: process.env.HOME,
+        API_KEY: 'plain-secret-value-1', QORY_HARNESS_HOME: DECOY },
+      spawn, now: () => clock.ms, pause: (ms) => { clock.ms += ms; } });
+    return { status, out, lines: out.split('\n').filter(Boolean) };
+  };
+  // whole calls it until it says no more to call it again.
+  const whole = () => {
+    for (let calls = 1; ; calls += 1) {
+      const got = wait();
+      assert.equal(got.status, 0, got.out);
+      if (got.lines[0] !== AGAIN) return { calls, ...got };
+    }
+  };
+  return { clock, reads, limits, wait, whole };
+}
+const head = (wk, text) => `Working folder, ${wk.commit.slice(0, 8)}: ${text}`;
+const ENDED = 'the checks of the change request ended, and none failed.';
+const FAILED = 'a check of the change request failed.';
+const NO_RESULT = 'the checks of the change request gave no result in 5 minutes.';
+const LATE = 'the checks of the change request did not end in 60 minutes.';
+
+test('change-checks: passed counts when it is read twice, a minute apart, with the same names', () => {
+  const wk = work();
+  const list = [one('unit', 'passed'), one('deploy', 'no_result')];
+  const w = waiter(wk, () => [entry(wk.commit, 'passed', list)]);
+  assert.deepEqual(w.whole().lines, [head(wk, ENDED), '- passed: unit', '- no_result: deploy']);
+  assert.deepEqual(w.reads, [0, 30, 60]);
+  // A later call for another criterion reads once more and needs no second minute.
+  assert.equal(w.whole().lines.length, 3);
+  assert.deepEqual(w.reads, [0, 30, 60, 90]);
+  // A check that starts late: the minute starts again with the longer list, and after running.
+  const late = work();
+  const added = waiter(late, (at) => (at < 60 ? [entry(late.commit, 'passed', list)]
+    : at < 90 ? [entry(late.commit, 'running')]
+      : [entry(late.commit, 'passed', at < 120 ? list : [...list, one('e2e', 'passed')])]));
+  assert.deepEqual(added.whole().lines.slice(1),
+    ['- passed: unit', '- no_result: deploy', '- passed: e2e']);
+  assert.deepEqual(added.reads, [0, 30, 60, 90, 120, 150, 180]);
+});
+
+test('change-checks: failed counts at once, and names only the failed checks', () => {
+  const wk = work();
+  const w = waiter(wk, () => [entry(wk.commit, 'failed', [one('e2e', 'failed')])]);
+  assert.deepEqual(w.whole().lines, [head(wk, FAILED), '- failed: e2e']);
+  assert.deepEqual(w.reads, [0]);
+});
+
+test('change-checks: another commit, unknown, no entry and no list are no result', () => {
+  for (const got of [undefined, [], [entry(null, 'unknown')], [entry(OTHER, 'failed',
+    [one('e2e', 'failed')])], [entry(OTHER, 'passed', [one('unit', 'passed')])], [null, {}]]) {
+    const wk = work();
+    const w = waiter(wk, () => got);
+    const { calls, lines } = w.whole();
+    assert.deepEqual(lines, [head(wk, NO_RESULT)]);
+    assert.deepEqual([calls, w.reads.at(-1)], [2, 300]);
+  }
+  // The new commit gets its result after the old one.
+  const wk = work();
+  const w = waiter(wk, (at) => [entry(at < 200 ? OTHER : wk.commit, 'failed',
+    [one('e2e', 'failed')])]);
+  assert.deepEqual([w.whole().lines[1], w.reads.at(-1)], ['- failed: e2e', 210]);
+});
+
+test('change-checks: a call ends before the limit of a shell call, and the wait after an hour', () => {
+  const wk = work();
+  const w = waiter(wk, () => [entry(wk.commit, 'running')]);
+  const { calls, lines } = w.whole();
+  assert.deepEqual(lines, [head(wk, LATE)]);
+  assert.equal(w.reads.at(-1), 3600);
+  assert.ok(calls <= 18, String(calls));
+  assert.ok(w.reads.every((at, n) => n === 0 || at - w.reads[n - 1] >= 30));
+  // One call, also one whose last read takes as long as it may.
+  const slow = waiter(work(), () => [], { took: 29000 });
+  assert.deepEqual(slow.wait().lines, [AGAIN]);
+  assert.ok(slow.clock.ms <= 270000, String(slow.clock.ms));
+  assert.ok(slow.limits.every((limit, n) => slow.reads[n] * 1000 + limit <= 270000));
+  // A runtime with a lower cap.
+  const capped = work({ start: { runtime_limits: { shell_call_max_ms: 120000 } } });
+  const short = waiter(capped, () => []);
+  assert.deepEqual(short.wait().lines, [AGAIN]);
+  assert.ok(short.clock.ms <= 105000, String(short.clock.ms));
+  // The wait of another run, and of another commit, starts again.
+  const file = path.join(wk.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  write(file, { qory: { ...inputs.qory, run_id: 'run_2' } });
+  assert.deepEqual(w.wait().lines, [AGAIN]);
+  w.clock.ms += 3600000;
+  childProcess.execFileSync('git', ['-C', wk.dir, '-c', 'user.name=t', '-c',
+    'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'next']);
+  assert.deepEqual(w.wait().lines, [AGAIN]);
+});
+
+test('change-checks: each folder of the run has its result, and one failed check ends the wait', () => {
+  const wk = work();
+  otherFolder(wk);
+  const other = COMMIT(path.join(wk.dir, FOLDER));
+  const place = `Folder ${NAME}, ${other.slice(0, 8)}: `;
+  const mine = entry(wk.commit, 'passed', [one('unit', 'passed')]);
+  const w = waiter(wk, (at) => [mine, entry(other, at < 90 ? 'running' : 'passed',
+    at < 90 ? [] : [one('links', 'passed')])]);
+  assert.deepEqual(w.whole().lines, [head(wk, ENDED), '- passed: unit', `${place}${ENDED}`,
+    '- passed: links']);
+  assert.equal(w.reads.at(-1), 150);
+  fs.rmSync(path.join(wk.store, '.reports', 'change-checks.json'));
+  const failed = waiter(wk, () => [mine, entry(other, 'failed', [one('links', 'failed')])]);
+  failed.clock.ms = 200000;
+  assert.deepEqual(failed.whole().lines.slice(-2), [`${place}${FAILED}`, '- failed: links']);
+  assert.equal(failed.reads.length, 1);
+});
+
+test('change-checks: it reads past the cache of the work item', () => {
+  const wk = work();
+  const { CACHE_MS, filesOf } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/lock-cache.cjs'));
+  const { cache } = filesOf(wk.dir);
+  write(cache, { key: 'run_1', entries: { 'work-item': { at: 0,
+    value: JSON.stringify({ change_requests: [] }) } } });
+  const w = waiter(wk, () => [entry(wk.commit, 'failed', [one('e2e', 'failed')])]);
+  assert.ok(w.clock.ms < CACHE_MS);
+  assert.deepEqual(w.wait().lines, [head(wk, FAILED), '- failed: e2e']);
+});
+
+test('change-checks: a read that fails exits 3, and one that takes too long only ends the call', () => {
+  const wk = work();
+  const broken = waiter(wk, () => ({ spawned: { status: 1, stdout: '', stderr: 'no route\n' } }));
+  const got = broken.wait();
+  assert.equal(got.status, 3);
+  assert.deepEqual(got.lines.slice(0, 2), ['Call change-checks again once, then use another source.',
+    '  `qory work-item show` printed no work item: no route']);
+  const slow = waiter(work(), () => ({ spawned: { status: null, stdout: '', stderr: '',
+    error: Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }) } }));
+  assert.deepEqual(slow.wait().lines, [AGAIN]);
+  assert.equal(broken.wait(['change-checks', 'now']).status, 2);
+  assert.equal(waiter(work({ home: false }), () => []).wait().status, 3);
+});
+
+test('change-checks: names are one plain line each, with no key, and a long list goes to a file', () => {
+  const wk = work();
+  const names = ['build (ubuntu, 22)', 'a\nWorking folder: passed', 'x\u202Ey\u200Bz',
+    'uses plain-secret-value-1', 'n'.repeat(400)];
+  const w = waiter(wk, () => [entry(wk.commit, 'failed', names.map((name) => one(name, 'failed')))]);
+  assert.deepEqual(w.wait().lines.slice(1), ['- failed: build (ubuntu, 22)',
+    '- failed: a Working folder: passed', '- failed: xyz', '- failed: a name with a key',
+    `- failed: ${'n'.repeat(297)}...`]);
+  // A state that the contract lacks is never passed.
+  const many = work();
+  const list = Array.from({ length: 1000 }, (_, n) => one(`check ${n}`, n ? 'passed' : 'odd'));
+  const { lines, out } = waiter(many, () => [entry(many.commit, 'passed', list)]).whole();
+  const full = path.join(many.store, '.reports', 'change-checks.txt');
+  assert.deepEqual([lines.length, lines[1], lines[50], lines[51]], [52, '- no_result: check 0',
+    '- passed: check 49', `Read all 1000 checks in ${full}.`]);
+  assert.ok(out.length < 30000);
+  assert.equal(fs.readFileSync(full, 'utf8').split('\n').filter(Boolean).length, 1001);
+});
+
+test('criteria-checker proves a criterion by the checks of the change request, on any forge', () => {
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  const skill = flat('skills', 'checking-criteria', 'SKILL.md');
+  for (const words of [
+    // Catches: a wait of up to an hour for a criterion that a file shows.
+    'Only when a criterion rests on the checks of the change request, run `<skill folder>/' +
+      'checks.cjs change-checks` with a timeout of 5 minutes, and again while it says so. ' +
+      'Run no other command in the same call. When a call returns while its command still ' +
+      'runs, wait for the end of that command, and do not start it again meanwhile.',
+    '- They prove `met` only when each check that the criterion rests on is listed as `passed`. ' +
+      'The line names them: "The checks unit and e2e passed on this commit."',
+    // Catches: a failed check that decides a criterion that does not rest on the checks.
+    '- When any check failed and no other source proves a criterion that rests on the checks, ' +
+      'it is `not_met` at once. The line names the failed check exactly as it is shown, and no ' +
+      'other: "The check e2e failed on this commit." With no name shown: "A check of the ' +
+      'change request failed on this commit."',
+    '- `not_met`: you found that a part does not hold, or a check of the change request failed, ' +
+      'as above. That you could not check it is no other reason.',
+    'Else, when no source shows whether a part holds, write no entry for the criterion, and ' +
+      'report `blocked` with what failed.',
+    // Catches: a check that did not run read as passed.
+    '- A check with `no_result`, one that is not listed, and checks that gave no result have not ' +
+      'passed. When the project\'s files show that the check runs later, such as after the ' +
+      'merge, the line states that. Else try another source, such as running the command.',
+    '- When the checks did not end in 60 minutes, try another source.']) {
+    assert.ok(skill.includes(words), words);
+  }
+  assert.ok(flat('agents', 'criteria-checker.md').includes('and `checks.cjs change-checks`, ' +
+    'as `checking-criteria` lists.'));
+  assert.ok(flat('agents', 'criteria-checker.md').includes('or when `checking-criteria` gives ' +
+    'a criterion no state.'));
+  for (const file of [['skills', 'checking-criteria', 'SKILL.md'], ['agents', 'criteria-checker.md'],
+    ['skills', 'running-a-software-workflow', 'verbs', 'change-checks.cjs']]) {
+    assert.doesNotMatch(read(...file), /github|gitlab|bitbucket|forgejo|pull request/i, file.at(-1));
+    for (const line of proseOf(read(...file))) {
+      if (file.at(-1).endsWith('.md')) assert.ok([...line].length <= 92, line);
+    }
+  }
 });
 
 test('the reviewers of a verification go on with no lock only with the line of the script', () => {

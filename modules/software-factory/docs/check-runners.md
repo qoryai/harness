@@ -276,7 +276,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:271-274`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:273-276`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:29-36`, `:89-98`).
@@ -288,7 +288,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:292-306`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:294-308`).
 
 The changes that count:
 
@@ -329,14 +329,14 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:251-270`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:253-272`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:242-244`), so its line goes out then in any round.
+    registry lists (`:244-246`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -962,7 +962,8 @@ the reviewer's report, or the output that `film record --cause` gets. A report w
 line gives evidence with no `cause`.
 A criterion with the check `Person` has the state and the line that the agent
 `criteria-checker` wrote to `criteria-results.json`, for the commit of `HEAD`. The agent reads
-the files of the checkout, the results of commands, the step results and public pages. `met`
+the files of the checkout, the results of commands, the step results, public pages and, with
+`change-checks`, the checks of the change request. `met`
 and `not_met` are what it found, and `person` is only for taste or a business choice, which a
 member judges at the gate, so it sends nothing back to Build. `matrix` takes no state from the
 file for a criterion with another check. `matrix --person` prints the ids of these criteria and
@@ -976,6 +977,25 @@ the state `person`, as "<m> met, <n> not met, <p> for a person to judge at <comm
 person part when there are none
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:205-230`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:418-433`, `:342-366`, `:474-481`, `:521-525`).
+`checks.cjs change-checks` waits, with no model tokens, until the checks of the change request
+ended on the commit of `HEAD`, for the working folder and each other folder of
+`qory.change_requests`. It reads `change_requests` of `qory work-item show` with no cache, at
+most every 30 seconds. An entry whose `version` is another commit, the state `unknown` and no
+entry are no result yet. A call returns within 270 seconds and may say "The checks of the change
+request have not ended. Call change-checks again."; `.reports/change-checks.json` keeps the wait
+between the calls. The result of a folder starts with its name and commit, such as "Working
+folder, 3e2d1c0b: ":
+
+| Line | When |
+|---|---|
+| "the checks of the change request ended, and none failed." | `passed`, read twice at least one minute apart with the same names |
+| "a check of the change request failed." | `failed`, at once; no other folder is waited for |
+| "the checks of the change request gave no result in 5 minutes." | no result since the first read |
+| "the checks of the change request did not end in 60 minutes." | the limit of the whole wait |
+
+The first two have a line `- <passed, no_result or failed>: <name>` for each check. With more
+than 50 checks of a folder, the last line names the file with all of them,
+`.reports/change-checks.txt` (`skills/running-a-software-workflow/verbs/change-checks.cjs`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
 dependencies that did not install, no demo evidence from Record demos, or a `Person` criterion
