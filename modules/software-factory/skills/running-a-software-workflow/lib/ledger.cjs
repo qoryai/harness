@@ -294,7 +294,7 @@ module.exports = (lib) => {
 
   // replay reports whether row, a done row of steps, replays for a step begin in the folder
   // folder, '.' by default: row is of that folder, and its commit is the head of the folder's
-  // checkout or an ancestor of it, or rewritten of lib/feedback.cjs finds its work there. A row
+  // checkout or an ancestor of it, or one of rewritten of headsOf in lib/start.cjs. A row
   // before the newest revert of that folder that counts replays none: the revert took its change
   // back. A folder that the run lacks replays none, and neither does a row that dueAgain of
   // inputs reports, unless mine: this session started it.
@@ -316,7 +316,7 @@ module.exports = (lib) => {
         .some((one) => row.id === `deliverable:${one.deliverable}`)) return false;
     const rows = steps.filter((one) => folderOf(one) === folder);
     return rows.indexOf(row) >= lib.revertAt(rows, top) &&
-      (follows(at, row.commit, top) || lib.rewritten(row, steps, heads));
+      (follows(at, row.commit, top) || heads.rewritten(folder, rows).has(row.commit));
   }
 
   // origin returns the head at which the session starts, which resume records: the head of the

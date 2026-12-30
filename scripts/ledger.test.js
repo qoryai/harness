@@ -1582,12 +1582,14 @@ const memberOf = (w, cut, machine = false) => ({ walled: () => machine,
   qory: { session: 1, ...branchBase(w, cut).qory } });
 
 // build runs the step id in a new session on the computer of a member: the agent writes each
-// file of files, a map of names to texts, and commits them, or commits nothing with none.
+// file of files, a map of names to texts, or removes it for null, and commits them, or commits
+// nothing with none.
 function build(w, id, files) {
   const call = resumed(w, { qory: { session: 1 }, walled: () => false });
-  assert.match(begin(call, w, id).lines.at(-1), new RegExp(`^Run ${id} as pass 1: `));
+  assert.match(begin(call, w, id).lines.at(-1), new RegExp(`^Run ${id} as pass \\d+: `));
   for (const [name, text] of Object.entries(files)) {
-    fs.writeFileSync(path.join(w.repo, name), text);
+    if (text === null) fs.rmSync(path.join(w.repo, name));
+    else fs.writeFileSync(path.join(w.repo, name), text);
     git(w, 'add', name);
   }
   if (Object.keys(files).length) git(w, 'commit', '-q', '-m', `Build ${id}`);
@@ -1651,23 +1653,34 @@ test('ledger: a rewrite of the commits in a member\'s session keeps the steps bu
   }
 });
 
-test('ledger: a member\'s rewrite that leaves out a file of a step loses that step', () => {
-  for (const [file, lines] of [['one.txt', ['Built: d-2.', 'Not on the branch: d-1.']],
-    ['two.txt', ['Built: d-1.', 'Not on the branch: d-2.']], ['page.txt', NONE_BUILT]]) {
-    const { w, cut } = strayWork();
-    takeOut(w, cut, 'stray.txt', file);
-    assert.deepEqual(builtLines(w, memberOf(w, cut)), lines, file);
-  }
-  // d-2 made no commit and ended on the one of d-1, so the files of d-1 count for both.
-  for (const [files, lines] of [[['stray.txt'], ['Built: d-1, d-2.']],
-    [['stray.txt', 'one.txt'], NONE_BUILT]]) {
+// Catches a step that counts as built with a part of its work left out.
+test('ledger: a member\'s rewrite that leaves out a file of one step loses each step', () => {
+  const [one, two] = ['deliverable:d-1', 'deliverable:d-2'];
+  const files = { 'one.txt': 'One.\n', 'page.txt': 'One.\n' };
+  for (const [name, file, ...steps] of [
+    ['a file of d-1', 'one.txt', [one, files], [two, { 'two.txt': 'Two.\n' }]],
+    ['a file of d-2', 'two.txt', [one, files], [two, { 'two.txt': 'Two.\n' }]],
+    ['a file that the second pass of d-1 did not change', 'one.txt', [one, files],
+      [two, { 'two.txt': 'Two.\n' }], [one, { 'page.txt': 'One, again.\n' }]],
+    ['a file of d-1 that d-2 moved', 'moved.txt', [one, files],
+      [two, { 'one.txt': null, 'moved.txt': 'One.\n' }]],
+    ['a file of d-1, on whose commit d-2 ended', 'one.txt', [one, files], [two, {}]],
+  ]) {
     const w = work();
     const cut = headOf(w);
     commit(w, 'stray.txt', 'A file outside the plan.\n');
-    build(w, 'deliverable:d-1', { 'one.txt': 'One.\n', 'page.txt': 'One.\n' });
-    build(w, 'deliverable:d-2', {});
-    takeOut(w, cut, ...files);
-    assert.deepEqual(builtLines(w, memberOf(w, cut)), lines, files.join(' '));
+    steps.forEach(([id, changed], at) => {
+      // Another input starts a new pass of a done step.
+      fs.writeFileSync(w.inputs[0], `The plan of step ${at}.\n`);
+      build(w, id, changed);
+    });
+    const built = headOf(w);
+    takeOut(w, cut, 'stray.txt', file);
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), NONE_BUILT, name);
+    // With only the file outside the plan taken out, each step stays built.
+    git(w, 'reset', '-q', '--hard', built);
+    takeOut(w, cut, 'stray.txt');
+    assert.deepEqual(builtLines(w, memberOf(w, cut)), ['Built: d-1, d-2.'], name);
   }
 });
 

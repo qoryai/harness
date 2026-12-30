@@ -87,10 +87,10 @@ row of a deliverable (`built` of `skills/running-a-software-workflow/lib/ledger.
 `feedback points` and the build report count a done fix of a point by the same rule
 (`builtRows` of `skills/running-a-software-workflow/lib/feedback.cjs`). In the working folder,
 qory fetches the history of the branch down to `qory.branch_base`, so a commit that is missing
-there is not on the branch. In a session on the computer of a member, a step whose commit the
-agent rewrote still counts as built while its work is on the branch (`rewritten` of
-`skills/running-a-software-workflow/lib/start.cjs`). With no checkout, as in a review session,
-or in another folder with only its head commit, a done step counts as built.
+there is not on the branch. In a session on the computer of a member, the steps whose commits
+the agent rewrote still count as built while the work of all of them is on the branch
+(`rewritten` of `skills/running-a-software-workflow/lib/start.cjs`). With no checkout, as in a
+review session, or in another folder with only its head commit, a done step counts as built.
 
 A deliverable with an open defect that a demo showed is not built either: `resume` prints
 `Repair <id>: the demo of <scenario> shows a defect.` with the defect under it
@@ -114,9 +114,9 @@ of its folder, else on the head of that folder that `resume` recorded, and a `re
 back the rows of its folder only (`:322-355`, `:462`, `:502-503`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:167-257`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:167-245`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:227`,
-`skills/running-a-software-workflow/lib/start.cjs:580-658`). A row with no `folder` is of
+`skills/running-a-software-workflow/lib/start.cjs:580-660`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
 (`skills/running-a-software-workflow/lib/ledger.cjs:746-753`). After a failed step in
@@ -827,7 +827,7 @@ the record then has `folders`, one `{ name, folder, base, head }` each
 (`skills/running-a-software-workflow/verbs/files.cjs:47-63`, `:154-178`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
-(`skills/running-a-software-workflow/lib/start.cjs:660-673`). `scope`, `freeze`,
+(`skills/running-a-software-workflow/lib/start.cjs:662-675`). `scope`, `freeze`,
 `revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
 `qory.branch_base` of that folder's entry
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then

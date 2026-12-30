@@ -584,7 +584,8 @@ module.exports = (lib) => {
   // descends from it, false with no head. Its member cut returns the commit of
   // qory.branch_base for the working folder, and null for another folder, whose history qory
   // does not fetch, outside a run, and with no branch_base that can be read. Its member rewritten
-  // is what rewritten below returns, with that head.
+  // returns what rewritten below returns for that head and the rows of the ledger of the folder,
+  // which it asks once.
   function headsOf(io, verb) {
     const known = new Map();
     const asked = new Map();
@@ -613,47 +614,48 @@ module.exports = (lib) => {
         if (!(error instanceof Missing)) throw error;
         return null;
       }
-    }, rewritten: (name, ...commits) => {
-      const key = [name, ...commits.flat()].join(' ');
-      if (!asked.has(key)) {
-        const { cwd, head } = read(name);
-        asked.set(key, head !== null && rewritten(io, cwd, head, ...commits));
-      }
-      return asked.get(key);
+    }, rewritten: (name, rows) => {
+      const { cwd, head } = read(name);
+      if (!asked.has(name)) asked.set(name, rewritten(io, cwd, head, rows));
+      return asked.get(name);
     } });
   }
 
-  // rewritten reports whether the work of a step, from the commit base to the commit commit, is
-  // in the history of head without commit: in a session on the computer of a member (memberRun
-  // of core lib/run-id.cjs), the agent may rewrite commits that are only there. steps is the
-  // commits of the steps of the checkout, newest first, commit included. The newest one that
-  // head lacks and that follows commit has the work as it was before the rewrite. One commit of
-  // head since the two parted must have the same content at each path that the step changed. A
-  // checkout that lacks a commit, such as on another computer, gives false.
-  function rewritten(io, cwd, head, base, commit, steps) {
-    if (!lib.memberRun(io)) return false;
+  // rewritten returns the set of the commits of rows, the rows of a build ledger for the checkout
+  // at cwd, that head lacks but whose work it has: in a session on the computer of a member
+  // (memberRun of core lib/run-id.cjs), the agent may rewrite commits that are only there. last,
+  // the newest commit of a row that head lacks, has the work as it was before the rewrite, and
+  // the group is the rows that head lacks and last follows. One commit of head since the two
+  // parted must have the content of last at each path that the group changed: all of the group
+  // counts, or none, since a later step can change or move the files of an earlier one. A
+  // checkout that lacks last, such as on another computer, gives none.
+  function rewritten(io, cwd, head, rows) {
+    if (!head || !lib.memberRun(io)) return new Set();
     const { env } = io;
     const read = (at, args, input) => git.ok(Missing, at, args, 'Run the step again',
       { env, input, maxBuffer: git.MAX_LIST });
+    const gone = rows.filter(({ commit }) => typeof commit === 'string' &&
+      !git.descends(cwd, env, commit, head));
+    const last = gone.length && gone.at(-1).commit;
+    const group = gone.filter(({ commit }) => git.descends(cwd, env, commit, last));
     try {
-      const last = steps.find((one) => !git.descends(cwd, env, one, head) &&
-        (!git.resolve(cwd, env, one) || git.descends(cwd, env, commit, one)));
-      if (!last || !git.resolve(cwd, env, last)) return false;
       const top = git.top(Missing, cwd, env);
-      const paths = git.changedSince(Missing, top, env, base, commit);
+      const paths = new Set(group.filter(({ base, commit }) => base !== commit)
+        .flatMap(({ base, commit }) => git.changedSince(Missing, top, env, base, commit)));
+      if (!paths.size) return new Set();
       const parted = read(top, ['merge-base', last, head]).trim();
       const trees = read(top, ['log', '--no-show-signature', '--format=%T', `${parted}..${head}`,
         '--']).split('\n').filter(Boolean);
-      if (!paths.length || !trees.length) return false;
       // git prints the two trees of each line, then the paths that differ: none for the same.
       const tree = read(top, ['rev-parse', `${last}^{tree}`]).trim();
       const out = read(top, ['diff-tree', '--stdin', '-r', '--name-only', '-z', '--no-renames',
         '--ignore-submodules=none', '--', ...paths],
       [...new Set(trees)].map((one) => `${tree} ${one}\n`).join(''));
-      return new RegExp(`${tree} [0-9a-f]+\\n(?=${tree} |$)`).test(out);
+      const same = new RegExp(`${tree} [0-9a-f]+\\n(?=${tree} |$)`).test(out);
+      return new Set(same ? group.map(({ commit }) => commit) : []);
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
-      return false;
+      return new Set();
     }
   }
 

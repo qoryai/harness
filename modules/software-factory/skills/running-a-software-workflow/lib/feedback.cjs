@@ -227,7 +227,7 @@ module.exports = (lib) => {
   // checkout, and another folder of the run can have only its head commit, so there a done row
   // counts as built. A step that made no commit has none to lose, such as plan, but one that
   // ended on the lost commit of another step is lost too: its work can be in that commit. A row
-  // that rewritten reports is not lost.
+  // whose commit is one of rewritten of headsOf is not lost.
   const lost = (row, steps, heads) => {
     const has = (commit) => heads.has(folderOf(row), commit);
     const rows = steps.filter((one) => folderOf(one) === folderOf(row));
@@ -235,21 +235,9 @@ module.exports = (lib) => {
     const cut = heads.cut(folderOf(row));
     const bases = new Set([...until.map((one) => one.base), ...(cut ? [cut] : [])]);
     return until.some((one) => one.commit === row.commit && one.commit !== one.base) &&
-      !has(row.commit) && [...bases].some(has) && !rewritten(row, steps, heads);
+      !has(row.commit) && [...bases].some(has) &&
+      !heads.rewritten(folderOf(row), rows).has(row.commit);
   };
-
-  // rewritten reports whether a member's session rewrote the commit of row, a done row of steps
-  // whose commit is not in the history of the head, and the head still has its work, as
-  // rewritten of headsOf in lib/start.cjs finds it with heads. A step that made no commit has
-  // the work of the step that made the one on which it ended.
-  function rewritten(row, steps, heads) {
-    const rows = steps.filter((one) => folderOf(one) === folderOf(row));
-    const maker = rows.slice(0, rows.indexOf(row) + 1).findLast((one) =>
-      one.commit === row.commit && one.commit !== one.base);
-    const commits = rows.map((one) => one.commit).filter((one) => typeof one === 'string');
-    return Boolean(maker) && heads.rewritten(folderOf(row), maker.base, row.commit,
-      [...new Set(commits.reverse())]);
-  }
 
   // builtRows returns the done rows of steps that stand and whose commit is on the branch: the
   // steps that count as built. heads is what headsOf of lib/start.cjs returns.
@@ -353,5 +341,5 @@ module.exports = (lib) => {
 
   return { OUTSIDE_SORT, attemptBase, commentsOf, builtRows, kindOf, ledgerSteps, lists, openFixes,
     pairingOrder, pointQuestion, questionsOf, pointNumber, readableFeedback, revertAt,
-    revertCounts, rewritten, sourcesOf, standing, storedFeedback, wordsOf };
+    revertCounts, sourcesOf, standing, storedFeedback, wordsOf };
 };
