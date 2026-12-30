@@ -3276,9 +3276,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Fix failed checks no longer gives up a fix because of tests that were red before it. When the
   check has a CI log, `run targeted --failed '<path>'` compares with the session's first call,
   before any change: only the tests that the log names, tests that failed or were skipped now and
-  not then, and another exit status make it red. The run's log lists the files that were red
-  before. A locked check stays red, and so does a call that wrote no results. Before, any red test
-  in the check's command held the fix back, also one that CI does not run.
+  not then, and another exit status with as many failed tests make it red. The run's log lists the
+  files that were red before. A locked check stays red, and so does a call that wrote no results.
+  Before, any red test in the check's command held the fix back, also one that CI does not run.
 - Resolve conflicts keeps a merge that needs a file outside the build plan: it keeps the base's
   side there, runs the tests, pushes the merge and goes back to Build with "This work item no
   longer fits <base>: <what>." Before, it took the whole merge back.
@@ -3294,7 +3294,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   is red or has no result, the script runs the project's install in a new copy of that commit, then
   the tests once more, and that result counts. So a test that the work broke by the removal of a
   package is told apart from one that was red before, and skipped tests can compare. All of it is in
-  the time limit of the check. When the install fails, there is no answer: the test stays red.
+  the time limit of the check. When the install fails, a failed test stays red.
 - In Build, the check path of a row that is no locked check does not hold a step when the start
   commit has the file, it fails there in the same way and the report names it.
 - An acceptance criterion also stays true after later changes: "nothing else changed" is no

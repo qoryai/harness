@@ -413,6 +413,18 @@ module.exports = (lib) => {
     return (qory && repositorySettings.installOf(qory).install) || '';
   }
 
+  // movedTo returns io for a command in copy, a copy of the checkout at top: each path of top at
+  // the start of a variable, or of an entry of a list such as PATH, is the same path in copy, so
+  // an install there changes nothing in the checkout. The variables of qory stay as they are.
+  function movedTo(io, top, copy) {
+    const moved = (one) => (one === top || one.startsWith(`${top}/`)
+      ? copy + one.slice(top.length) : one);
+    const env = Object.fromEntries(Object.entries(io.env).map(([name, value]) => [name,
+      name.startsWith('QORY_') ? value : value.split(':').map(moved).join(':')]));
+    runLists.bindHome(env, runLists.boundHome(io.env));
+    return { ...io, env };
+  }
+
   // installIn runs command, the install of the session, at the top of copy, a copy of the start
   // commit with no ignored folder, until deadline and never past the cap of the call. It returns
   // { entry, cause }: entry for the record, and cause the reason of an install that failed or ran
@@ -613,7 +625,7 @@ module.exports = (lib) => {
     };
     // withInstall returns the results of tryIn(top, null), one per row, in the copy of --start.
     // With a red row, or no result, it installs in a copy without the ignored folders, and the
-    // result of tryIn(that copy, results) counts for each such row.
+    // result of tryIn(that copy, results, its io of movedTo) counts for each such row.
     const withInstall = (tryIn, rows) => {
       const command = toStart && installOf(io, folder);
       if (!command) return tryIn(work.top, null);
@@ -636,11 +648,12 @@ module.exports = (lib) => {
         return lost('No time was left for the install there.');
       }
       const bare = copy.bare();
-      const got = installIn(io, { copy: bare, command, minutes, record, deadline });
+      const there = movedTo(io, git.top(Missing, io.cwd, io.env), bare);
+      const got = installIn(there, { copy: bare, command, minutes, record, deadline });
       extra.start_install = got.entry;
       if (got.cause) return lost(got.cause);
       where += ' after its install';
-      return tryIn(bare, first).map((one, at) => one || first[at]);
+      return tryIn(bare, first, there).map((one, at) => one || first[at]);
     };
     // In the step checks, a run of one new check on the start commit must fail a test.
     let designed = false;
@@ -682,8 +695,8 @@ module.exports = (lib) => {
         : skipBase(io, read, here, place, given);
       // tryIn runs each row in cwd, or with first, the results of the first try on the start
       // commit, only its red rows, each until the deadline of its first try.
-      const tryIn = (cwd, first) => withApp(io, app, first ? cwd : top, minutes, `run ${kind}`,
-        (env) => groups.map((one, at) => (first && first[at].state !== 'red' ? null
+      const tryIn = (cwd, first, on = io) => withApp(on, app, first ? cwd : top, minutes,
+        `run ${kind}`, (env) => groups.map((one, at) => (first && first[at].state !== 'red' ? null
           : runner.targeted({ cwd,
             skipsLater: base !== null || before !== null,
             known: before ? before.known(shown(one.command)) : undefined,
@@ -724,8 +737,8 @@ module.exports = (lib) => {
       result = guarded(() => {
         if (full) prepareOnce(io, work.top, minutes, `run ${kind}`, minutes);
         else installOnce(io, limit.minutes[FULL], `run ${kind}`);
-        const tryIn = (cwd, first) => [runner.fast({ cwd, kind: full ? 'test' : kind, verb: kind,
-          command: row.command, minutes, env: io.env,
+        const tryIn = (cwd, first, on = io) => [runner.fast({ cwd,
+          kind: full ? 'test' : kind, verb: kind, command: row.command, minutes, env: on.env,
           deadline: first ? first[0].deadline : undefined,
           logOf: first ? (run) => record.log(`installed-${run}`) : record.log,
           words: full ? runner.planWords('test', { key: FULL }) : undefined,
@@ -902,10 +915,10 @@ module.exports = (lib) => {
   // it (installIn). A run that a record of the session has, with the same commit, folder and
   // command, does not run again. It returns { skipped, runs, unsure, added, install }: skipped has
   // for each row the testId of each test skipped at commit, runs the entries for the record, unsure
-  // for each row 'late' when no time was left, 'oom' when the run ran out of memory, 'install' when
-  // the install gave no result, 'red' when it gave no other answer, else null, added for each row
-  // the files of its skipped tests that commit does not have, and install the entry of installIn,
-  // if it ran. app and appTop start the app as for the checkout, in the copy when appTop is null.
+  // for each row 'late' when no time was left, 'oom' when the run ran out of memory, 'red' when it
+  // gave no other answer, also after a failed install, else null, added for each row the files of
+  // its skipped tests that commit does not have, and install the entry of installIn, if it ran.
+  // app and appTop start the app as for the checkout, in the copy when appTop is null.
   // With step set, as buildStep returns it, a run with no answer is in runs too, with skipped
   // null, and is not tried again: with finished false, after a time-out or with no app, no run
   // starts at that commit for the folder; with finished true, none of the same command. A
@@ -936,9 +949,7 @@ module.exports = (lib) => {
       const got = here.find((old) => old.command === one.command && Array.isArray(old.skipped));
       if (got) skipped[one.at] = got.skipped;
       const late = Date.now() >= ran[one.at].deadline;
-      const lost = here.some((old) => old.install_failed &&
-        (old.finished === false || old.command === one.command));
-      if (!got) unsure[one.at] = lost ? 'install' : late ? 'late' : 'red';
+      if (!got) unsure[one.at] = late ? 'late' : 'red';
       const tried = step && here.some((old) => old.finished === false ||
         (old.finished === true && old.command === one.command));
       return !got && !late && !tried;
@@ -947,9 +958,9 @@ module.exports = (lib) => {
     const copies = [];
     let installed;
     // tryIn runs the rows of todo in the copy cwd, and returns those that need the install.
-    const tryIn = (cwd, todo, label, last) => {
+    const tryIn = (cwd, todo, label, last, on = io) => {
       const open = [];
-      withApp(io, app, appTop || cwd, minutes, 'run targeted', (env) => {
+      withApp(on, app, appTop || cwd, minutes, 'run targeted', (env) => {
         for (const one of todo) {
           const { at, there, values, command } = one;
           const row = rows[at];
@@ -989,16 +1000,17 @@ module.exports = (lib) => {
       }
       if (open.length) {
         copies.push(startCopy(io, top, commit, true));
-        const got = installIn(io, { copy: copies[1], command: install, minutes, record,
+        const there = movedTo(io, top, copies[1]);
+        const got = installIn(there, { copy: copies[1], command: install, minutes, record,
           deadline: Math.max(...open.map((one) => ran[one.at].deadline)) });
         installed = got.entry;
         if (got.cause) {
           for (const { at, command } of open) {
-            unsure[at] = 'install';
-            runs.push({ commit, name, command, skipped: null, install_failed: true,
+            unsure[at] = installed.timed_out ? 'late' : 'red';
+            if (step) runs.push({ commit, name, command, skipped: null,
               finished: !installed.timed_out });
           }
-        } else tryIn(copies[1], open, 'installed', true);
+        } else tryIn(copies[1], open, 'installed', true, there);
       }
     } catch (error) {
       // With no copy or no app, no test is known as skipped at commit, so each stays red.
@@ -1035,8 +1047,7 @@ module.exports = (lib) => {
       const others = fresh.filter((test) => !isNew(test));
       const findings = [
         ...(added.length ? [words.skipped(added.length)] : []),
-        ...(others.length ? [unsure === 'install' ? words.uninstalled(others.length)
-          : step ? words.unexplained(others.length, step.named(others))
+        ...(others.length ? [step ? words.unexplained(others.length, step.named(others))
           : unsure === 'oom' ? words.oom()
             : words.uncompared(others.length, unsure === 'late')] : []),
         ...one.findings];

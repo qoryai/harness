@@ -267,9 +267,8 @@ session with no step, the next call compares again, and the run stays red until 
 ends.
 
 No reason in a report excuses any other skipped test: one that the start commit does not
-skip, one whose install on the start commit gave no result, one in a file that the result file
-names and the start commit does not have, or one of a locked check, of a probe or of a new
-check of the step `checks` is always red.
+skip, one in a file that the result file names and the start commit does not have, or one of a
+locked check, of a probe or of a new check of the step `checks` is always red.
 
 ### The packages of the start commit
 
@@ -290,8 +289,8 @@ count. The run prints the others below "Red before the fix, so these do not coun
 "Skipped before the fix, so these do not count:".
 
 Always red: a test whose file or name a CI log has, one in a named file, a locked check, a call
-with another exit status than the first one, and a call that wrote no results, such as after a
-crash or at its time limit.
+with another exit status than the first one but as many failed tests, and a call that wrote no
+results, such as after a crash or at its time limit.
 
 ### Files that a check changes
 

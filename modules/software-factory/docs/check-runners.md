@@ -743,7 +743,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:381-398`, `:1058-1076`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:381-398`, `:1069-1087`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work
@@ -762,15 +762,17 @@ try is red or gives no result, also when the app does not start:
   and no link: a Python environment has full paths, and an install would change the checkout
   through them. It runs `qory.install` of the `inputs.json` of the harness home at the top of that
   copy, with the environment of the session (`installIn`), then the tests. The app of a `serve` row
-  starts there too.
+  starts there too. A path of the checkout at the start of a variable, such as `VIRTUAL_ENV`, or of
+  a `PATH` entry is the same path in the copy (`movedTo`), so the install changes nothing in the
+  checkout. A project that installs its packages outside its folder is not handled: there the
+  install also changes the packages that the checkout uses.
 - That result counts, and the last line says "after its install". A row that was green in the first
   try does not run again.
 - The first try, the install and the second try have the limit of the check together, and stop
   before the cap of the Bash call. For skipped tests, the run in the checkout is in that limit too.
 - When the install fails or runs out of time, there is no answer. `--start` then ends with "red. The
-  start commit gave no answer.", and a skipped test stays red, also with a reason in the report.
-  When the first try for skipped tests used all the time, no install starts, and they could not be
-  compared, as before.
+  start commit gave no answer.", and the failed test counts as broken by the change. Skipped tests
+  then could not be compared, as before, also when the first try used all the time.
 - Nothing changes for lint, types and build, with no `qory.install`, and with `--folder`, since the
   session installs no packages there.
 
@@ -821,8 +823,9 @@ reads each log in `.reports/failed-checks/` itself.
   the first call, such as one test in two browsers. A Result format with no file of a test, such as
   `gotest`, has only names: then a test that has a word in common with a locked file stays red. A
   log that also lists the tests that passed names them too, so they are not excused.
-- **Another exit status** than that of the first call keeps the call red, as it can show an error
-  outside the tests.
+- **Another exit status** than that of the first call keeps the call red when as many tests failed
+  as there, as it can show an error outside the tests. With fewer failed tests it is normal: some
+  tools exit with the number of failed tests.
 - **With no result file,** as after a crash, at the time limit or with no memory left, nothing is
   excused, and the call is no first call. A `test` command of `qory.yaml` has no Result file, so
   nothing changes for it.
@@ -923,8 +926,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:469-511`, `:527-529`, `:544`,
-`:1866-1889`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:481-523`, `:539-541`, `:556`,
+`:1877-1900`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

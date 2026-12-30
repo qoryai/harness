@@ -9,13 +9,15 @@
 // with no changed file, writes them, so a call after a change is no first call, and an agent
 // cannot replace one. The deny rules of .reports/**/*.json keep an agent from the record.
 //
-// Never excused: a test whose file or full name is in a log, whatever --failed has, one in a file
-// of --failed or of the acceptance lock, and with a tool whose result file has no file of a test,
-// one of which a word is in a locked file. So is a failed test that has the file and the name of
-// one that passed in the first call, as nothing tells the two apart, and each test of a call with
-// another exit status than the first call. A call with no result of its tests, such as after a
-// crash, a stop at the time limit or with no memory left, excuses nothing and is no first call. A
-// stop of a run of one file alone, after a run of all with its result, changes nothing of that.
+// Never excused: a test whose file or full name is in a log, whatever --failed has, one in a
+// file of --failed or of the acceptance lock, and with a tool whose result file has no file of a
+// test, one of which a word is in a locked file. So is a failed test that has the file and the
+// name of one that passed in the first call, as nothing tells the two apart, and each test of a
+// call in which as many tests failed as in the first call, with another exit status. With fewer,
+// another status is normal, as some tools exit with the number of failed tests. A call with no
+// result of its tests, such as after a crash, a stop at the time limit or with no memory left,
+// excuses nothing and is no first call. A stop of a run of one file alone, after a run of all
+// with its result, changes nothing of that.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -126,7 +128,7 @@ module.exports = (lib) => {
       const { failures, unrun, passed } = one.left();
       const good = old ? null : new Set(passed.map(testId));
       const first = old || { command, named: namedFor(), exit: one.result.exit,
-        failed: failures.map(testId).filter((id) => !good.has(id)),
+        count: one.counts.failed, failed: failures.map(testId).filter((id) => !good.has(id)),
         skipped: [...one.skips, ...unrun].map(testId) };
       if (!old) rows.push(first);
       const was = (name) => {
@@ -142,7 +144,7 @@ module.exports = (lib) => {
       const failed = failures.filter((test) => !lost.includes(test.file) && failedToo(test));
       const before = { failed, skipped };
       const all = failed.length > 0 && failed.length === failures.length;
-      const clear = all && one.result.exit === first.exit;
+      const clear = all && (one.result.exit === first.exit || one.counts.failed < first.count);
       const ended = [`Find why the targeted command exited ${one.result.exit}, then run it again.`,
         `The first call exited ${first.exit}.`];
       const state = clear ? 'green' : one.state;

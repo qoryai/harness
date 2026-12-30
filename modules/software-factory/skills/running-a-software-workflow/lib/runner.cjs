@@ -255,10 +255,6 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       `file with its reason in your report.\n${count === 1 ? '1 skipped test' :
         `${count} skipped tests`} could not be compared with the start commit:\n` +
       names.join('\n')],
-    // The same after an install on the start commit that failed or ran out of time.
-    uninstalled: (count) => ['Remove each skip that the work added, or end the step as failed.\n' +
-      `The install on the start commit gave no result, so ${count === 1 ? '1 skipped test stays'
-        : `${count} skipped tests stay`} red.`],
     notRun: (file, count, why) => [`Fix the failure in ${file}, then run ${name} again.\n` +
       `${count === 1 ? 'Its skipped test' : `Its ${count} skipped tests`} did not run after a ` +
       `failure in the file${why ? `: ${why}` : ''}.`],
