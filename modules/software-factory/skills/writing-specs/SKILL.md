@@ -44,7 +44,11 @@ applies, `removed`.
 - Write no summary, question, rule, point or criterion on internal work, such as lint, type
   checks, a build, passing tests, no regressions, code structure, refactoring, updated docs
   or CI, also when the ticket asks for it. Write a criterion only on what the product does
-  for its users, and mark a stored criterion on internal work removed, as Ids lists.
+  for its users, and mark a stored criterion on internal work removed, as Ids lists. A
+  criterion also stays true after later changes: it states what the product does, and never
+  compares it with the product before the change, such as "nothing else changed" or "no
+  other version moved". A criterion on a version names the lowest one, such as "The product
+  uses Framework 4.2.0 or newer."
 - **Check:** `Demo: <title>` for each criterion that a person can see on a screen, at least
   one when the ticket changes a screen; `Person` for one that no test or film can decide,
   such as whether a text reads clearly; else `Tests`. The demo scenario with that title

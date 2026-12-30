@@ -72,12 +72,14 @@ number, counts. Then:
     that of a test, such as `src/tests/ExamPage.tsx`.
   - `a removal of unused code`: search for each use again, also by name in texts, settings and
     routes. Report code that is still used, and each added line that the removal does not need.
-- In `a version update`, judge each changed line outside the lockfiles. The new versions
-  themselves are no such finding, also when they alter what the product does, and neither is
-  a line of tests, code or settings, in any file, that they need so that the product still
-  does the same. A line that changes what the product does, a redesign, and a line that the
-  new versions do not need is a finding `Not a fast-track change:`. A test that is gone or
-  checks less than before is a `blocking` finding without those words.
+- In `a version update`, judge each changed line outside the lockfiles, and in the lockfiles
+  each package that moved, as `managing-dependencies` lists. The new versions themselves are
+  no such finding, also when they alter what the product does, and neither is a line of
+  tests, code or settings, in any file, that they need so that the product still does the
+  same. Outside the lockfiles, a line that changes what the product does, a redesign, and a
+  line that the new versions do not need is a finding `Not a fast-track change:`. A package
+  that moved, as `managing-dependencies` lists, also in a manifest, is a `blocking` finding
+  without those words, and so is a test that is gone or checks less than before.
 
 Its proof is a `failing input`: the file and line.
 

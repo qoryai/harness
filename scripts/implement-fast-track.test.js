@@ -4038,6 +4038,13 @@ test('code-reviewer confirms each changed text value and reports a change of beh
     'changes in a code file is text that a person reads, and not a key, an address, a selector, a test id or a query.');
   contains(text, 'Report a change that can alter what the product does as a `blocking` finding ' +
     'whose `point` starts with `Not a fast-track change:`');
+  // In a version update, a package that moved blocks without the prefix, also in a manifest.
+  contains(text, 'In `a version update`, judge each changed line outside the lockfiles, and in ' +
+    'the lockfiles each package that moved, as `managing-dependencies` lists.');
+  contains(text, 'Outside the lockfiles, a line that changes what the product does, a redesign, ' +
+    'and a line that the new versions do not need is a finding `Not a fast-track change:`. A ' +
+    'package that moved, as `managing-dependencies` lists, also in a manifest, is a `blocking` ' +
+    'finding without those words, and so is a test that is gone or checks less than before.');
   contains(text, 'Its proof is a `failing input`');
 });
 

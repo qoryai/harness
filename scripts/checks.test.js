@@ -4005,6 +4005,36 @@ test('a spec leaves internal work out of every summary, question, rule, point an
     'for it.'));
 });
 
+// Catches: a criterion such as "no other version moved", whose locked check fails at the next
+// update, and a review of the code that misses a package that moved.
+test('a criterion stays true after later changes, and the code review finds a moved package',
+  () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  // The writer of the fast track reads only this section of writing-specs.
+  const criteria = read('skills/writing-specs/SKILL.md').split('## The acceptance criteria ')[1]
+    .split(' ## ')[0];
+  assert.ok(criteria.includes('A criterion also stays true after later changes: it states what ' +
+    'the product does, and never compares it with the product before the change, such as ' +
+    '"nothing else changed" or "no other version moved".'));
+  assert.ok(criteria.includes('A criterion on a version names the lowest one, such as "The ' +
+    'product uses Framework 4.2.0 or newer."'));
+  assert.ok(read('skills/checking-specs/SKILL.md').includes('Each criterion is one checkable ' +
+    'statement that also stays true after later changes, none stated as met. One that compares ' +
+    'the product with the product before the change, such as "nothing else changed", is a ' +
+    'finding.'));
+  assert.ok(read('skills/managing-dependencies/SKILL.md').includes('In the review of the code, ' +
+    'a package that moved in a manifest or a lockfile is a `blocking` finding, unless the work ' +
+    'moves it, or a package that the work moves requires it, directly or through another ' +
+    'package. Its proof is a `failing input`: the file, the line and both versions.'));
+  const [area, blocking] = read('skills/checking-code/SKILL.md')
+    .split('## Blocking in this area ');
+  assert.ok(area.includes('Never judge whether a change was asked for, except a package that ' +
+    'moved, as `managing-dependencies` lists.'));
+  assert.ok(blocking.split('- `non-blocking`')[0].includes('a package that moved, as ' +
+    '`managing-dependencies` lists.'));
+});
+
 // Catches: a proposal on the standard track because Explore has no target, and a review that
 // asks for the lint, the build or the tests that a ticket names.
 test('a proposal finds the full test suite with no target, and leaves internal work out', () => {
