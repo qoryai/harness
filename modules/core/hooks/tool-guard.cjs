@@ -24,10 +24,11 @@
 //   review session also writes its lists and session/points.json in
 //   qory.review_session.reports, as sessionNote reads them.
 // An agent writes its own report file, <artifacts>/.reports/<agent>-<n>.md, with a write of
-// form file or a patch of reportPatch's form, past the writes key of its file, as ownReport
-// reads the call, and no report file of another agent. A reviewer, an agent whose name ends in
-// -reviewer, writes only its reports, as an agent whose writes key lists no file does: also
-// its step report and its report of a review session, as reviewerReport reads them.
+// form file or edit or a patch that adds or updates it, past the writes key of its file, as
+// ownReport reads the path, and no report file of another agent. The rules of the agent judge
+// each other path of that patch. A reviewer, an agent whose name ends in -reviewer, writes only
+// its reports, as an agent whose writes key lists no file does: also its step report and its
+// report of a review session, as reviewerReport reads them.
 // A write is a call of kind write, with the paths that call of the adapter reads from its input
 // or its patch; or a shell command whose text contains the path and writes, as WRITERS reads
 // it. The guard gives a clear message for each form in which a locked path or .qory/build/
@@ -574,29 +575,32 @@ const IN_PLACE = /^(?:sed|perl)$/;
 const inPlace = (tool, words) => IN_PLACE.test(tool) && plainWords(words).some((word) =>
   /^-[A-Za-z]*i/.test(word) || (tool === 'sed' && /^--in-place(?:=|$)/.test(word)));
 
-// The one header of a patch that reportPatch accepts: a path with no white space at either end,
-// as Codex trims it, after one space.
-const PATCH_ADD = new RegExp(`^\\*\\*\\* Add File: ([^${PATCH_SPACE}](?:[^]*[^${PATCH_SPACE}])?)$`);
+// A line that Codex can read as a part of the form of a patch, other than the end of a file.
+const PATCH_LINE = new RegExp(`^[${PATCH_SPACE}]*\\*\\*\\*(?! End of File[${PATCH_SPACE}]*$)`);
+// The header of a patch that moves the file of the header before it.
+const PATCH_MOVE = new RegExp(`^[${PATCH_SPACE}]*\\*\\*\\* Move to: `);
 
-// reportPatch returns the path that patch adds, when patch has the form of this comment, else
-// null. The form is a patch of the tool apply_patch, split at line feeds, with no carriage
-// return and no NUL: the line `*** Begin Patch`, the line `*** Add File: <path>`, lines that each
-// start with +, and the line `*** End Patch`, with at most one line feed after it. Each line is
-// compared as it is, with no white space trimmed. <path> is absolute, has no . or .. part, no
-// empty part and no trailing slash, and has at most PATH_MAX characters. A second header, an
-// update, a delete, a move and any other line make it null.
+// patchReports returns, for each path that patchPaths reads in patch, that path when its header
+// can write a report of the agent, else null. Such a header is `*** Add File: <path>` or
+// `*** Update File: <path>`, with no other white space at either end and no move as the next
+// header. <path> is absolute, has no . or .. part, no empty part and no trailing slash, and has
+// at most PATH_MAX characters. Each path is null in a patch that has a carriage return or a NUL,
+// does not start with `*** Begin Patch` or end with `*** End Patch` and at most one line feed,
+// or has a line of PATCH_LINE between them that is no header with a path.
 // Codex writes an Add File over a file that exists, so a second Add File rewrites a report:
 // apply_hunks_to_files in codex-rs/apply-patch/src/lib.rs:473-499 of openai/codex at d3ca5182.
-function reportPatch(patch) {
-  if (typeof patch !== 'string' || patch.includes('\r') || patch.includes('\0')) return null;
-  const lines = patch.split('\n');
+function patchReports(patch) {
+  const lines = String(patch).split('\n');
+  const headers = lines.filter((line) => patchPath(line) !== '');
   if (lines.at(-1) === '') lines.pop();
-  if (lines.length < 3 || lines[0] !== PATCH || lines.at(-1) !== '*** End Patch') return null;
-  const add = PATCH_ADD.exec(lines[1]);
-  if (!add || !lines.slice(2, -1).every((line) => line.startsWith('+'))) return null;
-  const file = add[1];
-  return file.length <= PATH_MAX && path.isAbsolute(file) && path.normalize(file) === file &&
-    !file.endsWith(path.sep) ? file : null;
+  const clear = !/[\r\0]/.test(patch) && lines[0] === PATCH && lines.at(-1) === '*** End Patch' &&
+    lines.slice(1, -1).every((line) => patchPath(line) !== '' || !PATCH_LINE.test(line));
+  return headers.map((line, at) => {
+    const file = patchPath(line);
+    return clear && [`*** Add File: ${file}`, `*** Update File: ${file}`].includes(line) &&
+      !PATCH_MOVE.test(headers[at + 1] || '') && file.length <= PATH_MAX && path.isAbsolute(file) &&
+      path.normalize(file) === file && !file.endsWith(path.sep) ? file : null;
+  });
 }
 
 // patchPaths returns the paths that a Codex patch adds, changes, deletes or moves to, from
@@ -2734,23 +2738,26 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const artifacts = artifactFolder(root, env, runFolder);
   const name = agent ? reportName(who.type, adapter, env.QORY_HARNESS_HOME) : null;
   const reviewer = /-reviewer$/.test(name || '');
-  // An agent writes its report file past the limits of its type, as ownReport reads the call,
-  // and a reviewer its other report, as reviewerReport reads it.
-  const own = agent && call.kind === 'write' &&
-    (ownReport({ call, who, env, adapter, cwd, artifacts, fold }) ||
-    (reviewer && reviewerReport({ call, env, name, cwd, artifacts, fold })));
+  // An agent writes its report file past the limits of its type, as ownReport reads the path,
+  // and a reviewer its other report, as reviewerReport reads it. mine has whether each path of
+  // the call is such a report, and rest leaves those paths out of list.
+  const mine = agent && call.kind === 'write' ? reportPaths(call, cwd).map((given) =>
+    given !== null && (ownReport({ given, name, artifacts, fold }) ||
+      (reviewer && reviewerReport({ given, env, name, artifacts, fold })))) : [];
+  const rest = (list) => list.filter((_, at) => !mine[at]);
+  const own = mine.length > 0 && mine.every(Boolean);
+  const written = call.paths.map((one) => path.resolve(joined(cwd, one)));
   // No agent writes the report file of another, so the report check reads what its agent wrote.
   // A path as written counts too, so a link at the place of a report file is no way around.
-  const other = agent && !own && call.kind === 'write' ? reportFileOf([...paths,
-    ...call.paths.map((one) => path.resolve(joined(cwd, one)))], [artifacts,
-    path.join(root, '.qory', 'artifacts')], fold) : null;
+  const other = agent && call.kind === 'write' ? reportFileOf([...rest(paths), ...rest(written)],
+    [artifacts, path.join(root, '.qory', 'artifacts')], fold) : null;
   if (other) return `${reportKept(name)}The call writes ${other}.`;
   const steps = [artifacts, path.join(root, '.qory', 'artifacts')].filter(Boolean)
     .map((dir) => path.join(dir, '.step-reports'));
   // An agent whose file has a writes key writes those files of the artifact folder only.
   const scope = agent && !own ? scopeOf(who, adapter, env, root) : null;
   if (scope !== null) {
-    const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
+    const refused = scopedDeny({ call, scope, artifacts, walked: rest(walked), reads, fold });
     if (refused !== null) return refused;
   }
   // The type of the lock judges each shell command, of the main session too.
@@ -2806,9 +2813,11 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   }
   const unsure = walked.find((one) => one.unsure);
   if (unsure) return `${UNSURE}The call writes ${unsure.real}.`;
-  if (confinedReviewer) return scopedDeny({ call, scope: [], artifacts, walked, reads, fold });
+  if (confinedReviewer) {
+    return scopedDeny({ call, scope: [], artifacts, walked: rest(walked), reads, fold });
+  }
   // A path as written counts too, as for a report file.
-  const step = own ? null : [...paths, ...call.paths.map((one) => path.resolve(joined(cwd, one)))]
+  const step = [...rest(paths), ...rest(written)]
     .find((full) => steps.some((dir) => inside(full, dir)));
   if (step) return `${STEPS}The call writes ${step}.`;
   // The main session of a hook's agent, which qory starts with qory.hook_session in
@@ -3771,19 +3780,14 @@ function targetedWords(command, env, script) {
   return { words, folder };
 }
 
-// reportPath returns the path that call writes, in the three forms that write a report: a write
-// of form file or edit with one path, or a write of form patch of the form of reportPatch. It
-// returns null for any other call and for a path with a .. part.
-function reportPath(call, cwd) {
-  let given = null;
-  if (call.kind === 'write' && ['file', 'edit'].includes(call.form) && call.paths.length === 1) {
-    given = joined(cwd, call.paths[0]);
-  } else if (call.kind === 'write' && call.form === 'patch') {
-    given = reportPatch(call.patch);
-  }
-  return given === null || given.split(path.sep).includes('..') ? null : given;
+// reportPaths returns, for each path of call, a write, that path when the call can write a report
+// of the agent there, else null: the one path of a write of form file or edit, or each path of a
+// patch as patchReports reads it. A path with a .. part is null.
+function reportPaths(call, cwd) {
+  const given = call.form === 'patch' ? patchReports(call.patch)
+    : call.paths.map((one) => (call.paths.length === 1 ? joined(cwd, one) : null));
+  return given.map((one) => (one === null || one.split(path.sep).includes('..') ? null : one));
 }
-
 
 // The report file of an agent in .reports of the artifact folder, <agent>-<n>.md, as
 // REPORT_FILE of running-a-workflow's lib/end.cjs reads it: the end check and the report check
@@ -3796,15 +3800,11 @@ const reportKept = (name) => 'Write only your own report file, .reports/<your na
   'with your file write tool.\nOnly the agent of a report file writes it. ' +
   (name === null ? '' : `Your name is ${name}. `);
 
-// ownReport reports whether call is the write of the report file of its agent:
-// <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it for who, the agent of
-// the call, by a write of form file or edit with one path or a patch of reportPatch's form,
-// through no link, where the file, when it exists, is a regular file with one link. fold
-// compares the paths.
-function ownReport({ call, who, env, adapter, cwd, artifacts, fold }) {
-  const name = reportName(who.type, adapter, env.QORY_HARNESS_HOME);
-  const given = reportPath(call, cwd);
-  if (name === null || given === null || !artifacts) return false;
+// ownReport reports whether given, a path of reportPaths, is the report file of the agent name,
+// as reportName reads it: <artifacts>/.reports/<name>-<n>.md, through no link, where the file,
+// when it exists, is a regular file with one link. fold compares the paths.
+function ownReport({ given, name, artifacts, fold }) {
+  if (name === null || !artifacts) return false;
   const match = AGENT_REPORT.exec(path.basename(given));
   if (!match || match[1] !== name) return false;
   const above = walkPath(path.dirname(given));
@@ -3816,16 +3816,14 @@ function ownReport({ call, who, env, adapter, cwd, artifacts, fold }) {
 // The name of a step report: the SHA-256 of what the reviewer reviewed.
 const STEP_REPORT = /^[0-9a-f]{64}\.json$/;
 
-// reviewerReport reports whether call, of the reviewer name, writes its step report,
-// <artifacts>/.step-reports/<name>/<sha256>.json, or in a review session its report,
-// <qory.review_session.reports>/<name>.json: by a write of form file or edit with one path or a
-// patch of reportPatch's form, through no link, where the file, when it exists, is a regular file
-// with one link. fold compares the paths.
-function reviewerReport({ call, env, name, cwd, artifacts, fold }) {
-  const given = reportPath(call, cwd);
-  if (given === null) return false;
-  const above = walkPath(path.dirname(given));
+// reviewerReport reports whether given, a path of reportPaths, is the step report of the reviewer
+// name, <artifacts>/.step-reports/<name>/<sha256>.json, or in a review session its report,
+// <qory.review_session.reports>/<name>.json, through no link, where the file, when it exists, is
+// a regular file with one link. fold compares the paths.
+function reviewerReport({ given, env, name, artifacts, fold }) {
   const file = path.basename(given);
+  if (!STEP_REPORT.test(file) && file !== `${name}.json`) return false;
+  const above = walkPath(path.dirname(given));
   const session = (qoryInputs(env) || {}).review_session;
   const reports = session && typeof session.reports === 'string' ? real(session.reports) : null;
   const step = Boolean(artifacts) && STEP_REPORT.test(file) &&
@@ -3900,7 +3898,7 @@ function readHookInput(text) {
 // shortcut: these texts and checks of this file name Claude Code and Codex or their tools, on
 // every runtime: NO_ROOT, BACKGROUND (run_in_background), SCOPED and SCOPED_SHELL (Write and
 // apply_patch), the reader of an apply_patch patch in any shell command (PATCH, patchPaths,
-// READERS) and the Codex Add File rule of reportPatch. reports-guard.cjs gets the input of a
+// READERS) and the Codex Add File rule of patchReports. reports-guard.cjs gets the input of a
 // call and skips the input keys of TEXT_KEYS, and its .env denies name Gemini CLI (ENV_REASON,
 // ENV_SHELL_REASON). end-gate.cjs reads CLAUDE_PROJECT_DIR, which its comment ties to Claude
 // Code. Changing them changes the denies, so they stay as they are. The members:

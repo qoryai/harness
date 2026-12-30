@@ -98,6 +98,13 @@ test('the texts say where the checks read a changed check and a criterion alread
     says(change, 'Record a changed check or a criterion already met that `check questions` or ' +
       'the end check finds, and run that check again; after a line "Run `qory artifact pull", ' +
       'run that command first.');
+    // Catches: a command that the session guard of qory refuses, as it takes one form of each.
+    says(WORKFLOW, 'Run `step begin checks write-acceptance-checks --inputs <inputs> <file>...`');
+    says(skill('running-a-software-workflow'), 'Give `step end` no `--inputs`, unless your ' +
+      'workflow\'s skill writes it there.');
+    says(fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'), 'utf8'),
+      'is no folder: run `notes` with their name alone, also with the line "Working folder: ' +
+      'read".');
     // No finding on a record starts an agent again for its list "Changed:".
     assert.ok(!change.includes('to change nothing but its list "Changed:"'), change);
     const start = section(WORKFLOW, 'The run on the start commit');

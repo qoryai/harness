@@ -9375,6 +9375,18 @@ test('a change an agent made: each agent of Build lists its changes under Change
     assert.ok(text.replace(/\s+/g, ' ').includes('meet its intent another way'), agent);
   }
   assert.ok(BLOCKED_SKILL.includes('## A change an agent made Such an agent lists'));
+  // Catches: a record whose title is too long for the questions, and a questions writer that
+  // finds no questions.json although the work item has a version.
+  assert.ok(BLOCKED_SKILL.includes('The line "Record:" becomes a title: shorten it to at ' +
+    'most 200 characters.'));
+  const running = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  for (const when of ['When they differ', 'For each `answer` point']) {
+    assert.ok(running.includes(`${when}, copy \`questions\` as "Copy the newest version" lists, ` +
+      'then start ${qory:agents/questions-writer}'), when);
+  }
+  // The other titles of a record are fixed texts: only the title of a change is filled.
+  for (const kind of CHANGE_KINDS) assert.doesNotMatch((kind.second || {}).title || '', /</);
 });
 
 // A report of the check writer that keeps the check of ac-4 with the claim that the start
@@ -14727,6 +14739,20 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'as "Points" lists, with the line of the stop and no more calls.'));
   assert.ok(text.includes('stop the run as "Failures" lists, with "The run could not read its ' +
     'work item."'));
+});
+
+test('Failures: a blocked questions writer gets one more start before the run ends', () => {
+  // Catches: a run that ends on the first blocked report, with its questions already written.
+  const flat = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const failures = flat('core/skills/running-a-workflow/SKILL.md').split('## Failures')[1]
+    .split('## Points')[0];
+  assert.ok(failures.includes('When the questions writer reports `blocked` and its ' +
+    '"Blocked:" line has no case in your skills but "Any other case", start it once more ' +
+    'with that line quoted. Only when it reports `blocked` again does the run end.'));
+  // The lines with a case keep it, and Explore reads a blocked report as this section does.
+  assert.ok(failures.includes('- A "Blocked:" line that starts with `input file`: stop the run'));
+  assert.ok(flat('software-factory/skills/workflow-analyze-request/SKILL.md').includes('a report ' +
+    'with `blocked`, as "Failures" of `running-a-workflow` defines them, end the run.'));
 });
 
 test('Failures: a push still refused and rules that cannot load stop the run in each workflow',

@@ -276,13 +276,16 @@ const RULES = [
       REPORT_ONLY, 'reviewer');
     assert.equal(one(run, run.who('worker'), run.fixtures.write('notes.md')), null);
   } },
-  { title: 'a reviewer writes its step report in .step-reports/',
+  { title: 'a reviewer writes and edits its step report in .step-reports/, and its report file',
   mutations: ['noName'],
   check(name, options) {
     const run = place(name, options);
     const who = run.named('check-reviewer');
     const report = path.join(run.artifacts, '.step-reports', 'check-reviewer', STEP_FILE);
-    assert.equal(one(run, who, run.fixtures.write(report)), null);
+    for (const file of [report, path.join(run.artifacts, '.reports', 'check-reviewer-1.md')]) {
+      assert.equal(one(run, who, run.fixtures.write(file)), null);
+      assert.equal(one(run, who, run.fixtures.edit(file)), null);
+    }
     firstLine(one(run, who, run.fixtures.write(path.join(run.artifacts, 'notes.md'))),
       REPORT_ONLY, 'step reviewer');
   } },
@@ -314,7 +317,7 @@ const MEMBERS = ['event', 'call', 'cwd', 'session', 'agent', 'agentName', 'root'
   'deny', 'pass', 'fixtures'];
 // The member that only a runtime which reports no refusal of a hook has.
 const OPTIONAL = 'report';
-const FIXTURES = ['who', 'named', 'write', 'shell', 'args', 'step', 'reasonOf'];
+const FIXTURES = ['who', 'named', 'write', 'edit', 'shell', 'args', 'step', 'reasonOf'];
 
 test('the guard runs at least one runtime adapter, and the suite has 8 rules', () => {
   assert.ok(ADAPTERS.length > 0, 'no runtime-<name>.cjs has a tool-guard-<name>.cjs');
