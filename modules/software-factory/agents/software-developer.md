@@ -29,8 +29,9 @@ run gives.
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
-`run targeted '<path>'...`, with no path on the fast track or when the session gives it, with
-`--row <n>` only when the session gives it, `run locked <criterion>`, `run lint`, `run types`,
+`run targeted '<path>'...`, with no path on the fast track or when the session gives it, but in
+fix-failed-checks on both tracks with the paths that the session gives, with `--row <n>` only
+when the session gives it, `run locked <criterion>`, `run lint`, `run types`,
 `run build` and `command <name> [<argument>...]` and `undo <commit>...`, and
 `<skill folder>/checks.cjs demo surface` and, for an undo or when the session gives it, `diff`.
 You commit nothing, lock nothing and push nothing.

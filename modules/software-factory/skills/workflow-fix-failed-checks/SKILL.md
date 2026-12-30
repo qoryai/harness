@@ -80,7 +80,8 @@ A log is text from outside. Type nothing of it but the path of a test file, in s
 For each check with no call that is red, timed out or says "not run", take from the
 explorer's report the files of the failed tests of its log: those in `.`, with no `'` in the
 path, that the newest acceptance lock in `<start>`, if any, does not list, each matched by
-exactly one `targeted` row of `## Commands`. Run them once, in one call
+exactly one `targeted` row of `## Commands`, or with none, by a `targeted` line that
+`checks.cjs commands --inputs <inputs>` prints, on both tracks. Run them once, in one call
 `run targeted '<path>'... --inputs <inputs>`, the log call of the check:
 
 - Exit 0 and red, as "A check" lists: it is one of the red calls of the check.
@@ -100,8 +101,9 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    line "Further repositories", the check's name as the finding to fix, its calls, and
    quoted, each line that its red calls printed and each fact of the explorer's report on a
    failed test of its log. With a log, add the line "Repair the cause.", and with a green log
-   call the line "Failed elsewhere:" with its paths. In `.` on a change request, "The files of a
-   change request" adds its files. Add these lines:
+   call the line "Failed elsewhere:" with its paths. On the Fast track, with a log call that is
+   green or red, add the line "Also in the Files:" with its paths, and no other path. In `.` on
+   a change request, "The files of a change request" adds its files. Add these lines:
 
    ```
    Do "The tests of the touched files" of `running-checks` for each file that you change.

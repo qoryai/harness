@@ -2457,6 +2457,128 @@ test('run targeted: on the fast track, a path runs with the targeted row of the 
     'the checkout, then push it.');
 });
 
+// secondTool returns { dir, run, ran } of a session whose checkout has a project's test command
+// for one test tool and tests/page.spec.ts of another one, whose rows only the composed module
+// playwright has. npx there writes the result file of its command, red for a file with FAIL. track
+// is that of the run: with fast-track the proposal has rows as targeted rows, with standard the
+// build plan has them, and with none there is no plan. more has check-commands.json of further
+// modules, and picks the check_commands of qory.yaml.
+const secondRow = (tests) => `| targeted | \`node tool/marks.js {path}\` | ${tests} | ` +
+  '`out/junit.xml` | junit | none | repository: `package.json` |';
+function secondTool({ workflow = 'fix-failed-checks', track = 'fast-track', rows = [], more = {},
+  picks } = {}) {
+  const dir = checkout(track === 'standard' ? PLAN({ targeted: rows.join('\n') }) : null);
+  const start = commitFiles(dir, 'start', { '.gitignore': '.qory/\nout/\nnode_modules/\n',
+    'package-lock.json': '{}\n', 'tool/marks.js': MARKS, 'tests/unit.test.ts': 'pass one\n',
+    'tests/page.spec.ts': 'pass page\n', 'tests/other.rb': 'pass ruby\n',
+    'tool/npx.js': `const fs = require('fs');
+const files = process.argv.slice(2).filter((one) => one.startsWith('tests/'));
+fs.appendFileSync(process.env.FAKE_RAN, JSON.stringify([process.cwd(), files]) + '\\n');
+const red = (file) => fs.readFileSync(file, 'utf8').includes('FAIL');
+const out = process.env.PLAYWRIGHT_JUNIT_OUTPUT_FILE;
+fs.mkdirSync(require('path').dirname(out), { recursive: true });
+fs.writeFileSync(out, '<testsuite>' + files.map((file) => '<testcase name="page" classname="' +
+  file + '">' + (red(file) ? '<failure message="x"/>' : '') + '</testcase>').join('') + '</testsuite>');
+process.exit(files.some(red) ? 1 : 0);
+` });
+  const store = snapshot(dir);
+  if (track === 'fast-track') {
+    approvedProposal(store, proposalText(FAST_TRACK, [...COMMAND_ROWS, ...rows]));
+  }
+  const home = fs.mkdtempSync(path.join(tmp, 'second-home-'));
+  const plugin = composed.runHome(home, { workflow: { name: workflow }, start_artifacts: store,
+    start_commits: [{ path: dir, commit: start }], commands: TEST,
+    harness_extensions: picks ? { 'software-factory': { check_commands: picks } } : {} });
+  for (const [name, row] of Object.entries(more)) {
+    write(home, `modules/${name}/check-commands.json`, JSON.stringify([row]));
+  }
+  const inputs = path.join(home, 'inputs.json');
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  if (track === 'fast-track') fs.writeFileSync(inputs, JSON.stringify({ track, ...data }));
+  write(home, 'bin/qory', `#!/bin/sh\necho '${store}'\n`);
+  write(home, 'bin/npx', '#!/bin/sh\nexec node tool/npx.js "$@"\n');
+  for (const name of ['qory', 'npx']) fs.chmodSync(path.join(home, 'bin', name), 0o755);
+  const ranFile = path.join(home, 'ran');
+  const run = (...argv) => call(dir, ['run', 'targeted', ...argv, '--inputs', inputs], { plugin,
+    env: { QORY_RUN_ID: 'run_1', QORY_RUN_REPOSITORIES: 'web', FAKE_RAN: ranFile,
+      PATH: `${path.join(home, 'bin')}:${process.env.PATH}` } });
+  const ran = () => (fs.existsSync(ranFile) ? fs.readFileSync(ranFile, 'utf8').trim().split('\n')
+    .map((line) => JSON.parse(line)[1]) : []);
+  return { dir, run, ran };
+}
+
+test('run targeted: in fix-failed-checks, a file of a second test tool runs with the row of its module', () => {
+  // Catches: a failed browser test of the forge that the run says it cannot run, because the
+  // proposal has a row only for the test of its criterion.
+  const spec = JSON.parse(fs.readFileSync(path.join(composed.folderOf('playwright'),
+    'check-commands.json'), 'utf8')).find((row) => row.when.includes('package-lock.json'));
+  const filled = spec.command.replace('{path}', 'tests/page.spec.ts');
+  for (const [track, rows] of [['fast-track', [secondRow('`tests/unit.test.ts`')]],
+    ['fast-track', []], ['standard', [secondRow('`tests/unit.test.ts`')]], ['none', []]]) {
+    const { dir, run, ran } = secondTool({ track, rows });
+    const green = run('tests/page.spec.ts');
+    assert.equal(green.status, 0, green.out);
+    assert.match(green.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green, 1 test\.$/);
+    const record = lastRecord(dir);
+    assert.deepEqual([record.command, record.result_file, record.format, record.limit_minutes],
+      [filled, spec.result.file, 'junit', 5]);
+    write(dir, 'tests/page.spec.ts', 'FAIL page\n');
+    const red = run('tests/page.spec.ts');
+    assert.match(red.lines.at(-1), /: red, 1 test\.$/, red.out);
+    // The start commit has the file as it was, and runs the same row.
+    const start = run('tests/page.spec.ts', '--start');
+    assert.match(start.lines.at(-1), /on the start commit [0-9a-f]{12}: green, 1 test\.$/, start.out);
+    assert.ok(ran().every((files) => files.join() === 'tests/page.spec.ts'));
+  }
+});
+
+test('run targeted: in fix-failed-checks, the row of ## Commands comes before that of a module', () => {
+  // The module vitest matches tests/unit.test.ts too.
+  for (const track of ['fast-track', 'standard']) {
+    const { dir, run, ran } = secondTool({ track, rows: [secondRow('`tests/unit.test.ts`')] });
+    const own = run('tests/unit.test.ts');
+    assert.equal(own.status, 0, own.out);
+    assert.equal(lastRecord(dir).command, 'node tool/marks.js tests/unit.test.ts');
+    // Files of both run in one call, each with its row.
+    const both = run('tests/unit.test.ts', 'tests/page.spec.ts');
+    assert.equal(both.status, 0, both.out);
+    assert.match(both.lines.at(-1), /: green, 2 tests\.$/);
+    assert.equal(lastRecord(dir).groups.length, 2);
+    assert.deepEqual(ran(), [['tests/unit.test.ts'], ['tests/unit.test.ts'], ['tests/page.spec.ts']]);
+  }
+  // With no path, no row of a module runs.
+  const { dir, run } = secondTool({ rows: [secondRow('`tests/unit.test.ts`')] });
+  assert.equal(run().status, 0);
+  assert.equal(lastRecord(dir).command, 'node tool/lint.js');
+});
+
+test('run targeted: in fix-failed-checks, a path of no module or of two exits 3', () => {
+  const rows = [secondRow('`tests/unit.test.ts`')];
+  const none = secondTool({ rows }).run('tests/other.rb');
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Give run targeted paths that the Test files of a ' +
+    'targeted row match.', '  tests/other.rb matches no targeted row of the approved proposal.']);
+  const other = { kind: 'targeted', when: ['package-lock.json'], command: 'node tool/marks.js {path}',
+    tests: ['**/*.spec.ts'], result: { file: 'out/junit.xml', format: 'junit' } };
+  const two = secondTool({ rows, more: { other } }).run('tests/page.spec.ts');
+  assert.equal(two.status, 3, two.out);
+  assert.deepEqual(two.lines.slice(0, 2), ['Set harness.extensions.software-factory.check_commands' +
+    '.targeted in qory.yaml to other or playwright.', '  other and playwright offer targeted ' +
+    'commands for the same files, such as tests/page.spec.ts.']);
+  const picked = secondTool({ rows, more: { other }, picks: { targeted: 'other' } });
+  assert.equal(picked.run('tests/page.spec.ts').status, 0);
+  assert.equal(lastRecord(picked.dir).command, 'node tool/marks.js tests/page.spec.ts');
+});
+
+test('run targeted: in another workflow, a path of a second test tool exits 3 as before', () => {
+  for (const workflow of ['implement-fast-track', 'resolve-conflicts']) {
+    const got = secondTool({ workflow, rows: [secondRow('`tests/unit.test.ts`')] })
+      .run('tests/page.spec.ts');
+    assert.equal(got.status, 3, got.out);
+    assert.equal(got.lines[1], '  tests/page.spec.ts matches no targeted row of the approved proposal.');
+  }
+});
+
 // implement-fast-track runs the checks that write-acceptance-checks locked by the targeted
 // row of the proposal: the lock has no build plan.
 test('run locked: on the fast track, it runs the checks of a lock with no build plan', () => {

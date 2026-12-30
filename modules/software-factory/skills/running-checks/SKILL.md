@@ -104,7 +104,8 @@ folder and the Files that start with `<name>: `. Run them from the working folde
 fast track and with no build plan, `run targeted` with no path runs the `test` command once,
 with no rerun: its exit status is the result. With no `test` command, it is red in a kind with
 `needs_tests` in `short-path.json`. On the fast track, `--row <n>` counts the
-`targeted` rows of the approved proposal.
+`targeted` rows of the approved proposal. In fix-failed-checks, on both tracks, a path that no
+`targeted` row matches runs with the `targeted` line of `checks.cjs commands` that matches it.
 
 In a session with a Docker daemon (Implement plan, Resolve conflicts, Fix failed checks),
 with a `serve` row and an App address in the build plan, `run targeted` starts the app in the

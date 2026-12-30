@@ -25,6 +25,9 @@
 // as with no path. On the fast track the table is that of the approved proposal, as for a path.
 // The record has n as row, the last line names it, and a line before it has the row's command.
 //
+// In fix-failed-checks, a path that no row of ## Commands matches runs with the row that a
+// module offers for it, as the verb commands prints it (withOffered).
+//
 // With --start, run targeted, lint, types and build run the same command in a copy of the
 // checkout at its start commit, outside the working folder, and remove the copy after
 // (startCopy). The start commit is the base of the attempt's first row in the build ledger on
@@ -488,7 +491,9 @@ module.exports = (lib) => {
     const merge = mergeOf(io, given, here, place);
     // While a merge of the base is in progress, and in fix-failed-checks, no push may lack a test.
     const tested = Boolean(merge) || fixing(io, `run ${kind}`);
-    const plan = lib.readPlan(pinned, { none: true, folder: place.name, bare: tested });
+    const own = lib.readPlan(pinned, { none: true, folder: place.name, bare: tested });
+    const plan = kind === 'targeted' && paths.length && fixing(io, 'run targeted')
+      ? withOffered(io, own, paths, { inputs, top: here.top, folder: place.folder }) : own;
     const copy = toStart && toStart(here, read, place.name, merge);
     const work = copy ? git.checkout(Missing, { ...io, cwd: copy.top }, lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
@@ -496,10 +501,11 @@ module.exports = (lib) => {
     // targeted takes the test command of qory.yaml, which covers each path; on the fast track
     // the paths of the checks of its criteria, and --row, run with the targeted rows of the
     // approved proposal's ## Commands. With tested set and no path, a folder with no targeted
-    // command takes the test command too.
+    // command takes the test command too. In fix-failed-checks, a path that has no such row runs
+    // with the row that a module offers for it (withOffered), with and without a build plan.
     const targeted = plan.commands.targeted || [];
     const full = kind === 'targeted' && (plan.none
-      ? !(plan.fast && (paths.length || number) && targeted.length)
+      ? !((plan.fast || plan.offered) && (paths.length || number) && targeted.length)
       : tested && !paths.length && !number && !targeted.some((one) => one.command));
     if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
@@ -672,9 +678,11 @@ module.exports = (lib) => {
           : 'the build plan'} to a path in the checkout, then push it.`, 'Without it no test ' +
           'counts, so the check is red.']], `Ran no targeted command ${where}.`, extra, true);
       }
-      // On the fast track the rows are those of the approved proposal.
-      const words = runner.planWords('targeted', { alone: paths.length === 1,
-        ...(plan.fast ? { file: 'proposal.md' } : {}) });
+      // On the fast track the rows are those of the approved proposal, but for a row that a
+      // module offers.
+      const wordsOf = ({ offered }) => runner.planWords('targeted', { alone: paths.length === 1,
+        ...(offered ? { file: `check-commands.json of the module ${offered}` }
+          : plan.fast ? { file: 'proposal.md' } : {}) });
       // A failed test runs alone only from a path of the run, or with no path, from a file
       // that git tracks.
       const tracked = paths.length ? null : new Set(git.ok(Missing, work.top, ['ls-files', '-z'],
@@ -705,7 +713,8 @@ module.exports = (lib) => {
             deadline: first ? first[at].deadline : undefined,
             logOf: (run) => record.log([...(first ? ['installed'] : []),
               ...(several ? [at + 1] : []), run].join('-')), env,
-            allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, words,
+            allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep,
+            words: wordsOf(one.row),
             minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc,
             memoryEvents: io.memoryEvents, plugin: io.plugin }))),
         cwd, limit.minutes[FULL]);
@@ -714,7 +723,8 @@ module.exports = (lib) => {
           .map((one, at) => (before ? before.judged(one, shown(groups[at].command)) : one));
         if (before && before.rows.length) extra.first_call = before.rows;
         if (!all.some((one) => one.skips.length)) return all;
-        if (base === null) return all.map((one) => withSkips(one, [], words, null, null));
+        if (base === null) return all.map((one, at) => withSkips(one, [],
+          wordsOf(groups[at].row), null, null));
         const step = buildStep(io);
         const known = skippedAtStart(io, { top: work.top, commit: base, name: place.name, record,
           step, minutes, full: limit.minutes[FULL], ran: all, paths, allowed, shown, app,
@@ -722,7 +732,7 @@ module.exports = (lib) => {
           rows: groups.map((one, at) => ({ ...one.row, resultFile: files[at] })) });
         extra.start_skips = known.runs;
         if (known.install) extra.start_install = known.install;
-        return all.map((one, at) => withSkips(one, known.skipped[at], words,
+        return all.map((one, at) => withSkips(one, known.skipped[at], wordsOf(groups[at].row),
           known.unsure[at], step ? { added: known.added[at],
             named: (skips) => namesOf(skips, shown).map((name) => quote(name)) } : null));
       });
@@ -1084,6 +1094,26 @@ module.exports = (lib) => {
       if (left) io.err.write(`${left}\n`);
       throw error;
     }
+  }
+
+  // withOffered returns plan, as readPlan returns it, with the targeted rows that the modules
+  // offer for the checkout at top after its own, and offered set, when a path of paths has no
+  // row of its own and one of those rows matches it: the test of a second test tool that failed
+  // in CI has no row in the proposal of the fast track. Else it returns plan. When qory.yaml has
+  // to pick a module first, it exits 3 with the findings of offeredTargeted. inputs and folder
+  // are those of the settings, as repositoryRow takes them.
+  function withOffered(io, plan, paths, { inputs, top, folder }) {
+    const left = paths.filter((one) => !lib.matcher(plan)(one).length);
+    if (!left.length) return plan;
+    const got = repositorySettings.read({ inputs: inputs && path.resolve(io.cwd, inputs), top,
+      env: io.env, folder });
+    if (got.problem) throw new Missing(got.problem, got.more);
+    const { rows, findings } = lib.offeredTargeted({ plugin: io.plugin, env: io.env, top,
+      settings: got.settings, folder, paths: left });
+    if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
+    const all = { ...plan, offered: true, commands: { ...plan.commands,
+      targeted: [...(plan.commands.targeted || []), ...rows] } };
+    return left.some((one) => lib.matcher(all)(one).length) ? all : plan;
   }
 
   // repositoryRow returns { command } of kind, a fast kind or test, as the qory.yaml of the
