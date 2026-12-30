@@ -67,7 +67,7 @@ Name each type in points and the last line of "The end" as:
 "spec" for `spec`, "acceptance criteria" for `acceptance-criteria`, "technical decision
 record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 `demo-scenarios`, "build plan" for `build-plan`, and "acceptance lock" for
-`acceptance-lock`.
+`acceptance-lock`. Quote the Change cell of a deliverable without its "Failed elsewhere:" part.
 
 ## A failed install
 

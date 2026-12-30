@@ -595,11 +595,12 @@ counts these returns: `round_limit`, 2, limits the starts of Resolve conflicts, 
   point is "<Check> could not be fixed: <cause>." A fix within the plan stays in the run, and
   qory pushes the fixes of other checks that the run made.
 - A test that failed on the forge and passes in the run is made to fail there on purpose, such
-  as with a delay. When that fails too and the cause was only read, the `fix` of the point adds
-  "First make this test fail: <test file>, "<message>"." The planner gives it a row of its own,
-  and Build repairs the cause also when the test does not fail there. The report then says "Not
-  shown here", and the check on the forge decides. When the same test fails again, the item goes
-  back only with a cause that a run showed. Else the run stops with the cause.
+  as with a delay. When the test does not fail there either and the cause was only read, the
+  `fix` of the point adds "First make this test fail: <test file>, "<message>"." The planner
+  gives it a row of its own, and Build repairs the cause also when the test does not fail there.
+  The report then says "Not shown here", and the check on the forge decides. When the same test
+  fails again, the item goes back only with a cause that a run showed. Else the run stops with
+  the cause.
 - A test that was red before the fix fails because of the work item. The developer proves it
   with the error and the changed line of the work item's diff: a run on the base can show that
   the test passed there, but not which change broke it. The point is "This work item broke

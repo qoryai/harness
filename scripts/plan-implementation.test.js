@@ -2495,6 +2495,9 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
     'path may be in it.'));
   assert.ok(planning.includes('for `none`, the test file of "Failed elsewhere:", else the one ' +
     'that the row adds or changes; else `n/a`.'));
+  assert.ok(planning.includes('**Check:** as for `none` in "The deliverables".'));
+  assert.ok(flat(skill('checking-build-plans')).includes('Each Change is in plain words, but for ' +
+    'a `Failed elsewhere: <test file>: "<message>".` at its end.'));
   // Catches: a plan writer that may not add the row of the repair, and a plan reviewer that refuses it.
   assert.ok(flat(skill('planning-builds')).includes('no criterion states, or for the repair of ' +
     'a failed check, has `none`.'));

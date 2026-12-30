@@ -346,9 +346,9 @@ test('a fix outside the plan goes back to Build, and a fix within it stays in th
   inOrder(stays, 'After a green log call, when the report lists no red run of a failed test of ' +
     'the log with its message, the cause was only read:', 'The `fix` is "Also change <paths>. ' +
     'First make this test fail: <test file>, "<message>".", for the first such test.', 'cut so ' +
-    'that the `fix` has at most 500 characters.', 'When a row of the build plan with "Failed ' +
-    'elsewhere:" in its Change has that test file as its Check, Build had this test before: keep ' +
-    'the point of the next case in its place.', 'After the developer: "<Check> could not be ' +
+    'that the `fix` has at most 500 characters.', 'When the Change of a row of the build ' +
+    'plan has "Failed elsewhere:" with that test file, Build had this test before: keep the ' +
+    'point of the next case in its place.', 'After the developer: "<Check> could not be ' +
     'fixed: <cause>."');
   // No other case of the section goes back.
   assert.equal(stays.match(/`go_back`/g).length, 1);
@@ -414,13 +414,12 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
     'or no such file: the check has no log call.');
   inOrder(section('A check'), 'but with a green log call only when that commit fixed a check ' +
     'whose log call has the same files.', 'quoted, each line that its red calls printed and each fact of the explorer\'s ' +
-    'report on a failed test of its log', 'With a log, add "Repair the cause: never ' +
-    'delete or weaken a test, or give it more retries, a longer wait or a longer timeout.", ' +
-    'and with a green log call the line "Failed elsewhere:" with its paths.',
+    'report on a failed test of its log', 'With a log, add the line "Repair the ' +
+    'cause.", and with a green log call the line "Failed elsewhere:" with its paths.',
   'Before them, run the log call of the check ten times, up to ' +
     'the first that is not green.', 'With a log, run the `git add` of "The end", then ' +
     'read `git diff HEAD`. With a delay ' +
-    'made for the proof, or anything that the line "Repair the cause:" forbids, do "A check that ' +
+    'made for the proof, or a test that is weaker or waits or retries more, do "A check that ' +
     'stays failing".', 'When each is green, make the calls of');
   // The words that run prints for a file that passes only alone.
   assert.match(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
@@ -430,13 +429,21 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
   inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'Make it fail here on purpose, with ' +
     'the message that the line or the log gives', 'such as by waiting for the event itself, until the test ' +
     'is green with the delay still in. Then take the delay out, and run the test again.',
-  'List three runs for each path under `Checks:`: red with the delay, green with the delay, ' +
+  'List three runs for each path under `Checks:`: red with the delay, with the message of the ' +
+    'test, green with the delay, ' +
     'green without it.', 'When the repair needs a path that you may not change, list the red run.',
   // Only a deliverable with the line may be repaired unshown: a red test never may.
   'For a deliverable whose Change has the line, repair the cause that the Change names, and ' +
     'write `Not shown here: <path>` under `Checks:`. A test that is red must still become green.',
   'When the cause that you read needs a path that the plan lacks, report that change.',
-  'Otherwise leave no change, and report `Blocked: the test did not fail here`.');
+  'Otherwise leave no change, and report `Blocked: the test did not fail here`.',
+  // Both workflows give the developer one of the two lines.
+  'With a line `Failed elsewhere:` or "Repair the cause.", never delete or weaken a test, or give it more ' +
+    'retries, a longer wait or a longer timeout.');
+  // Catches: a shown cause that counts as only read, because the report has no message.
+  assert.ok(oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
+    'software-developer.md'), 'utf8')).includes('<the message of the test, when it is red with a ' +
+    'delay>'));
 });
 
 // Catches: a developer that may not put the delay where the cause is, or that leaves it there.

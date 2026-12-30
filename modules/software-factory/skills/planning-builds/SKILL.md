@@ -68,7 +68,7 @@ the Files cells: its own step, `fix:p<N>`, makes the rest. With nothing left, le
 `## Deliverables` with its header row.
 
 - **Criteria:** `none`.
-- **Check:** the test file that the row adds or changes, else `n/a`.
+- **Check:** as for `none` in "The deliverables".
 - **Commands:** no `serve` row.
 
 ## The check files

@@ -99,9 +99,8 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    track the proposal and the two lines of `## Track`, the run's number, the notes file, the
    line "Further repositories", the check's name as the finding to fix, its calls, and
    quoted, each line that its red calls printed and each fact of the explorer's report on a
-   failed test of its log. With a log, add "Repair the cause: never delete or weaken a test,
-   or give it more retries, a longer wait or a longer timeout.", and with a green log call
-   the line "Failed elsewhere:" with its paths. In `.` on a change request, "The files of a
+   failed test of its log. With a log, add the line "Repair the cause.", and with a green log
+   call the line "Failed elsewhere:" with its paths. In `.` on a change request, "The files of a
    change request" adds its files. Add these lines:
 
    ```
@@ -128,8 +127,8 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    and of each that a commit of this session fixed, each once. Before them, run the log
    call of the check ten times, up to the first that is not green.
 6. With a log, run the `git add` of "The end", then read `git diff HEAD`. With a delay made
-   for the proof, or anything that the line "Repair the cause:" forbids, do "A check that
-   stays failing".
+   for the proof, or a test that is weaker or waits or retries more, do "A check that stays
+   failing".
 7. When each is green, make the calls of "The tests of the touched files" of
    `running-a-software-workflow`, with `--inputs <inputs>`, but start no developer again. The
    calls of step 5 count: run no test file again that they ran.
@@ -179,8 +178,8 @@ stays. Keep one point, with the check's name as `<Check>`:
   - The `fix` is "Also change <paths>. First make this test fail: <test file>, "<message>".",
     for the first such test. `<message>` is the first line of its message, cut so that the
     `fix` has at most 500 characters.
-  - When a row of the build plan with "Failed elsewhere:" in its Change has that test file as
-    its Check, Build had this test before: keep the point of the next case in its place.
+  - When the Change of a row of the build plan has "Failed elsewhere:" with that test file,
+    Build had this test before: keep the point of the next case in its place.
 - After the developer: "<Check> could not be fixed: <cause>." Without a line "Cause:", here
   and in the case before: "<Check> could not be fixed.", or here with a log call that was green
   before it, "<Check> fails, but passed when the run ran it."

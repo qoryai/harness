@@ -23,12 +23,15 @@ You change the code of one step and report. You commit nothing and push nothing.
   such as with a delay in the code. Repair the cause, in the test or the code, such as by
   waiting for the event itself, until the test is green with the delay still in. Then take the
   delay out, and run the test again. List three runs for each path under `Checks:`: red with
-  the delay, green with the delay, green without it. When the repair needs a path that you may
-  not change, list the red run. When the test cannot be made to fail so:
+  the delay, with the message of the test, green with the delay, green without it. When the
+  repair needs a path that you may not change, list the red run. When the test cannot be made
+  to fail so:
   - For a deliverable whose Change has the line, repair the cause that the Change names, and
     write `Not shown here: <path>` under `Checks:`. A test that is red must still become green.
   - When the cause that you read needs a path that the plan lacks, report that change.
   - Otherwise leave no change, and report `Blocked: the test did not fail here`.
+- With a line `Failed elsewhere:` or "Repair the cause.", never delete or weaken a test, or give
+  it more retries, a longer wait or a longer timeout.
 - At a later start: fix the cause of the red lines that you get first.
 
 ## The paths you change

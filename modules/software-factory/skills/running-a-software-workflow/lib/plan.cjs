@@ -337,13 +337,15 @@ module.exports = (lib) => {
   }
 
   // deliverablesOf returns the deliverables of the table ## Deliverables of text, as readPlan
-  // returns them.
+  // returns them. change is without the "Failed elsewhere:" part, as members read it in commit
+  // messages and points.
   const deliverablesOf = (text) => sectionRows(text, 'Deliverables',
     ['Id', 'Change', 'Criteria', 'Files', 'Check']).map((row) => {
     const { folders, ...files } = filesCell(row.Files);
     const { folder, check } = checkCell(plainCell(row.Check));
     const both = !files.problem && isPath(check) && folder !== files.folder;
-    return { id: plainCell(row.Id), change: row.Change.trim(),
+    return { id: plainCell(row.Id),
+      change: row.Change.replace(/\s*`?Failed elsewhere: .*$/, '').trim(),
       criteria: lib.criterionList(row.Criteria).map((one) => one.id), check, ...files,
       folder: files.paths.length ? files.folder : folder,
       problem: both ? `the paths are in ${folderWords(files.folder)} and ` +
