@@ -93,6 +93,10 @@ test('the session reads the approved proposal, starts the developer once and com
     '`step begin` one more file, `<path>`, and the developer the "Fix first:" lines above that ' +
     'line, then "The branch lost this part, with its tests: make it again, also when a point ' +
     'of feedback asked for it."',
+    // Catches: a developer that gets the points of a check that was written again since.
+    'When one of those lines is "Fix first: The acceptance checks must be written again.", ' +
+    'give the developer none of them, and not "The branch lost this part". With no line "Went ' +
+    'back:", run',
     '`<skill folder>/checks.cjs film pages --way start --inputs <inputs>`', 'Do "The step".',
     'Do "A point of feedback" for each open point of step 4',
     '`<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints "Way: ' +
@@ -415,8 +419,11 @@ test('the developer takes ## Track with the points of feedback as the approved p
   contains(text, 'Run only `run lint --inputs <path>` and `run build --inputs <path>`');
   contains(text, 'and for these kinds also `run types`, `run targeted` with no path and, with ' +
     'locked checks, `run locked`. Repair your change until each is green before you report. When ' +
-    'you cannot repair a red one, such as with no `test` command, a variable that is not set, or ' +
-    'an undo, report `done` with its last line under "Checks:", and the session ends the run:');
+    'the only red left is a locked check that fails though its criterion is met, report ' +
+    '`Blocked: the check of <ac-N> is wrong: <why>`, with `<why>` in at most 20 plain words, ' +
+    'with no path and no quotes. When you cannot repair another red one, such as with no `test` ' +
+    'command, a variable that is not set, or an undo, report `done` with its last line under ' +
+    '"Checks:", and the session ends the run:');
   assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
 });
 
@@ -1180,6 +1187,19 @@ test('a small bug fix whose developer needs more ends with its words, and nothin
   contains(section(WORKFLOW, 'A step that fails'), '`Blocked: the change needs the Standard ' +
     'track:`: the words after it, without their full stop');
 });
+
+test('a wrong locked check ends the step failed with no verdict, and the review sends it back',
+  () => {
+    inOrder(section(WORKFLOW, 'The step'), 'One that starts with `Blocked: the check of` in a ' +
+      'kind with tests ends the run as "A wrong check" lists.', 'Any other `blocked` report');
+    inOrder(section(WORKFLOW, 'A wrong check'), 'Run `step end <step> failed --report <file>`',
+      'Start no agent again, do no later step, and skip "The submission". Write no ' +
+      '`points.json`, run no verdict command');
+    inOrder(section(skill('workflow-review-fast-track'), 'The order of the run'),
+      '`<skill folder>/checks.cjs go-back --inputs <inputs>`', 'a last line that starts with ' +
+      '"Start no reviewer", start no reviewer, run no verdict', 'Do "The reviewer", then "The ' +
+      'round".');
+  });
 
 // undoWork is a work item that undoes a merged change of src/orders.js, whose label it set to "OK"
 // and to which it added src/extra.js, with the full id of its commit in ## Track.

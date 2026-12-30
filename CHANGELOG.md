@@ -5394,6 +5394,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On the Fast track, a locked acceptance check that is itself wrong is written again without a
+  person. An example is a check that passed on the start commit and cannot read the lockfile
+  that a new version writes. The developer reports `Blocked: the check of <ac-N> is wrong:
+  <why>`, and Build starts again: `write-acceptance-checks` writes that check again, then the
+  change is made again with it. Before, the run took the change back and ended with "The project's
+  tests failed with the new versions." This holds for the kinds with tests.
+  - `review-fast-track` has the return key `{stage: st_6ns22c4pav, limit: 2}`. It runs `checks.cjs
+    go-back` before its reviewer, which records `changes-requested` with the points "The
+    acceptance checks must be written again." and "The check of AC-3, "…", is wrong: <why>."
+  - `scope checks` takes a changed file of a check in the newest lock. Every other file at the
+    base stays refused, with "… is at the base: a check of the fast track is a new file or a
+    locked one."
 - On Codex, an agent can update its report file with a patch, write it in one patch with other
   files that it may write, and name it by a relative path. Before, the tool guard took only a
   patch that added the report alone by its absolute path, and refused the others with "Write only

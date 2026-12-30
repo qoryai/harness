@@ -283,6 +283,8 @@ back:" to an agent. The only causes:
   not list: <path>`, `Blocked: needs the build plan done again` or `Blocked: needs the
   acceptance checks written again`, or a `run locked` that stops with `Write the acceptance
   checks again`.
+- In `implement-fast-track`: a line `Blocked: the check of <ac-N> is wrong: <why>` of the
+  developer in a kind with tests.
 - In `review-implementation`: a line `needs a demo criterion for a screen change: <path>`
   that `checks.cjs screens` prints, or acceptance checks lost in the store, which
   `checks.cjs go-back` reads.
@@ -291,12 +293,13 @@ Before the verdict, record each change under "Changed:" and commit each change o
 step: qory pushes only committed work.
 
 For the causes of `implement-plan` and its own, `checks.cjs go-back` of
-`review-implementation` writes the points and the verdict. `write-acceptance-checks` runs
-`step end checks failed` and the `git stash` of its "Failures", writes one point per
-criterion, "AC-3, "<first sentence>", cannot be met as approved: <the cause>.", and per
-answer, "The build cannot follow the answer "<answer>": <the cause>.", to
-`<folder>/points.json`, checks it, and runs `<qory> run verdict changes-requested --points
-<folder>/points.json` last.
+`review-implementation` writes the points and the verdict. For the cause of
+`implement-fast-track`, that of `review-fast-track` does, with one more point, `run_again`, per
+wrong check. `write-acceptance-checks` runs `step end checks failed` and the `git stash` of its
+"Failures", writes one point per criterion, "AC-3, "<first sentence>", cannot be met as
+approved: <the cause>.", and per answer, "The build cannot follow the answer "<answer>": <the
+cause>.", to `<folder>/points.json`, checks it, and runs `<qory> run verdict
+changes-requested --points <folder>/points.json` last.
 
 ## A screen change with no demo
 

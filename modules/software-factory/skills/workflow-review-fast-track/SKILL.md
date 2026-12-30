@@ -36,7 +36,11 @@ file. Run no `step begin` and no `step end`.
    `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and stop
    the run as "Failures" lists, with "The review of the change did not start, because the
    input file has no review session."
-3. Do "The reviewer", then "The round".
+3. When `work-item show` printed a `run.id`, run
+   `<skill folder>/checks.cjs go-back --inputs <inputs>`. With 1, or a last line that starts
+   with "Start no reviewer", start no reviewer, run no verdict, and end with the lines that it
+   printed before its last line. With 2 or 3, end as "Failures" lists for the checks script.
+4. Do "The reviewer", then "The round".
 
 ## The reviewer
 

@@ -19,11 +19,11 @@ no `.` or `..` part, whose file name has an extension, such as `tests/export.tes
 Check is a check path has one check there, for the criteria of its Criteria cell; a
 `Person` criterion there gets none, and neither does a row with `none` in Criteria. With
 "Fast track: the plan is the approved proposal.", read the `## Commands` of the approved
-`proposal.md` as the build plan's: each Tests check is at a new path that one targeted row
-matches. In that proposal, a row that lists a file, such as `tests/export.test.ts`, also
-matches a new path in the same folder whose name is the same from its first dot, such as
-`tests/export-header.test.ts`. Where the spec and a newer criterion differ, the criterion
-applies.
+`proposal.md` as the build plan's: each Tests check is at the path of its locked check or,
+with none, at a new path that one targeted row matches. In that proposal, a row that lists a
+file, such as `tests/export.test.ts`, also matches a new path in the same folder whose name is
+the same from its first dot, such as `tests/export-header.test.ts`. Where the spec and a newer
+criterion differ, the criterion applies.
 
 The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 

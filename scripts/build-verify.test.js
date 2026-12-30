@@ -1553,6 +1553,7 @@ test('process.yaml runs Build as one shared run: new feedback, then one loop for
     '            body:',
     '              - workflow: implement-fast-track',
     '              - workflow: review-fast-track',
+    '                return: {stage: st_6ns22c4pav, limit: 2}',
     '          when: {track: fast-track}',
     '      outputs:',
     ...[['pull-request', true], ['questions', false], ['build-report', true],
@@ -2067,6 +2068,13 @@ test('Build on a qory stub: on the fast track the checks and the loop of the sma
   const second = runStage(build, fast(), buildStub(['changes-requested']));
   assert.deepEqual([runsOf(second), second.end], [[CHECKED, ...SMALL(1), ...SMALL(2)],
     'approved']);
+  // Catches: a wrong locked check that no session writes again. A go_back point of the review
+  // starts Build again at the checks.
+  const wrong = (workflow) => (workflow === 'review-fast-track'
+    ? { verdict: 'changes-requested', go_back: true } : buildStub()(workflow));
+  const back = runStage(build, fast(), wrong);
+  assert.deepEqual([runsOf(back), back.end, back.stage], [[CHECKED, ...SMALL(1)], 'returned',
+    build.id]);
   // Two reviews that request changes end at the limit of 2 rounds, for a member.
   const over = runStage(build, fast(), buildStub(Array(2).fill('changes-requested')));
   assert.deepEqual(runsOf(over), [CHECKED, ...SMALL(1), ...SMALL(2)]);
