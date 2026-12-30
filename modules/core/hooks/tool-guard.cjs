@@ -583,16 +583,19 @@ const PATCH_MOVE = new RegExp(`^[${PATCH_SPACE}]*\\*\\*\\* Move to: `);
 // patchReports returns, for each path that patchPaths reads in patch, the full path from cwd when
 // its header can write a report of the agent, else null. Such a header is `*** Add File: <path>`
 // or `*** Update File: <path>`, with no other white space at either end and no move as the next
-// header. <path> has no . or .. part but one ./ at its start, no empty part and no trailing slash,
-// and the full path has at most PATH_MAX characters. Each path is null in a patch that has a
-// carriage return or a NUL, does not start with `*** Begin Patch` or end with `*** End Patch` and
-// at most one line feed, or has a line of PATCH_LINE between them that is no header with a path.
+// header. <path> has no empty part, no trailing slash, and no . or .. part but, at its start, one
+// ./ or, when straight is true, one or more ../, each one folder up from cwd. cwd and the rest of
+// <path> have at most PATH_MAX characters. straight is whether the folder of the call is cwd, its
+// real path: then ../ read as text and read on the disk is the same folder. Each path is null in a
+// patch that has a carriage return or a NUL, does not start with `*** Begin Patch` or end with
+// `*** End Patch` and at most one line feed, or has a line of PATCH_LINE between them that is no
+// header with a path.
 // Codex reads a relative path from the cwd of the hook's input: the folder of the session, or, for
 // a patch in a shell command, the folder of that command after its cd
 // (core/src/tools/handlers/apply_patch.rs:529-546 and 600 of Codex 0.180.0).
 // Codex writes an Add File over a file that exists, so a second Add File rewrites a report:
 // apply_hunks_to_files in codex-rs/apply-patch/src/lib.rs:473-499 of openai/codex at d3ca5182.
-function patchReports(patch, cwd) {
+function patchReports(patch, cwd, straight) {
   const lines = String(patch).split('\n');
   const headers = lines.filter((line) => patchPath(line) !== '');
   if (lines.at(-1) === '') lines.pop();
@@ -601,10 +604,11 @@ function patchReports(patch, cwd) {
   return headers.map((line, at) => {
     const file = patchPath(line);
     // The path .//a stays as it is: without its ./ it would be the absolute path /a.
-    const full = joined(cwd, file.replace(/^\.\/(?!\/)/, ''));
+    const full = joined(cwd, file.replace(straight ? /^(?:\.\/|(?:\.\.\/)+)(?!\/)/
+      : /^\.\/(?!\/)/, ''));
     return clear && [`*** Add File: ${file}`, `*** Update File: ${file}`].includes(line) &&
       !PATCH_MOVE.test(headers[at + 1] || '') && full.length <= PATH_MAX &&
-      path.normalize(full) === full && !full.endsWith(path.sep) ? full : null;
+      path.normalize(full) === full && !full.endsWith(path.sep) ? path.resolve(cwd, file) : null;
   });
 }
 
@@ -2743,10 +2747,11 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const artifacts = artifactFolder(root, env, runFolder);
   const name = agent ? reportName(who.type, adapter, env.QORY_HARNESS_HOME) : null;
   const reviewer = /-reviewer$/.test(name || '');
+  const straight = fold(callFolder(given)) === fold(cwd);
   // An agent writes its report file past the limits of its type, as ownReport reads the path,
   // and a reviewer its other report, as reviewerReport reads it. mine has whether each path of
   // the call is such a report, and rest leaves those paths out of list.
-  const mine = agent && call.kind === 'write' ? reportPaths(call, cwd).map((given) =>
+  const mine = agent && call.kind === 'write' ? reportPaths(call, cwd, straight).map((given) =>
     given !== null && (ownReport({ given, name, artifacts, fold }) ||
       (reviewer && reviewerReport({ given, env, name, artifacts, fold })))) : [];
   const rest = (list) => list.filter((_, at) => !mine[at]);
@@ -3787,9 +3792,9 @@ function targetedWords(command, env, script) {
 
 // reportPaths returns, for each path of call, a write, its full path from cwd when the call can
 // write a report of the agent there, else null: the one path of a write of form file or edit, or
-// each path of a patch as patchReports reads it. A path with a .. part is null.
-function reportPaths(call, cwd) {
-  const given = call.form === 'patch' ? patchReports(call.patch, cwd)
+// each path of a patch as patchReports reads it with straight. A full path with a .. part is null.
+function reportPaths(call, cwd, straight) {
+  const given = call.form === 'patch' ? patchReports(call.patch, cwd, straight)
     : call.paths.map((one) => (call.paths.length === 1 ? joined(cwd, one) : null));
   return given.map((one) => (one === null || one.split(path.sep).includes('..') ? null : one));
 }

@@ -5363,6 +5363,89 @@ test('on Codex, an agent writes its reports by a patch with a relative path', ()
   }
 });
 
+// The reviewers that a review session starts: those whose agent file reads qory.review_session.
+const SESSION_REVIEWERS = fs.readdirSync(MODULES, { recursive: true })
+  .filter((file) => /(?:^|\/)agents\/[a-z0-9-]+-reviewer\.md$/.test(file) &&
+    fs.readFileSync(path.join(MODULES, file), 'utf8').includes('qory.review_session'))
+  .map((file) => path.basename(file, '.md'));
+
+test('on Codex, each reviewer of a review session writes its report by a path with ../', () => {
+  // Catches: a patch from the checkout with ../<folder>/review-reports-2/<name>.json refused with
+  // "Write only your report file", so the review session ends with no report.
+  const { root, home, hook } = hookRun();
+  const reports = path.join(next('user'), 'qory', '.cache', 'qory', 'tmp', 'qory-inputs-1',
+    'review-reports-2');
+  fs.mkdirSync(reports, { recursive: true });
+  fs.writeFileSync(path.join(home, 'inputs.json'),
+    JSON.stringify({ qory: { run_id: 'run-1', review_session: { reports } } }));
+  const write = (name, part) => codexStep(hook, codexAgent(name),
+    [{ tool_name: 'apply_patch', tool_input: { command: patchText(part) } }]);
+  const near = (name) => path.relative(root, path.join(reports, `${name}.json`));
+  fs.mkdirSync(path.join(home, 'codex', 'agents'), { recursive: true });
+  assert.ok(SESSION_REVIEWERS.includes('code-reviewer'), SESSION_REVIEWERS.join());
+  for (const name of SESSION_REVIEWERS) {
+    fs.writeFileSync(path.join(home, 'codex', 'agents', `${name}.toml`), `name = "${name}"\n`);
+    assert.match(near(name), /^\.\.\/user-/);
+    assert.equal(write(name, addPart(near(name))), null, name);
+    fs.writeFileSync(path.join(reports, `${name}.json`), 'a\nb\n');
+    assert.equal(write(name, addPart(near(name))), null, name);
+    assert.equal(write(name, updatePart(near(name))), null, name);
+  }
+  firstLine(write('code-reviewer', addPart(near('test-reviewer'))), REPORT_ONLY);
+});
+
+test('on Codex, a path with ../ is a report only at its start and from a folder with no link',
+  () => {
+    const { reports, runFolder, call } = sessionSetup();
+    const name = 'code-reviewer';
+    const from = (cwd, part) => call({ ...codex('apply_patch', { command: patchText(part) }, name),
+      cwd });
+    const deep = path.join(WORK, 'src', 'deep');
+    fs.mkdirSync(deep, { recursive: true });
+    const mine = [path.join(runFolder, '.reports', `${name}-1.md`), path.join(runFolder,
+      '.step-reports', name, `${'a'.repeat(64)}.json`), path.join(reports, `${name}.json`)];
+    const linked = path.join(next('linked'), 'a');
+    fs.mkdirSync(path.dirname(linked), { recursive: true });
+    fs.symlinkSync(deep, linked);
+    for (const file of mine) {
+      const near = path.relative(WORK, file);
+      const far = path.relative(deep, file);
+      const [folder, base] = [path.dirname(near), path.basename(near)];
+      // More ../ than cwd has folders end at the top folder.
+      const top = `${'../'.repeat(60)}${file.slice(1)}`;
+      for (const [cwd, given] of [[WORK, near], [deep, far], [WORK, top]]) {
+        assert.equal(from(cwd, addPart(given)), null, given);
+        assert.equal(from(cwd, updatePart(given)), null, given);
+      }
+      // A disk that ignores case has the same folder in another case.
+      const cased = path.join(tmp, path.basename(WORK).toUpperCase());
+      if (fs.existsSync(cased)) assert.equal(from(cased, addPart(near)), null, cased);
+      for (const given of [`${folder}/../${path.basename(folder)}/${base}`, `./${near}`,
+        near.replace('../', '..//'), near.replace('../', '.././'), `${folder}//${base}`,
+        `${near}/`, '../', '..']) {
+        assert.equal(typeof from(WORK, addPart(given)), 'string', given);
+      }
+      assert.equal(typeof from(WORK, [`*** Update File: ${near}`, '*** Move to: a.md', '@@', '-a',
+        '+b']), 'string', near);
+      // From a folder with a link, the path as the disk reads it and as text.
+      for (const given of [far, path.relative(linked, file)]) {
+        assert.equal(typeof from(linked, addPart(given)), 'string', given);
+      }
+    }
+    // The report of another agent, a file of another name, and another folder.
+    for (const file of [path.join(runFolder, '.reports', 'spec-reviewer-1.md'),
+      path.join(reports, 'spec-reviewer.json'), path.join(reports, 'notes.json'),
+      path.join(reports, 'session', `${name}.json`), path.join(tmp, `${name}.json`)]) {
+      assert.equal(typeof from(WORK, addPart(path.relative(WORK, file))), 'string', file);
+    }
+    // A link at the place of the report.
+    for (const file of mine) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.symlinkSync(LOCKED, file);
+      assert.equal(typeof from(WORK, addPart(path.relative(WORK, file))), 'string', file);
+    }
+  });
+
 test('a report file with the role in place of the agent name is denied, with that name', () => {
   // Catches: a session that names the report of software-developer by its role developer, and
   // a deny that does not show the agent which name the guard reads.
