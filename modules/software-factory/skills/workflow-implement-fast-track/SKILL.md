@@ -148,8 +148,9 @@ Run `run lint --inputs <inputs>`, `run types --inputs <inputs>`,
 `run build --inputs <inputs>` and `run targeted --inputs <inputs>`, with no path, each in a
 separate Bash call. Run them for the working folder and, with `--folder <name>`, for each
 folder of the change, but only where `## Track` lists a file or the step changed one. When one
-exits with 1, 2 or 3, or its last line says red or starts with "Ran no test command", run no
-later call, and do "Take the change back". Then:
+exits with 1 or 3, or with 2 also on the second try that "Failures" of `running-a-workflow`
+lists, or its last line says red or starts with "Ran no test command", run no later call, and
+do "Take the change back". Then:
 
 - With 2, or with 3 and no failed install, end as "Failures" of `running-a-workflow` lists for
   the checks script.

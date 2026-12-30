@@ -202,7 +202,11 @@ test('a kind with tests passes lint, types, build and tests before its commit, e
     '`run build --inputs <inputs>`', '`run targeted --inputs <inputs>`, with no path',
     'for each folder of the change, but only where `## Track` lists a file or the step changed ' +
     'one.',
-    'or starts with "Ran no test command", run no later call, and do "Take the change back"',
+    // The change stays for the second try of a call with wrong arguments: without it, the call
+    // would check the unchanged code.
+    'When one exits with 1 or 3, or with 2 also on the second try that "Failures" of ' +
+    '`running-a-workflow` lists, or its last line says red or starts with "Ran no test ' +
+    'command", run no later call, and do "Take the change back"',
     'end as "Failures"', 'A red `run` whose output in `.reports/runs/` says that a variable is ' +
     'not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set".',
     'do "A step that fails", in `a version update` for a failed install in place of "A ' +
