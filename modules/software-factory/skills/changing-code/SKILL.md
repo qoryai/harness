@@ -23,13 +23,13 @@ You change the code of one step and report. You commit nothing and push nothing.
   the cause, in the test or the code, such as by waiting for the event itself. First run the
   test alone, up to ten times, each in its own Bash call, and read the output of each run in
   `.reports/runs/`: a try that failed with the message counts as red, also when a retry made
-  the test green. Then no delay is needed: after the repair, run it ten times, and no try may
-  fail with that message. For each path, list two lines under `Checks:`: red with no delay,
-  with the message, and ten runs without the message.
-  When ten runs show nothing, make the test fail on purpose, such as with a delay in the code.
-  After the repair it is green with the delay still in. Then take the delay out, and run the
-  test again. List three runs: red with the delay, with the message, green with the delay,
-  green without it.
+  the test green. Then no delay is needed. For each path, list two lines under `Checks:`: red
+  with no delay, with the message, and ten runs without the message.
+  When ten runs show nothing, and at once for a deliverable, as Fix failed checks made these
+  runs, make the test fail on purpose, such as with a delay in the code. After the repair it is
+  green with the delay still in. Then take the delay out. List three lines: red with the delay,
+  with the message, green with the delay, green without it.
+  After each repair, run the test ten times with no delay: no try may fail with that message.
   When the repair needs a path that you may not change, list the red run. When the test cannot
   be made to fail here:
   - For a deliverable whose Change has the line, repair the cause that the Change names, and

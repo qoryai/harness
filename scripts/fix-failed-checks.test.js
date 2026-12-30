@@ -293,7 +293,9 @@ test('the developer starts once, and the fix stays inside the plan', () => {
     'delay and ten runs without the message, nor three runs, red with the delay, green with it ' +
     'and green without it, do "A check that stays failing".', 'A call is ' +
     'red when it exits with 1, when its last line says red, or for a log call when that line ' +
-    'has "green only alone".');
+    'has "green only alone". A log call of step 5, or a run in the developer\'s report, is red ' +
+    'too when its output in `<folder>/.reports/runs/` has a try that failed with the log\'s ' +
+    'message.');
   assert.doesNotMatch(FLAT, /debugger|attempts?\b|second start/);
   // scope takes the id of no step here, and no build ledger is written.
   assert.doesNotMatch(FLAT, /scope (?:fix|deliverable):|step begin|checks\.cjs freeze/);
@@ -418,8 +420,7 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
     'report on a failed test of its log', 'With a log, add the line "Repair the ' +
     'cause.", and with a green log call the line "Failed elsewhere:" with its paths.',
   'Before them, run the log call of the check ten times, up to ' +
-    'the first that is not green. It is red too when its output in `<folder>/.reports/runs/` has ' +
-    'a try that failed with the log\'s message.', 'With a log, run the `git add` of "The end", then ' +
+    'the first that is not green.', 'With a log, run the `git add` of "The end", then ' +
     'read `git diff HEAD`. With a delay ' +
     'made for the proof, or a test that is weaker or waits or retries more, do "A check that ' +
     'stays failing".', 'When each is green, make the calls of');
@@ -431,12 +432,14 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
   // Catches: a green run that hides the failure behind a retry, taken for no failure.
   inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'such as by waiting for the event itself.',
     'First run the test alone, up to ten times', 'a try that failed with the message counts as ' +
-    'red, also when a retry made the test green. Then no delay is needed: after the repair, run ' +
-    'it ten times, and no try may fail with that message.', 'red with no delay, with the ' +
-    'message, and ten runs without the message.', 'When ten runs show nothing, make the test ' +
-    'fail on purpose, such as with a delay in the code. After the repair it is green with the ' +
-    'delay still in. Then take the delay out, and run the test again. List three runs: red with ' +
-    'the delay, with the message, green with the delay, green without it.',
+    'red, also when a retry made the test green. Then no delay is needed.', 'red with no delay, ' +
+    'with the message, and ten runs without the message.',
+  // Build skips a call that was green on the same commit, so ten runs there are one.
+  'When ten runs show nothing, and at once for a deliverable, as Fix failed checks made these ' +
+    'runs, make the test fail on purpose, such as with a delay in the code. After the repair it ' +
+    'is green with the delay still in. Then take the delay out. List three lines: red with the ' +
+    'delay, with the message, green with the delay, green without it.', 'After each repair, run ' +
+    'the test ten times with no delay: no try may fail with that message.',
   'When the repair needs a path that you may not change, list the red run.',
   // Only a deliverable with the line may be repaired unshown: a red test never may.
   'For a deliverable whose Change has the line, repair the cause that the Change names, and ' +
