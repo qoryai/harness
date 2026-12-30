@@ -393,7 +393,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
     'code spans, in `a version update` also the tests, code and settings that the new versions ' +
     'need changed, and the files of the same kind that a point needs: in `a version update`, `an ' +
     'undo of a merged change` and `a removal of unused code` only documents, in `a small bug ' +
-    'fix` and `a tests-only change` tests and documents.');
+    'fix` and `a tests-only change` tests and documents, and in every kind the test of a ' +
+    'withdrawn criterion.');
   // Catches: a developer who leaves out a lost part, as ## Track does not state a change that a
   // point of feedback asked for.
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +

@@ -3871,7 +3871,9 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
   const drafting = oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
     'The draft in change mode'));
   says(drafting, 'Copy the `checks` entry of each other criterion');
-  says(drafting, 'Leave out the `checks` entry of each criterion on "Checks to drop:".');
+  says(drafting, 'Leave out the `checks` entry of each criterion on "Checks to drop:"; with no ' +
+    'entry left, `checks` is `[]`. When the file of a removed one also has a test of a ' +
+    'criterion that stays, take only the test of the removed one out of it. Else leave the file.');
   // Catches: a check of one criterion that keeps the value of another criterion after that
   // criterion changes, since change mode writes again only the checks of changed criteria.
   says(oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
