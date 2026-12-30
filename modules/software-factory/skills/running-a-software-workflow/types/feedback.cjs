@@ -161,7 +161,8 @@ module.exports = (lib) => {
 
   // wordsFix checks a new fix point, named which, that has an output or an item: a fix that
   // changes the words of one criterion, which the build planner of plan-implementation changes with
-  // a record of the change (`changes` of verbs/changes.cjs lists the criterion). It is the
+  // a record of the change (`changes` of verbs/changes.cjs lists the criterion). On the Fast
+  // track, which has no planner, analyze-feedback changes it with the record. It is the
   // route of a comment or a reply, whose id no version can link to: any other source has an
   // id, and its change of a criterion is a criterion-change, which this run writes. With
   // stranger, the comment is one that no member clicked, and a member decides. The
@@ -169,7 +170,7 @@ module.exports = (lib) => {
   // opens it only with the record of its demo scenario (lib/criteria-limit.cjs), which this
   // route does not write, so a member decides that change in a question, as for one with
   // the check Person. On the Fast
-  // track, a change of a criterion is outside. With no criteria to read, the check of the
+  // track, a new criterion is outside. With no criteria to read, the check of the
   // item in points finds a wrong id.
   function wordsFix(run, point, which, source, fast, others, stranger) {
     if (point.output !== 'acceptance-criteria' || point.item === undefined) {
@@ -178,9 +179,9 @@ module.exports = (lib) => {
         'that criterion.');
       return;
     }
-    if (fast) {
+    if (fast && point.criterion === 'add') {
       run.find(`Set the sort of ${which} to outside.\nThe run is on the Fast track, which ` +
-        'changes no criteria: such a change is outside.');
+        'adds no criterion.');
       return;
     }
     if (stranger) {
@@ -238,10 +239,10 @@ module.exports = (lib) => {
   }
 
   // members checks the members of point, named which, by its sort. A point of the sort
-  // OUTSIDE_SORT is new, as added is true, only in a run on the fast track, and a new point of
-  // the sort criterion-change only in a run on another track or with no track: on the fast
-  // track, a change of a criterion is Shape's work on Standard, also when the work item has
-  // criteria from an earlier switch to Standard. A point of an earlier version stays as it is.
+  // OUTSIDE_SORT is new, as added is true, only in a run on the fast track. There a new point of
+  // the sort criterion-change changes or removes a criterion that exists (changesCriterion of
+  // lib/feedback.cjs): a new criterion and a change of a demo scenario are Shape's work on
+  // Standard. A point of an earlier version stays as it is.
   // Outside a run the track is unknown, and the check takes either sort.
   // stranger is true for a point of a comment that no member clicked, as strangers finds it.
   function members(run, point, which, source, added, others, stranger) {
@@ -278,9 +279,10 @@ module.exports = (lib) => {
     }
     if (point.sort === 'criterion-change') {
       if (point.output === undefined) run.find(`Add the output of ${which}: what it changes.`);
-      if (fast) {
+      if (fast && point.output !== undefined && !lib.changesCriterion(point)) {
         run.find(`Set the sort of ${which} to fix, question or outside.\nThe run is on the ` +
-          'Fast track, which changes no criteria and no demo scenarios: such a change is outside.');
+          'Fast track, which adds no criterion and changes no demo scenario: such a change is ' +
+          'outside.');
       } else if (context.index && !context.counts('acceptance-criteria').length) {
         run.find(`Set the sort of ${which} to fix, question or outside.\nThe work item has no ` +
           'acceptance criteria to change.');
@@ -391,16 +393,16 @@ module.exports = (lib) => {
   // on it needs a quote from the note beside the option, in which the member asks for the
   // change. So does a criterion-change with no item after a pick of "Undo the
   // screen change", which adds no criterion. On the fast track,
-  // a criterion-change pick, in an answer to a question that Standard asked before a switch
-  // back, needs an OUTSIDE_SORT point of the source in its place: the fast track changes no
-  // criteria, as members finds. The second option of a record of a change whose answer
+  // a pick that adds a criterion, in an answer to a question that Standard asked before a switch
+  // back, needs an OUTSIDE_SORT point of the source in its place, as members finds. The second
+  // option of a record of a change whose answer
   // restores the approved words of a criterion, as restoreOf of lib/amended.cjs reads it,
   // needs a criterion-change on that criterion in place of the fix; when the store cannot
-  // tell, as in a push, either of the two points passes. On the Fast track that pick needs
-  // the fix, as the second option of any record does. The second option of a record of a
+  // tell, as in a push, either of the two points passes. The second option of a record of a
   // change of a demo scenario, whose about is that scenario, needs a criterion-change of
   // demo-scenarios on that scenario in place of the fix: no developer writes a scenario, so
-  // this run writes it again from its criteria, in the group of the answer.
+  // this run writes it again from its criteria, in the group of the answer. On the fast track,
+  // which changes no demo scenario, it needs the fix.
   function picks(run, data, before, asks) {
     let fast;
     let all = null;
@@ -408,28 +410,26 @@ module.exports = (lib) => {
       const ask = asks.get(source.id);
       if (ask && !all) all = picksOf(run.context);
       let pick = ask && all.find((one) => one.title.test(ask.option));
-      // On the Fast track, which changes no criteria, the undo stays a fix: a person's
-      // decision is never outside, and implement-fast-track builds it.
-      const found = pick && pick.any ? lib.restoreOf(run.context, ask.asked) : null;
-      if (found && fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
-      const restore = found && !fast ? found : null;
+      const restore = pick && pick.any ? lib.restoreOf(run.context, ask.asked) : null;
       if (restore && !restore.unknown) pick = { title: pick.title, sort: 'criterion-change' };
-      const about = pick && pick.any && !found && lib.isObject(ask.asked.about)
+      const about = pick && pick.any && !restore && lib.isObject(ask.asked.about)
         ? ask.asked.about : {};
       const scene = about.type === SCENES && typeof about.item === 'string';
+      // On the Fast track, the undo of a scenario stays a fix: a person's decision is never
+      // outside, and implement-fast-track builds it.
       if (scene && fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
       if (scene && !fast) pick = { title: pick.title, sort: 'criterion-change', output: SCENES };
       if (!pick || (!pick.any &&
         (pick.add ? ask.item !== undefined : typeof ask.item !== 'string'))) continue;
       const fresh = data.points.slice(before.points.length)
         .filter((point) => point.source === source.id);
-      if (pick.sort === 'criterion-change') {
+      if (pick.add && pick.sort === 'criterion-change') {
         if (fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
         if (fast) {
           if (!fresh.some((point) => point.sort === lib.OUTSIDE_SORT)) {
             run.find(`Add an outside point for ${source.id}.\nThe member picked ` +
               `${pick.title.exec(ask.option)[0]} in ${ask.id}. The run is on the Fast track, ` +
-              'which changes no criteria: such a change is outside.');
+              'which adds no criterion.');
           }
           continue;
         }

@@ -3297,6 +3297,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the time limit of the check. When the install fails, a failed test stays red.
 - In Build, the check path of a row that is no locked check does not hold a step when the start
   commit has the file, it fails there in the same way and the report names it.
+- A member's note, answer or sent comment can now change or withdraw an acceptance
+  criterion on the Fast track too. A request to remove the test of a criterion withdraws the
+  criterion, on both tracks, with no question, and the Fast track deletes the test. "What
+  Qory changed" says so, such as "AC-3 is withdrawn.", with "Undo this change". Before, the
+  Fast track asked, and then did not build the answer.
 - An acceptance criterion also stays true after later changes: "nothing else changed" is no
   longer one, and a criterion on a version names the lowest one, such as "4.2.0 or newer".
   Instead, `acceptance-reviewer`, and on the Fast track `code-reviewer`, reports each package

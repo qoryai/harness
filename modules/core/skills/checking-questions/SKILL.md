@@ -92,4 +92,6 @@ break of those is no finding. Judge the rest:
   "Decide or ask" lists, is a finding, and so is an option that leaves such a part behind.
 - The only changes add a question, withdraw an open or decided question, or take off a
   `recommended` that a finding or the run named.
+- An option that hands a check to a person, or that changes how an entry of an output is
+  checked, is a finding, unless the question asks for that.
 - An `at` of a new question is `pending` in a draft until the run has its time.

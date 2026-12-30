@@ -41,15 +41,16 @@ The prompt contains the path of the input file. On the fast track, it also has a
 be built: <step>" for each part that `judging-findings` counts as no finding.
 
 When `track` of the input file is `fast-track`, the change is a small change on the fast
-track. In `<start>/index.json`, where `<start>` is
-`qory.start_artifacts`, the `proposal` entry has `approved_version`, whose `number` is
-`<N>`. Read `<start>/proposal/main/v<N>/proposal.md` first: its `## Track` starts "Fast
-track: <kind>. <exact change>". A file `<name>: <path>` in it is the file `<path>` of the
-entry of `repositories` with that `name`. Each entry of `points` of a `feedback.json` you
-get, whose `sort` is `fix`, is a point of feedback. `## Track` together with these points
-is what the work item asks for: a change that follows a point is no departure from
-`## Track`. Of two points that ask for different things, the newer one, with the higher
-number, counts. Then:
+track. In `<start>/index.json`, where `<start>` is `qory.start_artifacts`, the `proposal`
+entry has `approved_version`, whose `number` is `<N>`. Read
+`<start>/proposal/main/v<N>/proposal.md` first: its `## Track` starts "Fast track: <kind>.
+<exact change>". A file `<name>: <path>` in it is the file `<path>` of the entry of
+`repositories` with that `name`. Each entry of `points` of a `feedback.json` you get, whose
+`sort` is `fix`, or `criterion-change` with the `output` `acceptance-criteria`, is a point
+of feedback. `## Track` together with these points is what the work item asks for: a change
+that follows a point is no departure from `## Track`, and neither is the deleted test of a
+criterion that a point withdraws. Of two points that ask for different things, the newer
+one, with the higher number, counts. Then:
 
 - Confirm that the change meets each point of feedback that counts. Report a point that the
   change does not meet as a `blocking` finding whose `point` quotes the words of the person

@@ -260,8 +260,8 @@ test('the text of the change gives a value as a member\'s comment changed it', (
     '`cancelled` set to `true`, also pass the path of the newest such one, ' +
     '`<folder>/feedback/main/v<F>/feedback.json`.');
   contains(section(skill('writing-submissions'), 'The sources'), 'A point of `feedback.json` ' +
-    'with the `sort` `fix` and a `done` row `fix:<id>` in the ledger changes what the plan ' +
-    'states: the title, `## Problem` and `## Change` give each value as the point changed it. ' +
+    'with a `done` row `fix:<id>` in the ledger changes what the plan states: the title, ' +
+    '`## Problem` and `## Change` give each value as the point changed it. ' +
     'Of two such points on one value, use the later.');
   const writer = agent('submission-writer');
   contains(writer, 'In `submission.md`, you state only what the build ledger, `build-plan.md` ' +

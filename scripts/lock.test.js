@@ -1622,9 +1622,11 @@ test('lock --verify of a type with no counts exits 3 on a stored lock with no SH
       ['lock', '--verify']);
   };
   exitsWith(verifyNotes({ files: [{ path: 'notes.md', sha256: sha('a note\n') }] }), 0);
+  // A lock whose last file went has nothing to check.
+  exitsWith(verifyNotes({ files: [] }), 0);
   for (const doc of [{ files: [{ path: 'notes.md' }] },
     { files: [{ path: 'notes.md', sha256: 'f'.repeat(63) }] },
-    { files: [{ path: 'notes.md', sha256: 'F'.repeat(64) }] }, { files: [] }, {}]) {
+    { files: [{ path: 'notes.md', sha256: 'F'.repeat(64) }] }, {}]) {
     const result = verifyNotes(doc);
     assert.equal(result.status, 3, `${JSON.stringify(doc)}: ${result.out}`);
     assert.equal(result.lines[0], line, JSON.stringify(doc));

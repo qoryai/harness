@@ -304,7 +304,8 @@ module.exports = (lib) => {
   // Standard, whose Shape and criteria take the request. A row with no last_point began with
   // no point. The other is a criterion change that has not ended, as changeEnded of
   // lib/amended.cjs reads it, whatever its id: Standard sorted it before a switch back to the
-  // fast track, which changes no criteria.
+  // fast track, and no version has it. One that a member asked for on the fast track has ended
+  // before Build, as analyze-feedback stores its version.
   function outsidePoints(context, steps, heads) {
     const at = lib.revertAt(steps, heads);
     const since = at < 0 ? 0 : lib.pointNumber(steps[at].last_point);

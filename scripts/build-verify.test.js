@@ -947,8 +947,13 @@ test('the lock schema requires the step manifest, with the definitions of the ag
     'acceptance-lock.schema.json'), 'utf8'));
   // The lock requires the manifest after its other members, so that a fault of the draft that
   // keeps lock from writing the manifest, such as a bad commit, is the first finding.
-  assert.deepEqual(lock.allOf, [{ required: ['step_manifest'] }]);
+  // A lock whose last check went has none.
+  assert.deepEqual(lock.allOf, [{ if: { properties: { checks: { minItems: 1 } } },
+    then: { required: ['step_manifest'] } }]);
   assert.ok(!lock.required.includes('step_manifest'));
+  const { step_manifest: left, ...empty } = { ...clone(LOCK_DOC), checks: [] };
+  assert.ok(left);
+  assert.deepEqual(schema.errors(schema.load('acceptance-lock'), empty, 'x.json'), []);
   assert.deepEqual(lock.properties.step_manifest, { $ref: '#/$defs/step_manifest' });
   const derived = manifestDefs(manifest);
   for (const [name, value] of Object.entries(derived)) {

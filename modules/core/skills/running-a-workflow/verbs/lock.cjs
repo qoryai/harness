@@ -594,7 +594,7 @@ function readPinned(io, def, number, verb, source) {
   if (unfit(def, data)) throw refuses(def, what);
   const files = filesOf(io, def, data, 'lock --verify');
   // A type with counts never reaches this: counts refuses such a version first.
-  if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
+  if (!files || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Report to a member: ${what} lists a file with no SHA-256.`);
   }
   return { version: { number: chosen }, what, number: chosen, data, files, store };
@@ -736,7 +736,7 @@ function readStore(io, def, number, verb, inRun) {
   }
   const files = filesOf(io, def, data, 'lock --verify');
   // A type with counts never reaches this: counts refuses such a version first.
-  if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
+  if (!files || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Pull ${what} again: the stored lock lists a file with no SHA-256.`);
   }
   return { version, what, number: chosen, data, files, store };

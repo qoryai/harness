@@ -589,8 +589,11 @@ module.exports = (lib) => {
     }
     const inputs = given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs);
     let done = lib.prove({ cwd: place.cwd, folder: place.folder, env: io.env, base, inputs,
-      kind: track.kind, lists: track.lists, locked: place.name === '.' ? track.locked : undefined,
+      kind: track.kind, lists: track.lists,
+      ...(place.name === '.' ? { locked: track.locked, before: track.before } : {}),
       approved: lib.trackPaths(track.change, place.name), caller: io });
+    // The push of a session whose commits only delete the tests of removed criteria passes.
+    if (given.plan && done.empty === true && done.checks) done = { findings: [], count: 0 };
     // A folder with no commit since its start passes while another folder that the fast track
     // changes has one: the commits of the change are there (lib.proveTrack).
     if (done.empty === true && inputs !== undefined &&

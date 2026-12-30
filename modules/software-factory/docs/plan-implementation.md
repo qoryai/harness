@@ -109,13 +109,14 @@ the change as for a criterion that blocks the plan: the record first, then the c
 (`skills/workflow-plan-implementation/SKILL.md`, "A person's comment on a criterion"). `step
 begin` gets the feedback as one more file, so a done plan does not replay.
 
-- The check of `feedback` takes such a point only from a comment or a reply, only for a
-  live criterion that tests check, and not on the Fast track
+- The check of `feedback` takes such a point only from a comment or a reply, and only for a
+  live criterion that tests check. On the Fast track, which has no planner,
+  `analyze-feedback` changes the criterion with the same record, and adds none
   (`wordsFix` in `skills/running-a-software-workflow/types/feedback.cjs`). A point with
   `criterion: add` adds the criterion of its item, and one with `criterion: remove` removes
   it: the limit (`skills/running-a-software-workflow/lib/criteria-limit.cjs`) opens that one
-  addition, with `Tests` as its check, and that one removal with its record, for
-  `plan-implementation` only. The record of a new criterion follows the push of the
+  addition, with `Tests` as its check, for `plan-implementation` only, and that one removal
+  with its record. The record of a new criterion follows the push of the
   criteria, and the end check finds a session that leaves it out
   (`skills/running-a-software-workflow/lib/added-due.cjs`). A comment that changes or
   removes a criterion that a demo checks, or asks for other evidence, still ends in a
@@ -161,8 +162,8 @@ finds the criterion under "Changed:" of `changes` and plans it again: when the n
 locks the reworded criteria, and also with only an earlier lock, while the newest build plan
 quotes the criterion with other words than the criteria have
 (`skills/running-a-software-workflow/verbs/changes.cjs`). A record whose run stored no
-criteria version keeps its one `fix` point. On the Fast track, which changes no criteria,
-the pick is a `fix` too, never `outside`.
+criteria version keeps its one `fix` point. The same holds on the Fast track, where the
+developer then builds the approved words.
 
 After the undo, no record opens that criterion again
 (`recordedSince` in `skills/running-a-software-workflow/lib/criteria-limit.cjs`): the
