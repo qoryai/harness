@@ -4651,9 +4651,9 @@ test('making-small-changes: each writer of code and each code reviewer loads it'
     assert.ok(agentText(name).includes(`\n- \${qory:skills/making-small-changes}, ${moment}:`),
       `${name} does not load making-small-changes ${moment}`);
   }
-  // A reviewer reports a broken rule of the skill as non-blocking.
+  // A reviewer reports a broken rule of the skill as non-blocking, unless something breaks.
   for (const name of ['code-reviewer', 'acceptance-reviewer']) {
-    assert.match(agentText(name).replace(/\s+/g, ' '), /A finding on one of these rules is `non-blocking`, unless the finding also breaks a criterion\./);
+    assert.match(agentText(name).replace(/\s+/g, ' '), /A finding on one of these rules is `non-blocking`, unless it is also a case of "Severity" of `reviewing-changes`\./);
   }
   // The skill has the nine rules, and the first one makes the approved plan the floor.
   const rules = fs.readFileSync(path.join(MODULES,

@@ -134,8 +134,8 @@ it.
   `quote` is one of those lines of the diff.
 - `non-blocking`: a deliverable of step 3 that the change does not build as its Change cell
   states, while its criteria are met; work of step 4, except a package that moved, with a
-  `broken rule` proof that quotes the spec, the description or a point, unless it also
-  breaks a criterion; and a claim of step 5, unless step 2 covers it.
+  `broken rule` proof that quotes the spec, the description or a point, unless it is also a
+  case of "Severity" of `reviewing-changes`; and a claim of step 5, unless step 2 covers it.
 
 ## Check list
 

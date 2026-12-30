@@ -71,12 +71,13 @@ Quote a criterion as its id in capitals and its first sentence:
 
 1. For each row with the state `met` of a criterion with no `removed` member, read the
    criterion and its `evidence`.
-2. When the criterion's `check` is `Tests`, take each check of the lock whose `criterion`
-   is its id, and trace one input that the criterion describes through the check's file in
-   the copy: the check must assert the criterion's outcome, and `evidence` must state no
-   more than the check shows. When the row has `proof`, open each picture: the pictures and
-   the result in `evidence` show the criterion's words. Words that neither can show are met
-   when the check asserts them.
+2. When the criterion's `check` is `Tests`, take each check of the lock whose `criterion` is
+   its id, and trace one input that the criterion describes through the check's file in the
+   copy: the check must assert the criterion's outcome, and `evidence` must state no more
+   than the check shows. A check that asserts the version of the criterion as the lowest one
+   asserts its outcome. When the row has `proof`, open each picture: the pictures and the
+   result in `evidence` show the criterion's words. Words that neither can show are met when
+   the check asserts them.
 3. When the row of a criterion with the check `Demo: <title>` has `proof`, its
    `demo-evidence` has the `verdict` `passed` and each step passed, and its steps show the
    criterion's words. Words that a passed step of another scenario shows count too, when

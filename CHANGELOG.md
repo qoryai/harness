@@ -3273,6 +3273,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A review finding that something breaks or fails once the change is in use is now blocking, for
+  every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
+  change, such as an update of another package. It goes back to Build. Before, a finding that
+  broke no criterion was left for a person. An acceptance check compares with no state before
+  the change, so it also passes after later changes. On the Fast track, a finding that asks to
+  change a locked check has the checks written again.
 - An acceptance criterion also stays true after later changes: "nothing else changed" is no
   longer one, and a criterion on a version names the lowest one, such as "4.2.0 or newer".
   Instead, `acceptance-reviewer`, and on the Fast track `code-reviewer`, reports each package

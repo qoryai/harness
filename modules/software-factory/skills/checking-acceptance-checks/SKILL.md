@@ -73,12 +73,12 @@ that both runs printed. Find in them what the result depends on, and judge it by
    outcome, a test that passes whatever the code does, and a test that reads a private
    detail are findings. A value that a check asserts and that differs from its criterion is
    a finding marked `writer`, `no direction` and `break`: the check does not test the
-   criterion. So is a check that takes the value that the work must reach only from a file
-   that the work changes, such as a version from a manifest: it passes before the work too.
-   In a check that the writer wrote, a hardcoded value that has a source in the project is a
-   finding marked `writer`, `no direction` and `no break`. A value that the work must reach
-   is no such finding when it stands once, in one constant of the check or of a shared
-   helper.
+   criterion. A version asserted as the lowest one is no such difference. So is a check that
+   takes the value that the work must reach only from a file that the work changes, such as
+   a version from a manifest: it passes before the work too. In a check that the writer
+   wrote, a hardcoded value that has a source in the project is a finding marked `writer`,
+   `no direction` and `no break`. A value that the work must reach is no such finding when
+   it stands once, in one constant of the check or of a shared helper.
 4. Each check fails on the start commit because the outcome is missing, as the log or the
    results of its record show. A green run and a failure from an error of the check itself are
    findings marked `break`. A check that opens the app fails at the freeze because no app runs:
@@ -112,9 +112,12 @@ that both runs printed. Find in them what the result depends on, and judge it by
    answers at the time of the run. Test files run at the same time, so a check whose
    temporary folder has a fixed name, or that shares a folder or file that it writes, or a
    port that it listens on, with another test file, is such a finding too. A check that
-   compares with a fixed date, or with the state of a live service on a fixed past day, is no
-   such finding. A call of the code to an outside host that the files of the check cannot
-   stub is a finding marked `no break`.
+   compares with a fixed date, or with the state of a live service on a fixed past day, is
+   no such finding. A check that a later ordinary change of the project makes fail, such as
+   an update of another package, is such a finding: one that compares with a copy, a hash or
+   a count of the state before the change, or with an exact version in place of the lowest
+   one. A "Fix first:" line on such a check weakens no criterion. A call of the code to an
+   outside host that the files of the check cannot stub is a finding marked `no break`.
 9. No check and no report contains a secret.
 
 `lock` checks the path, the command and the criteria of each entry, and no finding rests on

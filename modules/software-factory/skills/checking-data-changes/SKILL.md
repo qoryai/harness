@@ -55,19 +55,19 @@ or leaves wrong. Write no finding about a migration that the change does not tou
 
 ## Blocking in this area
 
-- `blocking`, each when it breaks an acceptance criterion, with a `failing input` traced
-  through the quoted lines, or loses data, with any proof: a row that the earlier
-  migrations or the code can make, and that makes a migration of step 2 fail; code of step 5
-  that fails on the new structure; old code of step 6 that fails during the deploy, when a
-  file of the repository shows that the two releases overlap.
+- `blocking`, each when it breaks an acceptance criterion or is a case of "Severity" of
+  `reviewing-changes`, with a `failing input` traced through the quoted lines, or loses
+  data, with any proof: a row that the earlier migrations or the code can make, and that
+  makes a migration of step 2 fail; code of step 5 that fails on the new structure; old code
+  of step 6 that fails during the deploy, when a file of the repository shows that the two
+  releases overlap.
 - `blocking`, with any proof, as data loss: a row that the earlier migrations or the code
   can make, and that a migration of step 2 changes; a step 3 that destroys data with no way
   back and no guard; a write of step 7 that reaches rows outside its rule.
-- `non-blocking`: such a failing migration or code that breaks no acceptance criterion and
-  loses no data; a missing `down` for a step that loses no data; drift of step 4 that
-  breaks nothing now; old code of step 6 with no file that shows an overlap; a lock of step
-  8 with no size to show; a break of a rule of the repository, with a `broken rule` proof
-  that quotes the file and the line of the rule.
+- `non-blocking`: such a migration or code in none of these cases; a missing `down` for a
+  step that loses no data; drift of step 4 that breaks nothing; old code of step 6 with no
+  file that shows an overlap; a lock of step 8 with no size to show; a break of a rule of
+  the repository, with a `broken rule` proof that quotes the file and the line of the rule.
 
 ## Check list
 

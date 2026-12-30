@@ -65,5 +65,6 @@ such as "WCAG 2.2, 2.1.1". One defect in a shared part is one finding, at that p
 
 ## Blocking in this area
 
-- `blocking`: a person cannot do what an acceptance criterion asks by keyboard.
+- `blocking`: a person cannot do by keyboard what an acceptance criterion asks, or, because
+  of the change, something else that they do on the screen.
 - `non-blocking`: each other finding of the steps.

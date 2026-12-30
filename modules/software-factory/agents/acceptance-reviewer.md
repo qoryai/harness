@@ -33,8 +33,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/reviewing-drafts}, before you write a finding.
 - ${qory:skills/simple-communication}, before you write a finding.
 - ${qory:skills/making-small-changes}, before you write a finding: the rules that a
-  `broken rule` proof quotes. A finding on one of these rules is `non-blocking`, unless the
-  finding also breaks a criterion.
+  `broken rule` proof quotes. A finding on one of these rules is `non-blocking`, unless it
+  is also a case of "Severity" of `reviewing-changes`.
 
 The prompt contains the path of the input file and, in a review session, the lines of
 `checks.cjs screens` and `checks.cjs left-out` that steps 7 and 8 of `checking-acceptance`
