@@ -47,8 +47,8 @@ applies, `removed`.
   for its users, and mark a stored criterion on internal work removed, as Ids lists. A
   criterion also stays true after later changes: it states what the product does, and never
   compares it with the product before the change, such as "nothing else changed" or "no
-  other version moved". A criterion on a version names the lowest one, such as "The product
-  uses Framework 4.2.0 or newer."
+  other version moved". A criterion on a move to a newer version names the lowest one, such
+  as "The product uses Framework 4.2.0 or newer."
 - **Check:** `Demo: <title>` for each criterion that a person can see on a screen, at least
   one when the ticket changes a screen; `Person` for one that no test or film can decide,
   such as whether a text reads clearly; else `Tests`. The demo scenario with that title

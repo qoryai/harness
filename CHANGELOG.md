@@ -3263,8 +3263,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - An acceptance criterion also stays true after later changes: "nothing else changed" is no
   longer one, and a criterion on a version names the lowest one, such as "4.2.0 or newer".
-  Instead, `code-reviewer` reports each package that moved and that the work does not need, as
-  a blocking finding. Before, the check of such a criterion failed at the next update.
+  Instead, `acceptance-reviewer`, and on the Fast track `code-reviewer`, reports each package
+  that moved and that the work does not need, as a blocking finding. Before, the check of such
+  a criterion failed at the next update.
 - The build report of the Fast track says "a member picked the Fast track in Explore, for a
   document." in place of "for a change that is a document.", for every kind.
 - A version update in a project with no `test` command in `qory.yaml` ends with "The change did

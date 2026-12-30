@@ -18,11 +18,10 @@ Load `reviewing-changes` first and `judging-findings` next.
 Every file of the change that is not a test file, a fixture or a test setup. Also a security
 hole, data loss or a secret in a test file, a fixture or a test setup, such as a real key in
 a fixture, and a stand-in there that production reaches. Never judge whether a change was
-asked for, except a package that moved, as `managing-dependencies` lists. When a bug also
-breaks a criterion, write the cause in the code. When the change skips, deletes or loosens a
-failing test, write the bug in the code under that test. Where the spec and a newer
-criterion differ, the criterion applies: code that follows the criterion and not the spec is
-no bug.
+asked for. When a bug also breaks a criterion, write the cause in the code. When the change
+skips, deletes or loosens a failing test, write the bug in the code under that test. Where
+the spec and a newer criterion differ, the criterion applies: code that follows the
+criterion and not the spec is no bug.
 
 ## Review of the code
 
@@ -54,8 +53,7 @@ no bug.
 - `blocking`: a bug of step 2 or 3 that breaks an acceptance criterion, with a `failing
   input` or a `failing check`; a security hole of step 4 or data loss of step 5, also in a
   test file, a fixture or a test setup, with any proof; a stand-in of step 6, with a
-  `failing input`: the settings or the request, traced to the stand-in; a package that
-  moved, as `managing-dependencies` lists.
+  `failing input`: the settings or the request, traced to the stand-in.
 - `non-blocking`: a bug of step 2 or 3 that breaks no acceptance criterion. Also, with a
   `broken rule` proof that quotes the file and line of the rule when a file of the
   repository contains it, such as a style guide: dead code that the change adds, an unclear

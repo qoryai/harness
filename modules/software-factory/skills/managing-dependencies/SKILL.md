@@ -61,10 +61,11 @@ then run only `lock-go`. Change no file of `vendor/` by hand, and review only it
 - A coupled package that a spec, a plan or a change leaves at its old version is a finding.
   In a draft, mark it `writer`, never `person`, also for a question or option that keeps it.
   A package that a person's word keeps back is no finding.
-- In the review of the code, a package that moved in a manifest or a lockfile is a
-  `blocking` finding, unless the work moves it, or a package that the work moves requires
-  it, directly or through another package. Its proof is a `failing input`: the file, the
-  line and both versions.
+- A package that moved in a manifest or a lockfile is a `blocking` finding, unless the work
+  moves it, it is a possible conflict, or a package that the work moves or adds requires it,
+  directly or through another package. The acceptance reviewer reports it, and on the fast
+  track the code reviewer. Its proof is a `failing input`: the file, the line and both
+  versions.
 - A proposal of such a move with a point on another package than the main packages and
   their pairs, besides the point on a blocker, is a finding.
 - A spec that leaves out a package that moves, a settled version or a possible conflict is a

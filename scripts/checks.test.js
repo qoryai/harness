@@ -3913,10 +3913,14 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   // loads the skill.
   for (const agent of ['proposal-writer', 'proposal-reviewer', 'spec-writer', 'spec-reviewer',
     'build-planner', 'software-developer', 'plan-reviewer', 'code-reviewer', 'test-reviewer',
-    'acceptance-reviewer', 'security-reviewer', 'data-reviewer', 'failure-reviewer']) {
+    'security-reviewer', 'data-reviewer', 'failure-reviewer']) {
     assert.ok(read(`agents/${agent}.md`).includes('- ${qory:skills/managing-dependencies}, ' +
       'only when the work moves, adds or removes a package'), agent);
   }
+  // The acceptance reviewer also finds a package that moved in a change on other work.
+  assert.ok(read('agents/acceptance-reviewer.md').includes('- ' +
+    '${qory:skills/managing-dependencies}, only when the work or the change moves, adds or ' +
+    'removes a package.'));
   // The core skills state the rule in words of any kind of work.
   const core = (file) => fs.readFileSync(path.join(MODULES, 'core', file), 'utf8')
     .replace(/\s+/g, ' ');
@@ -4006,8 +4010,8 @@ test('a spec leaves internal work out of every summary, question, rule, point an
 });
 
 // Catches: a criterion such as "no other version moved", whose locked check fails at the next
-// update, and a review of the code that misses a package that moved.
-test('a criterion stays true after later changes, and the code review finds a moved package',
+// update, and a review that misses a package that moved.
+test('a criterion stays true after later changes, and one reviewer finds a moved package',
   () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
     .replace(/\s+/g, ' ');
@@ -4017,22 +4021,32 @@ test('a criterion stays true after later changes, and the code review finds a mo
   assert.ok(criteria.includes('A criterion also stays true after later changes: it states what ' +
     'the product does, and never compares it with the product before the change, such as ' +
     '"nothing else changed" or "no other version moved".'));
-  assert.ok(criteria.includes('A criterion on a version names the lowest one, such as "The ' +
-    'product uses Framework 4.2.0 or newer."'));
+  assert.ok(criteria.includes('A criterion on a move to a newer version names the lowest one, ' +
+    'such as "The product uses Framework 4.2.0 or newer."'));
   assert.ok(read('skills/checking-specs/SKILL.md').includes('Each criterion is one checkable ' +
     'statement that also stays true after later changes, none stated as met. One that compares ' +
     'the product with the product before the change, such as "nothing else changed", is a ' +
-    'finding.'));
-  assert.ok(read('skills/managing-dependencies/SKILL.md').includes('In the review of the code, ' +
-    'a package that moved in a manifest or a lockfile is a `blocking` finding, unless the work ' +
-    'moves it, or a package that the work moves requires it, directly or through another ' +
-    'package. Its proof is a `failing input`: the file, the line and both versions.'));
-  const [area, blocking] = read('skills/checking-code/SKILL.md')
+    'finding. A criterion on a version names the lowest one, such as "4.2.0 or newer", which ' +
+    'is no difference from the version in its rule, in `## Track` or in a person\'s words.'));
+  assert.ok(read('skills/writing-acceptance-checks/SKILL.md').includes('For "The app runs ' +
+    'version 4.2.0 or newer", the manifest has 4.2.0 or a newer version, and the running app ' +
+    'reports the version of the manifest.'));
+  assert.ok(read('skills/managing-dependencies/SKILL.md').includes('A package that moved in a ' +
+    'manifest or a lockfile is a `blocking` finding, unless the work moves it, it is a ' +
+    'possible conflict, or a package that the work moves or adds requires it, directly or ' +
+    'through another package. The acceptance reviewer reports it, and on the fast track the ' +
+    'code reviewer. Its proof is a `failing input`: the file, the line and both versions.'));
+  const [steps, blocking] = read('skills/checking-acceptance/SKILL.md')
     .split('## Blocking in this area ');
-  assert.ok(area.includes('Never judge whether a change was asked for, except a package that ' +
-    'moved, as `managing-dependencies` lists.'));
-  assert.ok(blocking.split('- `non-blocking`')[0].includes('a package that moved, as ' +
-    '`managing-dependencies` lists.'));
+  assert.ok(steps.includes('or a package that moved, as `managing-dependencies` lists. The ' +
+    'work moves a package when the spec, the build plan or a point of feedback says so.'));
+  assert.ok(blocking.includes('- `blocking`: a package that moved, of step 4, with a `failing ' +
+    'input`.'));
+  assert.ok(blocking.split('- `non-blocking`')[1].includes('work of step 4, except a package ' +
+    'that moved,'));
+  // On the standard track the code reviewer leaves it to the acceptance reviewer.
+  assert.ok(read('skills/checking-code/SKILL.md').includes('Never judge whether a change was ' +
+    'asked for.'));
 });
 
 // Catches: a proposal on the standard track because Explore has no target, and a review that
