@@ -520,8 +520,8 @@ A run goes back only for work that the plan must do again:
   and the version of each return is in a file of its step, so that a second return with the
   same finding runs the step again. The finding stays open until a reviewer closes it: the
   next `implement-plan` replies that the check was written again. A check that still has the
-  problem goes back again, until the return limit. On the Fast track, no `test-reviewer` runs
-  and no finding takes this way.
+  problem goes back again, until the return limit. On the Fast track, `code-reviewer`
+  writes such a finding, and it goes back as the next item describes.
 - On the Fast track, a locked check fails though its criterion is met, such as one that passed
   on the start commit and cannot read what a new version writes. In a kind with tests, the
   developer reports `Blocked: the check of <ac-N> is wrong: <why>`. The session takes the change
@@ -534,7 +534,8 @@ A run goes back only for work that the plan must do again:
   a line "Report:". When the writer writes another file, `scope checks` prints "Undo the
   change", and the session sets every change aside with `git stash` and starts the writer
   again. The next developer makes the change again, with the new check, and gets neither
-  point.
+  point. The developer reports the same line for an open blocking finding that asks to
+  change a locked check.
 - A person's point of feedback asks to change the file of a locked check, such as
   "`tests/export.spec.ts` contains the version". The point is a cause of
   `write-acceptance-checks` in the round that sorted it, before a developer starts: its
@@ -1023,7 +1024,7 @@ holds them.
 - qory also runs the full suite of each folder of the run that sets `commands.test` in its
   `qory.yaml`, after that of the working folder (qory `docs/run.md:5872-5883`). The review
   reads only `qory.review_session.suite_result`, of the working folder
-  (`skills/judging-findings/SKILL.md:61-62`).
+  (`skills/judging-findings/SKILL.md:66-67`).
 
 ### Limits that stay
 

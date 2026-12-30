@@ -3273,6 +3273,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A review finding that something breaks or fails once the change is in use is now blocking, for
+  every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
+  change, such as an update of another package. It goes back to Build. Before, a finding that
+  broke no criterion was left for a person. An acceptance check compares with no state before
+  the change, so it also passes after later changes. On the Fast track, a finding that asks to
+  change a locked check has the checks written again.
 - Fix failed checks no longer gives up a fix because of tests that were red before it. When the
   check has a CI log, `run targeted --failed '<path>'` compares with the session's first call,
   before any change: only the tests that the log names, tests that failed or were skipped now and
