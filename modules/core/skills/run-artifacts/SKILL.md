@@ -13,7 +13,8 @@ files that its section `## Guardrails` lists.
 
 ## The run
 
-- Nobody answers you. A refused tool call stays refused: go on without it.
+- Nobody answers you. When a refused command differs from the form in your skills, run it once
+  in that form. Any other refused tool call stays refused: go on without it.
 - Change nothing in the working folder but the artifact folder, `<folder>`, which the pull
   prints, and the files that your section `## Guardrails` lists. A main session writes only
   the files that its workflow's skills list.

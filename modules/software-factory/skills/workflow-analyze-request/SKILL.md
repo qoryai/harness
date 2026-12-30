@@ -283,8 +283,9 @@ Before the first push, push nothing and end with one of these lines:
   no proposal."
 - The questions still fail their check before a review after the questions writer's second
   start, as the section "Checks" lists: "No proposal: the questions could not be written."
-- The checks script exits with 2 or 3, cannot run or is refused: the line that "Failures" of
-  `running-a-workflow` lists for it, also after the first push, and its end.
+- The checks script exits with 3 or cannot run, or is refused or exits with 2 also on the
+  second try that "Failures" of `running-a-workflow` lists: the line that "Failures" lists
+  for it, also after the first push, and its end.
 - Any other case: "<The work> did not finish: <the cause>.", as "Any other case" of
   "Failures" of `running-a-workflow` lists.
 

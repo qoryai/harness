@@ -202,7 +202,11 @@ test('a kind with tests passes lint, types, build and tests before its commit, e
     '`run build --inputs <inputs>`', '`run targeted --inputs <inputs>`, with no path',
     'for each folder of the change, but only where `## Track` lists a file or the step changed ' +
     'one.',
-    'or starts with "Ran no test command", run no later call, and do "Take the change back"',
+    // The change stays for the second try of a call with wrong arguments: without it, the call
+    // would check the unchanged code.
+    'When one exits with 1 or 3, or with 2 also on the second try that "Failures" of ' +
+    '`running-a-workflow` lists, or its last line says red or starts with "Ran no test ' +
+    'command", run no later call, and do "Take the change back"',
     'end as "Failures"', 'A red `run` whose output in `.reports/runs/` says that a variable is ' +
     'not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set".',
     'do "A step that fails", in `a version update` for a failed install in place of "A ' +
@@ -365,9 +369,10 @@ test('a change that shows on a screen never stops the run, and the session takes
   assert.doesNotMatch(oneLine(text), /\bscreens\b|go on with|skip|step-files|Pictured|Picture due/);
   assert.doesNotMatch(oneLine(WORKFLOW), /takes? no picture yet|has no `serve` row/);
   contains(agent('software-developer'), 'so that the session runs `film pages` for them');
-  // The section "Failures" ends the run on an exit 2, 3 or 4 of the checks script, and lists
-  // the calls of "Pictures" as the exception.
-  contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
+  // The section "Failures" ends the run on an exit 3 or 4 of the checks script, or on a second
+  // exit 2, and lists the calls of "Pictures" as the exception.
+  contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 3 or 4, or with 2 ' +
+    'also on the second try that "Failures" of `running-a-workflow` lists, but in ' +
     '"Pictures" and in step 8 of "The order of the run", end the run');
   // No rule of the skill ends the run on a changed screen, and none asks for a demo scenario.
   assert.doesNotMatch(WORKFLOW, /demo scenario|mockup/i);

@@ -5401,6 +5401,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A run no longer stops the first time a command of its checks script is refused or has wrong
+  arguments: it runs the command once more, exactly as its skills write it. The skills also no
+  longer say `step end <step> done` "for the path of the review file", which read as a path to
+  add to the command.
 - On the Fast track, a run that writes a wrong acceptance check again gets the file of the locked
   check and the whole reason: `changes` prints "Locked check of ac-3: <file>" and a line "Why:".
   The writer also gets the developer's report, in the file of a line "Report:". When it changes

@@ -419,12 +419,12 @@ acceptance checks must be written again." as the last sentence.
    `step end plan failed` with the planner's last report, print each such line, ask as "A
    screen change with no demo" of `running-a-software-workflow` lists, do no later step, and
    skip "The submission". With 2 or 3, end as "Failures" lists for the checks script.
-6. Run `<skill folder>/checks.cjs step end plan done` for the path of the review file.
-   Count each start of ${qory:agents/plan-reviewer} with
+6. Run `<skill folder>/checks.cjs step end plan done` with no path and no `--report`: it
+   prints the path of the review file. Count each start of ${qory:agents/plan-reviewer} with
    `<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 2`, where `<n>`
    is the pass of step 3, such as `implement-plan-2-plan-reviewer` for pass 2. Start it as
    the planner, with the "Blocked:" line, the report of step 4 and the path of the review
-   file. After each review, run the same call for the review file, and do no step 7 while it
+   file. After each review, run the same `step end` again, and do no step 7 while it
    prints a line that starts with "Start plan-reviewer" or "Fix the blocking findings".
    Decide as "Findings" of `running-a-workflow` lists, and after each start of the planner,
    do steps 5 and 6 again.
@@ -610,10 +610,10 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 
 ## Failures
 
-A failure of an agent and an exit of the checks script with 2, 3 or 4, but in "The demos of
-the final code" and "Pictures", end the run as "Failures" of `running-a-workflow` lists. For a
-deliverable, the work is `Change "<its title>"`, with the Change cell of the deliverable as
-its title, such as `Change "Send the refund"`. For a fix, the work is `<the step>` of "A step
-that fails", with a capital first letter, and outside a step it is "The change". The step of
-`report-build` is "the build report". After `step begin` and before `step end`, run `step end
-<id> failed` first.
+A failure of an agent and an exit of the checks script with 3 or 4, or with 2 also on the
+second try that "Failures" of `running-a-workflow` lists, but in "The demos of the final code"
+and "Pictures", end the run as that section lists. For a deliverable, the work is `Change "<its
+title>"`, with the Change cell of the deliverable as its title, such as `Change "Send the
+refund"`. For a fix, the work is `<the step>` of "A step that fails", with a capital first
+letter, and outside a step it is "The change". The step of `report-build` is "the build
+report". After `step begin` and before `step end`, run `step end <id> failed` first.

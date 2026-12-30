@@ -2504,8 +2504,9 @@ test('the skill: a scenario that failed ends changes-requested with points, and 
   // work item: for a failed scenario only, with the points that Build reads.
   const POINTS = '--points <folder>/points.json';
   const order = section('The order of the run');
-  assert.ok(order.includes('When a call of the checks script exits ' +
-    'with 2, is refused, or exits with 3 and no other rule here, stop the run as step 3 of ' +
+  assert.ok(order.includes('When a call of the checks script is ' +
+    'refused or exits with 2, and the second try that "Failures" of `running-a-workflow` lists ' +
+    'does too, or when a call exits with 3 and no other rule here, stop the run as step 3 of ' +
     '"The review" lists, ' +
     'with the line of "Failures" for it.'));
   // Catches: a reviewer or a film before the results of all scripted runs are known.

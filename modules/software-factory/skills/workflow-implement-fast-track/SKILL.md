@@ -148,8 +148,9 @@ Run `run lint --inputs <inputs>`, `run types --inputs <inputs>`,
 `run build --inputs <inputs>` and `run targeted --inputs <inputs>`, with no path, each in a
 separate Bash call. Run them for the working folder and, with `--folder <name>`, for each
 folder of the change, but only where `## Track` lists a file or the step changed one. When one
-exits with 1, 2 or 3, or its last line says red or starts with "Ran no test command", run no
-later call, and do "Take the change back". Then:
+exits with 1 or 3, or with 2 also on the second try that "Failures" of `running-a-workflow`
+lists, or its last line says red or starts with "Ran no test command", run no later call, and
+do "Take the change back". Then:
 
 - With 2, or with 3 and no failed install, end as "Failures" of `running-a-workflow` lists for
   the checks script.
@@ -394,7 +395,8 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 
 ## Failures
 
-A failure of an agent and an exit of the checks script with 2, 3 or 4, but in "Pictures" and
-in step 8 of "The order of the run", end the run as "Failures" of `running-a-workflow`
-lists, with "The change" as the work, and "the build report" as the step of `report-build`.
+A failure of an agent and an exit of the checks script with 3 or 4, or with 2 also on the
+second try that "Failures" of `running-a-workflow` lists, but in "Pictures" and in step 8 of
+"The order of the run", end the run as that section lists, with "The change" as the work, and
+"the build report" as the step of `report-build`.
 After `step begin` and before `step end`, run `step end <step> failed` first.

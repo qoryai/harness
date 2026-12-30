@@ -124,11 +124,11 @@ the questions writer with the artifact folder and the time.
    commit>` and `<skill folder>/checks.cjs diff --from <start commit> --uncommitted`.
    `<start commit>` is the `commit` of the entry of `qory.start_commits` whose `path` is the
    working folder. Leave out of both git outputs each path under `.qory/`.
-   Then run `<skill folder>/checks.cjs step end checks done` for the path of the review
-   file, also when no file changed. When it prints a line on the draft or on a listed file,
-   such as "Write acceptance-lock.json as valid JSON.", or the line "Undo each change that
-   no report of the writer lists under "Files:", or list it there.", do with it as step 8
-   lists for a line of `lock`.
+   Then run `<skill folder>/checks.cjs step end checks done` with no path and no `--report`,
+   also when no file changed: it prints the path of the review file. When it prints a line on
+   the draft or on a listed file, such as "Write acceptance-lock.json as valid JSON.", or the
+   line "Undo each change that no report of the writer lists under "Files:", or list it
+   there.", do with it as step 8 lists for a line of `lock`.
    Run `notes` for the reviewer as for the writer. Before each start, run
    `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 2`,
    where `<n>` is the pass that `step begin` printed in step 3, such as
@@ -138,7 +138,7 @@ the questions writer with the artifact folder and the time.
    the path that `diff` printed under "Diff:", in change mode the line "Causes of the run:"
    and the "Fix first:" and "Why:" lines under it, as step 4 gives them to the writer, and the
    lines that step 2 of "The run on the start commit" lists. Run no `check` on the draft.
-   After each review, run the same `step end` for the review file, and
+   After each review, run the same `step end` again, and
    do no step 7 or 8 while it prints a line that starts with "Start check-reviewer" or "Fix
    the blocking findings". Decide on each report as "Findings" lists. After a start of the
    writer for a finding, do step 5 again before the next review.

@@ -14811,6 +14811,32 @@ test('end: a checks script that the settings refuse stops the run with fault.jso
     .replace('<the cause>', refused));
 });
 
+test('a refused call of the checks script runs once more before the run stops', () => {
+  // Catches: a run that ends at the first refused call, and a skill whose words read as a path
+  // to add to the call.
+  const oneLine = (file) => fs.readFileSync(file, 'utf8').replace(/\s+/g, ' ');
+  const text = oneLine(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'));
+  const retry = text.indexOf('When a call of the checks script is refused or exits with 2, run ' +
+    'it once more exactly as your skills write it, with no word added. Then apply the ' +
+    'next rule to the result of that second call only.');
+  const stop = text.indexOf('When the checks script exits with 2 or 3, cannot run or is refused');
+  assert.ok(retry > 0 && retry < stop, `${retry} ${stop}`);
+  const skills = fs.readdirSync(MODULES, { recursive: true })
+    .filter((file) => path.basename(file) === 'SKILL.md');
+  assert.ok(skills.length > 0);
+  for (const file of skills) {
+    // A period inside a command, as in checks.cjs, ends no sentence.
+    const words = oneLine(path.join(MODULES, file));
+    const found = words.match(/step end(?:(?!\. ).)*? for the (?:path of|review file).{0,40}/);
+    assert.equal(found && found[0], null, file);
+    // A stop of another skill at a refused call waits for the second try too.
+    if (path.basename(path.dirname(file)) === 'running-a-workflow') continue;
+    const early = words.split('. ').filter((sentence) => /checks script/.test(sentence) &&
+      /\brefused\b/.test(sentence) && !/second try/.test(sentence));
+    assert.deepEqual(early, [], file);
+  }
+});
+
 test('end: a checks script that cannot run stops the run with fault.json, and no verdict', () => {
   const { spawnSync } = require('node:child_process');
   const ran = spawnSync(path.join(tmp, `no-script-${++folders}`, 'checks.cjs'), ['check', 'spec']);

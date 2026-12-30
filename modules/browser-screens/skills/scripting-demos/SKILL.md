@@ -66,10 +66,10 @@ each start; with exit 1, give none.
    - With another fault line, the first line of each fault is the fix: do "Start the author
      again", with those lines.
    - With 1, run `step end <step> failed`, and end as "Failures" lists.
-   - With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the path of
-     the review file, and count the start: for the first review of `script:<id>`, `starts
-     <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other review,
-     `starts <run> implement-plan-<id>-check-reviewer 2`, such as
+   - With no fault line, run `<skill folder>/checks.cjs step end <step> done` with no path
+     and no `--report`: it prints the path of the review file. Count the start: for the first
+     review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> 1`; with 1, and
+     for any other review, `starts <run> implement-plan-<id>-check-reviewer 2`, such as
      `implement-plan-scenario-2-check-reviewer`. For the review of a change after a failed
      `demo run` or review of its frames, it is only `starts <run>
      implement-plan-check-reviewer-<id>-run-<k> 7`. When a `starts` but the first exits with
@@ -79,10 +79,11 @@ each start; with exit 1, give none.
      the path of the review file. For `script:<id>`, add the line "Review the first demo
      script" and `<id>`; for a correction, the line "Review the change to a demo script" and
      the path of the script that passed. With `blocked`, run `step end <step> failed`, and
-     end as "Failures" lists. Run the same `step end` again for the review file, and do no
-     step 6 to 9 while it prints a line that starts with "Start check-reviewer" or "Fix the
-     blocking findings". With `changes-needed` and only non-blocking findings, after a
-     `starts` of `implement-plan-<id>-check-reviewer 2` or of
+     end as "Failures" lists. After any other review, run `step end <step> done` again, with
+     no path and no `--report`, and do no step 6 to 9 while it prints a line that starts with
+     "Start check-reviewer" or "Fix the blocking findings".
+     With `changes-needed` and only non-blocking findings, after a `starts` of
+     `implement-plan-<id>-check-reviewer 2` or of
      `implement-plan-check-reviewer-<id>-run-<k> 7` in this follow printed "This is the last
      start.", go on to step 6 with the script as reviewed. With any other `changes-needed`,
      do "Start the author again", with each finding quoted. Review a script that changes

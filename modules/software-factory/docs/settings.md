@@ -44,7 +44,7 @@ A recursive shell `grep` still reads all these files, so the search forms keep t
 exclusion: `--exclude='.env*'` in `skills/exploring-code/SKILL.md:76-78`, `--exclude-from`
 with `modules/core/skills/run-artifacts/secret-files.txt`, which contains `.env*`, in the
 `grep` form of `agents/acceptance-check-writer.md`, and `glob: "!.env*"` in
-`modules/core/skills/run-artifacts/SKILL.md:25`.
+`modules/core/skills/run-artifacts/SKILL.md:26`.
 
 ## The mockup scripts of designer
 

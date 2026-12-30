@@ -51,9 +51,10 @@ the one film of all scenarios, and the frames of `<id>` in `<id>/frames/`.
    <number>`, then do "The evidence".
 9. Do "The end", unless another section ended the run.
 
-When a call of the checks script exits with 2, is refused, or exits with 3 and no other rule
-here, stop the run as step 3 of "The review" lists, with the line of "Failures" for it. When a
-push of the film or of demo evidence is still refused after the third attempt, stop the run as
+When a call of the checks script is refused or exits with 2, and the second try that "Failures"
+of `running-a-workflow` lists does too, or when a call exits with 3 and no other rule here,
+stop the run as step 3 of "The review" lists, with the line of "Failures" for it. When a push
+of the film or of demo evidence is still refused after the third attempt, stop the run as
 "Failures" of `running-a-workflow` lists, with "The run could not push its demo evidence."
 
 ## The scripted runs
