@@ -416,7 +416,8 @@ targeted` with no path, the project's `test` command, takes the place of 2 to 4.
   1. At the first red of a call, make it once more with `--start`, which runs it on the
      commit before the change. In place of `run locked`, it is `run targeted '<path>'
      --start` with the path of the check. When it fails there in the same way, the change is
-     not the cause: start no developer for it.
+     not the cause: start no developer for it. When its last line says "The start commit gave
+     no answer.", the change is the cause.
   2. When the change is the cause, start the developer again with the red lines, twice at
      most, and make all calls again after each start.
   3. Still red: a call is red after the second of these starts.

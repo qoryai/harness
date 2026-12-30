@@ -12,7 +12,7 @@ member. An old question on that number is a question as any other.
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
 (`skills/workflow-plan-implementation/SKILL.md:62-63`,
-`skills/workflow-implement-plan/SKILL.md:406-410`). The planner follows each answer
+`skills/workflow-implement-plan/SKILL.md:412-416`). The planner follows each answer
 (`agents/build-planner.md:42-43`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:14-20`). An answered question is settled, also where
@@ -143,9 +143,9 @@ begin` gets the feedback as one more file, so a done plan does not replay.
 points of the newest verdict when it is `changes-requested` or `escalate` of Build, such as
 the review findings that stopped the push of the plan, without those that wait for a person. `fixes` and `changes` leave out the verdicts of
 `analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`, which build none of those
-points. The `go_back` points of a `resolve-conflicts` run that sent the work item back to
-Build come first, as those of a go-back. `analyze-feedback` ends `passed` in Build, so a point
-of the feedback reaches the planner through `changes`, not through `fixes`.
+points. The `go_back` points of a `resolve-conflicts` or `fix-failed-checks` run that sent the
+work item back to Build come first, as those of a go-back. `analyze-feedback` ends `passed` in
+Build, so a point of the feedback reaches the planner through `changes`, not through `fixes`.
 
 A member who picks "Undo this change" on such a record gets the approved words back. In the
 next run, `analyze-feedback` sorts the pick as a change of that criterion, when the run of
@@ -172,5 +172,5 @@ tick, note or answer still opens it.
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:286-291`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:289-294`), so the plan does not change for
 the new answer.

@@ -1774,12 +1774,11 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
 
 // Resolve conflicts and Fix failed checks each run their one workflow once, with no loop. Their
 // gate none approves the stage on passed, and on changes-requested too, which moves Deliver
-// back to Build by the then of Resolve conflicts. Fix failed checks has none. A run that ends
-// with questions makes the stage wait, and a run with no verdict escalates.
+// back to Build by the then of each. A run that ends with questions makes the stage wait, and a
+// run with no verdict escalates.
 test('Resolve conflicts and Fix failed checks on a qory stub: one run of their workflow', () => {
   assert.equal(movesDeliver('Resolve conflicts'), stageOf('Build').id);
-  assert.equal(processesOf(processOf()).find((one) => one.name === 'Fix failed checks').then,
-    undefined);
+  assert.equal(movesDeliver('Fix failed checks'), stageOf('Build').id);
   // A pull fetches the newest version of an output: the developer reads the newest answers.
   assert.deepEqual(stageOf('Resolve conflicts').outputs.map((one) => one.type), ['questions']);
   for (const [name, workflow] of [['Resolve conflicts', 'resolve-conflicts'],

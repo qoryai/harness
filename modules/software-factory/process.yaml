@@ -286,6 +286,8 @@ process:
             - type: questions
               required: false
           gate: {kind: none}
+      then:
+        changes-requested: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}
 artifact_types:
   - name: acceptance-criteria
   - name: verification

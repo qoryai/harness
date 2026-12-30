@@ -171,7 +171,7 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
     'After each new start of the developer, do steps 3 and 4 first.',
     'With no red call but `<own>` that may stay red, run in `.`, off the Fast track, `scope ' +
     '--plan --inputs <inputs>`, then `lock --verify`', 'When each exits with 0, the merge is ' +
-    'resolved. With a 1, take it back.');
+    'resolved. With a 1 from `scope`,', 'with a 1 from `lock --verify`, take it back.');
   assert.doesNotMatch(FLAT, /attempts?\b|Keep: |<resolved>/);
   assert.doesNotMatch(FLAT, /git (?:commit|rebase|merge --)|step begin|checks\.cjs freeze/);
 });
@@ -208,6 +208,16 @@ test('what no longer fits the base goes back to Build, and the run asks no quest
   inOrder(section('The base\'s side'), 'Once per merge, start the developer again',
     '"Keep the base\'s side where the work item no longer fits it."', 'go on with step 3.',
     'The second time, or with no line "No longer fits:" in its report, take the merge back.');
+  // Catches: a whole merge taken back for one place that needs a file outside the plan.
+  inOrder(section('A merge'), 'Take the merge back when this command prints a line before its ' +
+    'last line: ``` <skill folder>/checks.cjs paths markers',
+  'With `<before>`, when its two commands now print a path that `<files>`, `<before>` and ' +
+    '`<planned>` lack, do "The base\'s side".',
+  'When each exits with 0, the merge is resolved. With a 1 from `scope`, do "The base\'s ' +
+    'side", and with a 1 from `lock --verify`, take it back.');
+  inOrder(section('The base\'s side'), 'the lines of `scope` or the paths of step 4', 'For ' +
+    '`scope` and the paths, add "Undo your change to each of these paths: what needs it no ' +
+    'longer fits."', 'The second time,');
   // Catches: two points on one path, of two reports of the developer.
   inOrder(section('The end'), 'For the newest line "No longer fits: <path>: <what>" of each ' +
     'path on a merge that is resolved, keep the `go_back` point "This work item no longer fits ' +
@@ -504,7 +514,7 @@ test('the cases of the work item leave a test file of the base, and no other tes
 test('the commands find each path that only the session changed, with no conflict in it', () => {
   inOrder(section('A merge'), 'In another checkout than `.`, and on the Fast track, ' +
     '`<before>` are the paths that these two commands print', 'Start the developer with',
-  'with `<before>`, when its two commands now print a path that `<files>`, `<before>` and ' +
+  'With `<before>`, when its two commands now print a path that `<files>`, `<before>` and ' +
     '`<planned>` lack', 'With no red call but `<own>`');
   for (const checkout of ['.', '.qory/change-requests/shop-1']) {
     const top = fresh('work');

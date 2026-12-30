@@ -1146,11 +1146,17 @@ test('a step runs the tests of its touched files, and only one that failed befor
   const step = section(WORKFLOW, 'A step');
   inOrder(step, 'Add these lines: ``` Do "The tests of the touched files" of `running-checks` for ' +
     'each file that this step changes, also in an earlier attempt. No locked check is one of ' +
-    'these tests. ```', 'The targeted checks of a step:', 'Then, in each step, make the calls of ' +
+    'these tests. Name in your report each test file that stays red and that your change did not ' +
+    'break. ```', 'The targeted checks of a step:', 'Then, in each step, make the calls of ' +
     'item 2 alone of "The tests of the touched files" of `running-a-software-workflow`, for ' +
     'the lines of the newest report', 'none for a locked check, or for a path that a call of ' +
     'the list ran.', 'make it once more with `--start`, on the commit before the build, in ' +
-    'place of "A variable that is not set". When it fails there in the same way, it is not red.');
+    'place of "A variable that is not set". When it fails there in the same way, it is not red.',
+    // Catches: a repair that is held by a test file that was red before the work item.
+    'When a `run targeted` of the list is red, run `run targeted \'<path>\' --start --inputs ' +
+    '<inputs>` once in the step for each failed file that is the Check cell of a row and no locked ' +
+    'check. The call is not red when each failed file is such a file, exists on the start commit ' +
+    'and fails there in the same way, and the newest report of the agent names it.');
   contains(section(skill('running-a-software-workflow'), 'The tests of the touched files'),
     '2. `run targeted \'<path>\'` for each test file of those lines, one path per call.');
 

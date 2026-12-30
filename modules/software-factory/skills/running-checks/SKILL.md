@@ -14,6 +14,7 @@ section "Checks" of `running-a-workflow` describes, with these forms:
 ```
 <skill folder>/checks.cjs run targeted ['<path>'... | --row <n>]
     [--inputs <path> [--folder <name>]] [--artifacts <folder>] [--start]
+    [--failed '<path>']...
 <skill folder>/checks.cjs run lint [--inputs <path> [--folder <name>]]
     [--artifacts <folder>] [--start]
 <skill folder>/checks.cjs run types [--inputs <path> [--folder <name>]]
@@ -266,8 +267,31 @@ session with no step, the next call compares again, and the run stays red until 
 ends.
 
 No reason in a report excuses any other skipped test: one that the start commit does not
-skip, one in a file that the result file names and the start commit does not have, or one of a
-locked check, of a probe or of a new check of the step `checks` is always red.
+skip, one whose install on the start commit gave no result, one in a file that the result file
+names and the start commit does not have, or one of a locked check, of a probe or of a new
+check of the step `checks` is always red.
+
+### The packages of the start commit
+
+A copy of the start commit gets the installed packages of the checkout. When a `run targeted`
+is red there or has no result, also for skipped tests, the script makes a new copy, runs the
+project's install in it and runs the tests once more. That result counts, and the last line says
+"after its install". All of it is within the time limit of the check. When the last line says
+"The start commit gave no answer.", the install failed or ran out of time, or that commit lacks
+the test file: take the change as the cause.
+
+### Tests that were red before the fix
+
+Only the session of `fix-failed-checks` gives `--failed '<path>'`, once for each test file that
+a CI log names as failed. The script keeps the failed and skipped tests of the session's first
+call of the command, on its start commit and before any change. A test that failed or was
+skipped there too does not make a later call red, and in the first call only the named files
+count. The run prints the others below "Red before the fix, so these do not count:" and
+"Skipped before the fix, so these do not count:".
+
+Always red: a test whose file or name a CI log has, one in a named file, a locked check, a call
+with another exit status than the first one, and a call that wrote no results, such as after a
+crash or at its time limit.
 
 ### Files that a check changes
 

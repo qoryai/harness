@@ -33,8 +33,10 @@
 // the merge, and in fix-failed-checks it is HEAD (fixing). In both, in a folder with no targeted
 // command, or with no section of commands in the build plan, run targeted with no path runs the
 // test command of qory.yaml. The copy has the entries of the checkout that git ignores, such as
-// installed dependencies, but none under .qory. The last line says red or green as for the
-// checkout.
+// installed dependencies, but none under .qory. When run targeted is red or has no result there,
+// it runs once more in a new copy without the ignored folders, after qory.install in it, so with
+// the packages of that commit (installIn), and that result counts. The last line says red or
+// green as for the checkout.
 //
 // run targeted compares each skipped test with the start commit, or in a session with no step
 // and after a merge of the base with the base of the branch (skipBase): a test that is skipped
@@ -43,6 +45,12 @@
 // with --start, in the step checks, for lock (io.everySkip), and with none of these commits. In a
 // step of Build, a comparison that gave no answer is not tried again, and the finding asks for
 // the reason of each skip in the report, which the session reads (buildStep).
+//
+// With --failed <path>, once for each file whose tests a CI log names as failed, run targeted in
+// fix-failed-checks compares its failed and skipped tests with the session's first call of the
+// command (lib/red-before.cjs): one that was red there too, and that is in no such file and no
+// locked check, does not make the call red. A line lists the files of those tests, and with no
+// other red test the state is green. Elsewhere, and with no log, --failed changes nothing.
 //
 // In a Build session, a check that is green on the same state does not run again (reuse). It
 // always runs with --start, with --second-run, in the step checks and for lock.
@@ -67,7 +75,6 @@
 'use strict';
 
 const childProcess = require('node:child_process');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -114,6 +121,17 @@ function takeAgain(args) {
   return { again: set, rest };
 }
 
+// takeAll returns { values, rest }: the argument after each flag in args, and the others.
+function takeAll(args, flag) {
+  const values = [];
+  const rest = [];
+  for (let at = 0; at < args.length; at += 1) {
+    if (args[at] === flag) values.push(args[at += 1]);
+    else rest.push(args[at]);
+  }
+  return { values, rest };
+}
+
 // The number of a targeted row of the table, from 1.
 const ROW = /^[1-9][0-9]*$/;
 
@@ -154,6 +172,7 @@ module.exports = (lib) => {
   const locks = require('../lib/stored-locks.cjs')(lib);
   const putBack = require('../lib/put-back.cjs')(lib);
   const earlier = require('../lib/earlier-green.cjs')(lib);
+  const { redBefore, testId } = require('../lib/red-before.cjs')(lib);
 
   // hasDaemon reports whether the session of env has a Docker daemon: whether its socket, the
   // unix:// path of DOCKER_HOST or DOCKER_SOCKET, takes a connection within PROBE_MS. Only a
@@ -360,27 +379,63 @@ module.exports = (lib) => {
   // command from the checkout: targeted, lint, types and build exit 3, and run locked reads
   // the step results, from the home copy only.
   function run(io, kind, paths, given, artifacts, again = false, folder = undefined,
-    atStart = false, number = undefined) {
-    if (!atStart) return runIn(io, kind, paths, given, artifacts, again, folder, number, null);
-    let copy = null;
+    atStart = false, number = undefined, failed = []) {
+    if (!atStart) {
+      return runIn(io, kind, paths, given, artifacts, again, folder, number, null, failed);
+    }
+    const copies = [];
+    const copied = (...args) => copies[copies.push(startCopy(io, ...args)) - 1];
     try {
       return runIn(io, kind, paths, given, artifacts, again, folder, number,
         (here, read, name, merge) => {
-          copy = startCopy(io, here.top, merge ? merge.draft
-            : fixing(io, `run ${kind}`) ? here.commit : startOf(io, read, here, name));
-          return copy;
+          const commit = merge ? merge.draft
+            : fixing(io, `run ${kind}`) ? here.commit : startOf(io, read, here, name);
+          return { top: copied(here.top, commit), bare: () => copied(here.top, commit, true) };
         });
     } finally {
-      // An error of the removal is one line, and an error of the copy or the check stays.
-      const left = copy && secondRuns.removeCopy(copy, 'run --start');
+      removeCopies(io, copies, 'run --start');
+    }
+  }
+
+  // removeCopies removes the copies of who. An error of the removal is one line, and an error of
+  // the copy or the check stays.
+  function removeCopies(io, copies, who) {
+    for (const copy of copies) {
+      const left = secondRuns.removeCopy(copy, who);
       if (left) io.err.write(`${left}\n`);
     }
   }
 
+  // installOf returns qory.install of the inputs.json of the harness home of io, or '' for none
+  // and for a folder of --folder, whose packages no session installs.
+  function installOf(io, folder) {
+    const qory = folder === undefined ? starts.homeQory(io, 'run targeted') : null;
+    return (qory && repositorySettings.installOf(qory).install) || '';
+  }
+
+  // installIn runs command, the install of the session, at the top of copy, a copy of the start
+  // commit with no ignored folder, until deadline and never past the cap of the call. It returns
+  // { entry, cause }: entry for the record, and cause the reason of an install that failed or ran
+  // out of time, after which that commit gives no answer, else null.
+  function installIn(io, { copy, command, minutes, deadline, record }) {
+    const log = record.log('start-install');
+    const got = runner.fetch({ cwd: copy, when: 'on the start commit', command, minutes, log,
+      kind: 'install', env: io.env, minuteMs: io.minuteMs,
+      cap: Math.min(deadline, runner.capOf(io)), proc: io.proc, memoryEvents: io.memoryEvents });
+    const { exit, signal, timedOut, ms } = got.result;
+    return { entry: { command: secrets.shown(command, secrets.secretValues(io.env)), exit, signal,
+      timed_out: Boolean(timedOut), seconds: Math.round((ms || 0) / 1000),
+      log: path.basename(log) },
+    cause: got.state === 'green' ? null : timedOut
+      ? 'It ran until the time limit of the check.' : got.findings[0].at(-1) };
+  }
+
   // runIn runs the check of run. number is that of --row, or undefined. toStart is null, or with
   // --start a function of the checkout, the read of --inputs, the folder name and the merge of
-  // mergeOf that returns the copy at the start commit.
-  function runIn(io, kind, paths, given, artifacts, again, folder, number, toStart) {
+  // mergeOf that returns { top, bare }: the copy at the start commit, and a function that returns
+  // a new copy without the ignored folders. failed has the paths of --failed.
+  function runIn(io, kind, paths, given, artifacts, again, folder, number, toStart,
+    failed = []) {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
     const fromHome = kind === 'locked' && (starts.runId(io, 'run locked') || member);
@@ -422,8 +477,8 @@ module.exports = (lib) => {
     // While a merge of the base is in progress, and in fix-failed-checks, no push may lack a test.
     const tested = Boolean(merge) || fixing(io, `run ${kind}`);
     const plan = lib.readPlan(pinned, { none: true, folder: place.name, bare: tested });
-    const work = toStart ? git.checkout(Missing, { ...io,
-      cwd: toStart(here, read, place.name, merge) }, lib.runId) : here;
+    const copy = toStart && toStart(here, read, place.name, merge);
+    const work = copy ? git.checkout(Missing, { ...io, cwd: copy.top }, lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
     // targeted takes the test command of qory.yaml, which covers each path; on the fast track
@@ -497,7 +552,7 @@ module.exports = (lib) => {
       at: new Date().toISOString(),
     };
     let done = finish(io, record, base);
-    const where = `on ${toStart ? 'the start commit ' : ''}${short(work.commit)}` +
+    let where = `on ${toStart ? 'the start commit ' : ''}${short(work.commit)}` +
       `${changed.length ? ' with uncommitted changes' : ''}`;
     if (work.excluded) {
       return done('red', [work.excluded.split('\n')], `Ran no ${kind} command ${where}.`, {},
@@ -546,10 +601,57 @@ module.exports = (lib) => {
     record = newRecord(lib.artifactFolder(io));
     done = finish(io, record, base);
     let result;
+    // On the start commit, a path that it lacks has no answer, and neither has a run whose install
+    // there gave none.
+    let unanswered = false;
+    const noAnswer = (cause) => {
+      const findings = [['Take the change as the cause of the red test: the start commit gave ' +
+        'no answer.', cause]];
+      unanswered = true;
+      return { state: 'red', findings, reasons: findings.flat(), counts: null, skips: [],
+        reruns: [], results: [], failed: [], unknown: true };
+    };
+    // withInstall returns the results of tryIn(top, null), one per row, in the copy of --start.
+    // With a red row, or no result, it installs in a copy without the ignored folders, and the
+    // result of tryIn(that copy, results) counts for each such row.
+    const withInstall = (tryIn, rows) => {
+      const command = toStart && installOf(io, folder);
+      if (!command) return tryIn(work.top, null);
+      prepareOnce(io, work.top, minutes, `run ${kind}`, limit.minutes[FULL]);
+      let first;
+      try {
+        first = tryIn(work.top, null);
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+        // The app did not start, so no command ran.
+        first = rows.map(() => ({ state: 'red', result: {}, logs: [],
+          deadline: Date.now() + minutes * (io.minuteMs || 60000) }));
+      }
+      const red = first.filter((one) => one.state === 'red');
+      if (!red.length) return first;
+      const lost = (cause) => first.map((one) => (one.state === 'red'
+        ? { ...one, ...noAnswer(cause) } : one));
+      const deadline = Math.max(...red.map((one) => one.deadline));
+      if (Date.now() >= Math.min(deadline, runner.capOf(io))) {
+        return lost('No time was left for the install there.');
+      }
+      const bare = copy.bare();
+      const got = installIn(io, { copy: bare, command, minutes, record, deadline });
+      extra.start_install = got.entry;
+      if (got.cause) return lost(got.cause);
+      where += ' after its install';
+      return tryIn(bare, first).map((one, at) => one || first[at]);
+    };
     // In the step checks, a run of one new check on the start commit must fail a test.
     let designed = false;
     let mustFail = false;
-    if (kind === 'targeted' && !full) {
+    const before = failed.length && fixing(io, `run ${kind}`) ? redBefore(io, { failed,
+      top: work.top, base, commit: sessionStart(io, work.top) }) : null;
+    const lacks = toStart && kind === 'targeted'
+      ? paths.find((one) => !fs.existsSync(path.join(work.top, one))) : undefined;
+    if (lacks !== undefined) {
+      result = { ...noAnswer(`It has no ${quote(shown(lacks))}.`), result: {}, logs: [] };
+    } else if (kind === 'targeted' && !full) {
       const files = groups.map((one) => one.row.resultFile &&
         runner.relative(work.top, one.row.resultFile));
       if (!files.every(Boolean)) {
@@ -578,23 +680,35 @@ module.exports = (lib) => {
         : git.top(Missing, io.cwd, io.env));
       const base = toStart || io.everySkip || checksRunning(io) ? null
         : skipBase(io, read, here, place, given);
-      const ran = guarded(() => {
-        const all = withApp(io, app, top, minutes, `run ${kind}`, (env) =>
-          groups.map((one, at) => runner.targeted({ cwd: work.top, skipsLater: base !== null,
+      // tryIn runs each row in cwd, or with first, the results of the first try on the start
+      // commit, only its red rows, each until the deadline of its first try.
+      const tryIn = (cwd, first) => withApp(io, app, first ? cwd : top, minutes, `run ${kind}`,
+        (env) => groups.map((one, at) => (first && first[at].state !== 'red' ? null
+          : runner.targeted({ cwd,
+            skipsLater: base !== null || before !== null,
+            known: before ? before.known(shown(one.command)) : undefined,
             command: one.row.command, values: one.values, resultFile: files[at],
             format: one.row.format || 'none', rerun: one.row.rerun, minutes,
-            logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
+            deadline: first ? first[at].deadline : undefined,
+            logOf: (run) => record.log([...(first ? ['installed'] : []),
+              ...(several ? [at + 1] : []), run].join('-')), env,
             allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, words,
             minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc,
-            memoryEvents: io.memoryEvents, plugin: io.plugin })),
-        work.top, limit.minutes[FULL]);
+            memoryEvents: io.memoryEvents, plugin: io.plugin }))),
+        cwd, limit.minutes[FULL]);
+      const ran = guarded(() => {
+        const all = withInstall(tryIn, groups)
+          .map((one, at) => (before ? before.judged(one, shown(groups[at].command)) : one));
+        if (before && before.rows.length) extra.first_call = before.rows;
         if (!all.some((one) => one.skips.length)) return all;
+        if (base === null) return all.map((one) => withSkips(one, [], words, null, null));
         const step = buildStep(io);
         const known = skippedAtStart(io, { top: work.top, commit: base, name: place.name, record,
           step, minutes, full: limit.minutes[FULL], ran: all, paths, allowed, shown, app,
-          appTop: folder === undefined ? null : top,
+          appTop: folder === undefined ? null : top, install: installOf(io, folder),
           rows: groups.map((one, at) => ({ ...one.row, resultFile: files[at] })) });
         extra.start_skips = known.runs;
+        if (known.install) extra.start_install = known.install;
         return all.map((one, at) => withSkips(one, known.skipped[at], words,
           known.unsure[at], step ? { added: known.added[at],
             named: (skips) => namesOf(skips, shown).map((name) => quote(name)) } : null));
@@ -610,12 +724,15 @@ module.exports = (lib) => {
       result = guarded(() => {
         if (full) prepareOnce(io, work.top, minutes, `run ${kind}`, minutes);
         else installOnce(io, limit.minutes[FULL], `run ${kind}`);
-        return runner.fast({ cwd: work.top, kind: full ? 'test' : kind, verb: kind,
-          command: row.command, minutes, logOf: record.log, env: io.env,
+        const tryIn = (cwd, first) => [runner.fast({ cwd, kind: full ? 'test' : kind, verb: kind,
+          command: row.command, minutes, env: io.env,
+          deadline: first ? first[0].deadline : undefined,
+          logOf: first ? (run) => record.log(`installed-${run}`) : record.log,
           words: full ? runner.planWords('test', { key: FULL }) : undefined,
           resultFiles: full ? [...lib.resultFiles(io, work.top, place.name)] : [],
           minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc,
-          memoryEvents: io.memoryEvents });
+          memoryEvents: io.memoryEvents })];
+        return (full ? withInstall(tryIn, [row]) : tryIn(work.top, null))[0];
       });
     }
     extra.clean_after = stays(io, work, plan);
@@ -633,15 +750,20 @@ module.exports = (lib) => {
         `run with the other tests.\n${alone.slice(0, 3).map((one) => quote(shown(one)))
           .join(', ')}${alone.length > 3 ? ` and ${alone.length - 3} more ${units}` : ''} ` +
         'passed only when run alone.'] : [];
+    // past has the tests that were red before the fix, too.
+    const past = result.before || { failed: [], skipped: [] };
+    const wasSkipped = (result.old || []).length + past.skipped.length;
     const told = [
       counts ? `, ${plural(counts.tests, 'test')}` : '',
       flaky.length ? `, ${plural(alone.length, unit, units)} green only alone` : '',
-      result.old && result.old.length ? `, ${result.old.length} skipped as before` : '',
+      past.failed.length ? `, ${past.failed.length} failed as before` : '',
+      wasSkipped ? `, ${wasSkipped} skipped as before` : '',
     ].join('');
     // A red run that the checks step needs prints no finding: its failed test is the result
     // that the step needs.
     const as = designed ? ' The check failed a test, as a new check must before the build.'
-      : mustFail ? ' A new check must fail a test before the build.' : '';
+      : mustFail ? ' A new check must fail a test before the build.'
+        : unanswered ? ' The start commit gave no answer.' : '';
     // oldNames lists the file of each test that is skipped on the start commit too, or the name
     // of a test whose file the result file does not name.
     const old = result.old || [];
@@ -651,10 +773,24 @@ module.exports = (lib) => {
       : `these ${oldUnit}s`} in your report: ${plural(old.length, 'test')} ` +
       `${old.length === 1 ? 'is' : 'are'} skipped, as on the start commit.\n` +
       oldNames.map((one) => quote(one)).join('\n')] : [];
+    // Each file that was red before the fix, with the error of its first failed test.
+    const errorOf = (name) => {
+      const { message = '' } = past.failed.find((one) => namesOf([one], shown)[0] === name);
+      return message && !secrets.scanLine(message, values) ? `: ${lib.plainLine(message)}` : '';
+    };
+    const pastLines = [
+      ...(past.failed.length ? [['Red before the fix, so these do not count:',
+        ...namesOf(past.failed, shown).map((one) => `${quote(one)}${errorOf(one)}`)].join('\n')]
+        : []),
+      ...(past.skipped.length ? [['Skipped before the fix, so these do not count:',
+        ...namesOf(past.skipped, shown).map((one) => quote(one))].join('\n')] : []),
+    ];
     const what = number ? `${kind} row ${number}` : kind;
-    return done(result.state, designed ? [] : [...result.findings, ...flaky, ...oldLine],
+    return done(result.state, designed ? [] : [...result.findings, ...flaky, ...oldLine,
+      ...pastLines],
       result.state === 'none' ? `Ran ${what} ${where}: not run, ` +
-        `${plural(old.length, 'test')} skipped on the start commit too.`
+        (past.skipped.length ? `${plural(wasSkipped, 'test')} skipped before the fix too.`
+          : `${plural(old.length, 'test')} skipped on the start commit too.`)
         : `Ran ${what} ${where}: ${result.state}${told}.${as}`, {
       ...extra,
       ...(old.length ? { skipped_at_start: { tests: old.length, names: oldNames } }
@@ -670,8 +806,8 @@ module.exports = (lib) => {
       ...(result.results.length ? { result_files: result.results.map((one) =>
         path.basename(one)) } : {}),
     }, Boolean(result.unknown), [...(number ? [rowLine(io, number, row)] : []),
-      ...resultLines(result.state === 'red' ? result.failed.map((one) => path.basename(one))
-        : [])]);
+      ...resultLines(result.state === 'red' || past.failed.length
+        ? result.failed.map((one) => path.basename(one)) : [])]);
   }
 
   // mergeOf returns qory's merge of the base in the checkout here of the folder place, as
@@ -687,6 +823,17 @@ module.exports = (lib) => {
   function fixing(io, verb) {
     const qory = starts.homeQory(io, verb);
     return Boolean(qory) && isObject(qory.workflow) && qory.workflow.name === 'fix-failed-checks';
+  }
+
+  // sessionStart returns the commit of qory.start_commits, in the inputs.json of the harness
+  // home, for the checkout at top, or null.
+  function sessionStart(io, top) {
+    const list = (starts.homeQory(io, 'run targeted') || {}).start_commits;
+    const real = (one) => (isObject(one) && typeof one.path === 'string' &&
+      fs.existsSync(one.path) ? fs.realpathSync(one.path) : null);
+    const found = (Array.isArray(list) ? list : []).find((one) => real(one) ===
+      fs.realpathSync(top));
+    return found ? found.commit : null;
   }
 
   // startOf returns the start commit of here, the checkout of the folder name of the run, for
@@ -750,20 +897,22 @@ module.exports = (lib) => {
   // command of the row in one copy of that commit, with the files of those tests, or with every
   // path of the run when the result file does not name a file for each, until the deadline of the
   // row. Only a run that exits 0 with no failed test counts: a test tool also skips tests after a
-  // failure, in any file. A run that a record of the session has, with the same commit, folder and
-  // command, does not run again. It returns { skipped, runs, unsure, added }: skipped has for each
-  // row the testId of each test skipped at commit, runs the entries for the record, unsure for
-  // each row 'late' when no time was left, 'oom' when the run ran out of memory, 'red' when it
-  // gave no other answer, else null, and added for each row the files of its skipped tests that
-  // commit does not have. app and appTop start the app as for the checkout, in the copy when
-  // appTop is null.
+  // failure, in any file. A row whose first try there gave no such answer, with time left, runs
+  // once more in a copy without the ignored folders, after install, the command of installOf, in
+  // it (installIn). A run that a record of the session has, with the same commit, folder and
+  // command, does not run again. It returns { skipped, runs, unsure, added, install }: skipped has
+  // for each row the testId of each test skipped at commit, runs the entries for the record, unsure
+  // for each row 'late' when no time was left, 'oom' when the run ran out of memory, 'install' when
+  // the install gave no result, 'red' when it gave no other answer, else null, added for each row
+  // the files of its skipped tests that commit does not have, and install the entry of installIn,
+  // if it ran. app and appTop start the app as for the checkout, in the copy when appTop is null.
   // With step set, as buildStep returns it, a run with no answer is in runs too, with skipped
   // null, and is not tried again: with finished false, after a time-out or with no app, no run
   // starts at that commit for the folder; with finished true, none of the same command. A
   // session with no such step cannot explain a skip, so there each call tries again.
   // shortcut: a session can edit a record of .reports/runs/, as checksRunning says of the ledger.
   function skippedAtStart(io, { top, commit, name, record, step, minutes, full, ran, rows, paths,
-    allowed, shown, app, appTop }) {
+    allowed, shown, app, appTop, install }) {
     const added = ran.map(() => []);
     const wanted = ran.map((one, at) => {
       if (!one.skips.length) return null;
@@ -787,24 +936,34 @@ module.exports = (lib) => {
       const got = here.find((old) => old.command === one.command && Array.isArray(old.skipped));
       if (got) skipped[one.at] = got.skipped;
       const late = Date.now() >= ran[one.at].deadline;
-      if (!got) unsure[one.at] = late ? 'late' : 'red';
+      const lost = here.some((old) => old.install_failed &&
+        (old.finished === false || old.command === one.command));
+      if (!got) unsure[one.at] = lost ? 'install' : late ? 'late' : 'red';
       const tried = step && here.some((old) => old.finished === false ||
         (old.finished === true && old.command === one.command));
       return !got && !late && !tried;
     });
     if (!missing.length) return { skipped, runs, unsure, added };
-    let copy = null;
-    try {
-      copy = startCopy(io, top, commit);
-      withApp(io, app, appTop || copy, minutes, 'run targeted', (env) => {
-        for (const { at, there, values, command } of missing) {
+    const copies = [];
+    let installed;
+    // tryIn runs the rows of todo in the copy cwd, and returns those that need the install.
+    const tryIn = (cwd, todo, label, last) => {
+      const open = [];
+      withApp(io, app, appTop || cwd, minutes, 'run targeted', (env) => {
+        for (const one of todo) {
+          const { at, there, values, command } = one;
           const row = rows[at];
-          const got = runner.targeted({ cwd: copy, command: row.command, values,
+          const got = runner.targeted({ cwd, command: row.command, values,
             resultFile: row.resultFile, format: row.format || 'none', minutes,
-            logOf: () => record.log(`start-${at + 1}`), env, allowed: () => false, tests: there,
-            minuteMs: io.minuteMs, deadline: ran[at].deadline, proc: io.proc,
+            logOf: () => record.log(`${label}-${at + 1}`), env, allowed: () => false,
+            tests: there, minuteMs: io.minuteMs, deadline: ran[at].deadline, proc: io.proc,
             memoryEvents: io.memoryEvents, plugin: io.plugin, skipsLater: true });
           if (!got.counts || got.counts.mismatch || got.counts.failed || got.result.exit !== 0) {
+            if (!last && !got.timedOut) {
+              open.push(one);
+              continue;
+            }
+            unsure[at] = 'red';
             const oom = got.result.oomKilled;
             if (oom || got.timedOut) unsure[at] = oom ? 'oom' : 'late';
             if (step) runs.push({ commit, name, command, skipped: null, finished: !got.timedOut,
@@ -816,22 +975,40 @@ module.exports = (lib) => {
           unsure[at] = null;
           runs.push({ commit, name, command, skipped: skipped[at] });
         }
-      }, copy, full);
+      }, cwd, full);
+      return open;
+    };
+    try {
+      copies.push(startCopy(io, top, commit));
+      let open = missing;
+      try {
+        open = tryIn(copies[0], missing, 'start', !install);
+      } catch (error) {
+        // With no app, no command ran, and the install can be what it needs.
+        if (!install || !(error instanceof Missing)) throw error;
+      }
+      if (open.length) {
+        copies.push(startCopy(io, top, commit, true));
+        const got = installIn(io, { copy: copies[1], command: install, minutes, record,
+          deadline: Math.max(...open.map((one) => ran[one.at].deadline)) });
+        installed = got.entry;
+        if (got.cause) {
+          for (const { at, command } of open) {
+            unsure[at] = 'install';
+            runs.push({ commit, name, command, skipped: null, install_failed: true,
+              finished: !installed.timed_out });
+          }
+        } else tryIn(copies[1], open, 'installed', true);
+      }
     } catch (error) {
       // With no copy or no app, no test is known as skipped at commit, so each stays red.
       if (!(error instanceof Missing)) throw error;
       if (step) runs.push({ commit, name, skipped: null, finished: false });
     } finally {
-      const left = copy && secondRuns.removeCopy(copy, 'run targeted');
-      if (left) io.err.write(`${left}\n`);
+      removeCopies(io, copies, 'run targeted');
     }
-    return { skipped, runs, unsure, added };
+    return { skipped, runs, unsure, added, install: installed };
   }
-
-  // testId returns the SHA-256 of the file and the key of test, an entry of skips, as a record
-  // has it: a test name can hold a secret value.
-  const testId = (test) => crypto.createHash('sha256')
-    .update(JSON.stringify([test.file, test.key])).digest('hex');
 
   // namesOf returns the file of each test of skips once, or the name of a test whose file the
   // result file does not name, as shown shows it.
@@ -858,23 +1035,27 @@ module.exports = (lib) => {
       const others = fresh.filter((test) => !isNew(test));
       const findings = [
         ...(added.length ? [words.skipped(added.length)] : []),
-        ...(others.length ? [step ? words.unexplained(others.length, step.named(others))
+        ...(others.length ? [unsure === 'install' ? words.uninstalled(others.length)
+          : step ? words.unexplained(others.length, step.named(others))
           : unsure === 'oom' ? words.oom()
             : words.uncompared(others.length, unsure === 'late')] : []),
         ...one.findings];
       return { ...one, old, state: 'red', findings, reasons: findings.flat(),
         unknown: one.unknown || one.counts.failed === 0 };
     }
-    return { ...one, old, state: one.state === 'green' && old.length &&
-      old.length === one.counts.tests ? 'none' : one.state };
+    const all = old.length + (one.before ? one.before.skipped.length : 0);
+    return { ...one, old, state: one.state === 'green' && all && all === one.counts.tests
+      ? 'none' : one.state };
   }
 
   // startCopy writes a copy of the checkout at top, at commit, to a new folder of the system's
   // temporary folder, and returns that folder; run removes it. The copy has each entry that git
   // ignores in the checkout, such as installed dependencies, but none under .qory, and no
-  // untracked file that git does not ignore.
+  // untracked file that git does not ignore. With bare set, it has the ignored files alone, such as
+  // .env.local, and no ignored folder and no link: installed packages can hold paths of the
+  // checkout, and an install in the copy would then change it.
   // shortcut: it copies each ignored entry, build output too; copy fewer when a copy is too slow.
-  function startCopy(io, top, commit) {
+  function startCopy(io, top, commit, bare = false) {
     const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'qory-start-')));
     try {
       secondRuns.clone(io, top, folder, commit, 'Run --start again');
@@ -882,6 +1063,7 @@ module.exports = (lib) => {
         '--exclude-standard', '--directory'], 'Run --start in the checkout of the work',
       { env: io.env }).split('\0').filter(Boolean).map((one) => one.replace(/\/$/, ''));
       for (const rel of ignored.filter((one) => one !== '.qory' && !one.startsWith('.qory/'))) {
+        if (bare && !fs.lstatSync(path.join(top, rel)).isFile()) continue;
         fs.cpSync(path.join(top, rel), path.join(folder, rel), { recursive: true,
           verbatimSymlinks: true });
       }
@@ -977,11 +1159,14 @@ module.exports = (lib) => {
     return {
       state: red ? 'red' : ran.every((one) => one.state === 'none') ? 'none' : 'green',
       old: ran.flatMap((one) => one.old || []), findings, reasons: findings.flat(),
+      before: { failed: ran.flatMap((one) => (one.before ? one.before.failed : [])),
+        skipped: ran.flatMap((one) => (one.before ? one.before.skipped : [])) },
       counts: counted.length ? { tests: sum('tests'), failed: sum('failed'),
         skipped: sum('skipped') } : null,
       reruns: ran.flatMap((one) => one.reruns), logs: ran.flatMap((one) => one.logs),
       results: ran.flatMap((one) => one.results),
-      failed: ran.flatMap((one) => (one.state === 'red' ? one.failed : [])),
+      failed: ran.flatMap((one) => (one.state === 'red' || (one.before &&
+        one.before.failed.length) ? one.failed : [])),
       result: { exit: (red || ran[0]).result.exit, signal: (red || ran[0]).result.signal,
         timedOut: ran.some((one) => one.result.timedOut),
         oomKilled: ran.some((one) => one.result.oomKilled),
@@ -1679,11 +1864,19 @@ module.exports = (lib) => {
   return {
     run: {
       usage: ['run targeted [<path>... | --row <n>] [--inputs <path> [--folder <name>]] ' +
-        '[--artifacts <folder>] [--start]',
+        '[--artifacts <folder>] [--start] [--failed <path>]...',
         'run lint | run types | run build [--inputs <path> [--folder <name>]] ' +
         '[--artifacts <folder>] [--start]',
         'run locked [<criterion>...] [--second-run] [--inputs <path>] [--artifacts <folder>]'],
-      args: (io, kind, all) => {
+      args: (io, kind, given) => {
+        const { values: failed, rest: all } = takeAll(given, '--failed');
+        if (!failed.every((one) => typeof one === 'string' && lib.isTestPath(one))) {
+          return 'Give each --failed the path of a test file that a CI log names as failed.';
+        }
+        if (failed.length && (kind !== 'targeted' || all.includes('--start') ||
+          all.includes('--folder'))) {
+          return 'Give --failed only to run targeted, with no --start and no --folder.';
+        }
         const { value: number, rest: others } = takeValue(all, '--row');
         if (number !== undefined && kind !== 'targeted') return 'Give --row only to run targeted.';
         if (number === null || (number !== undefined && !ROW.test(number))) {
@@ -1712,7 +1905,8 @@ module.exports = (lib) => {
         }
         return args(io, kind, paths);
       },
-      run: (io, kind, all) => {
+      run: (io, kind, given) => {
+        const { values: failed, rest: all } = takeAll(given, '--failed');
         const { value: number, rest: others } = takeValue(all, '--row');
         const { value: folder, rest } = takeValue(others, '--folder');
         const { inputs, rest: other } = takeInputs(rest);
@@ -1720,7 +1914,7 @@ module.exports = (lib) => {
         const { set: atStart, rest: left } = takeFlag(more, '--start');
         const { again, rest: paths } = takeAgain(left);
         return run(io, kind, paths, inputs, artifacts, again, folder, atStart,
-          number && Number(number));
+          number && Number(number), failed);
       },
     },
   };
