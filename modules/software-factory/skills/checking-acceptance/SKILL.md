@@ -89,7 +89,7 @@ Change takes back what an earlier deliverable added.
    of your prompt, asks for that part. A part that is asked for and that the change does not
    do is a finding.
 9. A change that meets every criterion and builds every deliverable, with no finding of
-   step 7 or 8 or of the next section, gets an empty `findings` list.
+   step 4, 7 or 8 or of the next section, gets an empty `findings` list.
 
 ## The parts that a person asked for
 

@@ -4026,8 +4026,9 @@ test('a criterion stays true after later changes, and one reviewer finds a moved
   assert.ok(read('skills/checking-specs/SKILL.md').includes('Each criterion is one checkable ' +
     'statement that also stays true after later changes, none stated as met. One that compares ' +
     'the product with the product before the change, such as "nothing else changed", is a ' +
-    'finding. A criterion on a version names the lowest one, such as "4.2.0 or newer", which ' +
-    'is no difference from the version in its rule, in `## Track` or in a person\'s words.'));
+    'finding. A criterion on a move to a newer version names the lowest one, such as "4.2.0 ' +
+    'or newer", which is no difference from the version in its rule, in `## Track` or in a ' +
+    'person\'s words.'));
   assert.ok(read('skills/writing-acceptance-checks/SKILL.md').includes('For "The app runs ' +
     'version 4.2.0 or newer", the manifest has 4.2.0 or a newer version, and the running app ' +
     'reports the version of the manifest.'));
