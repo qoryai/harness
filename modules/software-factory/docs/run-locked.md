@@ -20,7 +20,7 @@ during which a process of the container ran out of memory is red, as
 [the environment of a check](check-runners.md#the-environment-of-a-check) describes.
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
-their commands, as `skills/checking-acceptance-checks/SKILL.md:31-121` lists. It reads
+their commands, as `skills/checking-acceptance-checks/SKILL.md:31-122` lists. It reads
 files and no run, so no check here looks at what code under test does to a locked file
 during a check.
 

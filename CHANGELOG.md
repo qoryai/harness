@@ -3278,6 +3278,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   back at once and the check is written again, also in the last review round. Before, the stage
   stopped there with the finding open, and a person had to start the run again. After 2 returns
   it still stops for a person.
+- An acceptance check that opens the app now takes the address of the project's test config when
+  `QORY_APP_ADDRESS` is not set, so it also runs with the project's documented test command.
+  When such a check passes before the change, it is locked as already met. Before, a check
+  could stop on a developer's computer because the variable was missing.
 - A review finding that something breaks or fails once the change is in use is now blocking, for
   every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
   change, such as an update of another package. It goes back to Build. Before, a finding that
