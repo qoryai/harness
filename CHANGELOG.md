@@ -5394,9 +5394,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- On Codex, an agent can update its report file with a patch, and write it in one patch with
-  other files that it may write. Before, the tool guard took only a patch that added the report
-  alone, and refused the others with "Write only your own report file".
+- On Codex, an agent can update its report file with a patch, write it in one patch with other
+  files that it may write, and name it by a relative path. Before, the tool guard took only a
+  patch that added the report alone by its absolute path, and refused the others with "Write only
+  your own report file".
 - A run no longer ends at the first `blocked` report of its questions writer: the questions
   writer starts once more with the cause. Before, a run stopped with "The run pushed the
   acceptance lock, but not its questions or replies." although the questions were written.

@@ -5303,6 +5303,66 @@ test('on Codex, a reviewer updates its step report and its review report by a pa
   for (const file of mine.slice(0, 2)) firstLine(as([`*** Delete File: ${file}`]), REPORT_ONLY);
 });
 
+test('on Codex, an agent writes its reports by a patch with a relative path', () => {
+  // Catches: a patch with .qory/artifacts/.reports/<name>-<n>.md refused with "Write only your
+  // own report file", and a relative path read from another folder than the cwd of the call.
+  const { reports, runFolder, call } = sessionSetup();
+  const name = 'code-reviewer';
+  const above = path.dirname(runFolder);
+  const from = (cwd, ...parts) => call({ ...codex('apply_patch',
+    { command: patchText(...parts) }, name), cwd });
+  const step = `${'a'.repeat(64)}.json`;
+  const mine = [path.join(runFolder, '.reports', `${name}-1.md`),
+    path.join(runFolder, '.step-reports', name, step), path.join(reports, `${name}.json`)];
+  for (const file of mine) {
+    const near = path.relative(above, file);
+    for (const [cwd, given] of [[above, near], [above, `./${near}`],
+      [path.dirname(file), path.basename(file)]]) {
+      assert.equal(from(cwd, addPart(given)), null, given);
+      assert.equal(from(cwd, updatePart(given)), null, given);
+      // The folder of the call decides: from another one, the path names another file.
+      assert.equal(typeof from(WORK, addPart(given)), 'string', given);
+    }
+    const base = path.basename(near);
+    const folder = path.dirname(near);
+    const added = path.relative(above, path.join(runFolder, 'a.md'));
+    // A path that is not plain, .//<path>, which is no absolute path, a delete and a move.
+    for (const part of [addPart(`${folder}/../${path.basename(folder)}/${base}`),
+      addPart(`./../${path.basename(above)}/${near}`), addPart(`${folder}//${base}`),
+      addPart(`${folder}/./${base}`), addPart(`././${near}`), addPart(`${near}/`),
+      addPart(`./${file}`), addPart(` ${near}`), [`*** Delete File: ${near}`],
+      [`*** Update File: ${added}`, `*** Move to: ${near}`, '@@', '-a', '+b'],
+      [`*** Update File: ${near}`, `*** Move to: ${added}`, '@@', '-a', '+b']]) {
+      assert.equal(typeof from(above, part), 'string', part[0]);
+      assert.equal(typeof from(above, addPart(near), part), 'string', part[0]);
+    }
+  }
+  const near = mine.map((file) => path.relative(above, file));
+  assert.equal(from(above, ...near.map(addPart), addPart(mine[0])), null);
+  // The reports of another agent, and another file beside its reports.
+  const other = 'spec-reviewer';
+  const theirs = near.map((file) => file.replaceAll(name, other));
+  firstLine(from(above, addPart(theirs[0])), 'Write only your own report file');
+  for (const file of [...theirs.slice(1), path.relative(above, path.join(runFolder, 'a.md'))]) {
+    firstLine(from(above, addPart(file)), REPORT_ONLY);
+    firstLine(from(above, addPart(near[0]), addPart(file)), REPORT_ONLY);
+  }
+  // The report of another agent through a linked folder, a report with a second link, and one
+  // that is a link.
+  for (const file of mine) fs.mkdirSync(path.dirname(file), { recursive: true });
+  const linked = path.join(runFolder, 'to-reports');
+  fs.symlinkSync(path.dirname(mine[0]), linked);
+  const through = path.relative(above, path.join(linked, `${other}-1.md`));
+  firstLine(from(above, addPart(through)), 'Write only your own report file');
+  for (const link of [fs.linkSync, fs.symlinkSync]) {
+    mine.forEach((file, at) => {
+      link(LOCKED, file);
+      assert.equal(typeof from(above, addPart(near[at])), 'string', near[at]);
+      fs.unlinkSync(file);
+    });
+  }
+});
+
 test('a report file with the role in place of the agent name is denied, with that name', () => {
   // Catches: a session that names the report of software-developer by its role developer, and
   // a deny that does not show the agent which name the guard reads.
