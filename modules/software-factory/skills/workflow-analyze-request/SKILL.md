@@ -85,11 +85,12 @@ run", with `--folder <name>`.
 
 Pass each agent the input file's path from the prompt, and each list of a report unchanged;
 pass a writer that starts again the lists of its newest report. Start every agent in the
-foreground, and wait for its report. Start every agent without the history of this session
-when your runtime offers that, such as with `fork_turns: "none"`. Pass each agent at each
-start the path of its report file with this line: "When a tool of yours writes files, write
-the report that you return, whole and unchanged, as a new file at <path> before you return,
-also when you stop as blocked."
+foreground, and wait for its report. When a wait for an agent has a time limit, set it to
+10 minutes. Start every agent without the history of this session when your runtime offers
+that, such as with `fork_turns: "none"`. Pass each agent at each start the path of its
+report file with this line: "When a tool of yours writes files, write the report that you
+return, whole and unchanged, as a new file at <path> before you return, also when you stop
+as blocked."
 
 When a call returns while its command still runs, wait for the end of that command, and do
 not start it again meanwhile.

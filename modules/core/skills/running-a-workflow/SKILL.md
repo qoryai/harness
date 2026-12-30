@@ -25,6 +25,7 @@ lists. From `<qory> work-item show`, take only `run.number`, `run.id`, `run.work
 ## Starting agents
 
 Start every agent in the foreground when your runtime offers that, and wait for its report.
+When a wait for an agent has a time limit, set it to 10 minutes.
 Never decide on a failure or end the run while an agent runs.
 
 Pass each agent the input file's absolute path from the prompt. When the pull prints a line

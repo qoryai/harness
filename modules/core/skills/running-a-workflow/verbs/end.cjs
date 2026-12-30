@@ -30,9 +30,8 @@ const { openQuestions, pointCheck, pointsType } = require('../types/points.cjs')
 const END_TRIES = 3;
 
 // The reason that end writes to fault.json in the outbox at the third failed check, as stops
-// lists, with finding, its first finding.
-const FAULT_UNFIXED = (finding) => 'The run stopped at the end check, because the session ' +
-  `could not fix this in ${END_TRIES} checks: ${finding}`;
+// lists. A person reads it; end prints the findings, which are for the session, in the log.
+const FAULT_UNFIXED = "The run stopped because it couldn't finish its own checks.";
 
 // agentOf returns the agent that a name of starts.json counts, or null: the name itself,
 // such as questions-reviewer, or the part after <workflow>-<n>-, such as questions-reviewer
@@ -721,7 +720,7 @@ function end(io, folder) {
   // after a finding of another kind.
   const missing = found.filter((one) => one.point === NOT_REVIEWED);
   const reason = missing.length ? NOT_REVIEWED(missing.map((one) => one.item))
-    : FAULT_UNFIXED(findings[0]);
+    : FAULT_UNFIXED;
   if (stops(Boolean(list.length || line)) && writeFault(fault, reason, CORE)) {
     return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
       `${END_TRIES}, so the run stops: wrote fault.json in the outbox, and the session ends ` +

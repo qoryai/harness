@@ -1747,7 +1747,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     module adds exits 3.
   - `checks.cjs panel --previous <file>` starts each reviewer with an open finding, also
     when no path of the change matches its paths. `checks.cjs findings round --previous
-    <file>` prints the open findings after the round, and its last line is `Checked <n>
+    <file>` prints the open findings after the round, and its last line but one is `Checked <n>
     reports and the suite result: <b> blocking, <k> non-blocking open findings; <c>
     closed.`
   - `review-implementation` records no verdict after the round: qory posts the reports and
@@ -3273,6 +3273,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A review ends with a line for the person who reads it, such as "The review found nothing that
+  blocks the change. 6 smaller findings are open." or "The review found 2 problems that
+  block the change." Before, it ended with "Checked 9 reports and the suite result: 0 blocking,
+  6 non-blocking open findings; 4 closed.", which is now the line before it.
+- A run that fails its end check three times stops with "The run stopped because it couldn't
+  finish its own checks." Before, the person read the finding, which is written for the agents.
+  The finding stays in the run's log.
 - A review finding that something breaks or fails once the change is in use is now blocking, for
   every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
   change, such as an update of another package. It goes back to Build. Before, a finding that
@@ -5461,6 +5468,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In a session on a member's computer, the skills now say what to do when "done" returns a red
+  full suite after the last step: start a new agent of the kind that builds the steps, run the
+  red tests, and call "done" again.
+- A main session waits for an agent up to 10 minutes at a time. Before, a session on Codex waited
+  10 seconds at a time, and each wait cost a model request.
 - On Codex, a reviewer can write its report when the path starts with `../`, such as
   `../home/agent/review-reports-2/code-reviewer.json` from the checkout. The same holds for each
   report file of an agent outside the checkout. Before, the tool guard refused the path with

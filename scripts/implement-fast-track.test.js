@@ -4125,7 +4125,7 @@ test('a review round runs with one reviewer on a work item with no build plan, a
   const clean = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
     w.suite);
   assert.equal(clean.status, 0, clean.out + clean.err);
-  assert.match(clean.lines.at(-1), /^Checked 1 report and the suite result: 0 blocking, 0 non-blocking open findings; 0 closed\.$/);
+  assert.match(clean.lines.at(-2), /^Checked 1 report and the suite result: 0 blocking, 0 non-blocking open findings; 0 closed\.$/);
   // A change that can alter what the product does is one blocking finding with the prefix.
   fs.writeFileSync(file, JSON.stringify({ reviewer: 'code-reviewer',
     findings: [PREFIX_FINDING] }));
@@ -4135,7 +4135,7 @@ test('a review round runs with one reviewer on a work item with no build plan, a
   assert.deepEqual(found.lines.slice(0, 2), [
     `Blocking finding of code-reviewer, src/orders.js:1: ${PREFIX_FINDING.point}`,
     `  Proof: ${PREFIX_FINDING.proof}`]);
-  assert.match(found.lines.at(-1), /^Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 0 closed\.$/);
+  assert.match(found.lines.at(-2), /^Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 0 closed\.$/);
   // A reviewer that wrote no report is one blocking finding too.
   fs.rmSync(file);
   const none = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',

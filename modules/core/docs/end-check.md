@@ -50,7 +50,7 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   output. Only a module in the list of `trusted-checks.json` can set the mark.
 - At its third failed check, after the case of `ends_without_verdict` below, and unless the
   session recorded a verdict other than `passed`, when `qory.outbox` gives an outbox folder
-  that takes the file, the end check writes `fault.json` there with the first finding and
+  that takes the file, the end check prints its findings and writes `fault.json` there with
   `module` `core`, so the run stops as a harness fault, and writes no `points.json` and
   sends no `escalate` (`skills/running-a-workflow/verbs/end.cjs`, `end`, `stops`). qory
   reads `fault.json` once the session ends, whatever verdict it recorded, so a recorded
