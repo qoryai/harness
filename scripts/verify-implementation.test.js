@@ -2989,14 +2989,16 @@ test('criteria-checker proves a criterion by the checks of the change request, o
     '- A failed check shows that something in it failed, not what. For a criterion that states ' +
       'what a command does, such as an install that succeeds, run that command in a copy and ' +
       'take its result: "`<command>` succeeded on this commit."',
-    '- For a part that cannot run here, such as an image build, run the same command in a copy, ' +
-      'check the files that run it, and state in the line what did not run here.',
-    '- A failed check makes a criterion `not_met` only when the criterion states that the checks ' +
-      'pass. The line names the failed check exactly as it is shown, and no other: "The check ' +
-      'e2e failed on this commit." With no name shown: "A check of the change request failed on ' +
-      'this commit."',
-    '- `not_met`: you found that a part does not hold, or a check of the change request failed, ' +
-      'as above. That you could not check it is no other reason.',
+    // Catches: a failed image build that counts for nothing, as Verify cannot run it.
+    '- For a part that cannot run here, such as an image build, run in a copy the commands of it ' +
+      'that can, such as its install, check the files that run it, and state in the line what ' +
+      'did not run here. When a check whose job is that part failed, the criterion is `not_met`.',
+    '- A failed check makes a criterion `not_met` only then, or when the criterion states that ' +
+      'the checks pass. The line names the failed check exactly as it is shown, and no other: ' +
+      '"The check e2e failed on this commit." With no name shown: "A check of the change request ' +
+      'failed on this commit."',
+    '- `not_met`: you found that a part does not hold, or a failed check counts, as above. ' +
+      'That you could not check it is no other reason.',
     'Else, when no source shows whether a part holds, write no entry for the criterion, and ' +
       'report `blocked` with what failed.',
     // Catches: a check that did not run read as passed.

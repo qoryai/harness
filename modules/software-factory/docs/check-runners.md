@@ -998,8 +998,9 @@ folder, 3e2d1c0b: ":
 The first two have a line `- <passed, no_result or failed>: <name>` for each check. After those
 of a failed result comes "Only failed checks are listed, and not what failed in them." The agent
 then runs the command that a criterion is about. A failed check makes a criterion `not_met` only
-when the criterion states that the checks pass. With more than 50 checks of a folder, the last
-line names the file with all of them, `.reports/change-checks.txt`
+when the criterion states that the checks pass, or when the job of the check is a part of the
+criterion that cannot run in Verify, such as an image build. With more than 50 checks of a
+folder, the last line names the file with all of them, `.reports/change-checks.txt`
 (`skills/running-a-software-workflow/verbs/change-checks.cjs`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,

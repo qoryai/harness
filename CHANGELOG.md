@@ -18,7 +18,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   project's CI. `checks.cjs change-checks` waits up to 60 minutes until they ended on the
   verified commit, and the criterion gets a line such as "The checks unit and e2e passed on this
   commit." When a check failed, a criterion that states that the checks pass is not met and goes
-  back to Build. This needs a Qory Apiary whose `GET work-item` has `change_requests`, and an
+  back to Build, and so does one with a part that only that check can run, such as an image
+  build. This needs a Qory Apiary whose `GET work-item` has `change_requests`, and an
   adapter that reports the checks. Without them, the run uses another proof, or stops as before.
 - A check that runs out of memory now says so: "Make the targeted command use less memory, such as
   with fewer tests at the same time, then run it again. It ran out of memory, and the system ended
@@ -5424,10 +5425,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - In Verify, a failed check of the change request makes a criterion "not met" only when the
-  criterion states that the checks pass. For a criterion that states what a command does, such as
-  an install that succeeds, the agent now runs that command in a copy of the work and takes its
-  result, with any package manager. Before, the tool guard refused such a command, and the work
-  went back to Build for a check that failed for another reason.
+  criterion states that the checks pass, or when the job of the check is a part of the criterion
+  that cannot run in Verify, such as an image build. For a criterion that states what a command
+  does, such as an install that succeeds, the agent now runs that command in a copy of the work
+  and takes its result, with any package manager. Before, the tool guard refused such a command,
+  and the work went back to Build for a check that failed for another reason.
 - On Codex, a reviewer can write its report when the path starts with `../`, such as
   `../home/agent/review-reports-2/code-reviewer.json` from the checkout. The same holds for each
   report file of an agent outside the checkout. Before, the tool guard refused the path with
