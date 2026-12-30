@@ -377,6 +377,49 @@ test('notes --files: <name>: <path> is the path in the folder of the run with th
   assert.match(notes(outside).lines.at(-1), NONE);
 });
 
+// inTarget writes the inputs.json of a run on the target example-org/web, whose id among the
+// destinations is TARGET, with the members of qory, and gives the home of run the role note
+// pnpm-packages as the module pnpm has it.
+const TARGET = 'tg_8k2m4n6p8q0r2s4t';
+function inTarget(run, qory = {}) {
+  const place = (name, collection) => ({ address: { path: `example-org/${name}`,
+    system: 'github.com' }, collection });
+  composed.writeInputs(path.join(run.home, 'inputs.json'), {
+    destinations: [{ id: 'tg_1a2b3c4d5e6f7g8h', target: place('api', '1001') },
+      { id: TARGET, target: place('web', '1002') }],
+    target: place('web', '1002'),
+    qory: { run_id: 'run_1', harness_extensions: {}, start_commits: [], start_artifacts: '',
+      ...qory } });
+  const skill = path.join(composed.folderOf('pnpm'), 'skills', 'pnpm-packages');
+  fs.symlinkSync(skill, path.join(run.home, 'skills', 'pnpm-packages'));
+  const front = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8');
+  fs.writeFileSync(path.join(run.home, 'role-notes.json'), JSON.stringify({ notes: [{
+    name: 'pnpm-packages', roles: ['agents/developer'],
+    paths: JSON.parse(/^paths: (.*)$/m.exec(front)[1]), module: 'pnpm', layer: 0 }] }));
+}
+
+test('notes --files: <id>: <path> with the id of the target of the run is the path in the ' +
+  'working folder', () => {
+  // Catches: a developer who moves a version without the role note of the package manager.
+  const run = setup({ files: [`${TARGET}: package.json`] });
+  inTarget(run);
+  const result = notes(run);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines[0], 'Role note: pnpm-packages (module pnpm), layer 0.');
+  assert.match(notesFile(result), /command lock-pnpm/);
+  // The id of another destination is no folder of the run.
+  const other = setup({ files: ['tg_1a2b3c4d5e6f7g8h: package.json'] });
+  inTarget(other);
+  assert.match(notes(other).lines.at(-1), NONE);
+  // A folder of qory.change_requests with the same name counts, not the working folder.
+  const same = setup({ files: [`${TARGET}: web`] });
+  inTarget(same, { change_requests: [{ ...FOLDERS[1], name: TARGET }] });
+  fs.mkdirSync(path.join(same.work, 'web'));
+  assert.match(notes(same).lines.at(-1), NONE);
+  fs.mkdirSync(path.join(same.work, FOLDERS[1].folder, 'web'), { recursive: true });
+  assert.match(notes(same).lines[0], /^Role note: pnpm-packages /);
+});
+
 test('notes --files: a folder matches the role notes of the files below it', () => {
   // A folder with a / at the end, as a Files cell of the build plan has it.
   const marked = setup({ files: ['tests/support/'] });

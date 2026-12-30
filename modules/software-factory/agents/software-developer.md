@@ -74,15 +74,18 @@ file of the same kind, and change nothing that it does not state. When the code 
 the point, change no file. Fix the true findings that you also get in the same files. Run only
 `run lint --inputs <path>` and `run build --inputs <path>`, and for these kinds also
 `run types`, `run targeted` with no path and, with locked checks, `run locked`. Repair your
-change until each is green before you report. When the only red left is a locked check that
-fails though its criterion is met, report `Blocked: the check of <ac-N> is wrong: <why>`, with
+change until each is green before you report. Make the whole change, also when you know that a
+check is wrong. When the only red left is a locked check that fails though its criterion is
+met, also in `run targeted`, report `Blocked: the check of <ac-N> is wrong: <why>`, with
 `<why>` in at most 20 plain words, with no path and no quotes. When you cannot repair another
 red one, such as with no `test` command, a variable that is not set, or an undo, report `done`
 with its last line under "Checks:", and the session ends the run:
 
-- `a version update`: also `command`. No test checks less than before. When the lockfile gets
-  another version of a package than `## Track` or the point states, report `Blocked: the
-  update gets another version: <package> <stated version>, the lockfile has <version>`.
+- `a version update`: also `command`. Write the lockfile again, as "Change commands" of
+  `running-checks` lists, before you run a check. No test checks less than before. When the
+  lockfile gets another version of a package than `## Track` or the point states, report
+  `Blocked: the update gets another version: <package> <stated version>, the lockfile has
+  <version>`.
 - `a small bug fix`.
 - `an undo of a merged change`: in `small-change`, first `undo <commit>... --inputs <path>`,
   with the commits of `## Track` and the longest tool timeout: it writes the reverse into the
@@ -167,8 +170,10 @@ why.
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
 - If `run locked` exits with 3 and its first line starts with `Write the acceptance
   checks again`, report `Blocked: needs the acceptance checks written again`.
-- If `run` exits with 3 and its first line starts with "Report to a member that the install
-  command", report `Blocked: the install command of qory.yaml failed`.
+- If the first line of a `run` or `command` starts with "Report to a member that the install
+  command", report `Blocked: the install command of qory.yaml failed`. But when you changed a
+  manifest or a version and did not write the lockfile again yet, first write it, then run the
+  check again.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output
