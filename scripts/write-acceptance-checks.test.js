@@ -5005,6 +5005,28 @@ test('a check shares no folder, file or port with a test file that runs at the s
     'listens on, with another test file, is such a finding too. A check that compares');
 });
 
+test('a check compares with no state before the change, and passes after later changes', () => {
+  // Catches: a check with a copy of the state before the change, which fails at the next update
+  // of any package, and a writer or a reviewer that keeps such a check.
+  const writing = skill('writing-acceptance-checks');
+  says(oneLine(section(writing, 'What a check tests')), '- A check asserts what the product ' +
+    'does, so it also passes after later ordinary changes of the project, such as an update of ' +
+    'another package. It compares with no copy, hash or count of the state before the change, ' +
+    'and asserts a version as the lowest one. When only such a comparison can show a ' +
+    'criterion, report `Blocked: needs a change to criterion <ac-N>: <the change>`.');
+  says(oneLine(section(writing, 'The draft in change mode')), 'A line on a check that a later ' +
+    'ordinary change makes fail weakens nothing: write that check again.');
+  const review = oneLine(section(CHECKING, 'Review of the checks'));
+  says(review, 'A check that a later ordinary change of the project makes fail, such as an ' +
+    'update of another package, is such a finding: one that compares with a copy, a hash or a ' +
+    'count of the state before the change, or with an exact version in place of the lowest ' +
+    'one. A "Fix first:" line on such a check weakens no criterion.');
+  // The lowest version of a criterion is no weaker check, in no review.
+  says(review, 'A version asserted as the lowest one does not differ from its criterion.');
+  says(oneLine(section(skill('judging-criteria'), 'Review of the matrix')), 'A check that ' +
+    'asserts the version of the criterion as the lowest one asserts its outcome.');
+});
+
 test('no rule of check-reviewer or of the writer asks to list a helper in the lock', () => {
   // Catches: a rule of the reviewer or of the writer that asks to list a helper in the lock,
   // which `lock` refuses with the line of the schema, so that the writer and the reviewer loop.

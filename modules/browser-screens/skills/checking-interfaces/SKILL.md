@@ -73,8 +73,9 @@ is the built screen.
 
 ## Blocking in this area
 
-- `blocking`: a person cannot do what an acceptance criterion asks, at a width that a
-  picture shows or in a state of step 4; a control, text or state of the approved mockup
-  that is missing or different on the built screen.
-- `non-blocking`: each other finding of steps 3 to 5.
+- `blocking`: a person cannot do what an acceptance criterion asks, or, because of the
+  change, something else that they do on the screen, at a width that a picture shows or in a
+  state of step 4; a control, text or state of the approved mockup that is missing or
+  different on the built screen.
+- `non-blocking`: each other finding of steps 3 to 5, such as how a part looks.
 - No finding: spacing, colour and taste.

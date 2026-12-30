@@ -175,6 +175,13 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
   // The core definition of blocking, in words of any kind of work.
   assert.ok(REVIEWING.replace(/\s+/g, ' ').includes('the finding breaks what the work item ' +
     'asks for, loses data, opens a security hole or fails a required check.'));
+  // Catches: a finding that something will break once the change is in use, which waits for a
+  // person as non-blocking.
+  assert.ok(REVIEWING.replace(/\s+/g, ' ').includes('- Also `blocking`: because of the change, ' +
+    'something that people or the project use breaks or fails once the change is in use, with ' +
+    'an input that people or systems ordinarily give, or at the next ordinary change of the ' +
+    'project. The proof, a `failing input` or a `failing check`, names that input or that next ' +
+    'change, and what then fails.'));
   // The examples of the report quote words or lines, not code.
   assert.ok(!/the code/.test(REVIEWING), 'reviewing-changes has the words "the code"');
   // Each reviewer of a change caps its report as the format does.
