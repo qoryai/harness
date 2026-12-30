@@ -5190,6 +5190,119 @@ test('no agent writes the report file of another agent', () => {
   assert.equal(call(claude('Write', { file_path: other, content: 'clean\n' })), null);
 });
 
+// patchText returns the text of a patch with the parts, each the lines of one header, and addPart
+// and updatePart return the part that adds or updates file.
+const patchText = (...parts) => ['*** Begin Patch', ...parts.flat(), '*** End Patch', '']
+  .join('\n');
+const addPart = (file) => [`*** Add File: ${file}`, '+x'];
+const updatePart = (file) => [`*** Update File: ${file}`, '@@', ' a', '-b', '+c'];
+
+test('on Codex, an agent adds or updates its report by a patch, also beside other files', () => {
+  // Catches: a patch that updates the report of its agent, or adds it beside another file that
+  // the agent may write, refused with "Write only your own report file".
+  const { home, runFolder, call } = reportSetup();
+  const reports = path.join(runFolder, '.reports');
+  fs.mkdirSync(reports);
+  for (const name of ['acceptance-check-writer', 'walkthrough-writer']) {
+    fs.writeFileSync(path.join(home, 'codex', 'agents', `${name}.toml`),
+      `name = "${name}"\n`);
+  }
+  fs.writeFileSync(path.join(home, 'modules', 'extra', 'agents', 'walkthrough-writer.md'),
+    '---\nname: walkthrough-writer\nwrites: [walkthrough.md]\n---\n\nText.\n');
+  const as = (name, ...parts) => call(codex('apply_patch', { command: patchText(...parts) }, name));
+  const mine = (name, n = 2) => path.join(reports, `${name}-${n}.md`);
+  const lock = path.join(runFolder, 'acceptance-lock.json');
+  const start = 'Write only your own report file';
+  for (const name of ['questions-writer', 'code-explorer', 'spec-reviewer', 'walkthrough-writer',
+    'acceptance-check-writer']) {
+    fs.writeFileSync(mine(name), 'a\nb\n');
+    assert.equal(as(name, updatePart(mine(name))), null, name);
+    assert.equal(as(name, [...updatePart(mine(name)), '*** End of File']), null, name);
+    assert.equal(as(name, addPart(mine(name)), addPart(mine(name, 3))), null, name);
+  }
+  // Beside its report, each other file has the rules that it has alone.
+  const writer = 'acceptance-check-writer';
+  const report = mine(writer);
+  for (const part of [addPart(lock), updatePart(lock), addPart(path.join(WORK, 'src', 'b.ts'))]) {
+    assert.equal(as(writer, part, addPart(report)), null, part[0]);
+    assert.equal(as(writer, updatePart(report), part), null, part[0]);
+  }
+  firstLine(as(writer, addPart(LOCKED), addPart(report)), 'Leave the locked file as it is');
+  firstLine(as(writer, addPart(report), addPart(path.join(reports, 'starts.json'))),
+    'Write no file under .reports/');
+  firstLine(as(writer, addPart(report), addPart(path.join(WORK, '.qory', 'build', 'x.json'))),
+    'Leave .qory/build/ as it is');
+  firstLine(as(writer, addPart(report), addPart(path.join(runFolder, '.step-reports',
+    'check-reviewer', `${'a'.repeat(64)}.json`))), 'Leave .step-reports/ as it is');
+  const scoped = 'walkthrough-writer';
+  const walkthrough = path.join(runFolder, 'walkthrough.md');
+  assert.equal(as(scoped, addPart(walkthrough), addPart(mine(scoped))), null);
+  firstLine(as(scoped, addPart(lock), addPart(mine(scoped))), 'Write only walkthrough.md');
+  for (const name of ['code-explorer', 'spec-reviewer']) {
+    for (const file of [lock, path.join(WORK, 'src', 'b.ts')]) {
+      firstLine(as(name, addPart(mine(name)), addPart(file)), REPORT_ONLY);
+    }
+  }
+  // The report file of another agent, a delete and a move stay refused, also beside its report.
+  const other = mine('shape-reviewer');
+  const added = path.join(runFolder, 'a.md');
+  const moved = (from, to) => [`*** Update File: ${from}`, `*** Move to: ${to}`, '@@', '-a', '+b'];
+  for (const name of [writer, 'questions-writer', 'code-explorer', 'spec-reviewer']) {
+    const file = mine(name);
+    for (const part of [addPart(other), updatePart(other), [`*** Delete File: ${other}`],
+      moved(added, other), moved(other, added), [`*** Delete File: ${file}`], moved(added, file),
+      moved(file, added), moved(file, mine(name, 3)), moved(file, other),
+      // A header that Codex reads after it trims the line, and a path that is not plain.
+      [` *** Add File: ${file}`, '+x'], [`*** Add File: ${file} `, '+x'],
+      addPart(`${reports}/../.reports/${name}-2.md`)]) {
+      const next = addPart(mine(name, 4));
+      for (const parts of [[part], [next, part], [part, next]]) {
+        assert.equal(typeof as(name, ...parts), 'string', `${name}: ${parts.flat().join(' | ')}`);
+      }
+    }
+    firstLine(as(name, addPart(file), addPart(other)), start);
+    firstLine(as(name, [`*** Delete File: ${file}`]), start);
+    // A line that is no header the guard knows, and a patch with no plain start.
+    firstLine(as(name, ['*** Environment ID: x'], addPart(file)), start);
+    firstLine(call(codex('apply_patch', { command: `\n${patchText(addPart(file))}` }, name)),
+      start);
+    firstLine(as(name, [`*** Add File: ${file}`, '+x\r']), start);
+    // A report with a second link, one that is a link, and one through a linked folder.
+    const [hard, soft, folder] = [mine(name, 5), mine(name, 6), path.join(runFolder, `to-${name}`)];
+    fs.linkSync(LOCKED, hard);
+    fs.symlinkSync(LOCKED, soft);
+    fs.symlinkSync(reports, folder);
+    for (const link of [hard, soft]) {
+      for (const part of [addPart(link), updatePart(link)]) {
+        firstLine(as(name, part), start);
+        firstLine(as(name, addPart(file), part), start);
+      }
+    }
+    firstLine(as(name, updatePart(path.join(folder, path.basename(other)))), start);
+    fs.unlinkSync(hard);
+  }
+});
+
+test('on Codex, a reviewer updates its step report and its review report by a patch', () => {
+  // Catches: the form of one Add File kept for the reports that only a reviewer writes.
+  const { reports, runFolder, call } = sessionSetup();
+  const as = (...parts) => call(codex('apply_patch', { command: patchText(...parts) },
+    'code-reviewer'));
+  const name = `${'a'.repeat(64)}.json`;
+  const steps = path.join(runFolder, '.step-reports');
+  const mine = [path.join(steps, 'code-reviewer', name), path.join(reports, 'code-reviewer.json'),
+    path.join(runFolder, '.reports', 'code-reviewer-1.md')];
+  for (const file of mine) assert.equal(as(updatePart(file)), null, file);
+  assert.equal(as(...mine.map(addPart)), null);
+  for (const other of [path.join(steps, 'spec-reviewer', name),
+    path.join(reports, 'spec-reviewer.json'), path.join(runFolder, 'notes.md')]) {
+    firstLine(as(...mine.map(addPart), updatePart(other)), REPORT_ONLY);
+  }
+  // With two spaces, the path starts with a space, so it is another file.
+  firstLine(as([`*** Add File:  ${mine[0]}`, '+x']), REPORT_ONLY);
+  for (const file of mine.slice(0, 2)) firstLine(as([`*** Delete File: ${file}`]), REPORT_ONLY);
+});
+
 test('a report file with the role in place of the agent name is denied, with that name', () => {
   // Catches: a session that names the report of software-developer by its role developer, and
   // a deny that does not show the agent which name the guard reads.

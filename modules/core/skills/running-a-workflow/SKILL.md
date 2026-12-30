@@ -61,11 +61,11 @@ After "Nothing pulled", the run is alone, with no number.
 
 - After each start of the writer, compare its lists "What only a person can settle" and
   "Decided" with those that the questions writer last got, `none` before its first start.
-  When they differ, start ${qory:agents/questions-writer} with the input file's path, the
-  artifact folder, the run's number and the newest lists; when either list is not `none`,
-  the questions changed. Then start ${qory:agents/questions-reviewer} with the same. When
-  `questions` has a version, also give it at each start the lines that `compare` prints then
-  for `questions.json`.
+  When they differ, copy `questions` as "Copy the newest version" lists, then start
+  ${qory:agents/questions-writer} with the input file's path, the artifact folder, the run's
+  number and the newest lists; when either list is not `none`, the questions changed. Then
+  start ${qory:agents/questions-reviewer} with the same. When `questions` has a version, also
+  give it at each start the lines that `compare` prints then for `questions.json`.
 - After the push of `<output>`, when the questions changed, take the time, as
   `run-artifacts` or "Push only what changed" lists, with `--into <folder>/questions.json`,
   and again after each later start of the questions writer. Then run
@@ -119,6 +119,10 @@ A start that fails and a report with `blocked` end the run with a line of this s
 is `clean` or `changes-needed`, and every other agent's is `done`. A finding has `person` or
 `writer`, `direction` or `no direction`, and `break` or `no break`; `sentence` comes only
 with `writer`, `no direction` and `no break`.
+
+When the questions writer reports `blocked` and its "Blocked:" line has no case in your
+skills but "Any other case", start it once more with that line quoted. Only when it reports
+`blocked` again does the run end.
 
 When your runtime cannot start agents, push nothing, and end as "Points" lists, with one
 `run_again` point. Its text is "The <agent> did not start on
@@ -190,14 +194,15 @@ section lists, here or in your workflow's skill, keeps its words and is the text
 such as "replies to review comments" for `review-comments`, or the words that your
 workflow's skill lists.
 
-For each `answer` point, start ${qory:agents/questions-writer} with the input file's path,
-the artifact folder, the run's number, the writer's newest list "Decided", and its list
-"What only a person can settle" with one item more per point: "Add:" and what only a person
-can settle, with the finding or the "Blocked:" line quoted as the source. Start no review
-for these items. The point's `question` is the id that its report lists under "Added:". Push
-the questions as "Questions and replies" lists, before the verdict, also when you push no
-<output>: the time is then that of `time` with no type, also with `--into`.
-When any of this fails, write the point with `run_again` and no `question`.
+For each `answer` point, copy `questions` as "Copy the newest version" lists, then start
+${qory:agents/questions-writer} with the input file's path, the artifact folder, the run's
+number, the writer's newest list "Decided", and its list "What only a person can settle" with
+one item more per point: "Add:" and what only a person can settle, with the finding or the
+"Blocked:" line quoted as the source. Start no review for these items. The point's `question`
+is the id that its report lists under "Added:". Push the questions as "Questions and replies"
+lists, before the verdict, also when you push no <output>: the time is then that of `time`
+with no type, also with `--into`. When any of this fails, write the point with `run_again`
+and no `question`.
 
 Write `points.json` at the top of the artifact folder, in place of any that exists, and
 never push it. With no artifact folder, write it in `/tmp/qory-artifacts` where that folder
@@ -463,7 +468,8 @@ has files, write their paths to `<folder>/.notes/<agent>-files.txt`, one per lin
 top of the working folder, and add `--files <that file>`. Write a file of another folder of
 the run as `<name>: <path>`, with the folder's `name` from `qory.change_requests` of the
 input file. When the work is the whole working folder, add `--tree` in place of `--files`,
-and `--inputs <input file>` after it when the workflow reads the working folder only for a
-run with a target. Add `--ranked` after `--files <that file>` only when the workflow says
-so. Pass the notes file's absolute path, on its last line, to the agent, and tell it to read
-that file first.
+and `--inputs <input file>` after it only where your workflow's skill writes it. The work of
+the questions writer, the questions reviewer and the reply writer is no folder: run `notes`
+with their name alone, also with the line "Working folder: read". Add `--ranked` after
+`--files <that file>` only when the workflow says so. Pass the notes file's absolute path, on
+its last line, to the agent, and tell it to read that file first.

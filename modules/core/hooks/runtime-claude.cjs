@@ -30,6 +30,8 @@ const fixtures = {
   named: (name, home, options) => fixtures.who(`harness:${name}`, options),
   write: (file) => ({ tool_name: 'Write', tool_input: { file_path: file, content: 'x' },
     tool_use_id: 'toolu_w' }),
+  edit: (file) => ({ tool_name: 'Edit', tool_use_id: 'toolu_e',
+    tool_input: { file_path: file, old_string: 'x', new_string: 'y' } }),
   shell: (command) => ({ tool_name: 'Bash', tool_input: { command }, tool_use_id: 'toolu_b' }),
   // agent returns a call that starts an agent, in the background when background is true.
   agent: (background) => ({ tool_name: 'Agent', tool_use_id: 'toolu_a',

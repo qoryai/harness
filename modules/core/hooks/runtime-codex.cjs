@@ -78,6 +78,8 @@ const fixtures = {
   },
   write: (file) => ({ tool_name: 'apply_patch', tool_use_id: 'call_w',
     tool_input: { command: `*** Begin Patch\n*** Add File: ${file}\n+x\n*** End Patch\n` } }),
+  edit: (file) => ({ tool_name: 'apply_patch', tool_use_id: 'call_e', tool_input: {
+    command: `*** Begin Patch\n*** Update File: ${file}\n@@\n-x\n+y\n*** End Patch\n` } }),
   shell: (command) => ({ tool_name: 'Bash', tool_input: { command }, tool_use_id: 'call_b' }),
   // Codex has no agent in the background, so there is no fixture agent. args returns the
   // arguments of the entry file after its path: none.

@@ -89,8 +89,9 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
 
 1. After the artifact pull, run `checks.cjs resume` once.
 2. Before each step, run `checks.cjs step begin <id> <workflow> --inputs <path> <file>...`
-   with the step id, the run's `in/inputs.json`, the step's data
-   files, and `--folder <name>` for another folder, also on its `step end`.
+   with the step id, the run's `in/inputs.json` and the step's data files. For another folder,
+   add `--folder <name>` here and to its `step end`. Give `step end` no `--inputs`, unless your
+   workflow's skill writes it there.
    - "Replay <id>": push nothing, read the report above, and go on.
    - "Run <id> as pass <N>": start the step's agent.
    - A git command, or "Run the git command below" over a `git -C` line: run it, then
@@ -206,7 +207,8 @@ Second why: <explanation>
 `<question>`, `<title>` and `<explanation>` are the `question` and the `second`, else the
 `undo`, of the kind in `change-kinds.json` of this skill's folder or `change-records.json`
 of `running-a-workflow`, with `<ID>` the criterion id in upper case and `<words>` its first
-sentence without its full stop, or the answer. The kinds:
+sentence without its full stop, or the answer. The line "Record:" becomes a title:
+shorten it to at most 200 characters. The kinds:
 
 - `criterion`: a criterion met another way, or reworded by the planner.
 - `demo`: one more record for a reworded criterion that a demo checks, `<about>`

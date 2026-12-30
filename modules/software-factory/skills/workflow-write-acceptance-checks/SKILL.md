@@ -77,14 +77,14 @@ the questions writer with the artifact folder and the time.
      id in upper case and the first sentence of the criterion, without its full stop, in
      quotes, such as `AC-4, "Each customer gets a corrected reply"`. While the text or the
      `fix` has more than 500 characters, cut the quote to its first 8 words and "...".
-3. Run `step begin checks write-acceptance-checks` with the `acceptance-criteria.json` and
-   the build plan of step 2, or on the fast track the `proposal.md`, as its files. When
-   `changes` printed "Causes of the run:", write that line and the "Fix first:" lines under
-   it to `<folder>/.notes/check-causes.txt`. After them, for each entry of `inputs` of
-   `work-item show` whose `from` is `return`, in their order, write the line `Went back: <id>`,
-   with the `id` of its `version`. Add this file to the files, so that a new cause or a new
-   return runs a done step again. With "Replay checks", start no agent, push nothing, and go
-   to "The end".
+3. Run `step begin checks write-acceptance-checks --inputs <inputs> <file>...`, with the
+   `acceptance-criteria.json` and the build plan of step 2, or on the fast track the
+   `proposal.md`, as its files. When `changes` printed "Causes of the run:", write that line and
+   the "Fix first:" lines under it to `<folder>/.notes/check-causes.txt`. After them, for each
+   entry of `inputs` of `work-item show` whose `from` is `return`, in their order, write the line
+   `Went back: <id>`, with the `id` of its `version`. Add this file to the files, so that a new
+   cause or a new return runs a done step again. With "Replay checks", start no agent, push
+   nothing, and go to "The end".
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.
