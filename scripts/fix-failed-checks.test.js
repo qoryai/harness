@@ -417,8 +417,8 @@ test('the developer knows the workflow and its calls with no path', () => {
     'software-developer.md'), 'utf8'));
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
   assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path on the fast track or when ' +
-    'the session gives it, but in fix-failed-checks on both tracks with the paths that the session ' +
-    'gives, with `--row <n>` only when the session gives it'));
+    'the session gives it, but in fix-failed-checks also on the fast track with the paths that the ' +
+    'session gives, with `--row <n>` only when the session gives it'));
   assert.ok(agent.includes('and, for an undo or when the session gives it, `diff`.'));
 });
 
@@ -431,7 +431,7 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
     'single quotes.', 'For each check with no call that is red, timed out or says "not run"',
   'those in `.`, with no `\'` in the path, that the newest acceptance lock in `<start>`, if ' +
     'any, does not list, each matched by exactly one `targeted` row of `## Commands`, or with none, ' +
-    'by a `targeted` line that `checks.cjs commands --inputs <inputs>` prints, on both tracks.',
+    'by a `targeted` line that `checks.cjs commands --inputs <inputs>` prints.',
   'the log call of the check:', 'Exit 0 and red, as "A ' +
     'check" lists: it is one of the red calls of the check.', 'Exit 0 and green: the tests can ' +
     'depend on timing or order.', 'Any other result, a refused call, ' +
@@ -476,12 +476,11 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
     'of the red test>'));
 });
 
-// Catches: a developer that may not put the delay where the cause is, or that leaves it there.
 // Catches: a fix of a failed test that the developer may not write, because the first line of
 // `## Track` lists only the files of the update, and wider rights where a build plan lists Files.
 test('on the Fast track, and only there, the developer may change the files of the log call', () => {
   const check = section('A check');
-  const line = 'On the Fast track, with a log call that is green or red, add the line "Also in ' +
+  const line = 'On the Fast track, with a log call, add the line "Also in ' +
     'the Files:" with its paths, and no other path.';
   inOrder(check, 'the line "Failed elsewhere:" with its paths.', line,
     'The files of a change request" adds its files.', 'Add these lines:');
@@ -492,6 +491,7 @@ test('on the Fast track, and only there, the developer may change the files of t
     'files of a line "Also in the Files:"'));
 });
 
+// Catches: a developer that may not put the delay where the cause is, or that leaves it there.
 test('only the delay for a test that failed elsewhere may go outside the plan', () => {
   const text = (...parts) => oneLine(fs.readFileSync(path.join(MODULES, 'software-factory',
     ...parts), 'utf8'));

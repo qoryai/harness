@@ -2532,6 +2532,19 @@ test('run targeted: in fix-failed-checks, a file of a second test tool runs with
   }
 });
 
+test('run targeted: a row of a module that gives no result names check-commands.json', () => {
+  // Catches: a first line past its length, or one that names the proposal for a row of a module.
+  for (const [tool, first] of [['process.exit(1);\n', 'Make the targeted command write its results ' +
+    'to its Result file, as check-commands.json states.'], ['process.exit(127);\n', 'Install the ' +
+    'tool that the targeted command needs, or fix it in check-commands.json.']]) {
+    const { dir, run } = secondTool({ rows: [secondRow('`tests/unit.test.ts`')] });
+    write(dir, 'tool/npx.js', tool);
+    const got = run('tests/page.spec.ts');
+    assert.equal(got.status, 1, got.out);
+    assert.equal(got.lines[0], first);
+  }
+});
+
 test('run targeted: in fix-failed-checks, the row of ## Commands comes before that of a module', () => {
   // The module vitest matches tests/unit.test.ts too.
   for (const track of ['fast-track', 'standard']) {

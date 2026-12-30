@@ -439,7 +439,8 @@ base (`skills/running-a-software-workflow/lib/git.cjs`, `conflicts`).
 
 With no build plan, `run lint`, `run types` and `run build` run the commands of `qory.yaml`,
 and `run targeted` its `test` command, which covers any path
-(`skills/running-a-software-workflow/verbs/run.cjs`).
+(`skills/running-a-software-workflow/verbs/run.cjs`). Only in `fix-failed-checks`, a path that
+the row of a module matches runs with that row.
 
 ## The proof of the fast track
 

@@ -104,8 +104,7 @@ folder and the Files that start with `<name>: `. Run them from the working folde
 fast track and with no build plan, `run targeted` with no path runs the `test` command once,
 with no rerun: its exit status is the result. With no `test` command, it is red in a kind with
 `needs_tests` in `short-path.json`. On the fast track, `--row <n>` counts the
-`targeted` rows of the approved proposal. In fix-failed-checks, on both tracks, a path that no
-`targeted` row matches runs with the `targeted` line of `checks.cjs commands` that matches it.
+`targeted` rows of the approved proposal.
 
 In a session with a Docker daemon (Implement plan, Resolve conflicts, Fix failed checks),
 with a `serve` row and an App address in the build plan, `run targeted` starts the app in the
@@ -312,12 +311,14 @@ content. Its line is "Restored <n> paths that the app changed: <paths>."
 `run targeted` runs each path with the `targeted` row of the plan that matches it.
 With no path, each `targeted` row runs once with no path, and with `--row <n>` only the
 `<n>`-th `targeted` row, counted from 1: a line `Row <n>:` shows its command. A number that
-the table lacks exits 3. A path that no row matches, or that two rows match, exits 3. Give
-the paths of test files, not folders. The script puts the paths in place of `{path}`, their
-folders in place of `{folder}`, or else at the end of the command, in quotes when a path has
-a character such as `[`, `(`, a space or `'`. Each row has the whole limit of the targeted
-checks. Put `{path}` and `{folder}` in the command itself, never inside `sh -c "…"`, `$( )`
-or backticks: a second shell gets the path unquoted.
+the table lacks exits 3. A path that no row matches, or that two rows match, exits 3. Only
+in fix-failed-checks, a path that no row matches runs with the `targeted` line of
+`checks.cjs commands` that matches it, and exits 3 with none. Give the paths of test files,
+not folders. The script puts the paths in place of `{path}`, their folders in place of
+`{folder}`, or else at the end of the command, in quotes when a path has a character such as
+`[`, `(`, a space or `'`. Each row has the whole limit of the targeted checks. Put `{path}`
+and `{folder}` in the command itself, never inside `sh -c "…"`, `$( )` or backticks: a
+second shell gets the path unquoted.
 
 Run one `run targeted` at a time in a checkout. Each run writes its record, the output of its
 command and its Result file to `.reports/runs/` of the artifact folder. When a check is red,

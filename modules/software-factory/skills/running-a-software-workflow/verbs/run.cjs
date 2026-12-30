@@ -681,7 +681,7 @@ module.exports = (lib) => {
       // On the fast track the rows are those of the approved proposal, but for a row that a
       // module offers.
       const wordsOf = ({ offered }) => runner.planWords('targeted', { alone: paths.length === 1,
-        ...(offered ? { file: `check-commands.json of the module ${offered}` }
+        ...(offered ? { file: 'check-commands.json' }
           : plan.fast ? { file: 'proposal.md' } : {}) });
       // A failed test runs alone only from a path of the run, or with no path, from a file
       // that git tracks.
