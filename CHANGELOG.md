@@ -5401,6 +5401,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On Codex, a reviewer can write its report when the path starts with `../`, such as
+  `../home/agent/review-reports-2/code-reviewer.json` from the checkout. The same holds for each
+  report file of an agent outside the checkout. Before, the tool guard refused the path with
+  "Write only your report file", although it was the right file, and the review had no report.
 - A run no longer stops the first time a command of its checks script is refused or has wrong
   arguments: it runs the command once more, exactly as its skills write it. The skills also no
   longer say `step end <step> done` "for the path of the review file", which read as a path to
