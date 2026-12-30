@@ -173,7 +173,14 @@ stays. Keep one point, with the check's name as `<Check>`:
   `running-a-workflow`.
 - With a build plan, for a line `Blocked: needs a change to the build plan`, or when `scope
   --plan` exited with 1: the `go_back` point "<Check> could not be fixed: <cause>." with the
-  `fix` "Also change <paths>.", the paths that the plan lacks.
+  `fix` "Also change <paths>.", the paths that the plan lacks. After a green log call, when
+  the report lists no red run of a failed test of the log with its message, the cause was only
+  read:
+  - The `fix` is "Also change <paths>. First make this test fail: <test file>, "<message>".",
+    for the first such test. `<message>` is the first line of its message, cut so that the
+    `fix` has at most 500 characters.
+  - When a row of the build plan with "Failed elsewhere:" in its Change has that test file as
+    its Check, Build had this test before: keep the point of the next case in its place.
 - After the developer: "<Check> could not be fixed: <cause>." Without a line "Cause:", here
   and in the case before: "<Check> could not be fixed.", or here with a log call that was green
   before it, "<Check> fails, but passed when the run ran it."

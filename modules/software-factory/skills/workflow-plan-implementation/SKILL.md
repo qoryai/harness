@@ -268,7 +268,7 @@ verdict at `<path>`.
   <base> back", Build makes the part again. For "Also change <paths>.", also tell it to
   add the paths to the Files of the deliverable that needs them, or a row for them with `none`
   in Criteria. The Change of that row states the repair, from the cause in the line, as Build
-  gets only the row.
+  gets only the row. With "First make this test fail:", it is always a new row.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.
 

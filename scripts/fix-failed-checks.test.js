@@ -342,6 +342,14 @@ test('a fix outside the plan goes back to Build, and a fix within it stays in th
     '<paths>.", the paths that the plan lacks.', 'After the developer: "<Check> could not be ' +
     'fixed: <cause>." Without a line "Cause:", here and in the case before: "<Check> could not ' +
     'be fixed."');
+  // Catches: a guess that Build takes for a shown cause, and a guess that goes round again.
+  inOrder(stays, 'After a green log call, when the report lists no red run of a failed test of ' +
+    'the log with its message, the cause was only read:', 'The `fix` is "Also change <paths>. ' +
+    'First make this test fail: <test file>, "<message>".", for the first such test.', 'cut so ' +
+    'that the `fix` has at most 500 characters.', 'When a row of the build plan with "Failed ' +
+    'elsewhere:" in its Change has that test file as its Check, Build had this test before: keep ' +
+    'the point of the next case in its place.', 'After the developer: "<Check> could not be ' +
+    'fixed: <cause>."');
   // No other case of the section goes back.
   assert.equal(stays.match(/`go_back`/g).length, 1);
   inOrder(section('A check'), 'With 0 from each, the check is fixed. When one exits with 1, run ' +
@@ -373,6 +381,8 @@ test('the points of a return and of a stop pass the check of points', () => {
   for (const point of [
     { text: `e2e could not be fixed: ${cause}.`, action: 'run_again' },
     { text: `e2e could not be fixed: ${cause}.`, action: 'go_back', fix },
+    { text: `e2e could not be fixed: ${cause}.`, action: 'go_back',
+      fix: `${fix} First make this test fail: tests/a.test.js, "expected 1 row, got 2".` },
     { text: 'This work item broke other tests: the export needs a removed field.',
       action: 'go_back', fix }]) {
     const found = [];
@@ -418,10 +428,27 @@ test('a failed test of a log runs alone, and a green one must pass ten times aft
   const rules = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/skills',
     'changing-code/SKILL.md'), 'utf8'));
   inOrder(rules, 'A line `Failed elsewhere: <path>...`', 'Make it fail here on purpose, with ' +
-    'the message that the log gives', 'such as by waiting for the event itself, until the test ' +
+    'the message that the line or the log gives', 'such as by waiting for the event itself, until the test ' +
     'is green with the delay still in. Then take the delay out, and run the test again.',
   'List three runs for each path under `Checks:`: red with the delay, green with the delay, ' +
-    'green without it.', '`Blocked: the test did not fail here`');
+    'green without it.', 'When the repair needs a path that you may not change, list the red run.',
+  // Only a deliverable with the line may be repaired unshown: a red test never may.
+  'For a deliverable whose Change has the line, repair the cause that the Change names, and ' +
+    'write `Not shown here: <path>` under `Checks:`. A test that is red must still become green.',
+  'When the cause that you read needs a path that the plan lacks, report that change.',
+  'Otherwise leave no change, and report `Blocked: the test did not fail here`.');
+});
+
+// Catches: a developer that may not put the delay where the cause is, or that leaves it there.
+test('only the delay for a test that failed elsewhere may go outside the plan', () => {
+  const text = (...parts) => oneLine(fs.readFileSync(path.join(MODULES, 'software-factory',
+    ...parts), 'utf8'));
+  assert.ok(text('skills', 'changing-code/SKILL.md').includes('Only the delay for a line `Failed ' +
+    'elsewhere:` may go into any file but a locked one. Take it out before you report.'));
+  for (const name of ['software-developer.md', 'software-debugger.md']) {
+    assert.match(text('agents', name),
+      /You change no other file, except for the delay that `changing-code` allows, and /, name);
+  }
 });
 
 // loggedRun returns { dir, root, head, logs }: a checkout, an artifact folder, the head of the
