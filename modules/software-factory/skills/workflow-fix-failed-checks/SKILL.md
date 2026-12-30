@@ -113,9 +113,9 @@ exactly one `targeted` row of `## Commands`. Run them once, in one call
    not count:", with these lines:
 
    ```
-   Repair none of these files. Before you change a file, run each of them once, alone, with `run targeted '<path>'`, and judge by the error of that run: run together, they can hide it.
+   Repair none of these files. Before you change a file, run `checks.cjs diff --from <the commit of qory.branch_base>`, which refuses a changed checkout, and each of these files once, alone, with `run targeted '<path>'`. Judge by the error of that run: run together, they can hide it.
    Report on each of them, also with a line "Blocked:". Report one line per cause, "Broken by this work item: <path>, <path>: <cause>", with <cause> as in "Cause:".
-   Below it, report "Repair: <path>, <path>", each file that its repair changes, and quote the proof: the error, and the changed line that causes it in the diff of `checks.cjs diff --from <the commit of qory.branch_base>`.
+   Below it, report "Repair: <path>, <path>", each file that its repair changes, and quote the proof: the error, and the changed line that causes it in that diff.
    A run on another commit does not show the cause, so it is no proof. For each other file of this list, report "Not proven: <path>".
    Both lines are only for the files of this list, never for a test of the log.
    ```

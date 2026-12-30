@@ -367,12 +367,13 @@ test('only a proven break of the work item gets a go_back point', () => {
   inOrder(section('A check'), 'With a build plan, also quote what its calls printed below "Red ' +
     'before the fix, so these do not count:"', 'Repair none of these files.',
   // Catches: files that hide the error when they run together, and a report that leaves them out.
-  'Before you change a file, run each of them once, alone, with `run targeted \'<path>\'`, and ' +
-    'judge by the error of that run: run together, they can hide it.', 'Report on each of them, ' +
+  // The diff refuses a checkout that has the repair.
+  'Before you change a file, run `checks.cjs diff --from <the commit of qory.branch_base>`, ' +
+    'which refuses a changed checkout, and each of these files once, alone, with `run targeted ' +
+    '\'<path>\'`. Judge by the error of that run: run together, they can hide it.', 'Report on each of them, ' +
     'also with a line "Blocked:". Report one line per cause, "Broken by this work item: <path>, <path>: <cause>"', 'Below it, report "Repair: ' +
     '<path>, <path>", each file that its repair changes, and quote the proof: the error, and the ' +
-    'changed line that causes it in the diff of `checks.cjs diff --from <the commit of ' +
-    'qory.branch_base>`.', 'A run on another commit does not show the cause, so it is no proof. ' +
+    'changed line that causes it in that diff.', 'A run on another commit does not show the cause, so it is no proof. ' +
     'For each other file of this list, report "Not proven: <path>".', 'Both lines are only for the files of this list, never for a test of the log.', 'For each line "Broken by this work item:" with both quotes ' +
     'below it, keep the `go_back` point "This work item broke other tests: <cause>." with the ' +
     '`fix` "Also change <paths>.", the paths of its lines "Repair:" and "Broken by this work ' +
@@ -417,6 +418,7 @@ test('the developer knows the workflow and its calls with no path', () => {
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
   assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path on the fast track or when ' +
     'the session gives it, with `--row <n>` only when the session gives it'));
+  assert.ok(agent.includes('and, for an undo or when the session gives it, `diff`.'));
 });
 
 // ---- The logs of the failed checks -------------------------------------------------------------
