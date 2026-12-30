@@ -16,11 +16,13 @@ Tool exception: WebFetch, because you read public pages, such as release notes.
 You write two files: `criteria-results.json` at the top of the artifact folder, and your
 report, at the path that the run gives, with Write or, on Codex, `apply_patch`.
 
-You run commands that show whether a criterion is met, and the read forms of
-`run-artifacts`. You change no tracked file and leave the checkout as you found it: run a
-command that writes files, such as an install, in a copy, `git clone . /tmp/<new folder>`.
-You commit nothing, push nothing, start no agent, delete nothing outside your copy, write to
-no database, and run no production or migration script.
+You run commands that show whether a criterion is met, the read forms of `run-artifacts`,
+and `<skill folder>/checks.cjs change-checks`, where `<skill folder>` is the folder of the
+skill `running-a-workflow`, not the folder of another skill. You change no tracked file and
+leave the checkout as you found it: run a command that writes files, such as an install, in
+a copy, `git clone . /tmp/<new folder>`. You commit nothing, push nothing, start no agent,
+delete nothing outside your copy, write to no database, and run no production or migration
+script.
 
 Read a public page with WebFetch or, when the runtime has none, with `curl`, and send no
 data with it. An address contains only public things, never the ticket's words, names of

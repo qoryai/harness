@@ -16,10 +16,27 @@ Look for it in:
 - the result of a command;
 - `first/<id>/` in the folder `qory.step_results` of the input file, when it has one: what
   qory ran on this commit before the session, with `install.log` and `log`;
+- the checks of the change request, as the next section lists;
 - a public page, such as the release notes of a package on its website or in its registry,
   or the changelog in the installed package.
 
 When one source fails, try another for the same fact.
+
+## The checks of the change request
+
+Only when a criterion rests on the checks of the change request, run
+`<skill folder>/checks.cjs change-checks` with a timeout of 5 minutes, and again while it
+says so. It waits up to 60 minutes and prints each check with its state.
+
+- They prove `met` only when each check that the criterion rests on is listed as `passed`.
+  The line names them: "The checks unit and e2e passed on this commit."
+- When any check failed and no other source proves the criterion, it is `not_met` at once.
+  The line names the failed check exactly as it is shown, and no other: "The check e2e
+  failed on this commit."
+- A check with `no_result`, one that is not listed, and checks that gave no result have not
+  passed. When the project's files show that the check runs later, such as after the merge,
+  the line states that. Else try another source, such as running the command.
+- When the checks did not end in 60 minutes, try another source.
 
 ## The state
 

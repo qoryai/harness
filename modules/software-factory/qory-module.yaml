@@ -67,7 +67,8 @@ description: >-
   the round, while qory sends the verdict; the skills
   checking-tampering and judging-criteria and the agents tamper-reviewer and
   verification-reviewer, the reviewers of Verify; the skill checking-criteria and the agent
-  criteria-checker, which checks each criterion that no test or film decides; the skills
+  criteria-checker, which checks each criterion that no test or film decides; the verb
+  change-checks, which waits for the checks of the change request for it; the skills
   writing-walkthroughs and checking-walkthroughs and the agents walkthrough-writer and
   walkthrough-reviewer, which write and review the walkthrough of Verify and the choices
   and risks that a person reads before they accept the work, where the group role

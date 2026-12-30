@@ -6499,6 +6499,10 @@ test('criteria-checker writes its results and runs commands on both runtimes, in
       assert.equal(call(bashAs(command, 'harness:criteria-checker')), null, command);
       assert.equal(call(codex('Bash', { command }, 'criteria-checker')), null, command);
     }
+    // The verb that waits for the checks of the change request writes its state itself.
+    const wait = `node ${SESSION_CHECKS} change-checks`;
+    assert.equal(call(bashAs(wait, 'harness:criteria-checker')), null);
+    assert.equal(call(codex('Bash', { command: wait }, 'criteria-checker')), null);
     firstLine(call(writeAs(LOCKED, 'harness:criteria-checker')), 'Leave the locked file as it is');
   });
 
