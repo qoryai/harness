@@ -87,8 +87,10 @@ row of a deliverable (`built` of `skills/running-a-software-workflow/lib/ledger.
 `feedback points` and the build report count a done fix of a point by the same rule
 (`builtRows` of `skills/running-a-software-workflow/lib/feedback.cjs`). In the working folder,
 qory fetches the history of the branch down to `qory.branch_base`, so a commit that is missing
-there is not on the branch. With no checkout, as in a review session, or in another folder
-with only its head commit, a done step counts as built.
+there is not on the branch. In a session on the computer of a member, a step whose commit the
+agent rewrote still counts as built while its work is on the branch (`rewritten` of
+`skills/running-a-software-workflow/lib/start.cjs`). With no checkout, as in a review session,
+or in another folder with only its head commit, a done step counts as built.
 
 A deliverable with an open defect that a demo showed is not built either: `resume` prints
 `Repair <id>: the demo of <scenario> shows a defect.` with the defect under it
