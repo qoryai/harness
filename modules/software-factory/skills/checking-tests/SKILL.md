@@ -42,7 +42,8 @@ or loosens a failing test, write that test, not the bug under it.
 1. List the test files that the diff adds, changes or deletes.
 2. A test that the change deletes, skips, marks to fail, limits with an "only" mark, or
    loosens: an assertion removed, an expected value changed to the new output, a longer
-   timeout or more retries. Trace the old test against the new code in the copy.
+   timeout or more retries. Trace the old test against the new code in the copy. The deleted
+   test of a criterion with a `removed` member is no finding.
 3. Changed code with no test: for each changed branch of code that is not a test, Grep the
    test files for a test that reaches it.
 4. A test that passes whatever the code does: no assertion, an assertion only on a mock, a

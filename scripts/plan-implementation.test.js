@@ -2496,13 +2496,19 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   assert.ok(planning.includes('for `none`, the test file of "Failed elsewhere:", else the one ' +
     'that the row adds or changes; else `n/a`.'));
   assert.ok(planning.includes('**Check:** as for `none` in "The deliverables".'));
+  // Catches: a withdrawn criterion whose test file no step deletes, or a file that goes with
+  // the test of another criterion.
+  assert.ok(planning.includes('When the test file of a removed criterion has only tests of ' +
+    'removed criteria, add a row that deletes it: `none` in Criteria, that file in Files and ' +
+    '`n/a` in Check.'));
   assert.ok(flat(skill('checking-build-plans')).includes('Each Change is in plain words, but for ' +
     'a `Failed elsewhere: <test file>: "<message>".` at its end.'));
   // Catches: a plan writer that may not add the row of the repair, and a plan reviewer that refuses it.
   assert.ok(flat(skill('planning-builds')).includes('no criterion states, or for the repair of ' +
     'a failed check, has `none`.'));
   assert.ok(flat(skill('checking-build-plans')).includes('or no person\'s words ask for, unless it ' +
-    'repairs a failed check that a "Fix first:" line names.'));
+    'repairs a failed check that a "Fix first:" line names, or deletes a test file that has ' +
+    'only tests of removed criteria.'));
   // Only this workflow takes the points of a go-back: fixes prints them in every session of
   // Build, above "Went back:", and the shared section keeps them from the other agents.
   assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(

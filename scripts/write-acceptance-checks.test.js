@@ -1729,8 +1729,9 @@ test('on the fast track, a locked check that the change shows to be wrong is wri
 
 // withdraw stores the version of the criteria without the ids of gone as the approved one of w,
 // as analyze-feedback pushes it. It returns a function that makes next the start of a session of
-// the workflow name, from the commit HEAD, with its call.
-function withdraw(w, gone) {
+// the workflow name, from the commit HEAD, with its call. The run is on the fast track, or on
+// the Standard track with fast false.
+function withdraw(w, gone, { fast = true } = {}) {
   const data = JSON.parse(criteriaJson());
   for (const one of data.criteria) {
     if (gone.includes(one.id)) one.removed = { reason: 'You asked to remove its test.' };
@@ -1748,7 +1749,7 @@ function withdraw(w, gone) {
     fs.cpSync(w.store, next.artifacts, { recursive: true });
     next.inputs = startOf(next);
     const given = JSON.parse(fs.readFileSync(next.inputs, 'utf8'));
-    given.track = 'fast-track';
+    if (fast) given.track = 'fast-track';
     given.qory.workflow = { name, judges };
     given.qory.start_commits[0].commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
     given.qory.branch_base = JSON.parse(fs.readFileSync(w.inputs, 'utf8')).qory.branch_base;
@@ -1876,6 +1877,83 @@ for (const [left, gone] of [['one check', ['ac-2']], ['no check', ['ac-1', 'ac-2
     assert.ok(more.out.includes('"tests/helpers/orders.cjs"'), more.out);
   });
 }
+
+test('on the Standard track, a deliverable deletes the test file of a withdrawn criterion', () => {
+  // Catches: a plan row, a scope or a freeze that refuses the deletion, or a file that stays
+  // locked in Build.
+  const ok = (result) => {
+    assert.equal(result.status, 0, result.out + result.err);
+    return result;
+  };
+  const FILE = 'tests/header.check.cjs';
+  const w = work();
+  const data = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+  data.qory.branch_base = { commit: w.start,
+    tree: git(w.repo, w.env, 'rev-parse', `${w.start}^{tree}`) };
+  for (const file of [w.inputs, path.join(w.home, 'inputs.json')]) {
+    fs.writeFileSync(file, JSON.stringify(data));
+  }
+  const first = session(w);
+  begin(w, first);
+  const items = writeChecks(w, first);
+  ok(lockChecks(w, first).locked);
+  ok(first('run', 'locked', '--inputs', w.inputs));
+  ok(first('step', 'end', 'checks', 'done', '--report', listBoth(w, items), '--pushed',
+    'acceptance-lock/main/1'));
+  const checked = git(w.repo, w.env, 'rev-parse', 'HEAD');
+
+  // plan-implementation: the row of the withdrawn criterion gives way to one that deletes its
+  // test file, in the form that planning-builds states.
+  const as = withdraw(w, ['ac-2'], { fast: false });
+  const { next: planning, call: plan } = as('plan-implementation', true, '1');
+  ok(plan('resume'));
+  assert.ok(ok(plan('changes')).lines.includes('Removed: ac-2.'));
+  const draft = path.join(planning.artifacts, 'build-plan.md');
+  const text = PLAN.replace(/^\| d-2 .*$/m,
+    `| d-4 | Delete the test of the header line. | none | ${H} | n/a |`);
+  fs.writeFileSync(draft, text);
+  const valid = ok(plan('check', 'build-plan', '--inputs', planning.inputs, draft));
+  assert.match(valid.err, /; 0 findings\.\n/, valid.out);
+  version(w.store, 'build-plan', 2, 'build-plan.md', text);
+  listVersion(path.join(w.store, 'index.json'), 'build-plan', 2, plan.run,
+    path.join(w.store, 'build-plan/main/v2/build-plan.md'));
+
+  // write-acceptance-checks: the lock drops the check, and the file stays.
+  const { next, call } = as('write-acceptance-checks', true, '2');
+  assert.ok(ok(call('changes')).lines.includes('Checks to drop: ac-2.'));
+  ok(call('resume'));
+  ok(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', next.inputs,
+    path.join(next.artifacts, 'acceptance-criteria/main/v2/acceptance-criteria.json'),
+    path.join(next.artifacts, 'build-plan/main/v2/build-plan.md')));
+  const lock = JSON.parse(read(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'));
+  fs.writeFileSync(path.join(next.artifacts, 'acceptance-lock.json'), JSON.stringify({
+    criteria: { version: 2 }, start_commit: checked, commit: checked,
+    checks: lock.checks.filter((one) => one.criterion !== 'ac-2') }));
+  const written = report(next, 'acceptance-check-writer-1', writerReport([], []));
+  ok(call('scope', 'checks', '--inputs', next.inputs));
+  ok(call('freeze', 'checks', '--inputs', next.inputs));
+  ok(reviewedLock(next, call, path.join(next.artifacts, 'acceptance-lock.json')));
+  ok(call('run', 'locked', '--inputs', next.inputs));
+  ok(call('step', 'end', 'checks', 'done', '--report', written, '--pushed',
+    'acceptance-lock/main/2'));
+
+  // implement-plan: the developer deletes the file as its step.
+  const { next: made, call: build } = as('implement-plan', false, '3');
+  ok(build('resume'));
+  ok(build('step', 'begin', 'deliverable:d-4', 'implement-plan', '--inputs', made.inputs,
+    path.join(made.artifacts, 'build-plan/main/v2/build-plan.md')));
+  fs.rmSync(path.join(w.repo, FILE));
+  ok(build('scope', 'deliverable:d-4', '--inputs', made.inputs));
+  assert.match(ok(build('freeze', 'deliverable:d-4', '--inputs', made.inputs)).lines.at(-1),
+    /^Froze deliverable:d-4 as commit /);
+  assert.equal(git(w.repo, w.env, 'diff', '--name-status', checked, 'HEAD'), `D\t${FILE}`);
+  ok(build('step', 'end', 'deliverable:d-4', 'done', '--report', report(made,
+    'software-developer-1', `What you read:\n- a\n\nFiles:\n- ${FILE}\n\nChecks:\n- run lint: ` +
+    'not run\n\nChange: The test is gone.\nPages: none\n\nLeft out: none\n\ndone\n'),
+  '--attempt', 'software-developer,developer,thinking'));
+  ok(build('lock', '--verify'));
+  ok(pushScope(made, build.run, checked));
+});
 
 test('the test of a withdrawn criterion leaves a file that also has a test that stays', () => {
   // Catches: a file that stays locked with a test of a withdrawn criterion, which the developer

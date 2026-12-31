@@ -30,7 +30,8 @@ A writer works through the check list before it reports. A reviewer does the sec
    or the debugger in a change by `implement-plan`. A change in a file that no Files cell
    lists is a finding. So is a path or a row that the change does not need. So is a
    row with `none` in Criteria whose part a criterion states, or no person's words ask for,
-   unless it repairs a failed check that a "Fix first:" line names.
+   unless it repairs a failed check that a "Fix first:" line names, or deletes a test file
+   that has only tests of removed criteria.
 4. The Files rule: each Check path of a test file is also in the Files of the same row,
    and so is a folder for the new helpers and fixtures of the check, when the report shows
    that tests there use some: the narrowest folder, at or below the first folder of the

@@ -170,6 +170,13 @@ After the undo, no record opens that criterion again
 planner reports it as blocked when it still cannot be built, and the run asks. A member's
 tick, note or answer still opens it.
 
+When the test file of a withdrawn criterion has only tests of withdrawn criteria, the planner
+adds a row with that file, `none` in Criteria and `n/a` in Check
+(`skills/planning-builds/SKILL.md`, "The deliverables"), and the developer deletes the file in
+that step. When the file also has a test of a criterion that stays, it stays locked, and
+`write-acceptance-checks` takes only the test of the withdrawn one out
+(`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
+
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing

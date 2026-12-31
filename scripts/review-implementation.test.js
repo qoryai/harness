@@ -406,6 +406,9 @@ test('a finding that something breaks once the change is in use is blocking in e
   says(section(skill('checking-tests'), 'Review of the tests'), 'Also a test that the ' +
     'change adds and that the next ordinary change of the project makes fail, as ' +
     '`judging-findings` lists.');
+  // Catches: a finding that brings back the test of a criterion that a member withdrew.
+  says(section(skill('checking-tests'), 'Review of the tests'), 'The deleted test of a ' +
+    'criterion with a `removed` member is no finding.');
   const [locked, tests] = lists('checking-tests');
   says(locked, 'the same code at a later time, with another answer of the host or after that ' +
     'next change, traced to the red result.');
