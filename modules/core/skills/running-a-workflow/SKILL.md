@@ -164,7 +164,7 @@ absolute path, end as "Points" lists, with the line of the stop and no more call
 Before the first push, push nothing and use one of these lines:
 
 - A "Blocked:" line that starts with `input file`: stop the run with "The run could not read
-  the ticket's input file, so it pushed no <output>."
+  the input file, so it pushed no <output>."
 - One that another skill of your workflow lists, with the line and the point it lists.
 - One that starts with `needs <type>`, where `<type>` has only lower-case letters, digits
   and hyphens and is not `a`, with an `answer` point: "The work item has no version of the

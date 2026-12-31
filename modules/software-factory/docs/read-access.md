@@ -42,8 +42,9 @@ and the wall is the limit (`qory internal/render/codex/start.go:146-153`).
 
 ## Commands a read run may not run
 
-`read_denied_commands` in `qory-module.yaml` lists commands, each as the words that a
-command line starts with. qory reads it from commit `68006929` on, and denies them in a
+`read_denied_commands` lists commands, each as the words that a command line starts with. The
+git commands are in `qory-module.yaml`, and the others in `modules/core/qory-module.yaml`.
+qory joins the two lists. It reads them from commit `68006929` on, and denies them in a
 walled read run: a run in the wall whose workflow or whose documents have access `read`
 (`qory docs/run.md`, "Read workflows"):
 
@@ -61,7 +62,7 @@ reach a remote; git's global options before a subcommand (`-C`, `-c`, `--git-dir
 `--work-tree`, `--exec-path`, `--namespace`), because a rule on `git push` does not match
 `git -C /x push`; programs that reach the network; `sudo` and `su`. It denies package
 managers and script runners whole, because a target's test or script command can run any
-program. A read workflow that needs to run tests changes the list.
+program. A read workflow that needs to run tests changes the list of `core`.
 
 A rule matches the first words of a command, so these get through: redirects such as
 `> file`, a path such as `/bin/rm`, `xargs`, `sed -i`, `perl`, awk `system()`,

@@ -7,3 +7,63 @@ push_checks:
   - type: review-comments
     command: [scripts/push-check.cjs, push, review-comments]
     reads: [questions]
+# The commands that a read run may not run, each the words that a command line starts with.
+# qory denies each of them, and those that another module of the stack lists, in the settings
+# of a walled read run, a run whose workflow or whose documents have access read, on Codex and
+# on Claude Code.
+read_denied_commands:
+  # Programs that delete or move files.
+  - [rm]
+  - [rmdir]
+  - [unlink]
+  - [shred]
+  - [mv]
+  # Programs that write files.
+  - [cp]
+  - [ln]
+  - [mkdir]
+  - [touch]
+  - [chmod]
+  - [chown]
+  - [chgrp]
+  - [dd]
+  - [truncate]
+  - [tee]
+  - [install]
+  - [mkfifo]
+  - [mknod]
+  - [patch]
+  # Programs that reach the network.
+  - [gh]
+  - [curl]
+  - [wget]
+  - [nc]
+  - [ncat]
+  - [netcat]
+  - [socat]
+  - [ssh]
+  - [scp]
+  - [sftp]
+  - [rsync]
+  - [ftp]
+  - [telnet]
+  # Package managers and script runners.
+  - [npm]
+  - [pnpm]
+  - [yarn]
+  - [pip]
+  - [pip3]
+  - [uv]
+  - [gem]
+  - [cargo]
+  - [go]
+  - [apt]
+  - [apt-get]
+  - [apk]
+  - [brew]
+  - [npx]
+  - [bun]
+  - [deno]
+  # Programs that change the user.
+  - [sudo]
+  - [su]
