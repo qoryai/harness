@@ -128,7 +128,8 @@ module.exports = (lib) => {
 
   // The evidence of a criterion with the check Tests that is not met, for the member.
   const TEXT = { app: 'The app did not start.', ended: 'The app stopped during the checks.',
-    time: 'Its tests ran out of time.', failed: 'Its tests failed.',
+    memory: 'Its tests ran out of memory.', time: 'Its tests ran out of time.',
+    failed: 'Its tests failed.',
     other: 'Other changed files alter its test result.' };
 
   // byChecks returns, for entries, the results of the checks of one criterion in one run,
@@ -161,6 +162,8 @@ module.exports = (lib) => {
         !gone.includes(check)));
       return { ...got, causes: [ended, ...got.causes] };
     }
+    const big = entries.filter((check) => check.oom_killed);
+    if (big.length) return notMet(TEXT.memory, big);
     const slow = entries.filter((check) => check.timed_out);
     if (slow.length) return notMet(TEXT.time, slow);
     const red = entries.filter((check) => check.state !== 'green');
@@ -170,11 +173,11 @@ module.exports = (lib) => {
   // withSecond returns got, the state of a criterion by byTests, as the second runs change
   // it: not met when any record of linked has a finding of it. A met criterion is judged again
   // by the second run, as the first run is: not met when down, the cause of its app that did
-  // not start, is set, or second, the newest record that counts, has a check that timed out, or
-  // that qory stopped when its app ended for the cause ended; not proved when second has no
-  // result of one of its checks, or when read() returns the reason that second read another
-  // start of the run. With no second run that counts, a met criterion cannot be proved, for
-  // reason.
+  // not start, is set, or second, the newest record that counts, has a check that timed out, that
+  // ran out of memory, or that qory stopped when its app ended for the cause ended; not proved
+  // when second has no result of one of its checks, or when read() returns the reason that second
+  // read another start of the run. With no second run that counts, a met criterion cannot be
+  // proved, for reason.
   function withSecond(got, { second, linked, read, down, ended }, checks, id, reason) {
     if (!got.state) return got;
     const found = linked.flatMap((one) => secondRuns.againOf(one, checks, id).findings || []);

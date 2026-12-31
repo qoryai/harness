@@ -5488,6 +5488,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When Build changes a helper in a folder that the build plan names, a criterion whose check does
+  not use the helper no longer gets "What changed in the check of <AC-N>": only check files of
+  other criteria have the name of that helper. The record is still asked for when the check, a
+  check file that the check names, another file or nothing names the helper, and always for a
+  `conftest` file.
+- A page of a legal topic in a folder such as `policies/`, such as
+  `policies/cookies/page.tsx`, no longer counts as "sign-in and permissions": Verify does not
+  mark it, and it can take the Fast track. This holds for privacy, cookies, terms and imprint.
+  Code and Markdown in such a folder still count.
+- In Verify, a criterion whose tests ran out of memory now shows "Its tests ran out of memory."
+  Before, it showed "Its tests failed."
 - In Verify, a failed check of the change request makes a criterion "not met" only when the
   criterion states that the checks pass, or when the job of the check is a part of the criterion
   that cannot run in Verify, such as an image build. For a criterion that states what a command

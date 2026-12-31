@@ -862,7 +862,13 @@
         "**/rbac*.*",
         "**/login*.*",
         "**/polic*.*"
-      ]
+      ],
+      "except": {
+        "**/polic*/**": [
+          "**/polic*/**/{privacy,cookie,terms,imprint}*.{tsx,jsx,vue,svelte,astro,html}",
+          "**/polic*/**/{privacy,cookie,terms,imprint}*/*.{tsx,jsx,vue,svelte,astro,html}"
+        ]
+      }
     },
     {
       "name": "migrations and data models",

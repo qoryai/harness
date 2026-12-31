@@ -5363,6 +5363,65 @@ test('a moved submodule with ignore = all can change what the tests of a criteri
   assert.equal(sameTests(io, old, now, check, check), false);
 });
 
+test('a helper in a folder of the plan needs no record when only other checks name it', (t) => {
+  // Catches: "What changed in the check of AC-2" for a check that nobody changed, and a changed
+  // helper of that check that no person sees.
+  const { LIBRARY } = require(path.join(__dirname,
+    '../modules/core/skills/running-a-workflow/lib/registry.cjs'));
+  const { sameTests } = require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/own-tests.cjs'))(LIBRARY);
+  const runs = t.mock.method(require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/git.cjs')), 'git');
+  const [mine, other] = ['tests/header.check.cjs', 'tests/lines.check.cjs'];
+  const text = `${SHARED_HEAD}${SHARED_2}${SHARED_END}`;
+  // same reports whether the check of ac-2 is the same after Build changed the file changed, with
+  // files in the checkout of both locks and keep as put_back.keep.
+  const same = (changed, files, keep = [{ path: 'tests/support' }]) => {
+    const w = work();
+    const commit = (texts) => {
+      for (const [name, one] of Object.entries(texts)) writeFile(w, name, one);
+      git(w.repo, w.env, 'add', '-A');
+      git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'd-1: Build');
+      return git(w.repo, w.env, 'rev-parse', 'HEAD');
+    };
+    const all = { [mine]: text, [other]: CHECK_1, [changed]: '// before\n', ...files };
+    const check = (criterion, file) => ({ criterion, path: file,
+      sha256: crypto.createHash('sha256').update(all[file]).digest('hex') });
+    const lock = (id) => ({ commit: id, checks: [check('ac-2', mine), check('ac-1', other)],
+      step_manifest: { put_back: { keep } } });
+    const [old, now] = [lock(commit(all)), lock(commit({ [changed]:
+      `${all[changed]}// after\n` }))];
+    const io = { cwd: w.repo, env: w.env };
+    runs.mock.resetCalls();
+    const [result, again] = [1, 2].map(() =>
+      sameTests(io, old, now, old.checks[0], now.checks[0]));
+    assert.equal(again, result);
+    // The search reads the whole tree: once per lock in one call of the end check.
+    const searches = runs.mock.calls.filter((one) => one.arguments[1][0] === 'grep').length;
+    assert.ok(searches <= 2, `${searches} searches`);
+    return result;
+  };
+  const helper = 'tests/support/totals.cjs';
+  const names = (before) => `${before}// require('./support/totals.cjs')\n`;
+  const others = { [other]: names(CHECK_1) };
+  assert.equal(same(helper, others), true, 'a helper that only another check names');
+  assert.equal(same(helper, others, [{ path: 'tests/other' }]), false, 'no folder of the plan');
+  assert.equal(same(helper, others, [{ repository: 'example-org/web', path: 'tests/support' }]),
+    false, 'a folder of another repository');
+  assert.equal(same(helper, { ...others, [mine]: names(text) }), false, 'a helper of the check');
+  assert.equal(same(helper, { ...others, 'tests/support/all.cjs': names('') }), false,
+    'a helper that another helper names');
+  assert.equal(same('tests/support/index.cjs', { [other]: `${CHECK_1}// index\n` }), false,
+    'a file that its folder names');
+  assert.equal(same(helper, { ...others, [mine]: `${text}// require('./lines.check.cjs')\n` }),
+    false, 'a helper of another check file that the check names');
+  // The test tool loads this file by itself for each check, also when another check imports it.
+  assert.equal(same('tests/support/conftest.py', { 'tests/support/conftest.py': '# before\n',
+    [other]: `${CHECK_1}// from conftest import make\n` }), false);
+  // A second file of the package of the check.
+  assert.equal(same('tests/orders_util_test.go', {}, [{ path: 'tests' }]), false);
+});
+
 // The "Files:" of every report of the writer in the run must list each path that changed since
 // the base of the step: step end finds a change that none lists, as a line for the writer.
 test('step end checks done finds a change that no report of the writer lists', () => {

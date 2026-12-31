@@ -1425,6 +1425,22 @@ test('matrix: a locked check that ran out of time is not met', () => {
     '  Locked check `tests/ac-4.test.js`: Locked check `tests/ac-4.test.js` ran past its limit.']);
 });
 
+test('matrix: a locked check that ran out of memory is not met for that cause', () => {
+  // Catches: a member who reads that the tests failed, or ran out of time, when the system ended
+  // them for lack of memory, in the first or the second run.
+  const first = work({ records: [{ state: 'red', checks: [check('ac-4', 'red',
+    { oom_killed: true, timed_out: true, reasons: ['It ran out of memory.'] })] }],
+  evidence: DEMO_1 });
+  const got = matrix(first);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(row4(first), ['not_met', 'Its tests ran out of memory.']);
+  assert.equal(got.lines[1], '  Locked check `tests/ac-4.test.js`: It ran out of memory.');
+  const second = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { checks: [again('ac-4', 'red', { oom_killed: true })] } });
+  assert.equal(matrix(second).status, 0);
+  assert.deepEqual(row4(second), ['not_met', 'Its tests ran out of memory.']);
+});
+
 test('matrix: no result, a check that did not run and a stale record are a fault', () => {
   const green = { checks: [check('ac-4', 'green')] };
   const stale = [

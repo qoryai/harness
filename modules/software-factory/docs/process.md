@@ -398,8 +398,10 @@ check again, or keep a check of a criterion that is already met, the run records
   criterion whose own tests and shared code did not change needs no record. Its own tests are
   those whose title starts with its id, such as `AC-2: ...`. When the checks cannot tell, such as
   after a change of a helper, or of another check file that the shared file names, they ask for
-  the record
-  (`skills/running-a-software-workflow/lib/own-tests.cjs`). They find the older lock from what
+  the record (`skills/running-a-software-workflow/lib/own-tests.cjs`). A helper that Build changed
+  below a folder of the build plan needs none when only check files of other criteria name it, and
+  the shared file names none of those (`onlyOthers` there). A `conftest` file always asks for the
+  record. They find the older lock from what
   Qory Apiary stored: the newest lock that a run stored before that verification, for the
   criteria version that the verification judged. With no verification, no record is due: a lock
   of an earlier round of the same Build is the run's own work, so a fix of its check is the

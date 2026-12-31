@@ -825,6 +825,34 @@ test('proposal: only the ref itself is matched, so a file named like a folder is
   }
 });
 
+test('a legal page below polic*/ is in no sensitive area, and code that can decide is', () => {
+  // Catches: a cookie page that Verify marks as "sign-in and permissions".
+  const { areaOf, globRegExp, TRACK_LISTS } = TRACK_LIB;
+  const area = (ref) => areaOf(ref, TRACK_LISTS.areas)?.name ?? null;
+  for (const ref of ['src/app/policies/cookies/page.tsx',
+    'src/app/policies/cookies/page.test.tsx',
+    'pages/policies/privacy.vue', 'site/policy/terms-of-use/index.html',
+    'site/policies/imprint/+page.svelte']) {
+    assert.equal(area(ref), null, ref);
+  }
+  const policies = 'src/app/policies/cookies/';
+  for (const ref of [...['ts', 'rb', 'php', 'py', 'go', 'cs', 'rego', 'cedar', 'md']
+    .flatMap((one) => [`${policies}access.${one}`, `src/policies/privacy.${one}`]),
+  // No legal topic, and a legal page that another pattern matches.
+  'src/app/policies/orders/page.tsx', 'src/policies/page.tsx', 'src/auth/privacy/page.tsx',
+  'src/auth/policies/privacy/page.tsx', `${policies}permissions.tsx`,
+  // A file that steers an agent.
+  '.claude/policies/privacy.html']) {
+    assert.equal(area(ref), 'sign-in and permissions', ref);
+  }
+  for (const { patterns, except = {} } of TRACK_LISTS.areas) {
+    for (const [pattern, files] of Object.entries(except)) {
+      assert.ok(patterns.includes(pattern), pattern);
+      for (const one of files) assert.doesNotThrow(() => globRegExp(one));
+    }
+  }
+});
+
 test('proposal: the fast track refuses a ref with .. or a character of a glob', () => {
   // .. written with \ is a .. part too, in check, push and end --offline.
   const up = 'docs\\..\\.github\\dependabot.yml';
