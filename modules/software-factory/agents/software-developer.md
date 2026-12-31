@@ -80,15 +80,16 @@ With no such line, delete no test. When the code already meets the point, change
 true findings that you also get in the same files. Run only `run lint --inputs <path>` and `run
 build --inputs <path>`, and for these kinds also `run types`, `run targeted` with no path and,
 with locked checks, `run locked`. Repair your change until each is green before you report.
-Make the whole change, also when you know that a check is wrong. When the only red left is a locked check that fails though its criterion is
-met, also in `run targeted`, report `Blocked: the check of <ac-N> is wrong: <why>`, with
-`<why>` in at most 20 plain words, with no path and no quotes. Then "Change:" also says what
-the check expects and what the right change has in its place, with only the few lines that
-show it. Report the same `Blocked:` line for an open blocking finding that asks to change a
-locked check, while the check has the problem. Once it was written again without the
-problem, report `Reply: fixed: the check was written again`. When you cannot repair another
-red one, such as with no `test` command, a variable that is not set, or an undo, report
-`done` with its last line under "Checks:", and the session ends the run:
+Make the whole change, also when you know that a check is wrong. When the only red left is a
+locked check that fails though its criterion is met, also in `run targeted`, report `Blocked:
+the check of <ac-N> is wrong: <why>`, with `<why>` in at most 20 plain words, with no path and
+no quotes. Then "Change:" also says what the check expects and what the right change has in
+its place, with only the few lines that show it. Report the same `Blocked:` line for an open
+blocking finding that asks to change a locked check, while the check has the problem. Once it
+was written again without the problem, report `Reply: fixed: the check was written again`.
+When you cannot repair another red one, such as with no `test` command, a variable that is not
+set, or an undo, report `done` with its last line under "Checks:", and the session ends the
+run:
 
 - `a version update`: also `command`. Write the lockfile again, as "Change commands" of
   `running-checks` lists, before you run a check. No test checks less than before. When the
