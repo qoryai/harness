@@ -32,6 +32,7 @@ write to a report file of the checks. Every stack of this harness has this modul
 | [Reports guard][hooks] | hooks | Gemini CLI, Cursor, Copilot CLI: blocks report writes. |
 | [`settings/`][settings] | settings | The hooks and permissions of the five runtimes. |
 | [`push-check.cjs`][] | script | Checks questions and replies before qory pushes them. |
+| [`qory-module.yaml`][] | manifest | The commands that a read run may not run. |
 
 [`simple-communication`]: skills/simple-communication/SKILL.md
 [`artifact-text`]: skills/artifact-text/SKILL.md
@@ -51,6 +52,7 @@ write to a report file of the checks. Every stack of this harness has this modul
 [hooks]: hooks/
 [settings]: settings/
 [`push-check.cjs`]: scripts/push-check.cjs
+[`qory-module.yaml`]: qory-module.yaml
 
 ## Notes for maintainers, which agents do not load
 

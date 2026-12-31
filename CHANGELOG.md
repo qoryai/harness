@@ -3274,6 +3274,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- For people who write modules: a module beside `software-factory` no longer copies two parts,
+  because `core` has them. `read_denied_commands` of `core` lists the commands that a read run
+  may not run, such as `rm`, `curl` and `npm`, and `software-factory` lists only the git
+  commands. A read run of the `software` stack still may not run any of them, and now a read run
+  of a stack without `software-factory` may not run those of `core`. The program of a push check
+  needs only four lines, which start the check in `core`: "The push check of a module" in
+  `docs/modules.md` shows them. When a run cannot read its input file, its stop line no longer
+  has the word "ticket's", as a run can have no ticket.
 - A review finding that something breaks or fails once the change is in use is now blocking, for
   every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
   change, such as an update of another package. It goes back to Build. Before, a finding that
