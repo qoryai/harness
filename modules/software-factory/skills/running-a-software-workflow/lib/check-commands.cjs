@@ -362,11 +362,11 @@ module.exports = (lib) => {
   // BY_TESTS with no pick gets one line per module, and a finding only when one of files, the
   // tracked files of the checkout, matches the tests of two modules. With no such file the
   // kind needs no pick, so the fix of a pick of a module that offers nothing is to take the
-  // pick out of qory.yaml.
-  function choose(byKind, chosen, files) {
+  // pick out of qory.yaml. only has the kinds to choose for.
+  function choose(byKind, chosen, files, only = kinds()) {
     const lines = [];
     const findings = [];
-    for (const kind of kinds()) {
+    for (const kind of only) {
       const offered = byKind.get(kind);
       const modules = offered.map((one) => one.module);
       const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
@@ -427,6 +427,22 @@ module.exports = (lib) => {
       'Run commands in the checkout of the work', { env, raw: true }));
     const got = choose(offers(moduleRows(plugin), files), picks(settings, folder), files);
     return { lines: got.lines, findings: got.findings.map((one) => fileOf(one, folder)) };
+  }
+
+  // offeredTargeted returns { rows, findings } of the targeted commands that offeredCommands
+  // returns for the same arguments: rows in the form of commandsOf of lib/plan.cjs, each with
+  // its module as offered in place of a number. A path of paths counts as a tracked file, so
+  // that two modules never both match it.
+  function offeredTargeted({ plugin, env, top, settings, folder = '.', paths }) {
+    const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
+      'Run targeted in the checkout of the work', { env, raw: true }));
+    const { lines, findings } = choose(offers(moduleRows(plugin), files),
+      picks(settings, folder), [...files, ...paths], ['targeted']);
+    return { findings: findings.map((one) => fileOf(one, folder)),
+      rows: lines.map(({ module, row }) => ({ offered: module, command: row.command,
+        tests: row.tests, resultFile: row.result ? row.result.file : null,
+        format: row.result ? row.result.format : null, rerun: row.rerun || null,
+        source: `module: ${module}` })) };
   }
 
   // checkoutFiles returns the tracked files of the checkout of folder in the check of context,
@@ -500,8 +516,9 @@ module.exports = (lib) => {
   }
 
   return {
-    demoAddress, fitsAddress, surfaceAddress, offeredCommands, lineText, moduleSource,
-    checkoutFiles, isTop, sharedFile, placeholders, testsRule, testFiles, COMMAND_COLUMNS,
+    demoAddress, fitsAddress, surfaceAddress, offeredCommands, offeredTargeted, lineText,
+    moduleSource, checkoutFiles, isTop, sharedFile, placeholders, testsRule, testFiles,
+    COMMAND_COLUMNS,
     OLD_COMMAND_COLUMNS, withRerun, PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies,
     listed, CHANGE_FILE, APP_IMAGES_FILE, fileLabel,
     // The kinds whose row has Test files and whose command may have a placeholder, in words
