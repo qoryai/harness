@@ -17,9 +17,9 @@
 // full-suite. Open after the round: the reviewer's open findings in --previous that its valid
 // report neither repeats nor closes, and the findings of the report, but a repeat of a finding
 // that a person closed, which stays closed. It prints a line per open finding, blocking ones
-// first, with its proof on the next line, and a last line that counts the blocking and the
-// non-blocking ones. It exits 0, also with a blocking finding: qory sends the verdict. It
-// writes no file.
+// first, with its proof on the next line, a line that counts the blocking and the non-blocking
+// ones, and a last line on them for a person. It exits 0, also with a blocking finding: qory
+// sends the verdict. It writes no file.
 'use strict';
 
 const fs = require('node:fs');
@@ -392,6 +392,16 @@ function openAfter(io, { reports, names, suite, previous }) {
   return { found, closed: each.reduce((sum, one) => sum + one.closed, 0) };
 }
 
+// forPerson returns the last line of a round, which a person reads, from its count of blocking
+// findings and of the other ones.
+function forPerson(blocking, smaller) {
+  const first = blocking ? `The review found ${plural(blocking, 'problem')} that ` +
+    `${blocking === 1 ? 'blocks' : 'block'} the change.`
+    : 'The review found nothing that blocks the change.';
+  return smaller ? `${first} ${plural(smaller, 'smaller finding')} ` +
+    `${smaller === 1 ? 'is' : 'are'} open.` : first;
+}
+
 // round prints the findings that are open after the round and returns its exit.
 function round(io, given) {
   const { names, suite } = given;
@@ -408,10 +418,11 @@ function round(io, given) {
   if (ranked.length > MAX_FINDING_LINES / 2) {
     lines.push(`${ranked.length - MAX_FINDING_LINES / 2} more findings are not shown.`);
   }
-  const last = `Checked ${plural(names.length, 'report')}${suite === null ? '' :
-    ' and the suite result'}: ${blocking.length} blocking, ${found.length - blocking.length} ` +
+  const smaller = found.length - blocking.length;
+  const checked = `Checked ${plural(names.length, 'report')}${suite === null ? '' :
+    ' and the suite result'}: ${blocking.length} blocking, ${smaller} ` +
     `non-blocking open findings; ${closed} closed.`;
-  io.out.write([...lines, last].join('\n') + '\n');
+  io.out.write([...lines, checked, forPerson(blocking.length, smaller)].join('\n') + '\n');
   return 0;
 }
 

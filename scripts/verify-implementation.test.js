@@ -279,7 +279,7 @@ test('a tamper review with no list of the files writes no report, never an empty
   assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines[0], 'Blocking finding of tamper-reviewer: Reviewer tamper-reviewer ' +
     'wrote no report.');
-  assert.match(got.lines.at(-1), /: 1 blocking, 0 non-blocking open findings; 0 closed\.$/);
+  assert.match(got.lines.at(-2), /: 1 blocking, 0 non-blocking open findings; 0 closed\.$/);
 });
 
 test('checking-tampering sorts it.only as blocking, and judging-criteria reads demo-evidence', () => {
@@ -3777,11 +3777,12 @@ test('review-verification: the two reviewers in turn, then one findings round', 
   assert.ok(oneLine(REVIEW).includes('`<previous>` is `--previous ' +
     '<qory.review_session.previous_findings>` when the input file has that member, else ' +
     'nothing.'));
-  assert.ok(round.includes('- With 0 and ": 0 blocking," in its last line, run no verdict, and ' +
-    'end with "The review of the verification found no blocking finding." When the stage has ' +
-    'no verification of the commit, end with "No verification to review." instead.'));
-  assert.ok(round.includes('- With 0 and another count of blocking findings, run no verdict, ' +
-    'and end with the last line of `findings round`.'));
+  assert.ok(round.includes('- With 0 and a last line that starts with "The review found ' +
+    'nothing that blocks the change.", run no verdict, and end with "The review of the ' +
+    'verification found no blocking finding." When the stage has no verification of the ' +
+    'commit, end with "No verification to review." instead.'));
+  assert.ok(round.includes('- With 0 otherwise, run no verdict, and end with the last line of ' +
+    '`findings round`.'));
   assert.ok(round.includes('- With 2 or 3, end as "Failures" lists for the checks script.'));
 });
 
@@ -4007,7 +4008,7 @@ test('a session with no suite result: a clean round passes and the matrix passes
   reviewed(wk, 'verification-reviewer', []);
   const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
   assert.equal(got.status, 0, got.out + got.err);
-  assert.equal(got.lines.at(-1),
+  assert.equal(got.lines.at(-2),
     'Checked 2 reports: 0 blocking, 0 non-blocking open findings; 0 closed.');
   assert.ok(!got.out.includes('full-suite'));
   assert.equal(verification(wk).matrix.every((row) => row.state === 'met'), true);
@@ -4033,7 +4034,7 @@ test('a session of a later take: an earlier finding of a Verify reviewer stays o
       reason: 'The test of AC-4 runs its assertion.' }] }));
   const closed = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH, '--previous', previous]);
   assert.equal(closed.status, 0, closed.out + closed.err);
-  assert.equal(closed.lines.at(-1),
+  assert.equal(closed.lines.at(-2),
     'Checked 2 reports: 0 blocking, 0 non-blocking open findings; 1 closed.');
 });
 

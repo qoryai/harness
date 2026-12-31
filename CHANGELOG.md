@@ -1748,7 +1748,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     module adds exits 3.
   - `checks.cjs panel --previous <file>` starts each reviewer with an open finding, also
     when no path of the change matches its paths. `checks.cjs findings round --previous
-    <file>` prints the open findings after the round, and its last line is `Checked <n>
+    <file>` prints the open findings after the round, and its last line but one is `Checked <n>
     reports and the suite result: <b> blocking, <k> non-blocking open findings; <c>
     closed.`
   - `review-implementation` records no verdict after the round: qory posts the reports and
@@ -3274,6 +3274,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A review ends with a line for the person who reads it, such as "The review found nothing that
+  blocks the change. 6 smaller findings are open." or "The review found 2 problems that
+  block the change." Before, it ended with "Checked 9 reports and the suite result: 0 blocking,
+  6 non-blocking open findings; 4 closed.", which is now the line before it.
+- A run that fails its end check three times stops with "The run stopped because it couldn't
+  finish its own checks." Before, the person read the finding, which is written for the agents.
+  The finding stays in the run's log.
 - For people who write modules: a module beside `software-factory` no longer copies two parts,
   because `core` has them. `read_denied_commands` of `core` lists the commands that a read run
   may not run, such as `rm`, `curl` and `npm`, and `software-factory` lists only the git
@@ -5488,6 +5495,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In a session on a member's computer, the skills now say what to do when "done" returns a red
+  full suite after the last step: start a new agent of the kind that builds the steps, run the
+  red tests, and call "done" again.
+- A main session waits for an agent up to 10 minutes at a time. Before, a session on Codex waited
+  10 seconds at a time, and each wait cost a model request.
 - In Verify, a failed check of the change request makes a criterion "not met" only when the
   criterion states that the checks pass, or when the job of the check is a part of the criterion
   that cannot run in Verify, such as an image build. For a criterion that states what a command

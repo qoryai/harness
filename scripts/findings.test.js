@@ -921,6 +921,7 @@ test('findings round: a blocking finding exits 0, prints its proof and writes no
     'Non-blocking finding of code-reviewer, src/export.js:42: The name of the helper is unclear.',
     '  Proof: broken rule: the name is unclear.',
     'Checked 2 reports and the suite result: 1 blocking, 1 non-blocking open findings; 0 closed.',
+    'The review found 1 problem that blocks the change. 1 smaller finding is open.',
   ]);
   assert.deepEqual(fs.readdirSync(dir).sort(), ['code-reviewer.json', 'test-reviewer.json']);
 });
@@ -941,7 +942,7 @@ test('findings round: only non-blocking findings exit 0', () => {
     'code-reviewer': { reviewer: 'code-reviewer', findings: [LATER] } });
   const got = round(dir, suite, ['code-reviewer']);
   assert.equal(got.status, 0, got.out);
-  assert.equal(got.lines.at(-1), 'Checked 1 report and the suite result: 0 blocking, 1 ' +
+  assert.equal(got.lines.at(-2), 'Checked 1 report and the suite result: 0 blocking, 1 ' +
     'non-blocking open findings; 0 closed.');
 });
 
@@ -1028,10 +1029,23 @@ test('findings round: more than 100 blocking findings print 100 and count the re
   const shown = got.lines.filter((line) => line.startsWith('Blocking finding of '));
   assert.deepEqual(shown.map((line) => /: (Row \d+ is lost\.)$/.exec(line)[1]),
     Array.from({ length: 100 }, (_, at) => `Row ${at} is lost.`));
-  assert.deepEqual(got.lines.slice(-2), ['5 more findings are not shown.',
+  assert.deepEqual(got.lines.slice(-3), ['5 more findings are not shown.',
     'Checked 2 reports and the suite result: 105 blocking, 0 non-blocking open findings; ' +
-    '0 closed.']);
+    '0 closed.',
+    'The review found 105 problems that block the change.']);
   assert.deepEqual(fs.readdirSync(dir).sort(), ['code-reviewer.json', 'test-reviewer.json']);
+});
+
+test('findings round: the last line counts several findings of each kind for a person', () => {
+  const lastOf = (findings) => {
+    const { dir, suite } = sessionFolder({
+      'code-reviewer': { reviewer: 'code-reviewer', findings } });
+    return round(dir, suite, ['code-reviewer']).lines.at(-1);
+  };
+  assert.equal(lastOf([REVIEWED, REVIEWED, LATER, LATER, LATER]),
+    'The review found 2 problems that block the change. 3 smaller findings are open.');
+  assert.equal(lastOf([LATER, LATER]),
+    'The review found nothing that blocks the change. 2 smaller findings are open.');
 });
 
 test('findings round: with no --suite the round has no suite finding', () => {
@@ -1042,7 +1056,8 @@ test('findings round: with no --suite the round has no suite finding', () => {
   assert.deepEqual(got.lines, [
     'Non-blocking finding of code-reviewer, src/export.js:42: The name of the helper is unclear.',
     '  Proof: broken rule: the name is unclear.',
-    'Checked 1 report: 0 blocking, 1 non-blocking open findings; 0 closed.']);
+    'Checked 1 report: 0 blocking, 1 non-blocking open findings; 0 closed.',
+    'The review found nothing that blocks the change. 1 smaller finding is open.']);
   const missing = call(['findings', 'round', dir, '--reviewers', 'test-reviewer']);
   assert.equal(missing.status, 0);
   assert.equal(missing.lines[0], 'Blocking finding of test-reviewer: Reviewer test-reviewer ' +
@@ -1061,7 +1076,8 @@ test('findings round: --reviewers takes the names of the Start: lines, with the 
       'Non-blocking finding of code-reviewer, src/export.js:42: The name of the helper is ' +
         'unclear.',
       '  Proof: broken rule: the name is unclear.',
-      'Checked 2 reports: 1 blocking, 1 non-blocking open findings; 0 closed.']);
+      'Checked 2 reports: 1 blocking, 1 non-blocking open findings; 0 closed.',
+      'The review found 1 problem that blocks the change. 1 smaller finding is open.']);
     // The name after the prefix follows the rules of a bare name, and names each agent once.
     for (const names of ['harness:Code', 'harness:full-suite', 'harness:a,a', 'a:b:c',
       'harness:']) {
@@ -1130,6 +1146,7 @@ test('findings round --previous: a repeat, a close and a finding left out keep t
     'Non-blocking finding f3 of code-reviewer, src/export.js:42, open and not in its report: ' +
       'The name of the helper is unclear.',
     'Checked 1 report and the suite result: 1 blocking, 1 non-blocking open findings; 1 closed.',
+    'The review found 1 problem that blocks the change. 1 smaller finding is open.',
   ]);
   // With f1 closed as well, no blocking finding is open, and the exit is 0.
   const all = sessionFolder({ 'code-reviewer': { reviewer: 'code-reviewer', findings: [],
@@ -1137,7 +1154,7 @@ test('findings round --previous: a repeat, a close and a finding left out keep t
       { id: 'f2', state: 'fixed', reason: 'Fixed.' }] } });
   const clean = withPrevious(all.dir, all.suite, ['code-reviewer'], previous);
   assert.equal(clean.status, 0, clean.out);
-  assert.equal(clean.lines.at(-1), 'Checked 1 report and the suite result: 0 blocking, 1 ' +
+  assert.equal(clean.lines.at(-2), 'Checked 1 report and the suite result: 0 blocking, 1 ' +
     'non-blocking open findings; 2 closed.');
 });
 
@@ -1156,6 +1173,7 @@ test('findings round --previous: a dismissal of an undisputed finding and a reop
   assert.deepEqual(got.lines.filter((line) => !line.startsWith('  Proof')), [
     `Blocking finding f5 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
     'Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 1 closed.',
+    'The review found 1 problem that blocks the change.',
   ]);
 });
 
@@ -1174,6 +1192,7 @@ test('findings round --previous: a repeat of a finding that a person closed leav
   assert.deepEqual(got.lines.filter((line) => !line.startsWith('  Proof')), [
     `Blocking finding f9 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
     'Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 0 closed.',
+    'The review found 1 problem that blocks the change.',
   ]);
   // An accepted finding with no closed_by stays closed too, and the exit is 0.
   const alone = previousFile([['f7', 'code-reviewer', 'accepted']]);
@@ -1181,7 +1200,7 @@ test('findings round --previous: a repeat of a finding that a person closed leav
     findings: [{ ...REVIEWED, id: 'f7' }] } });
   const clean = withPrevious(one.dir, one.suite, ['code-reviewer'], alone);
   assert.equal(clean.status, 0, clean.out);
-  assert.equal(clean.lines.at(-1), 'Checked 1 report and the suite result: 0 blocking, 0 ' +
+  assert.equal(clean.lines.at(-2), 'Checked 1 report and the suite result: 0 blocking, 0 ' +
     'non-blocking open findings; 0 closed.');
 });
 
@@ -1214,7 +1233,7 @@ test('findings round --previous: an id of another reviewer or repeated and close
     // The report closes nothing, so f1 stays open, and test-reviewer's f2 is not counted.
     assert.ok(got.lines.some((line) => line.startsWith('Blocking finding f1 of code-reviewer, ' +
       'src/export.js:42, open and not in its report: ')), got.out);
-    assert.match(got.lines.at(-1), /: 2 blocking, 0 non-blocking open findings; 0 closed\.$/);
+    assert.match(got.lines.at(-2), /: 2 blocking, 0 non-blocking open findings; 0 closed\.$/);
   }
   // Without --previous the reviewer has no earlier finding, so a repeat or a close is invalid.
   const { dir, suite } = sessionFolder({ 'code-reviewer': { reviewer: 'code-reviewer',
@@ -1240,12 +1259,13 @@ test('findings round --previous: a repeat keeps the stored severity, and a close
     `Blocking finding f7 of code-reviewer, src/export.js:42: ${LATER.point}`,
     `Non-blocking finding f8 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
     'Checked 1 report and the suite result: 1 blocking, 1 non-blocking open findings; 0 closed.',
+    'The review found 1 problem that blocks the change. 1 smaller finding is open.',
   ]);
   // A close of an open finding counts.
   const open = previousFile([['f7', 'code-reviewer', 'open']]);
   const closing = sessionFolder({ 'code-reviewer': { reviewer: 'code-reviewer', findings: [],
     closes: [{ id: 'f7', state: 'fixed', reason: 'Fixed.' }] } });
-  assert.match(withPrevious(closing.dir, closing.suite, ['code-reviewer'], open).lines.at(-1),
+  assert.match(withPrevious(closing.dir, closing.suite, ['code-reviewer'], open).lines.at(-2),
     /: 0 blocking, 0 non-blocking open findings; 1 closed\.$/);
 });
 
@@ -1349,7 +1369,8 @@ test('findings round --previous: a finding of a check with the name of a reviewe
   const got = withPrevious(left.dir, left.suite, ['code-reviewer'], previous);
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, ['Checked 1 report and the suite result: 0 blocking, 0 ' +
-    'non-blocking open findings; 0 closed.']);
+    'non-blocking open findings; 0 closed.',
+    'The review found nothing that blocks the change.']);
   const repeated = sessionFolder({ 'code-reviewer': { reviewer: 'code-reviewer',
     findings: [{ ...REVIEWED, id: 'f1' }] } });
   assert.equal(withPrevious(repeated.dir, repeated.suite, ['code-reviewer'], previous).lines[0],
@@ -1394,7 +1415,7 @@ test('findings round: more than 100 findings or closes, and a bad close, are inv
   const { dir, suite } = sessionFolder({ [name]: most });
   const got = withPrevious(dir, suite, [name], previous);
   assert.equal(got.status, 0, got.out);
-  assert.match(got.lines.at(-1), /: 0 blocking, 100 non-blocking open findings; 100 closed\.$/);
+  assert.match(got.lines.at(-2), /: 0 blocking, 100 non-blocking open findings; 100 closed\.$/);
 });
 
 test('findings round --previous: a file that is missing, broken or of two stages exits 3', () => {
@@ -1430,7 +1451,7 @@ test('findings round --previous: a file that is missing, broken or of two stages
   assert.ok(fs.statSync(large).size > 256 * 1024);
   const read = withPrevious(dir, suite, ['code-reviewer'], large);
   assert.equal(read.status, 0, read.out);
-  assert.match(read.lines.at(-1), /: 100 blocking, 0 non-blocking open findings; 0 closed\.$/);
+  assert.match(read.lines.at(-2), /: 100 blocking, 0 non-blocking open findings; 0 closed\.$/);
 });
 
 test('findings open: only open findings print, with their source and a dispute', () => {

@@ -55,3 +55,7 @@ work yourself.
 Where a skill says to end the session or stop the run with a line, show the member that line and
 call "done". Fix what "done" returns and call it again. Then call `take` with no argument
 for what is next.
+
+When every step is done and "done" returns a red full suite, start a new agent of the kind
+that builds the steps, with the lines that "done" returned in place of a step. Then call
+`run_checks` with `run targeted '<path>'` for each red file, and call "done" again.

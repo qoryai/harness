@@ -13,6 +13,9 @@ const test = require('node:test');
 const THIRD_CHECK = new RegExp('; check 3 of 3, so the run ends: wrote [0-9]+ points? to ' +
   'points\\.json, and qory run verdict escalate exited with 0: Recorded');
 
+// The reason of fault.json at the third failed end check, which a person reads.
+const UNFIXED = "The run stopped because it couldn't finish its own checks.";
+
 const SCRIPT = path.join(__dirname, '../modules/core/skills/running-a-workflow/checks.cjs');
 const TESTDATA = path.join(__dirname, '../modules/software-factory/testdata');
 const MODULES = path.join(__dirname, '../modules');
@@ -12949,8 +12952,9 @@ test('end: with an outbox, the third failed check stops the run beside points of
   const third = run();
   passes(third);
   assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
-  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
-    /^The run stopped at the end check, because the session could not fix this in 3 checks: Fix the 1 finding of points\.json/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+    UNFIXED);
+  assert.ok(third.lines.includes(first.lines[0]), third.out);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')), list);
   assert.deepEqual(verdicts(args), []);
 });
@@ -13731,8 +13735,9 @@ test('end: with an outbox, the third failed check writes fault.json in place of 
   assert.ok(third.lines.at(-1).endsWith(': 1 finding; check 3 of 3, so the run stops: wrote ' +
     'fault.json in the outbox, and the session ends with no verdict.'), third.out);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
-    reason: 'The run stopped at the end check, because the session could not fix this in 3 ' +
-      `checks: ${NO_POINT_LINE}`, module: 'core' });
+    reason: UNFIXED, module: 'core' });
+  // The finding is in the output of the check, which the log of the run gets.
+  assert.ok(third.lines.includes(NO_POINT_LINE), third.out);
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   assert.deepEqual(verdicts(qory.args), []);
 });
@@ -13911,8 +13916,7 @@ test('end: the third failed check tells the member which outputs were not review
   assert.equal(startedOf([['proposal', 1], ['spec', 1]], { 'proposal-reviewer': 1 }),
     'The proposal and the spec were not reviewed, so the stage did not pass.');
   again();
-  assert.match(startedOf([['proposal', 1]], { 'proposal-reviewer': 1 }, true),
-    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
+  assert.equal(startedOf([['proposal', 1]], { 'proposal-reviewer': 1 }, true), UNFIXED);
   // With no outbox folder, the member reads the same text as a point.
   const pointsOf = (types, workflow) => JSON.parse(fs.readFileSync(path.join(third(types
     .map((type) => [type, 3]), undefined, workflow), 'points.json'), 'utf8'))
@@ -15104,8 +15108,7 @@ test('end: an agent that fails the end check three times stops the run with faul
   assert.deepEqual(verdicts(args), []);
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   const stopped = JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8'));
-  assert.match(stopped.reason,
-    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
+  assert.equal(stopped.reason, UNFIXED);
   assert.equal(stopped.module, 'core');
 });
 
@@ -15123,8 +15126,7 @@ test('end: after a recorded passed, the third failed check stops the run with fa
   assert.deepEqual(verdicts(args), []);
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   const stopped = JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8'));
-  assert.match(stopped.reason,
-    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
+  assert.equal(stopped.reason, UNFIXED);
   assert.equal(stopped.module, 'core');
 });
 

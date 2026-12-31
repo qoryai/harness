@@ -887,7 +887,7 @@ test('a clean change gives no blocking finding, reads the suite result once and 
   const { result: round, count } = countReads(w.suite, () => roundOf(w, call, names));
   assert.equal(round.status, 0, round.out);
   assert.equal(count, 1);
-  assert.equal(round.lines.at(-1), `Checked ${names.length} reports and the suite result: 0 ` +
+  assert.equal(round.lines.at(-2), `Checked ${names.length} reports and the suite result: 0 ` +
     'blocking, 0 non-blocking open findings; 0 closed.');
   assert.deepEqual(logOf(w), []);
   // The session wrote no build report, no submission text and nothing into the checkout.
@@ -1152,7 +1152,8 @@ test('a reviewer that writes no report gives one blocking finding', () => {
   assert.equal(round.status, 0, round.out);
   assert.deepEqual(round.lines, ['Blocking finding of test-reviewer: Reviewer test-reviewer ' +
     'wrote no report.', `Checked ${names.length} reports and the suite result: 1 blocking, ` +
-    '0 non-blocking open findings; 0 closed.']);
+    '0 non-blocking open findings; 0 closed.',
+  'The review found 1 problem that blocks the change.']);
   assert.deepEqual(written(w, names), { checkout: '', reports: [] });
 });
 
@@ -1198,7 +1199,7 @@ test('a later round starts each reviewer with an open finding, which stays open 
   close('data-reviewer', 'f2');
   const closed = roundOf(w, call, names, previous);
   assert.equal(closed.status, 0, closed.out);
-  assert.equal(closed.lines.at(-1), `Checked ${names.length} reports and the suite result: 0 ` +
+  assert.equal(closed.lines.at(-2), `Checked ${names.length} reports and the suite result: 0 ` +
     'blocking, 0 non-blocking open findings; 2 closed.');
   close('code-reviewer', 'f2');
   const other = roundOf(w, call, names, previous);

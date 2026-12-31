@@ -55,9 +55,6 @@ rests on, stays in the proposal and is no such finding, except in a move to newe
 as `checking-proposals` lists. Mark each finding as `reviewing-drafts` lists. When a finding
 is a break of the person's words, write those words in Problem.
 
-In each report that is not `blocked`, write once, right before the last line, the record of
-the track that the section "The track" of `checking-proposals` lists.
-
 ## Stop conditions
 
 - If a skill, the input file, the artifact folder, the draft or a file of answers, versions

@@ -130,7 +130,7 @@
 // number of 0 or more, counts as the last check. At the third, a session of a workflow under
 // ends_without_verdict in a round before the last ends with no verdict first. Else, unless the
 // session recorded a verdict other than passed, when the outbox folder of qory.outbox takes
-// the file, it writes fault.json there with its first finding, runs no verdict and exits 0.
+// the file, it writes fault.json there, prints its findings, runs no verdict and exits 0.
 // Otherwise, in a review session, it writes no points.json and runs no verdict, and when a
 // point would reach a member and the session recorded no verdict, it removes the reports of
 // the reviewers from qory.review_session.reports, so that qory stops the run. In any other
