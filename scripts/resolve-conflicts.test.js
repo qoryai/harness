@@ -508,7 +508,7 @@ test('the cases of the work item leave a test file of the base, and no other tes
   inOrder(section('A merge'), 'When a test fails for this, leave red a locked check or a test ' +
     'file that the base lacks, also under its old name. In any other test file, of the cases ' +
     'that fail for this, take out those that this work item added, and put those that it ' +
-    'changed back as the base has them: the one ' +
+    'changed back as the base has them: an ' +
     `exception to "${rule}" of \`running-checks\`.`);
   assert.ok(section('The tests of the touched files', CHECKS).includes(rule));
 });
