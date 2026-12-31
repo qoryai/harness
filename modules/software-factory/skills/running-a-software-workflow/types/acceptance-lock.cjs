@@ -1254,9 +1254,9 @@ module.exports = (lib) => {
   // written in the list, and the same paths in lower case, or null outside a run. The first
   // is the run's repository (qory CHANGELOG, "the first entry of `QORY_RUN_REPOSITORIES`"),
   // and the others are its further repositories. qory compares the paths in any letter case
-  // on github.com (qory docs/run.md, "compared in any letter case"), so the lock compares
-  // them in lower case, and reads a further repository from its folder as written in the
-  // list.
+  // on github.com (qory docs/run.md, "On github.com, a path is owner/name, in any letter
+  // case"), so the lock compares them in lower case, and reads a further repository from its
+  // folder as written in the list.
   function runRepositories(paths) {
     return paths[0] ? { paths, lower: paths.map((one) => one.toLowerCase()) } : null;
   }
