@@ -394,7 +394,7 @@ test('the developer takes ## Track with the points of feedback as the approved p
     'need changed, and the files of the same kind that a point needs: in `a version update`, `an ' +
     'undo of a merged change` and `a removal of unused code` only documents, in `a small bug ' +
     'fix` and `a tests-only change` tests and documents, and in every kind the test file ' +
-    'that this work item added for a withdrawn criterion.');
+    'of a withdrawn criterion on the line "Added by this work item:".');
   // Catches: a developer who leaves out a lost part, as ## Track does not state a change that a
   // point of feedback asked for.
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
@@ -3973,10 +3973,15 @@ test('the review skill starts only code-reviewer, the one member of its group', 
     '`fix`, or `criterion-change` with the `output` `acceptance-criteria`, is a point of ' +
     'feedback. Do not take them from `feedback points`: it lists only a point that no step ' +
     'has built yet.');
-  // Catches: a developer that deletes a test that the project had before the work.
+  // Catches: a developer that guesses which test the work item added, and deletes one that the
+  // project had before the work.
+  contains(section(WORKFLOW, 'A point of feedback'), 'For a point that withdraws a criterion or ' +
+    'removes its test, also pass the line of "The files of this work item" of ' +
+    '`running-a-software-workflow`.');
   contains(agent('software-developer'), 'When the point withdraws a criterion or removes its ' +
-    'test, delete the test file that this work item added for it, which an earlier ' +
-    '`acceptance-lock.json` lists, unless it has a locked check.');
+    'test, delete the file of that test when it is on the line "Added by this work item:" and ' +
+    'an earlier `acceptance-lock.json` lists it, unless it has a locked check. With no such ' +
+    'line, delete no test.');
   // The diff of the review starts where the branch was cut, so it has no test that the branch
   // added and deleted: a deleted test there is one of the project.
   assert.doesNotMatch(agent('code-reviewer'), /deleted test/);

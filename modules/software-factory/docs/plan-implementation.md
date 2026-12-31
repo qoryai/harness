@@ -11,7 +11,7 @@ member. An old question on that number is a question as any other.
 
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
-(`skills/workflow-plan-implementation/SKILL.md:63-64`,
+(`skills/workflow-plan-implementation/SKILL.md:62-63`,
 `skills/workflow-implement-plan/SKILL.md:415-419`). The planner follows each answer
 (`agents/build-planner.md:42-43`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
@@ -100,7 +100,7 @@ When a test file that the work item added has only tests of withdrawn criteria, 
 adds a row with that file, `none` in Criteria and `n/a` in Check
 (`skills/planning-builds/SKILL.md`, "The deliverables"), and the developer deletes the file in
 that step. The session gives the planner the files that the branch added since it was cut
-(`skills/workflow-plan-implementation/SKILL.md`, "The files of this work item"). A test file
+(`skills/running-a-software-workflow/SKILL.md`, "The files of this work item"). A test file
 that the project had before stays, and so does each file of a work item taken in from a change
 request, where the branch can have a person's tests. When the file also has a test of a
 criterion that stays, `write-acceptance-checks` takes only the test of the withdrawn one out
@@ -183,5 +183,5 @@ tick, note or answer still opens it.
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:302-307`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:291-296`), so the plan does not change for
 the new answer.

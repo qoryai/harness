@@ -2504,14 +2504,13 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
     'row when a criterion of the file comes back.'));
   // Catches: a planner that deletes a test file that the project had before the work, or one of
   // a person in a change request that the work item was taken in from.
-  assert.ok(first.includes('do "Folders of the run" and "The files of this work item".'));
-  const added = flat(section(text, 'The files of this work item'));
-  assert.ok(added.includes('With a line "Removed:" or "Fix first: p<N>: Remove" of `changes`, ' +
-    'and no entry `why: source`, `folder: .` in `qory.change_requests`'), added);
-  assert.ok(added.includes('give the planner and the plan reviewer this line at each start: ' +
-    '``` Added by this work item: each path that git diff --name-only --no-renames ' +
-    '--diff-filter=A <base> HEAD prints. ``` `<base>` is the `commit` of `qory.branch_base`.'),
-  added);
+  assert.ok(first.includes('With a line "Removed:" or "Fix first: p<N>: Remove" of `changes`, ' +
+    'give it and the plan reviewer the line of "The files of this work item" at each start.'));
+  const added = flat(section(skill('running-a-software-workflow'), 'The files of this work item'));
+  assert.ok(added.includes('``` Added by this work item: each path that git diff --name-only ' +
+    '--no-renames --diff-filter=A <base> HEAD prints. ``` `<base>` is the `commit` of ' +
+    '`qory.branch_base`. With an entry `why: source`, `folder: .` in `qory.change_requests`, ' +
+    'whose branch can have a person\'s tests, give no line.'), added);
   assert.ok(flat(skill('checking-build-plans')).includes('Each Change is in plain words, but for ' +
     'a `Failed elsewhere: <test file>: "<message>".` at its end.'));
   // Catches: a plan writer that may not add the row of the repair, and a plan reviewer that refuses it.

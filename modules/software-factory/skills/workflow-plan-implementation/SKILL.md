@@ -43,8 +43,7 @@ plan reviewer, the scenario writer and the questions writer.
    set to `true`. With "Replay plan", start no agent and push nothing: go to "The end".
 3. Copy the newest `build-plan`, and copy `acceptance-criteria` with `<T>` as its version.
    Run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module commands"
-   lists, and do "Folders of the run" and "The files of this work item". When
-   `<folder>/.reports/` holds a report of the
+   lists, and do "Folders of the run". When `<folder>/.reports/` holds a report of the
    code explorer from an earlier session of this run, start no explorer: use the newest,
    `code-explorer-<n>.md` with the largest `<n>`. Otherwise run `notes` for the explorer
    with `--tree`, and start ${qory:agents/explorer} with the input file's path, the
@@ -63,9 +62,11 @@ plan reviewer, the scenario writer and the questions writer.
    item has `questions`, also give it the path of the newest,
    `<folder>/questions/main/v<N>/questions.json` with the largest `<N>`. In change mode,
    also give it the lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell
-   it to change only the deliverables that list those criteria. After each start of the
-   planner, do "A criterion that the planner rewords" before step 5. Then, with the line
-   "Scenarios to check:" of the last `changes`, do "The demos of a changed criterion".
+   it to change only the deliverables that list those criteria. With a line "Removed:" or
+   "Fix first: p<N>: Remove" of `changes`, give it and the plan reviewer the line of "The
+   files of this work item" at each start. After each start of the planner, do "A criterion
+   that the planner rewords" before step 5. Then, with the line "Scenarios to check:" of the
+   last `changes`, do "The demos of a changed criterion".
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When `check` has no finding, run
    `<skill folder>/checks.cjs screens --inputs <input file> --plan`. When it prints a line
@@ -127,18 +128,6 @@ start:
 - For each folder, the line "Module lines of <name>:", then the lines of
   `<skill folder>/checks.cjs commands --inputs <input file> --folder <name>`, which you run
   once per folder in step 3.
-
-## The files of this work item
-
-With a line "Removed:" or "Fix first: p<N>: Remove" of `changes`, and no entry `why: source`,
-`folder: .` in `qory.change_requests`, whose branch can have a person's tests, give the
-planner and the plan reviewer this line at each start:
-
-```
-Added by this work item: each path that git diff --name-only --no-renames --diff-filter=A <base> HEAD prints.
-```
-
-`<base>` is the `commit` of `qory.branch_base`.
 
 ## Module commands
 
