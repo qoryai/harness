@@ -548,15 +548,21 @@ module.exports = (lib) => {
   // matcher returns the function that returns the places in the targeted rows of plan, as
   // readPlan returns it, that match a path, in the order of the table: the rows whose Test
   // files match it. On the fast track, whose approved proposal may list only files that exist,
-  // a path that none of them matches has the rows that list a file beside it (beside).
+  // a path that none of them matches has the rows that list a file beside it (beside). A row
+  // with offered, which a module offers (offeredTargeted of lib/check-commands.cjs), matches
+  // only a path that has no other row.
   function matcher(plan) {
     const rows = plan.commands.targeted || [];
     const compiled = rows.map((row) => globs.compileGlobs(row.tests || []));
     const places = (fits) => rows.flatMap((row, place) => (fits(row, place) ? [place] : []));
     return (file) => {
-      const at = places((row, place) => globs.matchesAny(compiled[place], file));
-      return at.length || !plan.fast ? at : places((row) => (row.tests || []).some((one) =>
-        beside(one, file)));
+      const fits = (offered) => places((row, place) => Boolean(row.offered) === offered &&
+        globs.matchesAny(compiled[place], file));
+      let at = fits(false);
+      if (!at.length && plan.fast) {
+        at = places((row) => !row.offered && (row.tests || []).some((one) => beside(one, file)));
+      }
+      return at.length ? at : fits(true);
     };
   }
 
@@ -572,9 +578,10 @@ module.exports = (lib) => {
     return placeOf(named.replace(/^\//, '')) === placeOf(file);
   }
 
-  // planName names plan, as readPlan or fastPlan returns it, in a finding.
+  // planName names plan, as readPlan or fastPlan returns it, in a finding. With no build plan,
+  // only the modules offer rows.
   const planName = (plan) => (plan.fast ? 'the approved proposal'
-    : `build-plan version ${plan.version}`);
+    : plan.version === null ? 'a module' : `build-plan version ${plan.version}`);
 
   // checkRow returns { row, command } of check, a check of the acceptance lock with criterion
   // and path, from plan, { version, commands, fast } as readPlan returns it: the targeted row
@@ -805,6 +812,6 @@ module.exports = (lib) => {
     plainCell, isPath, isTestPath, appAddress, appPort, planAddress,
     readPlan, fastPlan, writeScope, changesOf, resultFiles, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
-    commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill, rerunCommand,
+    commandsTitle, deliverablesOf, oneRow, rowsFor, matcher, checkRow, valuesOf, fill, rerunCommand,
   };
 };

@@ -70,8 +70,10 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
   state pass too: each package is at the newest release up to that day, or at a newer one.
   Only such a check may ask the live service, for its state on that day.
 - A check that opens the running app takes its address from `QORY_APP_ADDRESS`, such as
-  `new URL('/login', process.env.QORY_APP_ADDRESS)`, and never writes one. A check that
-  opens the app is never `already_met`; Verify proves it.
+  `new URL('/login', process.env.QORY_APP_ADDRESS)`. When that is not set, it takes the
+  address of the project's test config, if it has one. It never writes one. It fails on the
+  start commit when no app runs there; when it passes, it is `already_met` like any other
+  check. Verify runs it in both cases.
 
 ## The result of a check
 

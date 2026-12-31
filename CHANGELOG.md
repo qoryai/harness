@@ -3282,6 +3282,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   needs only four lines, which start the check in `core`: "The push check of a module" in
   `docs/modules.md` shows them. When a run cannot read its input file, its stop line no longer
   has the word "ticket's", as a run can have no ticket.
+- When the review of Build finds that a locked acceptance check is wrong, the work item now goes
+  back at once and the check is written again, also in the last review round. Before, the stage
+  stopped there with the finding open, and a person had to start the run again. After 2 returns
+  it still stops for a person.
+- An acceptance check that opens the app now takes the address of the project's test config when
+  `QORY_APP_ADDRESS` is not set, so it also runs with the project's documented test command.
+  When such a check passes before the change, it is locked as already met. Before, a check
+  could stop on a developer's computer because the variable was missing.
 - A review finding that something breaks or fails once the change is in use is now blocking, for
   every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
   change, such as an update of another package. It goes back to Build. Before, a finding that
@@ -3302,6 +3310,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plan, makes the repair and tests it, and Verify runs again. Before, the run stopped and waited
   for a member. `process.yaml` has the `then` of Fix failed checks for this. The developer runs each
   test file that was red before the fix once alone, and judges by the error of that run.
+- Fix failed checks runs a failed test of the check's log also when no `targeted` row of
+  `## Commands` matches its file: `run targeted '<path>'` then takes the row of the module that
+  matches it, as `checks.cjs commands` prints it. A row of the build plan or the proposal comes
+  first. On the Fast track, the developer may also change these files. Before, a run on the Fast
+  track ended with "<Check> fails, but the run could not run it." when the test belonged to
+  another test tool than the test of the change.
 - A test that fails on the forge and passes in the run no longer stops Build. It first runs alone,
   up to ten times: a try that failed with the log's message shows the failure, also when a retry
   made the test green. Else a delay makes it fail on purpose, in any file but a locked one, and is

@@ -290,7 +290,11 @@ and `run targeted` its `test` command, as on the fast track
 (`skills/running-a-software-workflow/verbs/run.cjs`). So `fix-failed-checks` and
 `resolve-conflicts` can fix a work item that started at Verify. While qory's merge of the
 base is in progress, and in `fix-failed-checks`, `run targeted` with no path also runs that
-command in a folder with no `targeted` command in the build plan. A named change request has no
+command in a folder with no `targeted` command in the build plan. In `fix-failed-checks`, on both
+tracks, `run targeted '<path>'` runs a path that no row of `## Commands` matches with the
+`targeted` line of `checks.cjs commands` that matches it. So a failed test of a log runs also
+when the proposal of the Fast track has no row for its test tool. On the Fast track, the
+developer may then also change the files of that call. A named change request has no
 `## Commands in <name>`: in both cases, each kind of `run` reads this as no commands, else it
 exits 3.
 
@@ -515,13 +519,15 @@ A run goes back only for work that the plan must do again:
   written again."
 - A blocking review finding names a criterion or the file of a locked check, and asks to
   write that check again, such as a check that reads the clock. No step of `implement-plan`
-  may change a locked file, so the developer or the debugger reports the same line, and the
-  point is the same. After the return the finding is a cause of `write-acceptance-checks`,
-  and the version of each return is in a file of its step, so that a second return with the
-  same finding runs the step again. The finding stays open until a reviewer closes it: the
-  next `implement-plan` replies that the check was written again. A check that still has the
-  problem goes back again, until the return limit. On the Fast track, `code-reviewer`
-  writes such a finding, and it goes back as the next item describes.
+  may change a locked file. When the `file` of the finding is that of a locked check, the
+  review session runs `checks.cjs go-back` after `findings round` and goes back at once, also
+  in the last round. For any other such finding, the developer or the debugger of the next
+  round reports the same line. The point is the same. After the return the finding is a cause
+  of `write-acceptance-checks`, and the version of each return is in a file of its step, so
+  that a second return with the same finding runs the step again. The finding stays open until
+  a reviewer closes it: the next `implement-plan` replies that the check was written again. A
+  check that still has the problem goes back again, until the return limit. On the Fast track,
+  `code-reviewer` writes such a finding, and it goes back as the next item describes.
 - On the Fast track, a locked check fails though its criterion is met, such as one that passed
   on the start commit and cannot read what a new version writes. In a kind with tests, the
   developer reports `Blocked: the check of <ac-N> is wrong: <why>`. The session takes the change
@@ -565,10 +571,10 @@ A session of `write-acceptance-checks` records the verdict with the points. For 
 causes, a session of `implement-plan` records no verdict, as `judges: false` sets: it ends
 the step failed with the report, and the session of `review-implementation` after it runs
 `checks.cjs go-back`, which reads the line from the build ledger and records the verdict
-before a reviewer starts (`skills/running-a-software-workflow/verbs/built.cjs`).
+before a reviewer starts, or after the round for a finding on a locked check
+(`skills/running-a-software-workflow/verbs/built.cjs`).
 `check points` and the end check ask for the `go_back` point only in the session that
-records it, and refuse a `go_back` point that no such line backs. The end check of a
-`review-implementation` session asks for `go-back` when a failed row of the last
+records it. The end check of a `review-implementation` session asks for `go-back` when a failed row of the last
 `implement-plan` session, or the list of screens, has such a line and the session recorded
 no go-back (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`), and that of a
 `review-fast-track` session for a wrong check of the last `implement-fast-track` session. When qory

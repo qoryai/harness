@@ -133,7 +133,7 @@ step `checks`, a changed path that no report of the writer lists is a finding in
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
 (`skills/running-a-software-workflow/lib/ledger.cjs:207-278`). `built` reads the rows of
-each folder (`skills/running-a-software-workflow/verbs/built.cjs:236-245`). `revert-attempt
+each folder (`skills/running-a-software-workflow/verbs/built.cjs:240-249`). `revert-attempt
 --due` reads the newest step `small-change` of any folder and the steps `revert` of its
 folder. A folder other than the working folder, and the working folder as the folder of the
 source, goes back to the `base` of the attempt's first row in that folder, the rows of
@@ -441,7 +441,8 @@ base (`skills/running-a-software-workflow/lib/git.cjs`, `conflicts`).
 
 With no build plan, `run lint`, `run types` and `run build` run the commands of `qory.yaml`,
 and `run targeted` its `test` command, which covers any path
-(`skills/running-a-software-workflow/verbs/run.cjs`).
+(`skills/running-a-software-workflow/verbs/run.cjs`). Only in `fix-failed-checks`, a path that
+the row of a module matches runs with that row.
 
 ## The proof of the fast track
 
@@ -745,7 +746,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:381-398`, `:1069-1087`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:384-401`, `:1079-1097`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. While qory's merge of the base is in progress, it is the head of the work
@@ -806,6 +807,11 @@ next pass, its change is a new commit that the proof and `steps` of `pull-reques
 and the change of the stopped pass is in no step.
 
 ## Tests that were red before the fix
+
+In `fix-failed-checks`, a path that no `targeted` row of the plan or the proposal matches runs
+with the row that a module offers for it, by the same choice as `checks.cjs commands`
+(`withOffered` in `skills/running-a-software-workflow/verbs/run.cjs`). When two modules offer rows
+for one file and `qory.yaml` picks none, the call exits 3 and names the setting.
 
 A failed check has a CI log, and the local call of its command can be red for tests that CI does
 not run. In `fix-failed-checks`, `run targeted --failed '<path>'...` compares with the session's
@@ -928,8 +934,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:481-523`, `:539-541`, `:556`,
-`:1877-1900`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:484-529`, `:545-547`, `:562`,
+`:1907-1930`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

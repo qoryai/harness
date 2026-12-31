@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:1678`, `:1699-1702`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:1708`, `:1729-1732`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -20,7 +20,7 @@ during which a process of the container ran out of memory is red, as
 [the environment of a check](check-runners.md#the-environment-of-a-check) describes.
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
-their commands, as `skills/checking-acceptance-checks/SKILL.md:31-121` lists. It reads
+their commands, as `skills/checking-acceptance-checks/SKILL.md:31-122` lists. It reads
 files and no run, so no check here looks at what code under test does to a locked file
 during a check.
 
@@ -140,7 +140,7 @@ another folder of the run is the head of that folder when the checks were locked
   started, a check that exits with a status other than 0 runs once more in the same pass, and
   that result counts (`qory docs/run.md`, "A second run of a locked check", at `e9f6c5a9`).
   A check whose state differs between `run locked` and `run locked --second-run` is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:1811-1822`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:1841-1852`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file

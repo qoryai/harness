@@ -189,9 +189,12 @@ whose start `starts` refused, joined by commas, in the order of the `Start:` lin
   the same values. With 1, or a last line that starts with "Stopped:", run no verdict, and end
   with the lines that it printed before its last line, then the line that starts with "Nobody
   looked at", when there is one.
-- With 0 otherwise, run no verdict, and end with the last line of `findings round`, then the
-  line that starts with "Nobody looked at", when there is one.
-- With 2 or 3 of either, end as "Failures" lists for the checks script.
+- With 0 and no such stop, run `<skill folder>/checks.cjs go-back --inputs <inputs> <reports>
+  --reviewers <names> <suite> <previous>` once, with the same values. With 1, or a last line
+  that starts with "Start no reviewer", end as after "Stopped:". Otherwise, with 0, run no
+  verdict, and end with the last line of `findings round`, then the line that starts with
+  "Nobody looked at", when there is one.
+- With 2 or 3 of any, end as "Failures" lists for the checks script.
 
 ## Changes requested
 
