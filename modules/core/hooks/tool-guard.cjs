@@ -915,7 +915,7 @@ function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, unt
 
 // mountedReadOnly reports whether root, the working folder, lies on a read-only mount, as in a
 // run that only reads. No call can change a file there, and each folder of the lock lies below
-// root: qory starts no such run with a writable mount inside it (qory docs/run.md, "A writable
+// root: qory starts no such run with a writable mount inside it (qory docs/run-code.md, "A writable
 // mount that contains the checkout, lies inside it"). Only EROFS counts: EACCES is a mode,
 // which an agent can set and take back.
 function mountedReadOnly(root) {

@@ -1521,7 +1521,7 @@ module.exports = (lib) => {
   // folder, so that each keep place lies in a folder, and qory takes no '.' for one. keep has
   // no locked file. A locked file in a kept folder stays read-only, as qory binds the
   // read_only places of each step in the second run too, and never puts one back
-  // (stepclone.go:262-300, putback.go:47-63). A cell under the folder of a further
+  // (stepclone.go:387-399, putback.go:47-63). A cell under the folder of a further
   // repository, or that folder, is a path of that repository.
   function manifestOf(data, { results, cells, minutes, homes, bases, names = new Map() }) {
     const readOnly = once(data.checks.map((entry) => ({ ...repositoryOf(entry, names),

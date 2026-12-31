@@ -34,7 +34,7 @@ module.exports = (lib) => {
   const PART = /^[A-Za-z0-9._@+[\]()$={}!%-]+$/;
 
   // A path of a folder of the run other than the working folder: `<name>: <path>`, the form of
-  // qory's file references (docs/run.md, "change_requests"). A name has lower-case letters
+  // qory's file references (docs/run-code.md, "change_requests"). A name has lower-case letters
   // and digits, with one - between two of them, as qory writes it.
   const NAMED = /^([a-z0-9]+(?:-[a-z0-9]+)*): +(\S.*)$/;
 

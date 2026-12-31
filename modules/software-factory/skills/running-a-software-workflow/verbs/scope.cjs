@@ -414,7 +414,7 @@ module.exports = (lib) => {
     const base = starts.baseOf(io, verb, work, given.base, start);
     const merge = git.baseMerge(work.top, io.env, start.merge);
     // With no build plan too, an uncommitted path under .qory counts as none: qory keeps
-    // further repositories under .qory/repositories (qory docs/run.md, "Changes left by run").
+    // further repositories under .qory/repositories (qory docs/run-push.md, "Changes left by run").
     // While qory's merge of the base is in progress, the base's files differ from HEAD too: for
     // scope, the changes are those of the commit that qory makes of the merge.
     const changed = lib.changesOf(verb === 'scope' && git.inProgress(work.top, io.env, merge)

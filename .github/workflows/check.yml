@@ -87,14 +87,14 @@ jobs:
       # session on the computer of a member. Its acceptance criteria format says that an agent
       # checks a criterion with the check `Person`.
       # Move to a release when one has them.
-      QORY_COMMIT: eed2f288dad9535ef62ae48cdc6cfc6f06485a01
+      QORY_COMMIT: 95e7f0de0af249efbce2cd15f6f20741fc051a7b
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares its
       # copies of the schema files with. It is the commit of QORY_COMMIT, on
       # qory's main branch. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of
       # that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: eed2f288dad9535ef62ae48cdc6cfc6f06485a01
+      QORY_CONTRACTS_COMMIT: 95e7f0de0af249efbce2cd15f6f20741fc051a7b
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
