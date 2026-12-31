@@ -62,8 +62,7 @@ reach a remote; git's global options before a subcommand (`-C`, `-c`, `--git-dir
 `--work-tree`, `--exec-path`, `--namespace`), because a rule on `git push` does not match
 `git -C /x push`; programs that reach the network; `sudo` and `su`. It denies package
 managers and script runners whole, because a target's test or script command can run any
-program. A read workflow that needs to run tests changes the list of
-`core`.
+program. A read workflow that needs to run tests changes the list of `core`.
 
 A rule matches the first words of a command, so these get through: redirects such as
 `> file`, a path such as `/bin/rm`, `xargs`, `sed -i`, `perl`, awk `system()`,
