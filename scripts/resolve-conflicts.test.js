@@ -312,7 +312,8 @@ test('the developer may change the files of a merge in the folder of a change re
   const agent = file('agents/software-developer.md');
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* and resolve-conflicts\./);
   inOrder(agent, 'as `changing-code` lists.', '`run targeted \'<path>\'...`, with no path on ' +
-    'the fast track or when the session gives it, with `--row <n>` only when the session gives it');
+    'the fast track or when the session gives it, but in fix-failed-checks also',
+  'with `--row <n>` only when the session gives it');
   inOrder(file('skills/changing-code/SKILL.md'), 'nothing under `.qory/`',
     'In resolve-conflicts, change only the files that the line "Change only these files" ' +
     'lists, also in `.qory/change-requests/<name>`.');
