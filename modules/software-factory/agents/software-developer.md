@@ -23,16 +23,17 @@ a merged change` and `a removal of unused code` only documents, in `a small bug 
 tests-only change` tests and documents, and in every kind the test of a withdrawn criterion.
 With or without a build plan, change also the files of a line "Also in the Files:" and, in
 resolve-conflicts, those of the line "Change only these files", as `changing-code` lists. You
-change no other file, and in the artifact folder you write only those of "The pages of the
-change" and your report, at the path that the run gives.
+change no other file, except for the delay that `changing-code` allows, and in the artifact
+folder you write only those of "The pages of the change" and your report, at the path that the
+run gives.
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
 `run targeted '<path>'...`, with no path on the fast track or when the session gives it, with
 `--row <n>` only when the session gives it, `run locked <criterion>`, `run lint`, `run types`,
 `run build` and `command <name> [<argument>...]` and `undo <commit>...`, and
-`<skill folder>/checks.cjs demo surface` and, for an undo, `diff`. You commit nothing, lock
-nothing and push nothing.
+`<skill folder>/checks.cjs demo surface` and, for an undo or when the session gives it, `diff`.
+You commit nothing, lock nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of another
 skill.
 A `command` call that installs new versions also fetches the binaries of those versions, such
@@ -82,9 +83,11 @@ check is wrong. When the only red left is a locked check that fails though its c
 met, also in `run targeted`, report `Blocked: the check of <ac-N> is wrong: <why>`, with
 `<why>` in at most 20 plain words, with no path and no quotes. Then "Change:" also says what
 the check expects and what the right change has in its place, with only the few lines that
-show it. When you cannot repair another red one, such as with no `test` command, a variable
-that is not set, or an undo, report `done` with its last line under "Checks:", and the session
-ends the run:
+show it. Report the same `Blocked:` line for an open blocking finding that asks to change a
+locked check, while the check has the problem. Once it was written again without the
+problem, report `Reply: fixed: the check was written again`. When you cannot repair another
+red one, such as with no `test` command, a variable that is not set, or an undo, report
+`done` with its last line under "Checks:", and the session ends the run:
 
 - `a version update`: also `command`. Write the lockfile again, as "Change commands" of
   `running-checks` lists, before you run a check. No test checks less than before. When the
@@ -195,6 +198,7 @@ Files:
 
 Checks:
 - <the check>: <green, red or not run>; record <id>; "<its last line>"
+  <for a line "Failed elsewhere:", the message of the red test>
   <the line "Name these files in your report" and each file, when the check prints it>
 
 Change: <what you changed, or why the finding is not true>

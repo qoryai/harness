@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:1482`, `:1503-1506`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:1678`, `:1699-1702`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -20,7 +20,7 @@ during which a process of the container ran out of memory is red, as
 [the environment of a check](check-runners.md#the-environment-of-a-check) describes.
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
-their commands, as `skills/checking-acceptance-checks/SKILL.md:31-118` lists. It reads
+their commands, as `skills/checking-acceptance-checks/SKILL.md:31-121` lists. It reads
 files and no run, so no check here looks at what code under test does to a locked file
 during a check.
 
@@ -62,7 +62,7 @@ cannot read either file (`skills/workflow-review-implementation/SKILL.md:99-111`
 `:169-179`). The review takes each helper, fixture, setup file and config of the test runner
 that the change adds, changes or deletes and that a locked check runs or reads. It judges
 whether the check still proves its criterion (`skills/checking-tests/SKILL.md:15-31`,
-`:56-62`). A dependency list or a lockfile is no test file there. The review covers every
+`:58-64`). A dependency list or a lockfile is no test file there. The review covers every
 folder that a session of Build pushes: the first one, and that of each other change request
 of the run. It reads a check whose `repository` is the name of another folder in the
 `commit_folder` of that folder (`skills/checking-tests/SKILL.md:21-25`). It judges no check
@@ -136,11 +136,11 @@ another folder of the run is the head of that folder when the checks were locked
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
   temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:618`),
   and a step container of qory in Verify. In Build, each check runs once, with no rerun
-  (`skills/running-a-software-workflow/lib/runner.cjs:694-700`). In Verify, when the app
+  (`skills/running-a-software-workflow/lib/runner.cjs:718-724`). In Verify, when the app
   started, a check that exits with a status other than 0 runs once more in the same pass, and
   that result counts (`qory docs/run.md`, "A second run of a locked check", at `e9f6c5a9`).
   A check whose state differs between `run locked` and `run locked --second-run` is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:1615-1626`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:1811-1822`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file

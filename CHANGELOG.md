@@ -17,8 +17,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In Verify, a criterion can rest on the checks of the change request, such as the jobs of the
   project's CI. `checks.cjs change-checks` waits up to 60 minutes until they ended on the
   verified commit, and the criterion gets a line such as "The checks unit and e2e passed on this
-  commit." When a check failed, and nothing else proves the criterion, it is not met and goes
-  back to Build. This needs a Qory Apiary whose `GET work-item` has `change_requests`, and an
+  commit." When a check failed, a criterion that states that the checks pass is not met and goes
+  back to Build, and so does one with a part that only that check can run, such as an image
+  build. This needs a Qory Apiary whose `GET work-item` has `change_requests`, and an
   adapter that reports the checks. Without them, the run uses another proof, or stops as before.
 - A check that runs out of memory now says so: "Make the targeted command use less memory, such as
   with fewer tests at the same time, then run it again. It ran out of memory, and the system ended
@@ -637,7 +638,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks. Each has one stage with one workflow, no loop, the gate `none` and
   `shared_run: true`, and starts at most 2 times before a member is asked. Resolve conflicts
   starts on the event `change.conflicted` and Fix failed checks on `change.checks_failed`,
-  each also from the menu. Fix failed checks has no `then`: it moves no stage of Deliver.
+  each also from the menu.
   The stack `software` declares both workflows, and the settings allow their skills. The
   registry lists both under the new member `writes_in_any_stage`, the workflows whose session
   writes in any stage, which the end check of uncommitted changes reads.
@@ -1099,8 +1100,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   each argument as a plain argument. It fails when the command changes a tracked file, or an
   untracked file that git does not ignore, outside `writes`. The tool guard lets only those
   two agents run the verb, and denies the command of a row, or one of its spellings, run
-  directly in every session. Other tools run as before. When two modules offer one name,
-  such as a generic add and the add of the module of a repository,
+  directly in every session, except by `criteria-checker`. Other tools run as before. When
+  two modules offer one name, such as a generic add and the add of the module of a repository,
   `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
   module whose row runs; without a pick, the verb stops. See "Commands and surfaces of a
   module" in `docs/modules.md`.
@@ -3277,6 +3278,44 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Build in one return, with one point each. Before, the first failed film ended the reviews,
   and a second one came up only in the next Verify. When a review does not finish, the run
   waits for the others, and stops only when none found a failed step.
+- A review finding that something breaks or fails once the change is in use is now blocking, for
+  every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
+  change, such as an update of another package. It goes back to Build. Before, a finding that
+  broke no criterion was left for a person. An acceptance check compares with no state before
+  the change, so it also passes after later changes. On the Fast track, a finding that asks to
+  change a locked check has the checks written again.
+- Fix failed checks no longer gives up a fix because of tests that were red before it. When the
+  check has a CI log, `run targeted --failed '<path>'` compares with the session's first call,
+  before any change: only the tests that the log names, tests that failed or were skipped now and
+  not then, and another exit status with as many failed tests make it red. The run's log lists the
+  files that were red before. A locked check stays red, and so does a call that wrote no results.
+  Before, any red test in the check's command held the fix back, also one that CI does not run.
+- Resolve conflicts keeps a merge that needs a file outside the build plan: it keeps the base's
+  side there, runs the tests, pushes the merge and goes back to Build with "This work item no
+  longer fits <base>: <what>." Before, it took the whole merge back.
+- Fix failed checks sends the work item back to Build when a fix needs a file outside the build
+  plan, and when the work item itself broke a test that was red before the fix. Build changes the
+  plan, makes the repair and tests it, and Verify runs again. Before, the run stopped and waited
+  for a member. `process.yaml` has the `then` of Fix failed checks for this. The developer runs each
+  test file that was red before the fix once alone, and judges by the error of that run.
+- A test that fails on the forge and passes in the run no longer stops Build. It first runs alone,
+  up to ten times: a try that failed with the log's message shows the failure, also when a retry
+  made the test green. Else a delay makes it fail on purpose, in any file but a locked one, and is
+  taken out again. When Fix failed checks could only read the cause, Build gets the test and its
+  message, tries to make it fail, and else repairs the cause and reports "Not shown here". The
+  same test goes back a second time only with a cause that a run showed. Else the run stops with
+  "<Check> could not be fixed: <cause>."
+- A run that could not fix a failed check says why, such as "e2e could not be fixed: the report
+  shows each row twice."
+- `checks.cjs fixes` prints the `fix` of a `go_back` point after its text, so the planner gets the
+  files that the build plan lacks.
+- `run targeted` on the start commit also tries with the packages of that commit. When the run there
+  is red or has no result, the script runs the project's install in a new copy of that commit, then
+  the tests once more, and that result counts. So a test that the work broke by the removal of a
+  package is told apart from one that was red before, and skipped tests can compare. All of it is in
+  the time limit of the check. When the install fails, a failed test stays red.
+- In Build, the check path of a row that is no locked check does not hold a step when the start
+  commit has the file, it fails there in the same way and the report names it.
 - A member's note, answer or sent comment can now change or withdraw an acceptance
   criterion on the Fast track too. A request to remove the test of a criterion withdraws the
   criterion, on both tracks, with no question, and the Fast track deletes the test. "What
@@ -5427,6 +5466,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In Verify, a failed check of the change request makes a criterion "not met" only when the
+  criterion states that the checks pass, or when the job of the check is a part of the criterion
+  that cannot run in Verify, such as an image build. For a criterion that states what a command
+  does, such as an install that succeeds, the agent now runs that command in a copy of the work
+  and takes its result, with any package manager. Before, the tool guard refused such a command,
+  and the work went back to Build for a check that failed for another reason.
 - On Codex, a reviewer can write its report when the path starts with `../`, such as
   `../home/agent/review-reports-2/code-reviewer.json` from the checkout. The same holds for each
   report file of an agent outside the checkout. Before, the tool guard refused the path with

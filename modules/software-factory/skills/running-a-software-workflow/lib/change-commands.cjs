@@ -6,11 +6,11 @@
 // through the lock type, keeps every other way to run such a command closed:
 // - only the agents of the roles developer and debugger, as roles.json binds them, run the
 //   verb, and the main session runs it in no session;
-// - no call runs the command of a row directly, in any session: the guard compares the
-//   command word of each simple command of a shell call, as it reads them, with the program
-//   of each row, and the words after its options, and the values that may follow them, with
-//   the other words of the row or of one of its spellings. This steers the agent to the
-//   verb; the wall and its proxy are the limit.
+// - no call but one of CHECKER runs the command of a row directly, in any session: the guard
+//   compares the command word of each simple command of a shell call, as it reads them, with
+//   the program of each row, and the words after its options, and the values that may follow
+//   them, with the other words of the row or of one of its spellings. This steers the agent
+//   to the verb; the wall and its proxy are the limit.
 // No code here names a tool: a new tool is a row of a module.
 'use strict';
 
@@ -34,6 +34,11 @@ const MODULE_FOLDER = /(?<!\$)\{module\}/g;
 // The roles whose agents run the verb, each with the agent of the stack software, which a
 // roles.json without the role leaves in place.
 const ROLES = [['developer', 'software-developer'], ['debugger', 'software-debugger']];
+
+// The agent that checks the criteria of Verify, by its name, as it fills no role. It may run the
+// command of a row directly: a criterion can state what such a command does, the agent runs it
+// in a copy, and it may not run the verb.
+const CHECKER = 'criteria-checker';
 
 // The word of the verb in a shell command, as acceptance-lock reads the verb changes.
 // shortcut: this reads the text of the command, so a command that builds the verb from parts
@@ -310,8 +315,9 @@ module.exports = (lib) => {
   // command is its text, main is true for the main session, agent the name of the agent of the
   // call, or null when the guard reads none, io the io of the lock reader, and words a
   // function that returns the words of each command of the call as the guard reads them. A
-  // roles.json that cannot be read denies the verb. Change commands that cannot be read deny
-  // each call but one that runs only checks.cjs, so that the session can still end.
+  // roles.json that cannot be read denies the verb. CHECKER is denied only the verb. Change
+  // commands that cannot be read deny each other call but one that runs only checks.cjs, so
+  // that the session can still end.
   function refused({ command, main, agent, io, words }) {
     if (VERB.test(String(command))) {
       let allowed = false;
@@ -327,6 +333,7 @@ module.exports = (lib) => {
           'of those roles change files with the commands of the modules. ';
       }
     }
+    if (agent === CHECKER) return null;
     let modules;
     try {
       modules = changeRows(io().plugin);

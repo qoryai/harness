@@ -2483,6 +2483,26 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   // verdict makes the step plan a new pass once.
   assert.ok(head.includes('with "Went back:", "After a go-back".'), head);
   const back = flat(section(text, 'After a go-back'));
+  // Catches: a plan whose rows are all built, that stays as it is after a failed check.
+  assert.ok(back.includes('For "Also change <paths>.", also tell it to add the paths ' +
+    'to the Files of the deliverable that needs them, or a row for them with `none` in Criteria. ' +
+    'The Change of that row states the repair, from the cause in the line, as Build gets only ' +
+    'the row. With "First make this test fail:", it is always a new row.'), back);
+  // Catches: a row that loses the test, so that Build repairs a guess without a try to show it.
+  const planning = flat(skill('planning-builds'));
+  assert.ok(planning.includes('For a line with `First make this test fail: <test file>, ' +
+    '"<message>".`, the Change ends with `Failed elsewhere: <test file>: "<message>".`, and this ' +
+    'path may be in it.'));
+  assert.ok(planning.includes('for `none`, the test file of "Failed elsewhere:", else the one ' +
+    'that the row adds or changes; else `n/a`.'));
+  assert.ok(planning.includes('**Check:** as for `none` in "The deliverables".'));
+  assert.ok(flat(skill('checking-build-plans')).includes('Each Change is in plain words, but for ' +
+    'a `Failed elsewhere: <test file>: "<message>".` at its end.'));
+  // Catches: a plan writer that may not add the row of the repair, and a plan reviewer that refuses it.
+  assert.ok(flat(skill('planning-builds')).includes('no criterion states, or for the repair of ' +
+    'a failed check, has `none`.'));
+  assert.ok(flat(skill('checking-build-plans')).includes('or no person\'s words ask for, unless it ' +
+    'repairs a failed check that a "Fix first:" line names.'));
   // Only this workflow takes the points of a go-back: fixes prints them in every session of
   // Build, above "Went back:", and the shared section keeps them from the other agents.
   assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(
@@ -4021,6 +4041,10 @@ test('the check of a plan with no acceptance criteria takes none and a test file
     assert.equal(got.status, 0, got.out);
     assert.match(got.err, / no criteria, .*1 deliverable; 0 findings/);
   }
+  // The Change of a row for a test that failed elsewhere names the test and its message.
+  const elsewhere = check(plainPlan().replace('a new file for its test.',
+    '$& Failed elsewhere: tests/part-1.test.ts: "expected 1 row, got 2".'));
+  assert.match(elsewhere.err, /1 deliverable; 0 findings/, elsewhere.out);
   const criteria = check(plainPlan(quoted('ac-1')));
   assert.equal(criteria.status, 0, criteria.out);
   assert.ok(criteria.out.includes('Write none in the Criteria of d-1 of build-plan.md.\n' +

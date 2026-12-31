@@ -1596,13 +1596,13 @@ fs.appendFileSync(process.env.FAKE_RAN, JSON.stringify([process.cwd(), files]) +
 const lines = files.flatMap((file) => fs.readFileSync(file, 'utf8').split('\\n').filter(Boolean)
   .map((line) => [file, ...line.split(' ')]));
 const stop = lines.some((one) => one[1] === 'stop');
-if (lines.some((one) => one[1] === 'wait')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
+if (lines.some((one) => one[1] === 'wait') || (files.length === 1 && lines.some((one) => one[1] === 'slow'))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
 const cases = lines.filter((one) => one[2]).map(([file, state, name]) => '<testcase name="' + name + '"' +
   (process.env.FAKE_NOFILE ? '' : ' file="' + file + '"') + '>' + (state === 'skip' || stop ? '<skipped/>'
     : state === 'fail' ? '<failure message="x"/>' : '') + '</testcase>');
 fs.mkdirSync('out', { recursive: true });
 fs.writeFileSync('out/junit.xml', '<testsuite>' + cases.join('') + '</testsuite>');
-process.exit(stop || lines.some((one) => one[1] === 'fail') ? 1 : 0);
+process.exit(stop || lines.some((one) => one[1] === 'fail') ? Number(process.env.FAKE_EXIT || 1) : 0);
 `;
 
 // skipRepo returns { dir, start, run } of a checkout whose start commit has the test files before
@@ -1659,6 +1659,434 @@ test('run targeted: a test that is skipped on the start commit too is not red, a
   assert.match(alone.lines.at(-1),
     /^Ran targeted on [0-9a-f]{12}: not run, 1 test skipped on the start commit too\.$/);
   assert.equal(lastRecord(dir).state, 'none');
+});
+
+// fixRepo returns { dir, start, run, file } of a session of the workflow whose checkout has the test
+// files before, each by its name below tests/ with the lines of MARKS. run calls run targeted
+// --row 1, which runs every test file, with --failed for each path of failed and the arguments of
+// more. file writes a test file. log is the text of the log of the failed check, null for none,
+// and locked the names of the files that the acceptance lock lists.
+function fixRepo(before, { workflow = 'fix-failed-checks', log = 'FAIL tests/named.js', locked = [] } = {}) {
+  const all = "(process.argv[2] ? process.argv.slice(2) : fs.readdirSync('tests').map((one) => 'tests/' + one))";
+  const dir = checkout(PLAN({ targeted: '| targeted | `node tool/marks.js` | `**` | ' +
+    '`out/junit.xml` | junit | none | repository: `package.json` |' }));
+  sh(dir, 'rm', '-q', 'tests/a.test.js');
+  const text = (lines) => `${lines.join('\n')}\n`;
+  const start = commitFiles(dir, 'start', { '.gitignore': '.qory/\nout/\n',
+    'tool/marks.js': MARKS.replace('process.argv.slice(2)', all),
+    ...Object.fromEntries(Object.entries(before).map(([name, lines]) =>
+      [`tests/${name}`, text(lines)])) });
+  const store = path.join(dir, '.qory/artifacts');
+  if (locked.length) {
+    composed.storeLock(store, locked.map((name) => [`tests/${name}`, text(before[name])]), start);
+  }
+  if (log !== null) write(dir, '.qory/artifacts/.reports/failed-checks/1.log', log);
+  const home = fs.mkdtempSync(path.join(tmp, 'fix-home-'));
+  const plugin = composed.runHome(home, { workflow: { name: workflow }, start_artifacts: store,
+    start_commits: [{ path: dir, commit: start }] });
+  write(home, 'bin/qory', `#!/bin/sh\necho '${store}'\n`);
+  fs.chmodSync(path.join(home, 'bin/qory'), 0o755);
+  const run = (failed = ['tests/named.js'], env = {}, more = ['--row', '1'], options = {}) => {
+    const got = call(dir, ['run', 'targeted', ...more, '--inputs', path.join(home, 'inputs.json'),
+      ...failed.flatMap((one) => ['--failed', one])], { plugin, env: { QORY_RUN_ID: 'run_1',
+      QORY_RUN_REPOSITORIES: 'web', PATH: `${path.join(home, 'bin')}:${process.env.PATH}`, FAKE_RAN: path.join(home, 'ran'), ...env },
+    ...options });
+    return { ...got, state: /: (green|red|not run)\b/.exec(got.lines.at(-1))?.[1] };
+  };
+  return { dir, start, run, file: (name, lines) => write(dir, `tests/${name}`, text(lines)) };
+}
+const OLD_RED = { 'named.js': ['pass one'], 'old.js': ['fail two'], 'skips.js': ['pass three', 'skip four'],
+  'good.js': ['pass five', 'pass six'] };
+
+test('run targeted --failed: a test that was red before the fix does not hold it, and is listed', () => {
+  // Catches: a right fix that is set aside for a test file that fails the same way without it.
+  const { dir, run, file } = fixRepo(OLD_RED);
+  const first = run();
+  assert.equal(first.status, 0, first.out);
+  assert.match(first.lines.at(-1), /^Ran targeted row 1 on [0-9a-f]{12}: green, 6 tests, 1 failed as before, 1 skipped as before\.$/);
+  const listed = (got) => got.lines.slice(got.lines.findIndex((one) => one.startsWith('Red before')),
+    got.lines.findIndex((one) => one.startsWith('Skipped before')) + 2);
+  assert.deepEqual(listed(first), ['Red before the fix, so these do not count:', '  "tests/old.js": x',
+    'Skipped before the fix, so these do not count:', '  "tests/skips.js"']);
+  assert.equal(lastRecord(dir).first_call.length, 1);
+  write(dir, 'src/a.js', 'exports.fixed = 1;\n');
+  const after = run();
+  assert.equal(after.state, 'green', after.out);
+  assert.deepEqual(listed(after), listed(first));
+  assert.equal(lastRecord(dir).first_call, undefined);
+  // The old failure runs no second time alone, and a commit of another fix keeps the first call.
+  assert.deepEqual(lastRecord(dir).reruns, []);
+  commitFiles(dir, 'fix', { 'src/a.js': 'exports.fixed = 2;\n' });
+  assert.equal(run().state, 'green');
+  // Each test that is red or skipped now, and was not, is red: in a new file and in an old one.
+  for (const [name, lines, more] of [['good.js', ['fail five', 'pass six'], /the failed tests of one file/],
+    ['old.js', ['fail two', 'fail seven'], /the failed tests of one file/],
+    ['good.js', ['pass five', 'skip six'], /Remove (the|each) skip/],
+    ['old.js', ['fail two', 'skip seven'], /Its skipped test did not run after a failure/]]) {
+    file(name, lines);
+    const got = run();
+    assert.equal(got.state, 'red', got.out);
+    assert.match(got.out, more);
+    file(name, OLD_RED[name]);
+  }
+  assert.equal(run().state, 'green');
+});
+
+test('run targeted --failed: a test that the log names stays red, before the fix and after it', () => {
+  const { dir, run, file } = fixRepo({ ...OLD_RED, 'named.js': ['fail one'] });
+  const first = run();
+  assert.equal(first.state, 'red', first.out);
+  assert.match(first.out, /"tests\/old\.js": x/);
+  assert.doesNotMatch(first.out, /"tests\/named\.js": x/);
+  write(dir, 'src/a.js', 'exports.fixed = 1;\n');
+  assert.equal(run().state, 'red');
+  // The names of the first call count too, so a later call with fewer excuses no more.
+  assert.equal(run(['tests/good.js']).state, 'red');
+  file('named.js', ['pass one']);
+  assert.equal(run().state, 'green');
+  file('named.js', ['skip one']);
+  assert.equal(run().state, 'red');
+});
+
+test('run targeted --failed: a test that the log names stays red, whatever the paths of --failed', () => {
+  // Catches: a wrong or a missing path in the report of an agent that excuses a test of the log.
+  for (const log of ['FAIL tests/named.js', '[31mFAIL[0m [2mtests/[22m[1mnamed.js[22m',
+    '  1) /home/runner/web/tests/named.js:3:5 > other', 'x other.js > one']) {
+    const { dir, run } = fixRepo({ ...OLD_RED, 'named.js': ['fail one'] }, { log });
+    for (const failed of [['tests/nope.js'], ['tests/good.js']]) {
+      const got = run(failed);
+      assert.equal(got.state, 'red', `${log}\n${got.out}`);
+      assert.match(got.out, /"tests\/old\.js": x/);
+      assert.doesNotMatch(got.out, /"tests\/named\.js": x/);
+    }
+    assert.equal(lastRecord(dir).first_call, undefined);
+  }
+  // A part of a longer path or name is none.
+  const parts = { ...OLD_RED, 'old-ones.js': ['fail re-use(1)'] };
+  for (const log of ['FAIL tests/old.jsx, tests/old-ones.js.snap', 'FAIL my-tests/old.js', 'two_more, two-fold, re-use(12)']) {
+    assert.equal(fixRepo(parts, { log }).run().state, 'green', log);
+  }
+  assert.equal(fixRepo(parts, { log: 'x > re-use(1)' }).run().state, 'red');
+});
+
+test('run targeted --failed: a run alone that the limit cuts leaves the first call as it is', () => {
+  // Catches: old red tests that hold the fix, because the limit cut a run of one file alone.
+  const before = { ...OLD_RED, 'old.js': ['fail two', 'slow'] };
+  const { run, dir } = fixRepo(before);
+  const got = run(undefined, {}, undefined, { minuteMs: 600 });
+  assert.equal(got.state, 'green', got.out);
+  assert.equal(lastRecord(dir).first_call.length, 1);
+  // The run alone of the test of the log is cut, and the next call excuses the old one.
+  const named = fixRepo({ ...before, 'named.js': ['fail one', 'slow'] });
+  assert.equal(named.run(undefined, {}, undefined, { minuteMs: 600 }).state, 'red');
+  assert.equal(lastRecord(named.dir).first_call.length, 1);
+  named.file('named.js', ['pass one']);
+  assert.equal(named.run().state, 'green');
+});
+
+test('run targeted --failed: two tests with one name in one file are excused only when both were red', () => {
+  // Catches: a test that the fix breaks, taken for the old failure of the other with its name.
+  const { run, file } = fixRepo({ ...OLD_RED, 'old.js': ['fail same', 'pass same'] });
+  assert.equal(run().state, 'red');
+  file('old.js', ['pass same', 'fail same']);
+  assert.equal(run().state, 'red');
+  const both = fixRepo({ ...OLD_RED, 'old.js': ['fail same', 'fail same'] });
+  assert.equal(both.run().state, 'green');
+  assert.equal(both.run().state, 'green');
+});
+
+test('run targeted --failed: another exit status than that of the first call is red', () => {
+  // Catches: an error outside the tests, which only the exit status shows, below an old red test.
+  const { run } = fixRepo(OLD_RED);
+  assert.equal(run().state, 'green');
+  const got = run(undefined, { FAKE_EXIT: '9' });
+  assert.equal(got.state, 'red', got.out);
+  assert.match(got.out, /Find why the targeted command exited 9, then run it again\.\n +The first call exited 1\./);
+});
+
+test('run targeted --failed: with fewer failed tests, another exit status is no reason', () => {
+  // Catches: a right fix refused with a tool that exits with the number of failed tests.
+  const { run, file } = fixRepo({ ...OLD_RED, 'named.js': ['fail one'] });
+  assert.equal(run(undefined, { FAKE_EXIT: '2' }).state, 'red');
+  file('named.js', ['pass one']);
+  const got = run(undefined, { FAKE_EXIT: '1' });
+  assert.equal(got.state, 'green', got.out);
+  assert.match(got.out, /"tests\/old\.js": x/);
+});
+
+test('run targeted --failed: a locked check stays red', () => {
+  const { run } = fixRepo(OLD_RED, { locked: ['old.js'] });
+  assert.equal(run().state, 'red');
+  assert.equal(run().state, 'red');
+});
+
+test('run targeted --failed: a call after a change is no first call', () => {
+  // Catches: an agent that changes a file, makes the first call, and so excuses what it broke.
+  const { dir, run, file } = fixRepo({ ...OLD_RED, 'old.js': ['pass two'] });
+  file('old.js', ['fail two']);
+  assert.equal(run().state, 'red');
+  commitFiles(dir, 'change', {});
+  assert.equal(run().state, 'red');
+  assert.ok(records(dir).every((one) => one.first_call === undefined));
+  // A clean call on the start commit stays the first one, whatever a later call finds.
+  const kept = fixRepo(OLD_RED);
+  assert.equal(kept.run().state, 'green');
+  kept.file('good.js', ['fail five', 'pass six']);
+  assert.equal(kept.run().state, 'red');
+  assert.equal(kept.run().state, 'red');
+});
+
+test('run targeted --failed: a call with no result of its tests excuses nothing', () => {
+  const { dir, run, file } = fixRepo(OLD_RED);
+  const { env, memoryEvents } = short();
+  assert.equal(run(undefined, env, undefined, { memoryEvents }).state, 'red');
+  assert.equal(lastRecord(dir).first_call, undefined);
+  // The tool ends before it writes its result file.
+  const tool = fs.readFileSync(path.join(dir, 'tool/marks.js'), 'utf8');
+  assert.equal(run().state, 'green');
+  write(dir, 'tool/marks.js', 'process.exit(1);\n');
+  assert.equal(run().state, 'red');
+  write(dir, 'tool/marks.js', tool);
+  assert.equal(run().state, 'green');
+  file('good.js', ['pass five', 'pass six', 'wait']);
+  assert.equal(run(undefined, {}, undefined, { minuteMs: 300 }).state, 'red');
+  // A first call that died is none.
+  const dead = fixRepo({ ...OLD_RED, 'good.js': ['pass five', 'wait'] });
+  assert.equal(dead.run(undefined, {}, undefined, { minuteMs: 300 }).state, 'red');
+  assert.equal(lastRecord(dead.dir).first_call, undefined);
+});
+
+test('run targeted --failed: with no log and in every other workflow, nothing changes', () => {
+  for (const options of [{ log: null }, { workflow: 'resolve-conflicts' }, { workflow: 'implement-plan' }]) {
+    const { dir, run } = fixRepo(OLD_RED, options);
+    const plain = run([]);
+    const got = run();
+    assert.deepEqual([got.state, got.lines.at(-1)], ['red', plain.lines.at(-1)], got.out);
+    assert.equal(lastRecord(dir).first_call, undefined);
+  }
+  const bare = fixRepo(OLD_RED);
+  assert.equal(bare.run([]).state, 'red');
+  assert.equal(bare.run(['../x.js']).status, 2);
+  assert.equal(bare.run(undefined, {}, ['--start']).status, 2);
+});
+
+test('run targeted --failed: with a tool that names no file, the log and the lock find the test', () => {
+  // The names of a test: two is in old.js, and one in named.js.
+  const env = { FAKE_NOFILE: '1' };
+  const state = (before, options) => fixRepo(before, options).run(undefined, env).state;
+  assert.equal(state(OLD_RED, { log: 'FAIL one' }), 'green');
+  assert.equal(state(OLD_RED, { log: 'FAIL two' }), 'red');
+  assert.equal(state(OLD_RED, { log: 'FAIL one', locked: ['old.js'] }), 'red');
+  const { run, file } = fixRepo(OLD_RED, { log: 'FAIL one' });
+  assert.equal(run(undefined, env).state, 'green');
+  file('good.js', ['fail five', 'pass six']);
+  assert.equal(run(undefined, env).state, 'red');
+});
+
+test('run targeted --failed: a run in which every test was skipped before the fix is not run', () => {
+  const { run } = fixRepo({ 'a.js': ['skip one', 'skip two'] });
+  assert.match(run().lines.at(-1), /: not run, 2 tests skipped before the fix too\.$/);
+});
+
+// PACKED is MARKS for test files that need packages: each test of a file with a line "need <name>"
+// fails with "no package <name>" while node_modules lacks it.
+const PACKED = MARKS.replace('const stop =', `const lost = {};
+for (const [file, word, name] of lines) if (word === 'need' && !fs.existsSync('node_modules/' + name)) lost[file] = name;
+const stop =`)
+  .replace("lines.filter((one) => one[2])", "lines.filter((one) => one[2] && one[1] !== 'need')")
+  .replace("state === 'fail' ? '<failure message=\"x\"/>'",
+    "lost[file] ? '<failure message=\"no package ' + lost[file] + '\"/>'\n    : state === 'fail' ? '<failure message=\"the sum is wrong\"/>'")
+  .replace("one[1] === 'fail') ?", "one[1] === 'fail') || Object.keys(lost).length ?");
+// INSTALLER is an install command that writes a file in node_modules for each word of packages.txt.
+// It needs the ignored file .env.local. As a Python environment does, node_modules keeps the
+// folder that it was made for, and an install changes the packages there. It adds its folder to the
+// file FAKE_INSTALLED, and packages.txt can make it fail or wait.
+const INSTALLER = `const fs = require('fs');
+fs.readFileSync('.env.local');
+fs.appendFileSync(process.env.FAKE_INSTALLED, process.cwd() + '\\n');
+const words = fs.readFileSync('packages.txt', 'utf8').split(/\\s+/).filter(Boolean);
+if (words.includes('broken')) process.exit(3);
+if (words.includes('slow')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
+const venv = process.env.VIRTUAL_ENV;
+if (venv) {
+  fs.mkdirSync(venv + '/bin', { recursive: true });
+  fs.writeFileSync(venv + '/packages', words.join(' '));
+  fs.writeFileSync(venv + '/bin/marks', '#!/bin/sh\\necho "$0" >> "$FAKE_FOUND"\\nexec node tool/marks.js "$@"\\n', { mode: 0o755 });
+}
+const home = fs.existsSync('node_modules/.home') ? fs.readFileSync('node_modules/.home', 'utf8') : process.cwd();
+fs.rmSync(home + '/node_modules', { recursive: true, force: true });
+fs.mkdirSync(home + '/node_modules');
+fs.writeFileSync(home + '/node_modules/.home', home);
+for (const word of words) fs.writeFileSync(home + '/node_modules/' + word, word);
+`;
+
+// packRepo returns { dir, start, run, commit } of a checkout in a session of Build whose start commit
+// has the test files before, each by its name below tests/, and the packages of then, and whose
+// next commit has the packages now and the test files after. run calls run targeted with the
+// arguments, and returns the call with installs, the folders of its installs, and log, the output
+// and the result files of its record. With install '', the run has no qory.install.
+function packRepo(before, { then = 'old kept', now = 'kept', after = {}, install = 'node tool/install.js',
+  command = 'node tool/marks.js' } = {}) {
+  const dir = checkout(PLAN({ targeted: `| targeted | \`${command}\` | \`**\` | ` +
+    '`out/junit.xml` | junit | none | repository: `package.json` |' }));
+  const under = (files) => Object.fromEntries(Object.entries(files).map(([name, text]) =>
+    [`tests/${name}`, `${text.join('\n')}\n`]));
+  const start = commitFiles(dir, 'start', { 'tool/marks.js': PACKED, 'tool/install.js': INSTALLER,
+    '.gitignore': '.qory/\nout/\nnode_modules/\n.venv/\n.env.local\n', 'packages.txt': `${then}\n`, ...under(before) });
+  write(dir, '.env.local', 'A=1\n');
+  const commit = (files) => commitFiles(dir, 'change', files);
+  commit({ 'packages.txt': `${now}\n`, 'src/b.js': 'exports.b = 1;\n', ...under(after) });
+  ledgerAt(dir, start);
+  const home = fs.mkdtempSync(path.join(tmp, 'pack-home-'));
+  const plugin = composed.runHome(home, { workflow: { name: 'implement-plan' }, install,
+    start_artifacts: path.join(dir, '.qory/artifacts'), start_commits: [{ path: dir, commit: start }] });
+  const installed = path.join(home, 'installed');
+  const read = () => (fs.existsSync(installed) ? fs.readFileSync(installed, 'utf8').split('\n').filter(Boolean) : []);
+  const env = { QORY_RUN_ID: 'run_1', FAKE_RAN: path.join(home, 'ran'), FAKE_INSTALLED: installed,
+    HOME: fs.mkdtempSync(path.join(tmp, 'pack-user-')) };
+  const run = (argv, more = {}) => {
+    const had = read().length;
+    const got = call(dir, ['run', ...argv, '--inputs', path.join(home, 'inputs.json')], { plugin, ...more, env: { ...env, ...more.env } });
+    assert.deepEqual(startCopies(), []);
+    const record = records(dir).filter((one) => one.verb === 'run').pop();
+    const folder = path.join(dir, '.qory/artifacts/.reports/runs');
+    return { ...got, record, installs: read().slice(had),
+      log: (record.result_files || []).map((name) => fs.readFileSync(path.join(folder, name), 'utf8')).join('\n') };
+  };
+  return { dir, start, run, commit: (files) => commit(under(files)) };
+}
+
+// everyFile returns the SHA-256 of each file of dir by its path, without the artifacts of the run
+// and the index of git, which git status writes again.
+function everyFile(dir) {
+  return Object.fromEntries(fs.readdirSync(dir, { recursive: true }).sort()
+    .filter((one) => !one.startsWith('.qory') && one !== '.git/index' && fs.lstatSync(path.join(dir, one)).isFile())
+    .map((one) => [one, require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(dir, one))).digest('hex')]));
+}
+const AFTER_INSTALL = / on the start commit [0-9a-f]{12} after its install: /;
+
+test('run targeted --start: after a removed package, the packages of the start commit tell the test ' +
+  'that the work broke from the one that was red before', () => {
+  // Catches: both files fail in the copy for the package that the work removed, so the start commit
+  // seems to have the failure of the first, and hides that of the second.
+  const before = { 'old.js': ['need old', 'pass one'], 'sum.js': ['need old', 'fail two'] };
+  const { dir, run, commit } = packRepo(before);
+  const at = (name, ...more) => run(['targeted', `tests/${name}`, ...more]);
+  // Without the repair, neither fails at the start as it does now.
+  for (const name of ['old.js', 'sum.js']) {
+    const got = at(name);
+    assert.match(got.lines.at(-1), /: red, 1 test\.$/);
+    assert.match(got.log, /no package old/);
+  }
+  const files = everyFile(dir);
+  const [old, sum] = [at('old.js', '--start'), at('sum.js', '--start')];
+  assert.match(old.lines.at(-1), AFTER_INSTALL);
+  assert.match(old.lines.at(-1), /: green, 1 test\.$/);
+  assert.match(sum.lines.at(-1), AFTER_INSTALL);
+  assert.match(sum.lines.at(-1), /: red, 1 test\.$/);
+  assert.match(sum.log, /the sum is wrong/);
+  assert.doesNotMatch(sum.log, /no package/);
+  assert.deepEqual(everyFile(dir), files);
+  // With the repair, the first is green, and the second fails as at the start.
+  commit({ 'old.js': ['need kept', 'pass one'], 'sum.js': ['need kept', 'fail two'] });
+  assert.match(at('old.js').lines.at(-1), /: green, 1 test\.$/);
+  const now = at('sum.js');
+  assert.match(now.lines.at(-1), /: red, 1 test\.$/);
+  assert.equal(now.log, at('sum.js', '--start').log);
+});
+
+test('run targeted: the install in the copy follows a variable and a PATH entry of the checkout there', () => {
+  // Catches: an install for the start commit that changes the packages of the checkout through a
+  // variable, and a second try that does not find the tool that the install put there.
+  const { dir, run } = packRepo({ 'old.js': ['need old', 'pass one'], 'a.js': ['need old', 'pass two', 'skip three'] },
+    { command: 'marks', after: { 'a.js': ['need kept', 'pass two', 'skip three'] } });
+  const top = fs.realpathSync(dir);
+  const found = path.join(fs.mkdtempSync(path.join(tmp, 'found-')), 'found');
+  const env = { VIRTUAL_ENV: `${top}/.venv`, PATH: `${top}/.venv/bin:${process.env.PATH}`, FAKE_FOUND: found };
+  assert.match(run(['targeted', 'tests/old.js'], { env }).lines.at(-1), /: red, 1 test\.$/);
+  // Each run in the checkout writes its result file.
+  const all = () => ({ ...everyFile(dir), 'out/junit.xml': null });
+  const files = all();
+  assert.equal(fs.readFileSync(path.join(dir, '.venv/packages'), 'utf8'), 'kept');
+  for (const [argv, line] of [[['targeted', 'tests/old.js', '--start'], /after its install: green, 1 test\.$/],
+    [['targeted', 'tests/a.js'], /: green, 2 tests, 1 skipped as before\.$/]]) {
+    const got = run(argv, { env });
+    assert.match(got.lines.at(-1), line, got.out);
+    const last = fs.readFileSync(found, 'utf8').trim().split('\n').pop();
+    assert.ok(last.endsWith('/.venv/bin/marks') && !last.startsWith(`${top}/`), last);
+    assert.deepEqual(all(), files);
+  }
+});
+
+test('run targeted: a skipped test compares with the start commit and its packages', () => {
+  // Catches: skipped tests that nothing explains, because the base cannot run with the packages of
+  // the work.
+  const { dir, run } = packRepo({ 'a.js': ['need old', 'pass one', 'skip two'] },
+    { after: { 'a.js': ['need kept', 'pass one', 'skip two'] } });
+  const got = run(['targeted', 'tests/a.js']);
+  assert.match(got.lines.at(-1), /: green, 2 tests, 1 skipped as before\.$/, got.out);
+  assert.equal(got.installs.length, 2);
+  assert.equal(got.record.start_install.exit, 0);
+  // The next call takes the answer of the record.
+  assert.deepEqual(run(['targeted', 'tests/a.js']).installs, []);
+  assert.ok(fs.existsSync(path.join(dir, 'node_modules/kept')));
+});
+
+test('run on the start commit: a green first try, lint, types and build install nothing', () => {
+  const { dir, run } = packRepo({ 'a.js': ['need kept', 'pass one', 'skip two'], 'b.js': ['pass three'] });
+  assert.deepEqual(run(['targeted', 'tests/a.js']).installs, [fs.realpathSync(dir)]);
+  const got = run(['targeted', 'tests/b.js', '--start']);
+  assert.match(got.lines.at(-1), /^Ran targeted on the start commit [0-9a-f]{12}: green, 1 test\.$/);
+  assert.deepEqual(got.installs, []);
+  const inputs = (kinds) => inputsFile({ qory: { harness_extensions: {}, commands: kinds } });
+  for (const kind of ['lint', 'types', 'build']) {
+    const ran = call(dir, ['run', kind, '--start', '--inputs', inputs({ [kind]: 'exit 1' })]);
+    assert.match(ran.lines.at(-1), /on the start commit [0-9a-f]{12}: red\.$/);
+    assert.equal(lastRecord(dir).start_install, undefined);
+  }
+});
+
+test('run targeted --start: the install is that of the run, and with none all stays as before', () => {
+  // The checkout has another install command, which never runs.
+  const { dir, run } = packRepo({ 'old.js': ['need old', 'pass one'] }, { install: '' });
+  write(dir, 'qory.yaml', 'harness: {}\ncommands:\n  install: node tool/install.js\n');
+  commitFiles(dir, 'settings', {});
+  const got = run(['targeted', 'tests/old.js', '--start']);
+  assert.match(got.lines.at(-1), /^Ran targeted on the start commit [0-9a-f]{12}: red, 1 test\.$/);
+  assert.deepEqual([got.installs, got.record.start_install], [[], undefined]);
+});
+
+test('run targeted: an install on the start commit that fails or runs out of time gives no answer', () => {
+  // Catches: a test that is excused because the start commit seems to fail in the same way.
+  for (const [then, minuteMs, why] of [['old broken', undefined, /It exited 3\. Its output is in \.reports\/runs\//],
+    ['old slow', 500, /It ran until the time limit of the check\./]]) {
+    const { dir, run } = packRepo({ 'old.js': ['need old', 'pass one'], 'skips.js': ['need old', 'skip two'] },
+      { then, after: { 'skips.js': ['need kept', 'skip two'] } });
+    const got = run(['targeted', 'tests/old.js', '--start'], { minuteMs });
+    assert.equal(got.status, 1, got.out);
+    assert.match(got.lines.at(-1), /: red\. The start commit gave no answer\.$/);
+    assert.equal(got.lines[0], 'Take the change as the cause of the red test: the start commit gave no answer.');
+    assert.match(got.out, why);
+    assert.doesNotMatch(got.out, /tests failed/);
+    // A report can explain the skip, as for each comparison with no answer. The second call has
+    // that from the record, and installs nothing in a step.
+    const ledger = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+    fs.writeFileSync(ledger, fs.readFileSync(ledger, 'utf8').replace('"failed"', '"running"'));
+    for (const count of [1, 0]) {
+      const skip = run(['targeted', 'tests/skips.js'], { minuteMs });
+      assert.match(skip.lines.at(-1), /: red, 1 test\.$/, skip.out);
+      assert.deepEqual(skip.lines.slice(0, 3), UNCOMPARED(1, ['tests/skips.js']), skip.out);
+      assert.equal(skip.installs.length, count);
+    }
+  }
+});
+
+test('run targeted --start: a test file that the start commit lacks has no answer there', () => {
+  const { run } = packRepo({ 'a.js': ['pass one'] }, { after: { 'new.js': ['fail two'] } });
+  const got = run(['targeted', 'tests/new.js', '--start']);
+  assert.equal(got.status, 1, got.out);
+  assert.match(got.out, /It has no "tests\/new\.js"\./);
+  assert.match(got.lines.at(-1), /: red\. The start commit gave no answer\.$/);
 });
 
 test('run targeted: a test that the work skips, adds as skipped or renames stays red', () => {
@@ -2547,6 +2975,16 @@ test('scope: wrong arguments exit 2, an unknown deliverable or a bad Files cell 
 });
 
 // ---- freeze ------------------------------------------------------------------------------
+
+// Catches: a commit message with the log's message, which only Build's agents need.
+test('freeze: the message leaves out the test that failed elsewhere', () => {
+  const dir = checkout(PLAN().replace('Add the sum.',
+    'Add the sum. Failed elsewhere: tests/a.test.js: "expected 3, got 2".'));
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  const got = call(dir, ['freeze', 'deliverable:d-1']);
+  assert.equal(got.status, 0, got.out);
+  assert.equal(sh(dir, 'log', '-1', '--format=%s'), 'deliverable:d-1: Add the sum.');
+});
 
 test('freeze: commits the step as qory, with the change of its deliverable as the message', () => {
   const dir = checkout();
@@ -14927,6 +15365,37 @@ test('run targeted: the app also runs in the copy of the start commit, for the s
       const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: daemon.env });
       assert.equal(got.status, 0, got.out);
       assert.match(got.lines.at(-1), /: not run, 1 test skipped on the start commit too\.$/);
+      assert.equal(await answers(port), false);
+    } finally {
+      await daemon.close();
+    }
+  });
+
+test('run targeted: an app that needs a removed package starts on the start commit after the install',
+  async () => {
+    // Catches: an app that does not start in the copy, which is no first try with a result.
+    const port = await freePort();
+    const dir = appCheckout(port);
+    const start = commitFiles(dir, 'start', { '.gitignore': '.qory/\nout/\nnode_modules/\n.venv/\n.env.local\n',
+      'packages.txt': 'old\n', 'tool/install.js': INSTALLER, 'tool/serve.js': "require('fs')" +
+        ".readFileSync('packages.txt', 'utf8').trim().split(' ').forEach((one) => " +
+        `require('fs').readFileSync('node_modules/' + one));\n${SERVE}`,
+      'tool/runner.js': "const fs = require('fs');\nfs.mkdirSync('out', { recursive: true });\n" +
+        "fs.writeFileSync('out/junit.xml', '<testsuite><testcase name=\"old\" file=\"tests/app.test.js\">" +
+        "<skipped/></testcase></testsuite>');\n" });
+    write(dir, '.env.local', 'A=1\n');
+    commitFiles(dir, 'change', { 'packages.txt': 'kept\n' });
+    ledgerAt(dir, start);
+    const home = fs.mkdtempSync(path.join(tmp, 'app-home-'));
+    const plugin = composed.runHome(home, { install: 'node tool/install.js',
+      start_artifacts: path.join(dir, '.qory/artifacts'), start_commits: [{ path: dir, commit: start }] });
+    const daemon = await standIn();
+    try {
+      const run = (...more) => call(dir, ['run', 'targeted', 'tests/app.test.js', '--inputs',
+        path.join(home, 'inputs.json'), ...more], { plugin, env: { ...daemon.env, QORY_RUN_ID: 'run_1',
+        HOME: fs.mkdtempSync(path.join(tmp, 'app-user-')), FAKE_INSTALLED: path.join(home, 'installed') } });
+      assert.match(run().lines.at(-1), /: not run, 1 test skipped on the start commit too\.$/);
+      assert.match(run('--start').lines.at(-1), AFTER_INSTALL);
       assert.equal(await answers(port), false);
     } finally {
       await daemon.close();
