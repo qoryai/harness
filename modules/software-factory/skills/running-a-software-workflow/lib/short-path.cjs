@@ -152,12 +152,16 @@ module.exports = (lib) => {
   // areaOf returns the first area of areas, and its first pattern, that file matches, as
   // { name, pattern }, or null. file is a ref of sources.json, which plainRef reads. The fast
   // track refuses a ref that may be a folder, as folderRef reads it, so only the ref itself
-  // is matched.
+  // is matched. except of an area of short-path.json has, by a pattern of the area, the files that
+  // this pattern does not match, such as a page of a legal topic. Another pattern still does, and
+  // a file that steers an agent is never such a file.
   function areaOf(file, areas) {
     const plain = plainRef(file);
-    for (const area of areas) {
-      const found = area.patterns.find((pattern) => globRegExp(pattern).test(plain));
-      if (found) return { name: area.name, pattern: found };
+    const matches = (pattern) => globRegExp(pattern).test(plain);
+    for (const { name, patterns, except = {} } of areas) {
+      const found = patterns.find((pattern) => matches(pattern) &&
+        (!(except[pattern] || []).some(matches) || documentTests(MODULE).instruction(plain)));
+      if (found) return { name, pattern: found };
     }
     return null;
   }
@@ -504,7 +508,7 @@ module.exports = (lib) => {
       : !Array.isArray(data.kinds) || !data.kinds.every((kind) => typeof kind === 'string')
         ? 'kinds is no list of texts'
         : !Array.isArray(data.sensitive_areas) ? 'sensitive_areas is no list'
-          : data.sensitive_areas.map(areaForm).find(Boolean) ||
+          : data.sensitive_areas.map(({ except, ...area }) => areaForm(area)).find(Boolean) ||
             fileListsForm(data.file_lists) || kindDataForm(data.kind_data, data.kinds,
             data.sensitive_areas.map((one) => one.name), Object.keys(data.file_lists));
     if (why) throw new Error(`Fix ${FILE}: ${why}.`);

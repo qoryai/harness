@@ -36,6 +36,8 @@ const CLOSER = /^\s*(?:[)\]}]|end\b)/;
 const CLOSED = /^[\s)\]}]*(?:,\s*\d[\d_]*\s*\)[\s)\]};,]*|[;,][\s)\]};,]*)?$/;
 // A mock of a module, which a test tool such as vitest moves to the top of the file.
 const MOCK = /\.mock\s*\(/;
+// The name of a file that a tool loads by the name of its folder, or, for conftest, by itself.
+const ENTRY = /^(?:index|__init__|mod|conftest)$/i;
 const STRINGS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g;
 
 const indentOf = (line) => /^\s*/.exec(line)[0].length;
@@ -115,27 +117,71 @@ function sharedText(text, id) {
 module.exports = (lib) => {
   const parsers = require('./proof-parsers.cjs')(lib);
 
+  // The files that naming found, by the io of the call, and there by commit and name.
+  const searches = new WeakMap();
+
+  // naming returns the files of commit that have name in their text, or null when git fails. The
+  // search reads the whole tree, so each call of the end check makes it once per commit and name.
+  function naming(io, commit, name) {
+    if (!searches.has(io)) searches.set(io, new Map());
+    const [known, key] = [searches.get(io), `${commit}:${name}`];
+    if (!known.has(key)) {
+      const ran = git.git(io.cwd, ['grep', '-l', '-z', '-a', '-i', '-F', '--full-name',
+        '--no-color', '--no-recurse-submodules', '-e', name, commit, '--', ':/'],
+      { env: io.env, magic: true });
+      known.set(key, ran.error || ran.status !== 0 ? null : ran.stdout.split('\0')
+        .filter(Boolean).map((entry) => entry.slice(commit.length + 1)));
+    }
+    return known.get(key);
+  }
+
+  // onlyOthers reports whether, at the commits of both locks, old and now, the files that have the
+  // base name of one, without its extension, are check files of other criteria than id, at least
+  // one, besides one itself. A helper, a config or a check of id that names it counts, and so does
+  // a check file that the check of id names (named), and a file that nothing names or that ENTRY
+  // matches.
+  // shortcut: a check that loads a folder without the names of its files is not seen, nor one that
+  // reaches the helper through two other check files; replace it when a result reader or a parser
+  // plugin lists what a test file uses.
+  function onlyOthers(io, old, now, one, id, named) {
+    const { name } = path.posix.parse(one);
+    if (ENTRY.test(name)) return false;
+    return [old, now].every((data) => {
+      const files = (own) => new Set(data.checks.filter((check) => isObject(check) &&
+        check.repository === undefined && (String(check.criterion).toLowerCase() === id) === own)
+        .map((check) => spelled(check).path));
+      const [mine, others] = [files(true), files(false)];
+      const found = (naming(io, data.commit, name) || []).filter((file) => file !== one);
+      return found.length > 0 &&
+        found.every((file) => others.has(file) && !mine.has(file) && !named(file));
+    });
+  }
+
   // support returns the files, other than file, that can change what the tests of file check
   // and that differ between the lock data old and now: each file in the folder of file, but a
-  // file that the Files cells of the build plan name (put_back.keep), and each file that a
+  // file that the Files cells of the build plan name (put_back.keep), or one below a folder that
+  // they name when only checks of other criteria than id name it (onlyOthers), and each file that a
   // freeze of the step checks committed, wherever it is. The file of another check of a lock
   // is one only when texts, the two texts of file, have its base name without the extension.
   // shortcut: a check file that shares its helpers without an import, as in one Go package, is
   // not seen; replace it when a result reader or a parser plugin lists what a test file uses.
-  function support(io, old, now, file, texts) {
+  function support(io, old, now, file, texts, id) {
     const folder = path.posix.dirname(file);
     const putBack = isObject(now.step_manifest) ? now.step_manifest.put_back : null;
     const keep = isObject(putBack) && Array.isArray(putBack.keep) ? putBack.keep : [];
     const kept = new Set(keep.filter(isObject).map((one) => one.path));
+    const planned = (one) => keep.some((place) => isObject(place) &&
+      place.repository === undefined && one.startsWith(`${place.path}/`));
+    const named = (one) => texts.some((text) => text.includes(path.posix.parse(one).name));
     const near = git.treeChanges(lib.Missing, io.cwd, io.env, old.commit, now.commit)
-      .filter((one) => (folder === '.' || one.startsWith(`${folder}/`)) && !kept.has(one));
+      .filter((one) => (folder === '.' || one.startsWith(`${folder}/`)) && !kept.has(one) &&
+        !(planned(one) && onlyOthers(io, old, now, one, id, named)));
     const written = git.ok(lib.Missing, io.cwd, ['log', '--format=', '--name-only', '-z',
       '--no-renames', '--ignore-submodules=none', '--grep=^checks$',
       `${old.commit}..${now.commit}`], 'Run the check again', { env: io.env })
       .split('\0').map((one) => one.trim()).filter(Boolean);
     const checks = new Set([...old.checks, ...now.checks].filter((one) => isObject(one) &&
       one.repository === undefined).map((one) => spelled(one).path));
-    const named = (one) => texts.some((text) => text.includes(path.posix.parse(one).name));
     return [...near, ...written].filter((one) => one !== file &&
       (!checks.has(one) || named(one)));
   }
@@ -186,7 +232,7 @@ module.exports = (lib) => {
     const [shared, later] = texts.map((text) => sharedText(text, id));
     if (shared === null || later === null) return false;
     try {
-      return !support(io, old, now, after.path, texts).length &&
+      return !support(io, old, now, after.path, texts, id).length &&
         sameCode(io, after.path, shared, later);
     } catch (error) {
       if (error instanceof lib.Missing) return false;
