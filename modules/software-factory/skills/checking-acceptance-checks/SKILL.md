@@ -81,11 +81,11 @@ that both runs printed. Find in them what the result depends on, and judge it by
    helper. A version asserted as the lowest one does not differ from its criterion.
 4. Each check fails on the start commit because the outcome is missing, as the log or the
    results of its record show. A green run and a failure from an error of the check itself are
-   findings marked `break`. A check that opens the app fails at the freeze because no app runs:
-   that is no error of the check. A record whose values differ from the entry is no
-   finding. A missing record and no failure on the start commit are no finding for an entry
-   with `"not_run": "branch-commits"`, nor for a kept check. Judge an entry with
-   `"already_met": true` as above.
+   findings marked `break`. A check that opens the app fails at the freeze when no app runs
+   there: that is no error of the check. When it passes, it is `already_met` like any other
+   check. A record whose values differ from the entry is no finding. A missing record and no
+   failure on the start commit are no finding for an entry with `"not_run":
+   "branch-commits"`, nor for a kept check. Judge an entry with `"already_met": true` as above.
    The `observed` line of each entry is true of its check, in the member's words, and
    covers only the entry's criterion. In an entry that the writer wrote, it is how the
    check tests the criterion, and no result. A line that is not is a finding marked
@@ -100,7 +100,8 @@ that both runs printed. Find in them what the result depends on, and judge it by
    the run, such as a number typed in, is a finding marked `writer`, `no direction` and
    `break`.
 5. A check whose command or files change the setup of the tests, such as a flag or a
-   variable in the command that the targeted row lacks, is such a finding.
+   variable in the command that the targeted row lacks, is such a finding. So is a check
+   that stops without `QORY_APP_ADDRESS` though the project's test config has an address.
 6. A test of a check with a skip, xfail or only mark, such as `test.skip`, `it.only`, `xit`,
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is such a finding.
 7. A note or a "Fix first:" line that concerns the checks is applied, except for a kept
