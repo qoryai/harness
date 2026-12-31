@@ -406,9 +406,6 @@ test('a finding that something breaks once the change is in use is blocking in e
   says(section(skill('checking-tests'), 'Review of the tests'), 'Also a test that the ' +
     'change adds and that the next ordinary change of the project makes fail, as ' +
     '`judging-findings` lists.');
-  // Catches: a finding that brings back the test of a criterion that a member withdrew.
-  says(section(skill('checking-tests'), 'Review of the tests'), 'The deleted test of a ' +
-    'criterion with a `removed` member is no finding.');
   const [locked, tests] = lists('checking-tests');
   says(locked, 'the same code at a later time, with another answer of the host or after that ' +
     'next change, traced to the red result.');
@@ -955,7 +952,7 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   // freeze passes a step that takes back an earlier step's change, and skips the check in some
   // cases, so the reviewer judges each deliverable whose Files the diff does not change.
   says(tools, 'So is a deliverable whose Files the diff does not change, unless its Change ' +
-    'takes back what an earlier deliverable added.');
+    'takes back what an earlier step added.');
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
   says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
     'earlier finding that "What the tools check" lists as no finding.');

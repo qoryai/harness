@@ -234,7 +234,8 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   inOrder(developer, 'A renamed file counts at its new path, and a deleted file has no test.',
     'The developer runs `run build`', 'that a `targeted` row matches, one path per call, ' +
     'repairs what its change, or the merge that it resolves, made red, and reports each other ' +
-    'red test with its last line. It never weakens, skips or deletes a test.', '`- <touched file>: ' +
+    'red test with its last line. It never weakens, skips or deletes a test, except one that ' +
+    'its step deletes.', '`- <touched file>: ' +
     '<those test files, or none>`.');
   inOrder(session, '`- <touched file>: <its test files, or none>`. Then make these calls, one ' +
     'at a time', '1. `run build`.',

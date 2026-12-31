@@ -49,7 +49,7 @@ No finding for a deliverable that is not `done` in the build ledger, a changed p
 Files cell lists, or the form of the build report. A tool checks that a deliverable changes
 its Files only when it freezes its step: a later `fix:` step that undoes the change is a
 finding of step 3. So is a deliverable whose Files the diff does not change, unless its
-Change takes back what an earlier deliverable added.
+Change takes back what an earlier step added.
 
 ## Review of the acceptance
 

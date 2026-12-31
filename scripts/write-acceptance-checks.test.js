@@ -1903,7 +1903,9 @@ test('on the Standard track, a deliverable deletes the test file of a withdrawn 
   const checked = git(w.repo, w.env, 'rev-parse', 'HEAD');
 
   // plan-implementation: the row of the withdrawn criterion gives way to one that deletes its
-  // test file, in the form that planning-builds states.
+  // test file, in the form that planning-builds states. The branch added both test files.
+  assert.equal(git(w.repo, w.env, 'diff', '--name-only', '--no-renames', '--diff-filter=A',
+    w.start, 'HEAD'), `${FILE}\ntests/lines.check.cjs`);
   const as = withdraw(w, ['ac-2'], { fast: false });
   const { next: planning, call: plan } = as('plan-implementation', true, '1');
   ok(plan('resume'));

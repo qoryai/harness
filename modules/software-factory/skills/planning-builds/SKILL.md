@@ -48,8 +48,9 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`.
   `demo-scenarios`; for `none`, the test file of "Failed elsewhere:", else the one that the
   row adds or changes; else `n/a`. A `Person` criterion gets no check, so it joins a row of
   any check.
-- When the test file of a removed criterion has only tests of removed criteria, add a row
-  that deletes it: `none` in Criteria, that file in Files and `n/a` in Check.
+- When a test file on the line "Added by this work item:" has only tests of removed
+  criteria, add a row that deletes it: `none` in Criteria, that file in Files and `n/a` in
+  Check. Remove that row when a criterion of the file comes back.
 - Plan each stand-in for another system that the Starting state of a scenario names, in the
   row of that scenario or an earlier one.
 

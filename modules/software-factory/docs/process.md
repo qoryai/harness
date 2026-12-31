@@ -875,8 +875,8 @@ is `{track: fast-track}`.
   the change, so that the member sees it and can undo it, but none for an option that they
   picked (`skills/workflow-analyze-feedback/SKILL.md`, "Criterion changes"). A new criterion
   or demo scenario is outside the fast track. With the last `Tests` criterion withdrawn,
-  `write-acceptance-checks` stores a lock with no checks, and the developer deletes the
-  test.
+  `write-acceptance-checks` stores a lock with no checks. The developer deletes the test file
+  that the work item added for a withdrawn criterion.
 
 - Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:95-100`).
   Qory Apiary does not wait for a skipped input, so Build starts on a work item with a
@@ -991,7 +991,7 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:200-211`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:119-128`).
+  (`skills/workflow-plan-implementation/SKILL.md:120-129`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
   folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:180-200`). The
