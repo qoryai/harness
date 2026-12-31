@@ -570,8 +570,7 @@ the step failed with the report, and the session of `review-implementation` afte
 before a reviewer starts, or after the round for a finding on a locked check
 (`skills/running-a-software-workflow/verbs/built.cjs`).
 `check points` and the end check ask for the `go_back` point only in the session that
-records it, and refuse a `go_back` point that no such line backs. The end check of a
-`review-implementation` session asks for `go-back` when a failed row of the last
+records it. The end check of a `review-implementation` session asks for `go-back` when a failed row of the last
 `implement-plan` session, or the list of screens, has such a line and the session recorded
 no go-back (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`), and that of a
 `review-fast-track` session for a wrong check of the last `implement-fast-track` session. When qory
