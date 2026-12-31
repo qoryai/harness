@@ -3274,6 +3274,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- In Verify, the reviews of the demo films start side by side. All failed films go back to
+  Build in one return, with one point each. Before, the first failed film ended the reviews,
+  and a second one came up only in the next Verify. When a review does not finish, the run
+  waits for the others, and stops only when none found a failed step.
 - When the review of Build finds that a locked acceptance check is wrong, the work item now goes
   back at once and the check is written again, also in the last review round. Before, the stage
   stopped there with the finding open, and a person had to start the run again. After 2 returns
@@ -3456,8 +3460,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     could not be joined ends the run as a fault of Qory.
   - The film shows only what works. When a scenario fails in its run, no film is made and no
     review starts: the work item goes back to Build at once, with one point for each scenario
-    that failed. When a review finds a failed step, the reviews end, no film is pushed, and the
-    work item goes back with that finding. Before, Verify filmed, reviewed and recorded a
+    that failed. When a review finds a failed step, no film is pushed, and the work item
+    goes back with that finding. Before, Verify filmed, reviewed and recorded a
     scenario that failed, and ran its later sessions first.
   - In Build, `demo check` reads these points as it reads the findings of Verify, so each failed
     scenario gets one repair: by the author of the script for the class `script`, else by the
