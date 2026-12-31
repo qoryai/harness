@@ -1254,9 +1254,9 @@ module.exports = (lib) => {
   // written in the list, and the same paths in lower case, or null outside a run. The first
   // is the run's repository (qory CHANGELOG, "the first entry of `QORY_RUN_REPOSITORIES`"),
   // and the others are its further repositories. qory compares the paths in any letter case
-  // on github.com (qory docs/run.md, "compared in any letter case"), so the lock compares
-  // them in lower case, and reads a further repository from its folder as written in the
-  // list.
+  // on github.com (qory docs/run.md, "On github.com, a path is owner/name, in any letter
+  // case"), so the lock compares them in lower case, and reads a further repository from its
+  // folder as written in the list.
   function runRepositories(paths) {
     return paths[0] ? { paths, lower: paths.map((one) => one.toLowerCase()) } : null;
   }
@@ -1521,7 +1521,7 @@ module.exports = (lib) => {
   // folder, so that each keep place lies in a folder, and qory takes no '.' for one. keep has
   // no locked file. A locked file in a kept folder stays read-only, as qory binds the
   // read_only places of each step in the second run too, and never puts one back
-  // (stepclone.go:262-300, putback.go:47-63). A cell under the folder of a further
+  // (stepclone.go:387-399, putback.go:47-63). A cell under the folder of a further
   // repository, or that folder, is a path of that repository.
   function manifestOf(data, { results, cells, minutes, homes, bases, names = new Map() }) {
     const readOnly = once(data.checks.map((entry) => ({ ...repositoryOf(entry, names),

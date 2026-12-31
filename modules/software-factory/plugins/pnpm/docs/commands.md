@@ -43,9 +43,9 @@ A step container gets no variable of a module. The step shell sets only `HOME`, 
 `/home/qory-step` (`qory cmd/steprun.go:394-399` and `:425-431`). So give the store folder in
 the install command of `commands.install` in `qory.yaml`:
 `pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store`.
-The step runs in a separate container, so its store is apart from the store of the session.
-The store is outside the clone of the step, which qory removes after the step
-(`qory cmd/steprun.go:73-74`).
+The install runs in a separate container, once in each pass of the steps, so its store is
+apart from the store of the session. Each step starts from a copy of the clone and the home
+folder, and the store is in neither (`qory docs/run-checks.md:735-744` at `95e7f0de`).
 
 npm and npx read `npm_config_store_dir` too, and print a warning about an unknown setting
 `store-dir`. The warning is harmless.
