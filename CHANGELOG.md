@@ -5496,7 +5496,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A page of a legal topic in a folder such as `policies/`, such as
   `policies/cookies/page.tsx`, no longer counts as "sign-in and permissions": Verify does not
   mark it, and it can take the Fast track. This holds for privacy, cookies, terms and imprint.
-  Code and Markdown in such a folder still count.
+  Every other file in such a folder still counts.
 - In Verify, a criterion whose tests ran out of memory now shows "Its tests ran out of memory."
   Before, it showed "Its tests failed."
 - In Verify, a failed check of the change request makes a criterion "not met" only when the
