@@ -2032,7 +2032,7 @@ for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs
 		fail "core: harness compose --runtime codex writes $line into $CORE_CODEX"
 	pass "core: harness compose --runtime codex writes $line into config.toml"
 done
-# qory writes the read_denied_commands of software-factory as Codex rules only into the
+# qory writes the read_denied_commands of core and software-factory as Codex rules only into the
 # Codex home of a walled read run, at the run's start. A compose, which is the
 # home of every other run, has no rules file and no prefix_rule.
 if [ -z "$(find "$TMP/software/.qory/harness/codex" -name '*.rules' 2>/dev/null)" ] &&
@@ -3761,15 +3761,21 @@ pass "the settings composed for the software stack on claude set disableAllHooks
 # qory adds Bash(<words> *) and Bash(<words>) for each command of read_denied_commands only to
 # the settings of a walled read run, at the run's start. The composed settings, which
 # every other run starts from, deny none of them. permission_rules prints each rule with its
-# quotes. An empty list would make the check pass on nothing, so the list must have a command.
+# quotes. An empty list would make the check pass on nothing, so the list of each of the two
+# modules must have a command.
 OUT=
-DENIED=$(awk '/^read_denied_commands:$/ { on = 1; next }
-	on && /^[^ #]/ { on = 0 }
-	on && /^  - \[/ { sub(/^  - \[/, ""); sub(/\]$/, ""); gsub(/, /, " "); print }' \
-	"$ROOT/modules/software-factory/qory-module.yaml")
-[ -n "$DENIED" ] || fail "read_denied_commands of software-factory lists a command"
+DENIED=
+for module in core software-factory; do
+	OF_MODULE=$(awk '/^read_denied_commands:$/ { on = 1; next }
+		on && /^[^ #]/ { on = 0 }
+		on && /^  - \[/ { sub(/^  - \[/, ""); sub(/\]$/, ""); gsub(/, /, " "); print }' \
+		"$ROOT/modules/$module/qory-module.yaml")
+	[ -n "$OF_MODULE" ] || fail "read_denied_commands of $module lists a command"
+	DENIED="$DENIED$OF_MODULE
+"
+done
 COMPOSED_DENY=$(permission_rules "$TMP/software/.qory/harness/claude/settings.json" deny)
-OUT=$(printf '%s\n' "$DENIED" | while IFS= read -r words; do
+OUT=$(printf '%s' "$DENIED" | while IFS= read -r words; do
 	printf '%s\n' "$COMPOSED_DENY" | grep -Fx -e "\"Bash($words *)\"" -e "\"Bash($words)\""
 done)
 [ -z "$OUT" ] ||

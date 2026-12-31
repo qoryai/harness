@@ -43,8 +43,9 @@ the one film of all scenarios, and the frames of `<id>` in `<id>/frames/`.
    a removed demo scenario."
 4. With "To film: none", go to "The end".
 5. Do "The scripted runs".
-6. Do "The review" for each `<id>` of "To film", in order. At the first review with a failed
-   step, do "The demos that failed" for that scenario, and start no other review.
+6. Do "The review" for each `<id>` of "To film", and start these agents side by side. Once
+   all their reports are in, do "The demos that failed" for the scenarios with a failed
+   step, if any.
 7. Run `<qory> artifact push demo-video --name demo <films>/demo.mp4 <films>/demo.vtt` once.
    `<number>` is the version that it prints.
 8. For each `<id>`, run `<skill folder>/checks.cjs film record <id> --review <report> --media
@@ -79,21 +80,28 @@ the lines "What the scenario shows:". Then take the first of these that is true:
 
 ## The review
 
-1. Run `<skill folder>/checks.cjs notes demo-reviewer`, and count the start with
+1. Do this step for every `<id>`, in the order of "To film", before the first start. Run
+   `<skill folder>/checks.cjs notes demo-reviewer`, and count the start with
    `record-demos-<id>-demo-reviewer` as `<name>`, such as
-   `record-demos-scenario-2-demo-reviewer`. When `starts` exits with 1, start no reviewer,
-   and stop the run as step 3 lists, with "it was tried twice" as the cause.
+   `record-demos-scenario-2-demo-reviewer`. `<report>` is
+   `<folder>/.reports/demo-reviewer-<n>.md`, with another `<n>` for each start: the first
+   gets the number after the agent's last report in this run, or 1, and each later start the
+   next number. When `starts` exits with 1, start no reviewer for this `<id>`: its review
+   did not finish, with "it was tried twice" as the cause.
 2. Start ${qory:agents/demo-reviewer} with `<inputs>`, `<folder>`, the scenario id,
    `<folder>/demo-script/<id>/v<V>/<id>.json`, the paths of the frames, the lines "What the
    scenario shows:" unchanged, and the path of the notes file. The frames are
    `step-<N>-start.png`, `step-<N>-reached.png` and each `step-<N>-before-<A>.jpg` that
    exists, in `<films>/<id>/frames/`, with `<N>` the number of the step, such as
-   `step-3-start.png`. Read no frame yourself. `<report>` is
-   `<folder>/.reports/demo-reviewer-<n>.md`.
-3. When its report ends `blocked`, stop the run with "The review of the demo of "<title>"
-   did not finish: <the cause>.": write it as the `reason` in `<folder>/fault.json`, and run
-   `end`, as "To stop the run with a line" of `running-a-workflow` lists. Write no
-   `points.json`, and run no verdict command. Word the cause as "Any other case" there lists.
+   `step-3-start.png`. Read no frame yourself. After each report, run
+   `<skill folder>/checks.cjs report demo-reviewer <report>`, as "Check each report" of
+   `running-a-workflow` lists. A review whose report ends `blocked` did not finish.
+3. When a review did not finish, wait for the other reports. With a failed step in one of
+   them, do "The demos that failed". With none, stop the run with "The review of the demo of
+   "<title>" did not finish: <the cause>.", for the first such scenario in the order of "To
+   film": write it as the `reason` in `<folder>/fault.json`, and run `end`, as "To stop the
+   run with a line" of `running-a-workflow` lists. Write no `points.json`, and run no
+   verdict command. Word the cause as "Any other case" there lists.
 
 ## The demos that failed
 
@@ -112,14 +120,14 @@ Push no film.
    - One for each scenario for which `film record` printed a line "Point: <text>": its `text`
      is `<text>`, unchanged.
    - With "Kind: setup", the film point, once, for the first scenario with it.
-   - After a review with the class `setup`, one with the `text` "The demo of <id>, "<title>",
-     failed in step <k> in the setup: <the finding in plain words>.", and the `fix` "Make the
-     app start in the state that the demo scenario starts from."
+   - For each review with the class `setup`, one with the `text` "The demo of <id>,
+     "<title>", failed in step <k> in the setup: <the finding in plain words>.", and the
+     `fix` "Make the app start in the state that the demo scenario starts from."
 3. Run `<qory> run verdict changes-requested --points <folder>/points.json`, after
    `check points`.
 4. End with the line "<k> of <n> demo scenarios failed: <ids>.", with `<n>` the scenarios of
-   "To film". After a setup fault, add "<First line of the cause> Repair: <the fix>.", with the
-   `fix` of its point. Cut it to 500 characters.
+   "To film". For the first setup fault, add "<First line of the cause> Repair: <the fix>.",
+   with the `fix` of its point. Cut it to 500 characters.
 
 ## The film point
 

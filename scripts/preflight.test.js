@@ -277,15 +277,15 @@ function checkout() {
   return { dir, root: path.join(dir, '.qory', 'artifacts') };
 }
 
-// freePort returns a port of 127.0.0.1 that nothing listens on.
-function freePort() {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
+// freePort resolves to a port of 127.0.0.1 that nothing listens on, a different one at each
+// call. It is below the ports that Linux, from 32768, and macOS, from 49152, give to a socket
+// that asks for any port, so that none of these gets it before the app listens.
+const takenPorts = new Set();
+async function freePort() {
+  const port = 20000 + Math.floor(Math.random() * 12000);
+  if (takenPorts.has(port)) return freePort();
+  takenPorts.add(port);
+  return await isFree(port) ? port : freePort();
 }
 
 // run runs the preflight in the checkout dir with root as its artifact folder.
@@ -757,6 +757,11 @@ async function signIn(setup, value, more = {}) {
   scripts: [script('scenario-1', setup), script('scenario-2', setup)] },
   { browsers: [BROWSER], env, startMs: 10000, actionMs: 3000, signedInMs: 3000,
     browserMs: BROWSER_MS });
+  if (done.findings.some((one) => one.includes('the app did not start'))) {
+    const log = path.join(here.root, '.reports', 'preflight', 'serve.log');
+    assert.fail(`${done.findings.join('\n')}\nserve.log:\n` +
+      (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : 'none'));
+  }
   return { here, done, port, other, otherLog };
 }
 

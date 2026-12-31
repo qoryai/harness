@@ -11561,6 +11561,81 @@ test('push-check.cjs of core runs the push of checks.cjs for questions and revie
   }
 });
 
+// The module notes is the example of docs/modules.md, "The push check of a module", so the test
+// also proves the lines that a new module takes from there.
+test('a module beside core has its push check with the lines of docs/modules.md', () => {
+  const { execFileSync, spawnSync } = require('node:child_process');
+  const doc = fs.readFileSync(path.join(__dirname, '../docs/modules.md'), 'utf8');
+  const example = (kind) => new RegExp(`^### The push check of a module\\n[^]*?^\`\`\`${kind}\\n` +
+    '([^]*?)^```$', 'm').exec(doc)[1];
+  const program = example('js');
+  const start = program.slice(program.indexOf('  const skills = '));
+  const software = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'workflow-checks.cjs'), 'utf8');
+  for (const line of start.split('\n').slice(0, 4)) assert.ok(software.includes(line), line);
+  // A harness with the modules core and notes, whose stack notes a checkout composes.
+  const root = path.join(tmp, `notes-harness-${++folders}`);
+  const skill = path.join(root, 'modules', 'notes', 'skills', 'notes');
+  const checks = path.join('skills', 'notes', 'workflow-checks.cjs');
+  for (const dir of [skill, path.join(root, 'stacks', 'notes')]) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  fs.cpSync(path.join(MODULES, 'core'), path.join(root, 'modules', 'core'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'modules', 'notes', 'qory-module.yaml'),
+    `apiVersion: qory.dev/v1alpha1\nname: notes\ndescription: Notes\n${example('yaml')}`);
+  fs.writeFileSync(path.join(skill, 'SKILL.md'),
+    '---\nname: notes\ndescription: Load it to write notes.\n---\n\n# Notes\n');
+  fs.writeFileSync(path.join(skill, 'workflow-checks.cjs'), program, { mode: 0o755 });
+  fs.writeFileSync(path.join(root, 'stacks', 'notes', 'qory-stack.yaml'), 'apiVersion: ' +
+    'qory.dev/v1alpha1\nname: notes\ndescription: Notes\nmodules:\n  - name: core\n  - name: notes\n' +
+    'extending: {kinds: [skills]}\n');
+  fs.writeFileSync(path.join(root, 'qory.yaml'), 'apiVersion: qory.dev/v1alpha1\nexports:\n' +
+    '  stacks: [notes]\n  modules: [core, notes]\nharness:\n  extends: {path: ., stack: notes}\n');
+  const trusted = path.join(root, 'modules', 'core', 'skills', 'running-a-workflow',
+    'trusted-checks.json');
+  fs.writeFileSync(trusted, JSON.stringify({ sha256: trusting(skill) }));
+  const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
+  assert.ok(process.env.QORY, 'Set QORY to the qory binary, as scripts/check.sh does.');
+  execFileSync('git', ['init', '-q'], { cwd: root, env });
+  execFileSync(process.env.QORY, ['harness', 'compose', '--runtime', 'claude'],
+    { cwd: root, env, stdio: 'pipe' });
+  const home = path.join(root, '.qory', 'harness');
+  const declared = JSON.parse(fs.readFileSync(path.join(home, 'push-checks.json'), 'utf8'))
+    .push_checks.find(({ type }) => type === 'notes');
+  assert.equal(declared.module, 'notes');
+  const work = path.join(root, 'work');
+  fs.mkdirSync(work);
+  // The program from the module of the home, as qory starts it, and from the skills folder of
+  // the runtime.
+  for (const file of [path.join(home, 'modules', 'notes', checks),
+    path.join(home, 'claude', 'plugin', checks)]) {
+    const push = (text) => {
+      fs.writeFileSync(path.join(work, 'notes.md'), text);
+      return spawnSync(file, ['push', 'notes', 'notes.md'],
+        { cwd: work, encoding: 'utf8', env: { PATH: process.env.PATH } });
+    };
+    const good = push('A note.\n');
+    assert.equal(good.status, 0, good.stdout + good.stderr);
+    assert.equal(good.stdout, '');
+    const empty = push('');
+    assert.equal(empty.status, 1, empty.stdout + empty.stderr);
+    assert.equal(empty.stdout, 'Write the notes.\n  notes.md is empty.\n');
+  }
+  // A home that lacks running-a-workflow of core says so, and a crash exits 3 too.
+  fs.writeFileSync(trusted, '{}');
+  const file = path.join(home, 'modules', 'notes', checks);
+  const run = () => spawnSync(file, ['push', 'notes', 'notes.md'],
+    { cwd: work, encoding: 'utf8', env: { PATH: process.env.PATH } });
+  const crashed = run();
+  assert.equal(crashed.status, 3, crashed.stdout + crashed.stderr);
+  assert.match(crashed.stderr, /^Error: Fix [^\n]+trusted-checks\.json: /);
+  fs.rmSync(path.dirname(trusted), { recursive: true });
+  const lacks = run();
+  assert.equal(lacks.status, 3, lacks.stdout + lacks.stderr);
+  assert.match(lacks.stderr, new RegExp("^Add running-a-workflow to the stack's core skills\\.\n" +
+    'The check runs [^\n]+, which does not exist\\.\n$'));
+});
+
 test('report through the link that the compose writes reads the agents of every module', () => {
   const { spawnSync } = require('node:child_process');
   // The plugin folder is <home>/claude/plugin of a harness home with no inputs.json.
@@ -15145,7 +15220,7 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'below `stage.rounds`.'));
   assert.ok(!text.includes('person who runs Qory'));
   // An input file that cannot be read, a first pull and a push that fail are Qory's too.
-  for (const line of ['stop the run with "The run could not read the ticket\'s input file',
+  for (const line of ['stop the run with "The run could not read the input file',
     'stop the run with "The run could not pull the artifacts of the work item."',
     'stop the run with "The run could not push its <output>."']) {
     assert.ok(text.includes(line), line);
@@ -18628,25 +18703,31 @@ test('an agent that asks or finds never raises again what a member answered or a
     'managing-dependencies', 'SKILL.md'), 'utf8').includes('case 4'));
 });
 
-// read_denied_commands of software-factory: the commands that qory denies in a read run, each a
-// flow list of words on one line, as `  - [git, push]`.
+// read_denied_commands of core, and of software-factory for git: the commands that qory denies
+// in a read run of the software stack, each a flow list of words on one line, as
+// `  - [git, push]`.
 test('read_denied_commands lists different commands and leaves the read commands', () => {
-  const manifest = fs.readFileSync(path.join(MODULES, 'software-factory', 'qory-module.yaml'),
-    'utf8').split('\n');
-  const start = manifest.indexOf('read_denied_commands:');
-  assert.ok(start >= 0, 'software-factory sets read_denied_commands');
-  const commands = [];
-  for (const line of manifest.slice(start + 1)) {
-    if (/^[^ #]/.test(line)) break;
-    if (!line.trim() || line.trim().startsWith('#')) continue;
-    const match = /^ {2}- \[([^\]]+)\]$/.exec(line);
-    assert.ok(match, `not a command of words: ${line}`);
-    const words = match[1].split(', ');
-    assert.ok(words.every((word) => /^[a-z0-9-]+$/i.test(word)),
-      `a word with a space or quote: ${line}`);
-    commands.push(words.join(' '));
-  }
-  assert.ok(commands.length > 0, 'read_denied_commands lists a command');
+  const deniedBy = (module) => {
+    const manifest = fs.readFileSync(path.join(MODULES, module, 'qory-module.yaml'), 'utf8')
+      .split('\n');
+    const start = manifest.indexOf('read_denied_commands:');
+    assert.ok(start >= 0, `${module} sets read_denied_commands`);
+    const listed = [];
+    for (const line of manifest.slice(start + 1)) {
+      if (/^[^ #]/.test(line)) break;
+      if (!line.trim() || line.trim().startsWith('#')) continue;
+      const match = /^ {2}- \[([^\]]+)\]$/.exec(line);
+      assert.ok(match, `not a command of words: ${line}`);
+      const words = match[1].split(', ');
+      assert.ok(words.every((word) => /^[a-z0-9-]+$/i.test(word)),
+        `a word with a space or quote: ${line}`);
+      listed.push(words.join(' '));
+    }
+    return listed;
+  };
+  const git = deniedBy('software-factory');
+  assert.ok(git.length > 0 && git.every((command) => command.startsWith('git ')), git.join(', '));
+  const commands = [...deniedBy('core'), ...git];
   assert.equal(new Set(commands).size, commands.length, 'each command is listed once');
   for (const command of ['rm', 'rmdir', 'mv', 'cp', 'ln', 'mkdir', 'touch', 'chmod', 'dd', 'tee',
     'truncate', 'git add', 'git commit', 'git push', 'git reset', 'git checkout', 'git clean',
