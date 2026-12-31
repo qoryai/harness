@@ -44,6 +44,8 @@ const TEXT = {
   none: 'the checks of the change request gave no result in 5 minutes.',
   late: 'the checks of the change request did not end in 60 minutes.',
 };
+// The line after the checks of a folder with failed.
+const ONLY_FAILED = 'Only failed checks are listed, and not what failed in them.';
 const CALL_AGAIN = `The checks of the change request have not ended. Call ${VERB} again.`;
 
 module.exports = (lib) => {
@@ -117,21 +119,23 @@ module.exports = (lib) => {
     })];
   }
 
-  // print prints the lines of each of results, [one, result], and writes them all to FULL below
-  // root when it leaves out some.
+  // print prints the lines of each of results, [one, result], with ONLY_FAILED after those of
+  // failed, and writes them all to FULL below root when it leaves out some.
   function print(io, root, results) {
     const values = secrets.secretValues(io.env);
-    const all = results.map(([one, result]) => linesOf(one, result, values));
+    const all = results.map(([one, result]) => ({ lines: linesOf(one, result, values),
+      after: result.state === 'failed' ? [ONLY_FAILED] : [] }));
     const full = path.join(root, FULL);
-    if (all.some((lines) => lines.length > SHOWN + 1)) {
+    if (all.some(({ lines }) => lines.length > SHOWN + 1)) {
       try {
-        fs.writeFileSync(full, `${all.flat().join('\n')}\n`);
+        fs.writeFileSync(full, `${all.flatMap(({ lines, after }) => [...lines, ...after])
+          .join('\n')}\n`);
       } catch {
         throw new Missing(`Make the artifact folder writable.\n${full} cannot be written.`);
       }
     }
-    io.out.write(`${all.flatMap((lines) => (lines.length <= SHOWN + 1 ? lines
-      : [...lines.slice(0, SHOWN + 1), `Read all ${lines.length - 1} checks in ${full}.`]))
+    io.out.write(`${all.flatMap(({ lines, after }) => [...lines.slice(0, SHOWN + 1), ...after,
+      ...(lines.length > SHOWN + 1 ? [`Read all ${lines.length - 1} checks in ${full}.`] : [])])
       .join('\n')}\n`);
   }
 
