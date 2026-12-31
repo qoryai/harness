@@ -266,7 +266,7 @@ Before the first push, push nothing and end with one of these lines:
 - `run-artifacts` cannot be loaded: stop the run with "The run could not load the rules it
   needs, so it pushed no proposal."
 - A report's "Blocked:" line starts with `input file`: stop the run with "The run could not
-  read the ticket's input file, so it pushed no proposal."
+  read the input file, so it pushed no proposal."
 - The first pull fails: stop the run with "The run could not pull the artifacts of the work
   item."
 - The checks script still has findings on the ids of the code explorer's second start for

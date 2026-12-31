@@ -74,7 +74,10 @@
 // that it cannot read: a ledger that is missing or cannot be read, a QORY_SESSION
 // that is no number, or a file of --screens that cannot be read never counts as no line. It reads
 // no qory.review_session: the rows of the session before it are the facts, whatever commit the
-// review has.
+// review has. With the arguments of findings round, after that call, it writes the point go_back of
+// the lost acceptance checks when an open blocking finding that Build did not answer yet, isCause
+// of lib/rewrites.cjs, is on the file of a check of the newest lock: only write-acceptance-checks
+// may change it, and in the last round no developer reports that. The verdict and the exits stay.
 //
 // cannot-build --inputs <inputs> and the arguments of findings round: in a review session of
 // Build or of the fast track, after findings round, the stop for the parts that cannot be built
@@ -168,6 +171,7 @@ const make = (lib) => {
   const locks = require('../lib/stored-locks.cjs')(lib);
   const { BUILDS, stopped } = require('../lib/cannot-build.cjs')(lib);
   const { lastRound, sessionWorkflow } = require('../lib/session.cjs')(lib);
+  const { isCause, isFile, lockedChecks } = require('../lib/rewrites.cjs')(lib);
 
   // runOf returns { run, session }: the run id of the harness home of io (runId), which the
   // rows of the ledger have, and the number of QORY_SESSION, 0 for a value that is no whole
@@ -775,6 +779,22 @@ const make = (lib) => {
     return record(io, root, GO_BACK_POINTS, points);
   }
 
+  // checksBack is go-back with rest, the arguments of findings round.
+  function checksBack(io, rest) {
+    const root = artifactFolder(io);
+    const { checks } = lockedChecks(io, root, 'go-back');
+    const given = lib.roundArgs(rest);
+    const earlier = given.previous === null ? [] : lib.previousFindings(io, given.previous);
+    // A finding that its reviewer left out of the report is still as the earlier round has it.
+    const open = lib.openAfter(io, given).found.map((one) => (one.left
+      ? earlier.find(({ id }) => id === one.id) : { ...one, state: 'open' }));
+    if (!open.some((one) => isCause(one) && checks.some((check) => isFile(one.file, check)))) {
+      io.out.write('Go on: no blocking finding is on the file of a locked check.\n');
+      return 0;
+    }
+    return record(io, root, GO_BACK_POINTS, [pointOf(io, [LOST_TEXT], 'go_back')]);
+  }
+
   // partsOf returns the parts that cannot be built of the sessions of this run before that of io,
   // in the ledger of root.
   function partsOf(io, root) {
@@ -849,11 +869,19 @@ const make = (lib) => {
       run: (io, what, rest) => cannotBuild(io, rest.slice(1)),
     },
     'go-back': {
-      usage: ['go-back --inputs <path> [--screens <file>]'],
-      args: (io, what, rest) => (what === '--inputs' && plainArg(rest[0]) &&
-        (rest.length === 1 || (rest.length === 3 && rest[1] === '--screens' && plainArg(rest[2])))
-        ? null : GO_BACK_USAGE),
-      run: (io, what, rest) => goBack(io, rest[0], rest.length === 3 ? rest[2] : null),
+      usage: ['go-back --inputs <path> [--screens <file>]',
+        'go-back --inputs <path> <reports> --reviewers <names> [--suite <file>]' +
+        '\n       [--previous <file>]'],
+      args: (io, what, rest) => {
+        if (what !== '--inputs' || !plainArg(rest[0])) return GO_BACK_USAGE;
+        if (plainArg(rest[1])) {
+          return [lib.roundArgs(rest.slice(1))].find((one) => typeof one === 'string') || null;
+        }
+        return rest.length === 1 || (rest.length === 3 && rest[1] === '--screens' &&
+          plainArg(rest[2])) ? null : GO_BACK_USAGE;
+      },
+      run: (io, what, rest) => (plainArg(rest[1]) ? checksBack(io, rest.slice(1))
+        : goBack(io, rest[0], rest.length === 3 ? rest[2] : null)),
     },
     built: {
       usage: ['built --inputs <path>'],

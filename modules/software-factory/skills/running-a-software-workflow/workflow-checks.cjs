@@ -67,9 +67,9 @@
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
-// the verb go-back, it checks whether that session, or a screen file of the change, needs a
-// change that only the plan makes, and then records changes-requested with go_back points. On
-// the fast track, it does so for a locked check that the developer found wrong.
+// the verb go-back, it checks whether that session, a screen file of the change or a finding on
+// a locked check needs work of an earlier workflow, and then records changes-requested with
+// go_back points. On the fast track, it does so for a locked check that a developer found wrong.
 'use strict';
 
 const fs = require('node:fs');
@@ -337,39 +337,19 @@ function workflowChecks(core) {
   };
 }
 
-// checksScript returns the path of checks.cjs of running-a-workflow, for the path that
-// started this script: <folder>/running-a-software-workflow/workflow-checks.cjs, where
-// <folder> is the skills folder of a runtime, or modules/<module>/skills of the harness home.
-function checksScript(script) {
-  const skills = path.dirname(path.dirname(path.resolve(script)));
-  const places = [
-    path.join(skills, 'running-a-workflow', 'checks.cjs'),
-    path.join(skills, '..', '..', 'core', 'skills', 'running-a-workflow', 'checks.cjs'),
-  ];
-  return places.find((place) => fs.existsSync(place)) || places[0];
-}
-
-// Before the push below, because the checks script loads this file again by its path.
+// Before the start below, because the checks script loads this file again by its path.
 module.exports = workflowChecks;
 
 if (require.main === module) {
-  const argv = process.argv.slice(2);
-  try {
-    const script = checksScript(process.argv[1]);
-    if (argv[0] !== 'push' && argv[0] !== 'scope') {
-      process.stderr.write('Give push <type> <file>... or scope --plan: workflow-checks.cjs ' +
-        'runs only push and scope.\n');
-      process.exitCode = 2;
-    } else if (!fs.existsSync(script)) {
-      process.stderr.write("Add running-a-workflow to the stack's core skills.\nThe check " +
-        `runs ${script}, which does not exist.\n`);
-      process.exitCode = 3;
-    } else {
-      process.exitCode = require(script).main(argv);
-    }
-  } catch (error) {
-    process.stderr.write(`${error.stack}\n`);
-    process.exitCode = 3;
+  if (!['push', 'scope'].includes(process.argv[2])) {
+    process.stderr.write('Give push <type> <file>... or scope --plan: workflow-checks.cjs ' +
+      'runs only push and scope.\n');
+    process.exitCode = 2;
+  } else {
+    // The lines that docs/modules.md gives under "The push check of a module".
+    const skills = path.resolve(process.argv[1], '..', '..');
+    const checks = path.join(skills, 'running-a-workflow', 'checks.cjs');
+    const core = path.join(skills, '..', '..', 'core', 'scripts', 'push-check.cjs');
+    require(fs.existsSync(checks) ? checks : core).start();
   }
 }
-

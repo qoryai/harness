@@ -288,8 +288,8 @@ back:" to an agent. The only causes:
 - In `implement-fast-track`: a line `Blocked: the check of <ac-N> is wrong: <why>` of the
   developer in a kind with tests.
 - In `review-implementation`: a line `needs a demo criterion for a screen change: <path>`
-  that `checks.cjs screens` prints, or acceptance checks lost in the store, which
-  `checks.cjs go-back` reads.
+  that `checks.cjs screens` prints, acceptance checks lost in the store, or a blocking
+  finding on the file of a locked check, which `checks.cjs go-back` reads.
 
 Before the verdict, record each change under "Changed:" and commit each change of a done
 step: qory pushes only committed work.

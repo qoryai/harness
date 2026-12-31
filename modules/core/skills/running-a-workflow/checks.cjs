@@ -528,7 +528,10 @@ function main(argv, deps = {}) {
   }
 }
 
-if (require.main === module) {
+// start runs main with the arguments of this process, and sets its exit code: 3 for a crash, or
+// 4 for a verb whose crash is no status of findings. A module's workflow-checks.cjs calls it
+// where this skill is beside its skill, in the skills folder of a runtime.
+function start() {
   const argv = process.argv.slice(2);
   try {
     process.exitCode = main(argv);
@@ -540,4 +543,6 @@ if (require.main === module) {
   }
 }
 
-module.exports = { main, endList: require('./verbs/end.cjs').endList };
+module.exports = { main, start, endList: require('./verbs/end.cjs').endList };
+
+if (require.main === module) start();

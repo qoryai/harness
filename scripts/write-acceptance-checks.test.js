@@ -5027,6 +5027,19 @@ test('a check compares with no state before the change, and passes after later c
     'asserts the version of the criterion as the lowest one asserts its outcome.');
 });
 
+test('a check that opens the app also runs with the test config of the project', () => {
+  // Catches: a check that stops without QORY_APP_ADDRESS, so the project's documented test
+  // command fails on it, and a rule that refuses such a check when it passes at the freeze.
+  says(oneLine(section(skill('writing-acceptance-checks'), 'What a check tests')), 'When that ' +
+    'is not set, it takes the address of the project\'s test config, if it has one. It never ' +
+    'writes one. It fails on the start commit when no app runs there; when it passes, it is ' +
+    '`already_met` like any other check.');
+  const review = oneLine(section(CHECKING, 'Review of the checks'));
+  says(review, 'When it passes, it is `already_met` like any other check.');
+  says(review, 'So is a check that stops without `QORY_APP_ADDRESS` though the project\'s ' +
+    'test config has an address.');
+});
+
 test('no rule of check-reviewer or of the writer asks to list a helper in the lock', () => {
   // Catches: a rule of the reviewer or of the writer that asks to list a helper in the lock,
   // which `lock` refuses with the line of the schema, so that the writer and the reviewer loop.
@@ -5799,15 +5812,20 @@ test('the writer and the reviewer get the role notes of the check paths first', 
 
 // ---- The preflight -------------------------------------------------------------------------
 
-// freePort returns a port of 127.0.0.1 that nothing listens on.
-function freePort() {
-  return new Promise((resolve) => {
+// freePort resolves to a port of 127.0.0.1 that nothing listens on, a different one at each
+// call. It is below the ports that Linux, from 32768, and macOS, from 49152, give to a socket
+// that asks for any port, so that none of these gets it before the app listens.
+const takenPorts = new Set();
+async function freePort() {
+  const port = 20000 + Math.floor(Math.random() * 12000);
+  if (takenPorts.has(port)) return freePort();
+  takenPorts.add(port);
+  const free = await new Promise((resolve) => {
     const server = net.createServer();
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
   });
+  return free ? port : freePort();
 }
 
 // A demo script whose setup types no variable.

@@ -70,21 +70,68 @@ of `scripts/check.sh` fails on each `.js` file under `modules/`.
 
 ## The manifest, qory-module.yaml
 
-`modules/core/qory-module.yaml` sets four keys: `apiVersion: qory.dev/v1alpha1`, the format
+`modules/core/qory-module.yaml` sets five keys: `apiVersion: qory.dev/v1alpha1`, the format
 of the file; `name: core`, the name by which a stack lists the module, which the composed
 tree contains at `modules/core`; `description`, which the compose report contains and
 `qory harness inspect` prints; and `push_checks`, the checks that qory runs on a push of an
 artifact type, each with its command and the types that it reads. `core` checks
-`questions` and `review-comments` with `scripts/push-check.cjs`.
+`questions` and `review-comments` with `scripts/push-check.cjs`. The fifth key is
+`read_denied_commands`, the commands that a read run may not run, such as `rm`, `curl` and
+`npm`. qory joins the lists of a stack's modules, so another module lists only the commands
+that `core` lacks.
 
 Other modules set more keys, such as `roles` and `provides` (section "Agents"), and
 `scope_checks`: for a plan type, the one command that checks the paths of a change against
 the plan. `software-factory` sets the same scope check for `build-plan` and `proposal`. A
 module can set `fetch`, a list of commands that fetch the binaries of its tool for the
 installed version, such as `node_modules/.bin/playwright install chromium` of `playwright`.
-`software-factory` sets `read_denied_commands`, the commands that a read run may not run
+`software-factory` adds the git commands to `read_denied_commands`
 ([`read-access.md`](../modules/software-factory/docs/read-access.md)).
 The section "The module manifest" of [qory's specification][spec] defines every key.
+
+### The push check of a module
+
+qory starts only a program of the module that declares the check. The check itself runs in
+`core`, so the module needs an entry and a skill with the program. For a type `notes` that
+the skill `notes` checks, `qory-module.yaml` has:
+
+```yaml
+push_checks:
+  - type: notes
+    command: [skills/notes/workflow-checks.cjs, push, notes]
+```
+
+`skills/notes/workflow-checks.cjs` is executable. It exports the type, with the rules of its
+check, and ends with the lines that start the check in `core`:
+
+```js
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+module.exports = (lib) => ({
+  types: [{ type: 'notes', main: 'notes.md', words: 'notes', plural: true, reviewer: null,
+    check(run, files) {
+      run.did('the text');
+      if (!lib.words(files.get('notes.md'))) run.find('Write the notes.\nnotes.md is empty.');
+    } }],
+});
+
+if (require.main === module) {
+  const skills = path.resolve(process.argv[1], '..', '..');
+  const checks = path.join(skills, 'running-a-workflow', 'checks.cjs');
+  const core = path.join(skills, '..', '..', 'core', 'scripts', 'push-check.cjs');
+  require(fs.existsSync(checks) ? checks : core).start();
+}
+```
+
+Then add the hash of the skill folder to `trusted-checks.json` of `running-a-workflow`. A
+test of `scripts/checks.test.js` prints the list to set. Without the hash, every check stops
+with "Remove skills/notes/workflow-checks.cjs from notes: only the stack's modules add
+checks." The comment at the top of `lib/registry.cjs` of `running-a-workflow` lists all that
+the file can add.
 
 ## Skills
 

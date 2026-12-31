@@ -17,8 +17,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In Verify, a criterion can rest on the checks of the change request, such as the jobs of the
   project's CI. `checks.cjs change-checks` waits up to 60 minutes until they ended on the
   verified commit, and the criterion gets a line such as "The checks unit and e2e passed on this
-  commit." When a check failed, and nothing else proves the criterion, it is not met and goes
-  back to Build. This needs a Qory Apiary whose `GET work-item` has `change_requests`, and an
+  commit." When a check failed, a criterion that states that the checks pass is not met and goes
+  back to Build, and so does one with a part that only that check can run, such as an image
+  build. This needs a Qory Apiary whose `GET work-item` has `change_requests`, and an
   adapter that reports the checks. Without them, the run uses another proof, or stops as before.
 - A check that runs out of memory now says so: "Make the targeted command use less memory, such as
   with fewer tests at the same time, then run it again. It ran out of memory, and the system ended
@@ -1099,8 +1100,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   each argument as a plain argument. It fails when the command changes a tracked file, or an
   untracked file that git does not ignore, outside `writes`. The tool guard lets only those
   two agents run the verb, and denies the command of a row, or one of its spellings, run
-  directly in every session. Other tools run as before. When two modules offer one name,
-  such as a generic add and the add of the module of a repository,
+  directly in every session, except by `criteria-checker`. Other tools run as before. When
+  two modules offer one name, such as a generic add and the add of the module of a repository,
   `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
   module whose row runs; without a pick, the verb stops. See "Commands and surfaces of a
   module" in `docs/modules.md`.
@@ -3280,6 +3281,26 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A run that fails its end check three times stops with "The run stopped because it couldn't
   finish its own checks." Before, the person read the finding, which is written for the agents.
   The finding stays in the run's log.
+- For people who write modules: a module beside `software-factory` no longer copies two parts,
+  because `core` has them. `read_denied_commands` of `core` lists the commands that a read run
+  may not run, such as `rm`, `curl` and `npm`, and `software-factory` lists only the git
+  commands. A read run of the `software` stack still may not run any of them, and now a read run
+  of a stack without `software-factory` may not run those of `core`. The program of a push check
+  needs only four lines, which start the check in `core`: "The push check of a module" in
+  `docs/modules.md` shows them. When a run cannot read its input file, its stop line no longer
+  has the word "ticket's", as a run can have no ticket.
+- In Verify, the reviews of the demo films start side by side. All failed films go back to
+  Build in one return, with one point each. Before, the first failed film ended the reviews,
+  and a second one came up only in the next Verify. When a review does not finish, the run
+  waits for the others, and stops only when none found a failed step.
+- When the review of Build finds that a locked acceptance check is wrong, the work item now goes
+  back at once and the check is written again, also in the last review round. Before, the stage
+  stopped there with the finding open, and a person had to start the run again. After 2 returns
+  it still stops for a person.
+- An acceptance check that opens the app now takes the address of the project's test config when
+  `QORY_APP_ADDRESS` is not set, so it also runs with the project's documented test command.
+  When such a check passes before the change, it is locked as already met. Before, a check
+  could stop on a developer's computer because the variable was missing.
 - A review finding that something breaks or fails once the change is in use is now blocking, for
   every reviewer of a change: with an input that people ordinarily give, or at the next ordinary
   change, such as an update of another package. It goes back to Build. Before, a finding that
@@ -3300,6 +3321,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plan, makes the repair and tests it, and Verify runs again. Before, the run stopped and waited
   for a member. `process.yaml` has the `then` of Fix failed checks for this. The developer runs each
   test file that was red before the fix once alone, and judges by the error of that run.
+- Fix failed checks runs a failed test of the check's log also when no `targeted` row of
+  `## Commands` matches its file: `run targeted '<path>'` then takes the row of the module that
+  matches it, as `checks.cjs commands` prints it. A row of the build plan or the proposal comes
+  first. On the Fast track, the developer may also change these files. Before, a run on the Fast
+  track ended with "<Check> fails, but the run could not run it." when the test belonged to
+  another test tool than the test of the change.
 - A test that fails on the forge and passes in the run no longer stops Build. It first runs alone,
   up to ten times: a try that failed with the log's message shows the failure, also when a retry
   made the test green. Else a delay makes it fail on purpose, in any file but a locked one, and is
@@ -3448,8 +3475,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     could not be joined ends the run as a fault of Qory.
   - The film shows only what works. When a scenario fails in its run, no film is made and no
     review starts: the work item goes back to Build at once, with one point for each scenario
-    that failed. When a review finds a failed step, the reviews end, no film is pushed, and the
-    work item goes back with that finding. Before, Verify filmed, reviewed and recorded a
+    that failed. When a review finds a failed step, no film is pushed, and the work item
+    goes back with that finding. Before, Verify filmed, reviewed and recorded a
     scenario that failed, and ran its later sessions first.
   - In Build, `demo check` reads these points as it reads the findings of Verify, so each failed
     scenario gets one repair: by the author of the script for the class `script`, else by the
@@ -5473,6 +5500,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   red tests, and call "done" again.
 - A main session waits for an agent up to 10 minutes at a time. Before, a session on Codex waited
   10 seconds at a time, and each wait cost a model request.
+- In Verify, a failed check of the change request makes a criterion "not met" only when the
+  criterion states that the checks pass, or when the job of the check is a part of the criterion
+  that cannot run in Verify, such as an image build. For a criterion that states what a command
+  does, such as an install that succeeds, the agent now runs that command in a copy of the work
+  and takes its result, with any package manager. Before, the tool guard refused such a command,
+  and the work went back to Build for a check that failed for another reason.
 - On Codex, a reviewer can write its report when the path starts with `../`, such as
   `../home/agent/review-reports-2/code-reviewer.json` from the checkout. The same holds for each
   report file of an agent outside the checkout. Before, the tool guard refused the path with
