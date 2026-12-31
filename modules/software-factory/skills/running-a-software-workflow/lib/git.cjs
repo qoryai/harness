@@ -467,7 +467,7 @@ function parentsOf(cwd, env, commit) {
 
 // countsFrom returns the commits that commit, with parents, counts from: its changes are its
 // differences from each of them. With merge, what baseMerge returns, as qory counts them
-// (qory docs/run.md, "The merge of the base"):
+// (qory docs/run-code.md, "The merge of the base"):
 // - a merge of the draft and the base, in that order, and an unfinished commit on the draft,
 //   from the merge-start commit;
 // - a merge of an unfinished commit and the base, in that order, from the unfinished commit,
@@ -595,7 +595,7 @@ function stagedTree(Missing, cwd, env, head, paths, ignores, index, fix) {
 }
 
 // isQory reports whether file is .qory or under it: qory leaves .qory out of every commit (qory
-// docs/run.md, "Changes left by run"), so the runners count no such path.
+// docs/run-push.md, "Changes left by run"), so the runners count no such path.
 const isQory = (file) => file === '.qory' || file.startsWith('.qory/');
 
 // outsideRun reports whether runId, runId of core, returns null for io: the harness home has no

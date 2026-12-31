@@ -511,7 +511,7 @@ module.exports = (lib) => {
   // homeFolders returns { name, folder } of each folder of qory.change_requests in inputs.json
   // of the harness home other than ".", the working folder, once each, in the order of the list,
   // or [] outside a run, as homeQory reads the file for verb. qory writes such a folder as
-  // .qory/change-requests/<name>, relative to the working folder (qory docs/run.md, "Work on a
+  // .qory/change-requests/<name>, relative to the working folder (qory docs/run-code.md, "Work on a
   // person's change request"): an entry of another form throws Missing, as homeFault does.
   function homeFolders(io, verb) {
     return foldersOf(homeQory(io, verb), homeFault);
@@ -676,7 +676,7 @@ module.exports = (lib) => {
 
   // runInputs returns the path of inputs.json in the run's inputs folder, or null when start,
   // as readStart returns it, has no start artifacts. qory writes start_artifacts as
-  // <in>/start-artifacts (qory docs/run.md) and open-findings.json only to <in>, never to the
+  // <in>/start-artifacts (qory docs/run-code.md) and open-findings.json only to <in>, never to the
   // harness home, whose inputs.json has the same bytes.
   const runInputs = (start) => (start.artifacts === null ? null
     : path.join(path.dirname(start.artifacts), HOME_FILE));

@@ -20,7 +20,7 @@ const git = require('./git.cjs');
 const { FOLDER_NAME } = require('./start.cjs');
 
 // The folder where qory destination clone puts each clone, as <system>/<path> (qory
-// docs/run.md, "Clone a destination").
+// docs/run-work-item.md, "Clone a destination").
 const CLONES = '/tmp/qory-destinations';
 
 // The commits of one fetch and the most that a call fetches, counted in generations, as qory
