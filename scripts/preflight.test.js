@@ -758,8 +758,9 @@ async function signIn(setup, value, more = {}) {
   { browsers: [BROWSER], env, startMs: 10000, actionMs: 3000, signedInMs: 3000,
     browserMs: BROWSER_MS });
   if (done.findings.some((one) => one.includes('the app did not start'))) {
+    const log = path.join(here.root, '.reports', 'preflight', 'serve.log');
     assert.fail(`${done.findings.join('\n')}\nserve.log:\n` +
-      fs.readFileSync(path.join(here.root, '.reports', 'preflight', 'serve.log'), 'utf8'));
+      (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : 'none'));
   }
   return { here, done, port, other, otherLog };
 }
