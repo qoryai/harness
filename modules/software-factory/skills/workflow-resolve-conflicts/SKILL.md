@@ -97,7 +97,7 @@ qory commits each merge.
    words that a member knows>". When a test fails for this, leave red a locked check or a
    test file that the base lacks, also under its old name. In any other test file, of the
    cases that fail for this, take out those that this work item added, and put those that it
-   changed back as the base has them: the one exception to "It never weakens, skips or
+   changed back as the base has them: an exception to "It never weakens, skips or
    deletes a test" of `running-checks`.
    Change only these files, and for a repair or the base's side also <planned>.
    Do "The tests of the touched files" of `running-checks` for <touched>, and each other

@@ -2498,9 +2498,10 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   assert.ok(planning.includes('**Check:** as for `none` in "The deliverables".'));
   // Catches: a withdrawn criterion whose test file no step deletes, or a file that goes with
   // the test of another criterion.
-  assert.ok(planning.includes('When a test file on the line "Added by this work item:" has ' +
-    'only tests of removed criteria, add a row that deletes it: `none` in Criteria, that file ' +
-    'in Files and `n/a` in Check. Remove that row when a criterion of the file comes back.'));
+  assert.ok(planning.includes('When a test file on the line "Added by this work item:", which ' +
+    'an earlier `acceptance-lock.json` lists, has only tests of removed criteria, add a row ' +
+    'that deletes it: `none` in Criteria, that file in Files and `n/a` in Check. Remove that ' +
+    'row when a criterion of the file comes back.'));
   // Catches: a planner that deletes a test file that the project had before the work, or one of
   // a person in a change request that the work item was taken in from.
   assert.ok(first.includes('do "Folders of the run" and "The files of this work item".'));
