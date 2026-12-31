@@ -2520,8 +2520,8 @@ test('the skill: a scenario that failed ends changes-requested with points, and 
     'Do "The end"'].map((text) => order.indexOf(text));
   assert.deepEqual([...steps].sort((a, b) => a - b), steps);
   assert.ok(steps[0] > 0, `${steps}`);
-  assert.ok(order.includes('At the first review with a failed step, do "The demos that failed" ' +
-    'for that scenario, and start no other review.'));
+  assert.ok(order.includes('and start these agents side by side. Once all their reports are ' +
+    'in, do "The demos that failed" for the scenarios with a failed step, if any.'));
   // The film is pushed once, for a run in which each scenario passed.
   assert.equal(WORKFLOW.match(/artifact push demo-video/g).length, 1);
   assert.doesNotMatch(WORKFLOW, /Needs film|pictures|--film/);
@@ -2533,6 +2533,9 @@ test('the skill: a scenario that failed ends changes-requested with points, and 
   assert.ok(failed.includes('One for each scenario for which `film record` printed a line ' +
     '"Point: <text>": its `text` is `<text>`, unchanged.'));
   assert.ok(failed.includes('With "Kind: setup", the film point, once, for the first scenario'));
+  // Catches: one point for two films with a wrong start state.
+  assert.ok(failed.includes('For each review with the class `setup`, one with the `text`'));
+  assert.ok(failed.includes('For the first setup fault, add'));
   // Without media: no failure has a film.
   assert.ok(failed.includes('After a review: `film record <id> --review <report>`.'));
   assert.doesNotMatch(failed, /--media/);
@@ -2625,6 +2628,22 @@ test('the skill: each scenario has 2 starts of demo-reviewer, and end finds the 
   assert.match(missing.out, /Write the report that demo-reviewer returned to its file/);
   fs.writeFileSync(path.join(reports, 'demo-reviewer-1.md'), 'Step 1: passed\n\ndone\n');
   assert.doesNotMatch(call(['end', `${root}/`], deps).out, /demo-reviewer/);
+});
+
+test('the skill: each review has a report file that no other review writes', () => {
+  // Catches: reviews that start together and all get demo-reviewer-1.md, so that film record
+  // reads the report of another scenario.
+  const review = section('The review');
+  const places = ['Do this step for every `<id>`, in the order of "To film", before the first ' +
+    'start.', '`<report>` is `<folder>/.reports/demo-reviewer-<n>.md`, with another `<n>` for ' +
+    'each start: the first gets the number after the agent\'s last report in this run, or 1, ' +
+    'and each later start the next number.', '2. Start ', 'After each report, run `<skill ' +
+    'folder>/checks.cjs report demo-reviewer <report>`'].map((text) => review.indexOf(text));
+  assert.ok(places[0] >= 0, review);
+  places.reduce((before, at) => {
+    assert.ok(at > before, `${places}`);
+    return at;
+  });
 });
 
 test('the skill: film todo with no accepted version ends the run with nothing filmed, as no ' +
@@ -2732,11 +2751,15 @@ test('the skill: a review that did not finish stops the run with its line and no
   // Catches: a session that goes to "Points", whose changes-requested returns the work item.
   const LINE = 'The review of the demo of "<title>" did not finish: <the cause>.';
   const review = section('The review');
-  assert.ok(review.includes('When `starts` exits with 1, start no reviewer, and stop the run as ' +
-    'step 3 lists, with "it was tried twice" as the cause.'));
-  assert.ok(review.includes(`When its report ends \`blocked\`, stop the run with "${LINE}": write ` +
-    'it as the `reason` in `<folder>/fault.json`, and run `end`, as "To stop the run with a ' +
-    'line" of `running-a-workflow` lists. Write no `points.json`, and run no verdict command.'));
+  assert.ok(review.includes('When `starts` exits with 1, start no reviewer for this `<id>`: its ' +
+    'review did not finish, with "it was tried twice" as the cause.'));
+  assert.ok(review.includes('A review whose report ends `blocked` did not finish.'));
+  // Catches: a failed film that waits for one more Verify, because another review ended blocked.
+  assert.ok(review.includes('When a review did not finish, wait for the other reports. With a ' +
+    'failed step in one of them, do "The demos that failed". With none, stop the run with ' +
+    `"${LINE}", for the first such scenario in the order of "To film": write it as the ` +
+    '`reason` in `<folder>/fault.json`, and run `end`, as "To stop the run with a line" of ' +
+    '`running-a-workflow` lists. Write no `points.json`, and run no verdict command.'));
   // Every other stop of the workflow ends the same way, and none reaches "The end".
   const stop = 'stop the run as step 3 of "The review" lists, with';
   const order = section('The order of the run');

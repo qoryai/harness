@@ -15420,13 +15420,21 @@ async function standIn() {
 const NO_DAEMON = { DOCKER_HOST: `unix://${path.join(tmp, 'no-docker.sock')}`,
   FAKE_MODE: 'real' };
 
-// freePort resolves to a port that nothing listens on.
-const freePort = () => new Promise((resolve) => {
-  const server = require('node:net').createServer().listen(0, '127.0.0.1', () => {
-    const { port } = server.address();
-    server.close(() => resolve(port));
+// freePort resolves to a port of 127.0.0.1 that nothing listens on, a different one at each
+// call. It is below the ports that Linux, from 32768, and macOS, from 49152, give to a socket
+// that asks for any port, so that none of these gets it before the app listens.
+const takenPorts = new Set();
+async function freePort() {
+  const port = 20000 + Math.floor(Math.random() * 12000);
+  if (takenPorts.has(port)) return freePort();
+  takenPorts.add(port);
+  const free = await new Promise((resolve) => {
+    const server = require('node:net').createServer();
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
   });
-});
+  return free ? port : freePort();
+}
 
 // answers resolves to whether an app answers a GET on port.
 const answers = (port) => new Promise((resolve) => {

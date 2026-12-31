@@ -5812,15 +5812,20 @@ test('the writer and the reviewer get the role notes of the check paths first', 
 
 // ---- The preflight -------------------------------------------------------------------------
 
-// freePort returns a port of 127.0.0.1 that nothing listens on.
-function freePort() {
-  return new Promise((resolve) => {
+// freePort resolves to a port of 127.0.0.1 that nothing listens on, a different one at each
+// call. It is below the ports that Linux, from 32768, and macOS, from 49152, give to a socket
+// that asks for any port, so that none of these gets it before the app listens.
+const takenPorts = new Set();
+async function freePort() {
+  const port = 20000 + Math.floor(Math.random() * 12000);
+  if (takenPorts.has(port)) return freePort();
+  takenPorts.add(port);
+  const free = await new Promise((resolve) => {
     const server = net.createServer();
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
   });
+  return free ? port : freePort();
 }
 
 // A demo script whose setup types no variable.
