@@ -1338,7 +1338,8 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   for (const phrase of ['"Record:" is "AC-3 is withdrawn.", and "Why:" is "You asked to ' +
     'remove its test."',
   '"Blocked: outside the fast track: "<words>" is not <kind>: <reason>", do ' +
-    'steps 4 to 9, run no step 10, and end as "Points" lists with one `run_again` point',
+    'steps 4 to 9, run no step 10, and end as "Points" lists with each `answer` point of ' +
+    'step 9 and one `run_again` point',
     'For each new point with the sort `outside`, also give it the line "<id>: the Fast track ' +
     'does not build this request."']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);

@@ -163,8 +163,8 @@ and a deleted file has no test.
 The developer runs `run build`, then `run targeted '<path>'` for each of these test files
 that a `targeted` row matches, one path per call, repairs what its change, or the
 merge that it resolves, made red, and reports each other red test with its last line. It
-never weakens, skips or deletes a test. Under `Checks:` it reports one line per touched file:
-`- <touched file>: <those test files, or none>`.
+never weakens, skips or deletes a test, except one that its step deletes. Under `Checks:` it
+reports one line per touched file: `- <touched file>: <those test files, or none>`.
 
 ## Preflight
 

@@ -62,9 +62,11 @@ plan reviewer, the scenario writer and the questions writer.
    item has `questions`, also give it the path of the newest,
    `<folder>/questions/main/v<N>/questions.json` with the largest `<N>`. In change mode,
    also give it the lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell
-   it to change only the deliverables that list those criteria. After each start of the
-   planner, do "A criterion that the planner rewords" before step 5. Then, with the line
-   "Scenarios to check:" of the last `changes`, do "The demos of a changed criterion".
+   it to change only the deliverables that list those criteria. With a line "Removed:" or
+   "Fix first: p<N>: Remove" of `changes`, give it and the plan reviewer the line of "The
+   files of this work item" at each start. After each start of the planner, do "A criterion
+   that the planner rewords" before step 5. Then, with the line "Scenarios to check:" of the
+   last `changes`, do "The demos of a changed criterion".
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When `check` has no finding, run
    `<skill folder>/checks.cjs screens --inputs <input file> --plan`. When it prints a line

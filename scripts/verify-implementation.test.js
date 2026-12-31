@@ -95,6 +95,8 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     assert.ok(text.includes(`\`${mark}\``), mark);
   }
   assert.match(text, /newly skips, or newly marks with a skip or an xfail mark/);
+  // Catches: a deleted test that a locked check used, passed as the test of a removed criterion.
+  assert.match(text, /\n5\. A changed path that the lock lists is no finding\.\n6\. /);
   // A mark that the state before the change has is no finding.
   assert.match(text, /A mark that\s+exists in the state before the change is no finding\./);
   // Each file beside the checks is read, linked or not. A binary one there is no finding:

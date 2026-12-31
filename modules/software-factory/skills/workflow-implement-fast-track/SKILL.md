@@ -184,7 +184,9 @@ because the acceptance checks must be written again."
    fix:p<N>", take the next point.
 2. Do steps 2 to 8 of "The step", with `fix:p<N>` as `<step>`. In step 3, pass the developer
    the `Fix first:` line of the point and its line `Words of`, unchanged, and the path of
-   the `feedback.json`, in place of the open findings.
+   the `feedback.json`, in place of the open findings. For a point that withdraws a criterion
+   or removes its test, also pass the line of "The files of this work item" of
+   `running-a-software-workflow`.
 
 ## The pictures alone
 

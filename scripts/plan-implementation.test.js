@@ -2496,13 +2496,30 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   assert.ok(planning.includes('for `none`, the test file of "Failed elsewhere:", else the one ' +
     'that the row adds or changes; else `n/a`.'));
   assert.ok(planning.includes('**Check:** as for `none` in "The deliverables".'));
+  // Catches: a withdrawn criterion whose test file no step deletes, or a file that goes with
+  // the test of another criterion.
+  assert.ok(planning.includes('When a test file on the line "Added by this work item:", which ' +
+    'an earlier `acceptance-lock.json` lists, has only tests of removed criteria, add a row ' +
+    'that deletes it: `none` in Criteria, that file in Files and `n/a` in Check. Remove that ' +
+    'row when a criterion of the file comes back.'));
+  // Catches: a planner that deletes a test file that the project had before the work, or one of
+  // a person in a change request that the work item was taken in from.
+  assert.ok(first.includes('With a line "Removed:" or "Fix first: p<N>: Remove" of `changes`, ' +
+    'give it and the plan reviewer the line of "The files of this work item" at each start.'));
+  const added = flat(section(skill('running-a-software-workflow'), 'The files of this work item'));
+  assert.ok(added.includes('``` Added by this work item: each path that git diff --name-only ' +
+    '--no-renames --diff-filter=A <base> HEAD prints. ``` `<base>` is the `commit` of ' +
+    '`qory.branch_base`. With an entry `why: source`, `folder: .` in `qory.change_requests`, ' +
+    'whose branch can have a person\'s tests, give no line.'), added);
   assert.ok(flat(skill('checking-build-plans')).includes('Each Change is in plain words, but for ' +
     'a `Failed elsewhere: <test file>: "<message>".` at its end.'));
   // Catches: a plan writer that may not add the row of the repair, and a plan reviewer that refuses it.
   assert.ok(flat(skill('planning-builds')).includes('no criterion states, or for the repair of ' +
     'a failed check, has `none`.'));
   assert.ok(flat(skill('checking-build-plans')).includes('or no person\'s words ask for, unless it ' +
-    'repairs a failed check that a "Fix first:" line names.'));
+    'repairs a failed check that a "Fix first:" line names, or deletes a test file that has ' +
+    'only tests of removed criteria. In a new row, that file is on the line "Added by this ' +
+    'work item:".'));
   // Only this workflow takes the points of a go-back: fixes prints them in every session of
   // Build, above "Went back:", and the shared section keeps them from the other agents.
   assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(

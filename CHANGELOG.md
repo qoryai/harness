@@ -3343,6 +3343,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   criterion, on both tracks, with no question, and the Fast track deletes the test. "What
   Qory changed" says so, such as "AC-3 is withdrawn.", with "Undo this change". Before, the
   Fast track asked, and then did not build the answer.
+- On the Standard track too, when a member withdraws an acceptance criterion, Build now deletes
+  its test file, if the work item added that file and it has no other test. Before, the file
+  stayed in the change. The file stays when the work item was taken in from a change request.
+  On the Fast track, a run that ends on a request outside that track now
+  also lists a question that came up while it changed a criterion.
 - An acceptance criterion also stays true after later changes: "nothing else changed" is no
   longer one, and a criterion on a version names the lowest one, such as "4.2.0 or newer".
   Instead, `acceptance-reviewer`, and on the Fast track `code-reviewer`, reports each package

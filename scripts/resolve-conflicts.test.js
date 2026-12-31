@@ -234,7 +234,8 @@ test('no merge is pushed before the tests of its touched files ran', () => {
   inOrder(developer, 'A renamed file counts at its new path, and a deleted file has no test.',
     'The developer runs `run build`', 'that a `targeted` row matches, one path per call, ' +
     'repairs what its change, or the merge that it resolves, made red, and reports each other ' +
-    'red test with its last line. It never weakens, skips or deletes a test.', '`- <touched file>: ' +
+    'red test with its last line. It never weakens, skips or deletes a test, except one that ' +
+    'its step deletes.', '`- <touched file>: ' +
     '<those test files, or none>`.');
   inOrder(session, '`- <touched file>: <its test files, or none>`. Then make these calls, one ' +
     'at a time', '1. `run build`.',
@@ -507,7 +508,7 @@ test('the cases of the work item leave a test file of the base, and no other tes
   inOrder(section('A merge'), 'When a test fails for this, leave red a locked check or a test ' +
     'file that the base lacks, also under its old name. In any other test file, of the cases ' +
     'that fail for this, take out those that this work item added, and put those that it ' +
-    'changed back as the base has them: the one ' +
+    'changed back as the base has them: an ' +
     `exception to "${rule}" of \`running-checks\`.`);
   assert.ok(section('The tests of the touched files', CHECKS).includes(rule));
 });

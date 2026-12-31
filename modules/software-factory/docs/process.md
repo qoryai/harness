@@ -841,7 +841,7 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:50-55`, `:180-187`). `film pages --way
+(`skills/workflow-implement-fast-track/SKILL.md:50-55`, `:180-189`). `film pages --way
 start` reads the build ledger, the points, the findings and the pictures, and prints the way
 of the session. With the change built and no open point, finding or missing picture, such as
 after a note that sorts into no point, the session starts no agent. It pushes nothing,
@@ -849,7 +849,7 @@ unless the newest feedback has a request outside the fast track that the newest 
 lacks: then it pushes the build report with that request under `## Left out` (`:56-68`).
 When only the picture of a criterion is missing, the session takes it in a new pass of
 `small-change`, and starts a developer only to correct the file of a page (`:65-66`,
-`:189-198`). When the criterion is an open finding and an earlier run ended its last step on
+`:191-200`). When the criterion is an open finding and an earlier run ended its last step on
 this commit with no picture, a developer runs first: only a developer can correct the
 address of a page. After the steps, `film pages --way end` prints whether a session whose
 steps all replayed takes a picture that is due (`:71-74`;
@@ -875,8 +875,10 @@ is `{track: fast-track}`.
   the change, so that the member sees it and can undo it, but none for an option that they
   picked (`skills/workflow-analyze-feedback/SKILL.md`, "Criterion changes"). A new criterion
   or demo scenario is outside the fast track. With the last `Tests` criterion withdrawn,
-  `write-acceptance-checks` stores a lock with no checks, and the developer deletes the
-  test.
+  `write-acceptance-checks` stores a lock with no checks. The developer deletes the test file
+  that the work item added for a withdrawn criterion. On a work item taken in from a change
+  request, the file stays, as the branch can have a person's tests
+  (`skills/running-a-software-workflow/SKILL.md`, "The files of this work item").
 
 - Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:95-100`).
   Qory Apiary does not wait for a skipped input, so Build starts on a work item with a
@@ -991,7 +993,7 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:200-211`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:119-128`).
+  (`skills/workflow-plan-implementation/SKILL.md:121-130`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
   folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:180-200`). The
@@ -1013,7 +1015,7 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:39-41`, `:111-121`, `:205-217`,
+  (`skills/workflow-implement-fast-track/SKILL.md:39-41`, `:111-121`, `:207-219`,
   `skills/running-a-software-workflow/lib/proof.cjs:665-699`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

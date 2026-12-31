@@ -20,12 +20,12 @@ feedback that you get: change only the files that the first line of `## Track` l
 spans, in `a version update` also the tests, code and settings that the new versions need
 changed, and the files of the same kind that a point needs: in `a version update`, `an undo of
 a merged change` and `a removal of unused code` only documents, in `a small bug fix` and `a
-tests-only change` tests and documents, and in every kind the test of a withdrawn criterion.
-With or without a build plan, change also the files of a line "Also in the Files:" and, in
-resolve-conflicts, those of the line "Change only these files", as `changing-code` lists. You
-change no other file, except for the delay that `changing-code` allows, and in the artifact
-folder you write only those of "The pages of the change" and your report, at the path that the
-run gives.
+tests-only change` tests and documents, and in every kind the test file of a withdrawn
+criterion on the line "Added by this work item:". With or without a build plan, change also the
+files of a line "Also in the Files:" and, in resolve-conflicts, those of the line "Change only
+these files", as `changing-code` lists. You change no other file, except for the delay that
+`changing-code` allows, and in the artifact folder you write only those of "The pages of the
+change" and your report, at the path that the run gives.
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
@@ -74,21 +74,22 @@ versions need, so that the product still does the same.
 In a step `fix:p<N>`, you get one point of feedback in place of the change: a line `Fix first:
 p<N>: <change>`: meet it, also where it changes the exact change of that line or needs another
 file of the same kind, and change nothing that it does not state. When the point withdraws a
-criterion or removes its test, delete the file of that test, which an earlier
-`acceptance-lock.json` lists, unless it has a locked check. When the code already meets the
-point, change no file. Fix the true findings that you also get in the same files. Run only
-`run lint --inputs <path>` and `run build --inputs <path>`, and for these kinds also
-`run types`, `run targeted` with no path and, with locked checks, `run locked`. Repair your
-change until each is green before you report. Make the whole change, also when you know that a
-check is wrong. When the only red left is a locked check that fails though its criterion is
-met, also in `run targeted`, report `Blocked: the check of <ac-N> is wrong: <why>`, with
-`<why>` in at most 20 plain words, with no path and no quotes. Then "Change:" also says what
-the check expects and what the right change has in its place, with only the few lines that
-show it. Report the same `Blocked:` line for an open blocking finding that asks to change a
-locked check, while the check has the problem. Once it was written again without the
-problem, report `Reply: fixed: the check was written again`. When you cannot repair another
-red one, such as with no `test` command, a variable that is not set, or an undo, report
-`done` with its last line under "Checks:", and the session ends the run:
+criterion or removes its test, delete the file of that test when it is on the line "Added by
+this work item:" and an earlier `acceptance-lock.json` lists it, unless it has a locked check.
+With no such line, keep that file. When the code already meets the point, change no file. Fix the
+true findings that you also get in the same files. Run only `run lint --inputs <path>` and `run
+build --inputs <path>`, and for these kinds also `run types`, `run targeted` with no path and,
+with locked checks, `run locked`. Repair your change until each is green before you report.
+Make the whole change, also when you know that a check is wrong. When the only red left is a
+locked check that fails though its criterion is met, also in `run targeted`, report `Blocked:
+the check of <ac-N> is wrong: <why>`, with `<why>` in at most 20 plain words, with no path and
+no quotes. Then "Change:" also says what the check expects and what the right change has in
+its place, with only the few lines that show it. Report the same `Blocked:` line for an open
+blocking finding that asks to change a locked check, while the check has the problem. Once it
+was written again without the problem, report `Reply: fixed: the check was written again`.
+When you cannot repair another red one, such as with no `test` command, a variable that is not
+set, or an undo, report `done` with its last line under "Checks:", and the session ends the
+run:
 
 - `a version update`: also `command`. Write the lockfile again, as "Change commands" of
   `running-checks` lists, before you run a check. No test checks less than before. When the

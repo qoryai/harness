@@ -96,6 +96,16 @@ The points of the return stay until Build's gate passes, so the answer settles t
 contradiction for each later start of the planner. If the base then changes the same thing
 once more, that is a new question.
 
+When a test file that the work item added has only tests of withdrawn criteria, the planner
+adds a row with that file, `none` in Criteria and `n/a` in Check
+(`skills/planning-builds/SKILL.md`, "The deliverables"), and the developer deletes the file in
+that step. The session gives the planner the files that the branch added since it was cut
+(`skills/running-a-software-workflow/SKILL.md`, "The files of this work item"). A test file
+that the project had before stays, and so does each file of a work item taken in from a change
+request, where the branch can have a person's tests. When the file also has a test of a
+criterion that stays, `write-acceptance-checks` takes only the test of the withdrawn one out
+(`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
+
 A person's comment or reply on the change can ask for other words of a criterion. Such a
 note has no id that a criteria version can link to, so `analyze-feedback` asks no member and
 writes no version: the triager sorts it as a `fix` point with the output
@@ -173,5 +183,5 @@ tick, note or answer still opens it.
 The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
 "Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:289-294`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:291-296`), so the plan does not change for
 the new answer.

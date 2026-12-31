@@ -87,8 +87,7 @@ Only a file that a locked check could run or import, a test mark that hides a te
 4. Trace whether a locked command or file runs, imports or reads each other
    changed path that the lock does not list. A test-only file, such as a helper or a
    fixture, is a finding when a locked check uses it.
-5. A changed path that the lock lists is no finding, and neither is the deleted test of a
-   criterion with a `removed` member.
+5. A changed path that the lock lists is no finding.
 6. Each test that the change newly skips, or newly marks with a skip or an xfail mark, or
    the runtime's equivalent, is a finding. The marks are `test.skip`, `xit`,
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` and `@Disabled`. `it.only` is no

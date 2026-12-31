@@ -952,7 +952,7 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   // freeze passes a step that takes back an earlier step's change, and skips the check in some
   // cases, so the reviewer judges each deliverable whose Files the diff does not change.
   says(tools, 'So is a deliverable whose Files the diff does not change, unless its Change ' +
-    'takes back what an earlier deliverable added.');
+    'takes back what an earlier step added.');
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
   says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
     'earlier finding that "What the tools check" lists as no finding.');

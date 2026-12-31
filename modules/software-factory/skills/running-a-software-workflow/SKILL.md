@@ -371,6 +371,17 @@ Also in the Files: each path that git diff --name-only --no-renames <base> <star
 `<base>` is the `commit` of `qory.branch_base`, and `<start>` that of `qory.start_commits`
 for `.`.
 
+## The files of this work item
+
+The line is:
+
+```
+Added by this work item: each path that git diff --name-only --no-renames --diff-filter=A <base> HEAD prints.
+```
+
+`<base>` is the `commit` of `qory.branch_base`. With an entry `why: source`, `folder: .` in
+`qory.change_requests`, whose branch can have a person's tests, give no line.
+
 ## The criteria version that counts
 
 A check's line that starts with "Report to a member" about the criteria ends the run as
