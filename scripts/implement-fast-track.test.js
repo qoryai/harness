@@ -393,8 +393,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
     'code spans, in `a version update` also the tests, code and settings that the new versions ' +
     'need changed, and the files of the same kind that a point needs: in `a version update`, `an ' +
     'undo of a merged change` and `a removal of unused code` only documents, in `a small bug ' +
-    'fix` and `a tests-only change` tests and documents, and in every kind the test of a ' +
-    'withdrawn criterion.');
+    'fix` and `a tests-only change` tests and documents, and in every kind the test file ' +
+    'that this work item added for a withdrawn criterion.');
   // Catches: a developer who leaves out a lost part, as ## Track does not state a change that a
   // point of feedback asked for.
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
@@ -3973,13 +3973,13 @@ test('the review skill starts only code-reviewer, the one member of its group', 
     '`fix`, or `criterion-change` with the `output` `acceptance-criteria`, is a point of ' +
     'feedback. Do not take them from `feedback points`: it lists only a point that no step ' +
     'has built yet.');
-  // The deleted test of a criterion that a member withdrew is no finding, and the developer
-  // deletes it.
-  contains(agent('code-reviewer'), 'and neither is the deleted test of a criterion that a ' +
-    'point withdraws.');
+  // Catches: a developer that deletes a test that the project had before the work.
   contains(agent('software-developer'), 'When the point withdraws a criterion or removes its ' +
-    'test, delete the file of that test, which an earlier `acceptance-lock.json` lists, ' +
-    'unless it has a locked check.');
+    'test, delete the test file that this work item added for it, which an earlier ' +
+    '`acceptance-lock.json` lists, unless it has a locked check.');
+  // The diff of the review starts where the branch was cut, so it has no test that the branch
+  // added and deleted: a deleted test there is one of the project.
+  assert.doesNotMatch(agent('code-reviewer'), /deleted test/);
   for (const name of ['test-reviewer', 'acceptance-reviewer', 'security-reviewer',
     'data-reviewer', 'failure-reviewer', 'submission-writer']) {
     assert.ok(!REVIEW.includes(name), name);
