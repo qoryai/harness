@@ -3981,7 +3981,7 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   contains(agent('software-developer'), 'When the point withdraws a criterion or removes its ' +
     'test, delete the file of that test when it is on the line "Added by this work item:" and ' +
     'an earlier `acceptance-lock.json` lists it, unless it has a locked check. With no such ' +
-    'line, delete no test.');
+    'line, keep that file.');
   // The diff of the review starts where the branch was cut, so it has no test that the branch
   // added and deleted: a deleted test there is one of the project.
   assert.doesNotMatch(agent('code-reviewer'), /deleted test/);

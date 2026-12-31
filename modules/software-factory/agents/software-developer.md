@@ -76,7 +76,7 @@ p<N>: <change>`: meet it, also where it changes the exact change of that line or
 file of the same kind, and change nothing that it does not state. When the point withdraws a
 criterion or removes its test, delete the file of that test when it is on the line "Added by
 this work item:" and an earlier `acceptance-lock.json` lists it, unless it has a locked check.
-With no such line, delete no test. When the code already meets the point, change no file. Fix the
+With no such line, keep that file. When the code already meets the point, change no file. Fix the
 true findings that you also get in the same files. Run only `run lint --inputs <path>` and `run
 build --inputs <path>`, and for these kinds also `run types`, `run targeted` with no path and,
 with locked checks, `run locked`. Repair your change until each is green before you report.
