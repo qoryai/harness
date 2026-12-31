@@ -75,9 +75,9 @@
 // that is no number, or a file of --screens that cannot be read never counts as no line. It reads
 // no qory.review_session: the rows of the session before it are the facts, whatever commit the
 // review has. With the arguments of findings round, after that call, it writes the point go_back of
-// the lost acceptance checks when a blocking finding is open whose file is that of a check of the
-// newest lock: only write-acceptance-checks may change it, and in the last round no developer
-// reports that. The verdict and the exits are the same.
+// the lost acceptance checks when an open blocking finding that Build did not answer yet, isCause
+// of lib/rewrites.cjs, is on the file of a check of the newest lock: only write-acceptance-checks
+// may change it, and in the last round no developer reports that. The verdict and the exits stay.
 //
 // cannot-build --inputs <inputs> and the arguments of findings round: in a review session of
 // Build or of the fast track, after findings round, the stop for the parts that cannot be built
@@ -171,7 +171,7 @@ const make = (lib) => {
   const locks = require('../lib/stored-locks.cjs')(lib);
   const { BUILDS, stopped } = require('../lib/cannot-build.cjs')(lib);
   const { lastRound, sessionWorkflow } = require('../lib/session.cjs')(lib);
-  const { isFile, lockedChecks } = require('../lib/rewrites.cjs')(lib);
+  const { isCause, isFile, lockedChecks } = require('../lib/rewrites.cjs')(lib);
 
   // runOf returns { run, session }: the run id of the harness home of io (runId), which the
   // rows of the ledger have, and the number of QORY_SESSION, 0 for a value that is no whole
@@ -783,8 +783,12 @@ const make = (lib) => {
   function checksBack(io, rest) {
     const root = artifactFolder(io);
     const { checks } = lockedChecks(io, root, 'go-back');
-    if (!lib.openAfter(io, lib.roundArgs(rest)).found.some((one) =>
-      one.severity === 'blocking' && checks.some((check) => isFile(one.file, check)))) {
+    const given = lib.roundArgs(rest);
+    const earlier = given.previous === null ? [] : lib.previousFindings(io, given.previous);
+    // A finding that its reviewer left out of the report is still as the earlier round has it.
+    const open = lib.openAfter(io, given).found.map((one) => (one.left
+      ? earlier.find(({ id }) => id === one.id) : { ...one, state: 'open' }));
+    if (!open.some((one) => isCause(one) && checks.some((check) => isFile(one.file, check)))) {
       io.out.write('Go on: no blocking finding is on the file of a locked check.\n');
       return 0;
     }

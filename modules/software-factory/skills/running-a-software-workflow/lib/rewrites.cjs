@@ -176,6 +176,11 @@ function reviewIds(findings, text) {
   }))].sort();
 }
 
+// isCause reports whether one, a finding as readOpen of the core checks returns it, can be a
+// cause of the run: an open blocking one. A non-blocking finding is none: Build's developer may
+// leave it. Neither is an answered one: it waits for the next review.
+const isCause = (one) => one.state === 'open' && one.severity === 'blocking' && !one.answered;
+
 // The factory takes the library of the core checks.
 module.exports = (lib) => {
   const { isObject, writeJson } = lib;
@@ -262,13 +267,11 @@ module.exports = (lib) => {
     return counts;
   }
 
-  // openCauses returns { ids, line } for each open blocking finding of the file beside
+  // openCauses returns { ids, line } for each cause (isCause) of the file beside
   // inputs that names a criterion in its point, problem, fix or file (namedIn, with locked): the
   // criteria, and a "Fix first:" line with its id, severity, source and point, in the order
   // of the file, at most MAX_FINDING_LINES of them, and one entry with the criteria of the
-  // rest. A non-blocking finding is no cause: Build's developer may leave it. Neither is an
-  // answered one: it waits for the next verification. The file is
-  // read with readOpen of the core checks and the finding kinds of the registry of io. It
+  // rest. The file is read with readOpen of the core checks and the finding kinds of the registry of io. It
   // returns [] only when no such file exists. It throws Missing, so that the verb exits 3,
   // for a file that cannot be read or that readOpen refuses: a cause that the run cannot
   // read is no reason to go on with none.
@@ -289,8 +292,7 @@ module.exports = (lib) => {
     const found = lib.readOpen(data, OPEN, io.registry().finding_kinds, fix).findings
       .map((one, at) => ({ ...one, ids: namedIn([data.findings[at].point,
         data.findings[at].problem, data.findings[at].fix], data.findings[at].file, locked) }))
-      .filter((one) => one.state === 'open' && one.severity === 'blocking' && !one.answered &&
-        one.ids.length);
+      .filter((one) => isCause(one) && one.ids.length);
     const shown = found.slice(0, lib.MAX_FINDING_LINES).map((one) => {
       const where = one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : '';
       return { ids: one.ids, line: fixLine(`${one.id} (${one.severity}, from ${one.from}` +
@@ -610,7 +612,7 @@ module.exports = (lib) => {
   };
 
   return { accepted, record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    isFile, nameOf, pointCauses, developerReport, feedbackCauses, lockedChecks, unfinished,
+    isCause, isFile, nameOf, pointCauses, developerReport, feedbackCauses, lockedChecks, unfinished,
     sharedCauses, unfinishedLine, inputIds, sessionOf, numberOf, recordCall, recordReview,
     reviewIds, calls };
 };

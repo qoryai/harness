@@ -1815,13 +1815,37 @@ test('after the round, a blocking finding on the file of a locked check sends Bu
     assert.deepEqual([on.status, on.lines],
       [0, ['Go on: no blocking finding is on the file of a locked check.']], on.err);
   }
-  // A finding of an earlier round that its reviewer left open sends it back too.
+  // A finding of an earlier round that Build answered waits for the next review: the check
+  // writer skips it too (openCauses of lib/rewrites.cjs), so it sends nothing back. One that Build
+  // did not answer, or that the reviewer repeats, does.
   const previous = path.join(made.w.artifacts, 'previous.json');
-  fs.writeFileSync(previous, JSON.stringify({ round: 1, findings: [{ ...finding, id: 'f1',
-    stage: 'st_1', source: { kind: 'reviewer', name: 'test-reviewer' }, state: 'open',
-    disputed: false, replies: [] }] }));
-  assert.equal(after(null, '--previous', previous).lines.at(-1), RECORDED);
+  const later = (answered, one) => {
+    fs.writeFileSync(previous, JSON.stringify({ round: 1, findings: [{ ...finding, id: 'f1',
+      stage: 'st_1', source: { kind: 'reviewer', name: 'test-reviewer' }, state: 'open',
+      disputed: false, answered, replies: [] }] }));
+    return after(one, '--previous', previous).lines.at(-1);
+  };
+  assert.match(later(true, null), /^Go on: /);
+  assert.equal(later(false, null), RECORDED);
+  assert.equal(later(true, { ...finding, id: 'f1' }), RECORDED);
   assert.equal(goBack(made, made.w.reports).status, 2);
+  // With a part that cannot be built, cannot-build comes first: with a round left it goes on, and
+  // go-back records the one verdict. In the last round it stops, and the skill runs no go-back.
+  const both = builtWork([{ id: 'fix:f2', state: 'failed', report: 'Blocked: cannot be built: ' +
+    '"Add a map" can\'t be built: no place has an address.\n' }]);
+  storeLock(both, 'Tests', {});
+  fs.copyFileSync(lock, path.join(both.w.artifacts,
+    'acceptance-lock/main/v1/acceptance-lock.json'));
+  report(both.w, 'test-reviewer', [finding]);
+  const round = [both.w.reports, '--reviewers', 'test-reviewer'];
+  const part = () => both.call('cannot-build', '--inputs', both.w.inputs, ...round).lines.at(-1);
+  const verdicts = () => logOf(both.w).filter((line) => line.startsWith('run verdict'));
+  assert.equal(part(), 'Go on: the next round fixes 1 other blocking finding first.');
+  assert.equal(goBack(both, ...round).lines.at(-1), RECORDED);
+  assert.deepEqual(verdicts(), [WENT_BACK(both.w)]);
+  fs.writeFileSync(path.join(both.w.bin, 'show.json'),
+    JSON.stringify({ stage: { id: 'st_1', round: 2, rounds: 2 } }));
+  assert.match(part(), /^Stopped: /);
 });
 
 test('go-back records one go_back point when no lock of the approved criteria counts', () => {
